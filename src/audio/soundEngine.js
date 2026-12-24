@@ -1,0 +1,417 @@
+// V3 Procedural Web Audio Engine: Lookahead Scheduler (ctx.currentTime), Dynamic Reactivity (time_warp/gravity/reverse/tension), Voice Limiter & Comedic SFX
+const NOTE_FREQ = {
+  C3: 130.81, Cs3: 138.59, D3: 146.83, Eb3: 155.56, E3: 164.81, F3: 174.61, Fs3: 185.0, G3: 196.0, Ab3: 207.65, A3: 220.0, Bb3: 233.08, B3: 246.94,
+  C4: 261.63, Cs4: 277.18, D4: 293.66, Eb4: 311.13, E4: 329.63, F4: 349.23, Fs4: 369.99, G4: 392.0, Ab4: 415.3, A4: 440.0, Bb4: 466.16, B4: 493.88,
+  C5: 523.25, Cs5: 554.37, D5: 587.33, Eb5: 622.25, E5: 659.25, F5: 698.46, Fs5: 739.99, G5: 783.99, Ab5: 830.61, A5: 880.0, Bb5: 932.33, B5: 987.77,
+  C6: 1046.5
+};
+
+const CHAPTER_THEMES = {
+  1: {
+    bpm: 134, wave: 'square', harmWave: 'triangle', bassWave: 'triangle',
+    melody: [
+      'C5','E5','G5','E5','A5','G5','E5','C5','D5','F5','A5','F5','G5',null,'E5',null,
+      'E5','G5','C6','B5','A5','G5','F5','E5','D5','E5','F5','G5','E5',null,'C5',null
+    ],
+    harmony: [
+      'E4',null,'C5',null,'F4',null,'C5',null,'F4',null,'D5',null,'E4',null,'G4',null,
+      'G4',null,'E5',null,'F4',null,'C5',null,'G4',null,'B4',null,'C5',null,'G4',null
+    ],
+    bass: [
+      'C3','C3','G3','G3','A3','A3','E3','E3','F3','F3','D3','D3','G3','G3','C3','G3',
+      'C3','G3','A3','E3','F3','C3','G3','D3','F3','D3','G3','G3','C3','G3','C3',null
+    ]
+  },
+  2: {
+    bpm: 114, wave: 'triangle', harmWave: 'sine', bassWave: 'sine',
+    melody: [
+      'A4','C5','E5','Eb5','D5','C5','B4',null,'A4','E5','F5','E5','D5','B4','C5',null,
+      'E5','G5','Fs5','E5','D5','C5','B4','A4','B4','C5','D5','E5','C5',null,'A4',null
+    ],
+    harmony: [
+      'E4',null,'A4',null,'F4',null,'E4',null,'C4',null,'A4',null,'Ab4',null,'E4',null,
+      'G4',null,'B4',null,'F4',null,'E4',null,'D4',null,'Ab4',null,'A4',null,'E4',null
+    ],
+    bass: [
+      'A3',null,'E3',null,'D3',null,'E3',null,'A3',null,'F3',null,'E3',null,'A3',null,
+      'C3',null,'G3',null,'D3',null,'A3',null,'E3',null,'E3',null,'A3',null,'E3',null
+    ]
+  },
+  3: {
+    bpm: 130, wave: 'sawtooth', harmWave: 'square', bassWave: 'triangle',
+    melody: [
+      'D5','F5','A5','F5','Cs5','E5','A5','E5','D5','G5','Bb5','G5','A5','G5','F5','E5',
+      'F5','A5','C6','A5','G5','Bb5','A5','G5','F5','E5','D5','Cs5','D5',null,'A4',null
+    ],
+    harmony: [
+      'A4',null,'D5',null,'A4',null,'Cs5',null,'Bb4',null,'D5',null,'Cs5',null,'A4',null,
+      'C5',null,'F5',null,'D5',null,'Bb4',null,'A4',null,'G4',null,'F4',null,'E4',null
+    ],
+    bass: [
+      'D3','A3','D3','A3','A3','E3','A3','E3','G3','D3','G3','D3','A3','A3','D3',null,
+      'F3','C3','F3','C3','G3','D3','G3','D3','A3','E3','A3','A3','D3','A3','D3',null
+    ]
+  },
+  4: {
+    bpm: 148, wave: 'square', harmWave: 'triangle', bassWave: 'sawtooth',
+    melody: [
+      'E5','G5','B5','E5','Fs5','A5','B5',null,'G5','Fs5','E5','D5','C5','D5','E5',null,
+      'B5','A5','G5','Fs5','E5','G5','B5','A5','G5','E5','D5','Fs5','E5',null,'B4',null
+    ],
+    harmony: [
+      'B4',null,'E5',null,'D5',null,'Fs5',null,'E5',null,'G4',null,'A4',null,'B4',null,
+      'G5',null,'Fs5',null,'E5',null,'D5',null,'C5',null,'B4',null,'G4',null,'E4',null
+    ],
+    bass: [
+      'E3','E3','B3','E3','D3','D3','A3','D3','C3','C3','G3','C3','B3','B3','E3','B3',
+      'E3','B3','D3','A3','C3','G3','B3','Fs3','C3','G3','D3','A3','E3','B3','E3',null
+    ]
+  },
+  5: {
+    bpm: 154, wave: 'sawtooth', harmWave: 'square', bassWave: 'triangle',
+    melody: [
+      'C5','Eb5','Fs5','G5','Bb5','Fs5','Eb5','C5','Cs5','E5','G5','Bb5','A5','Eb5','D5',null,
+      'G5','Fs5','Eb5','C5','Bb5','A5','Fs5','Eb5','D5','F5','Ab5','B5','C6',null,'Fs5',null
+    ],
+    harmony: [
+      'Fs4',null,'C5',null,'Eb4',null,'A4',null,'G4',null,'Cs5',null,'Ab4',null,'G4',null,
+      'Eb4',null,'A4',null,'Fs4',null,'C5',null,'F4',null,'B4',null,'Eb5',null,'C5',null
+    ],
+    bass: [
+      'C3','Fs3','C3','G3','Eb3','A3','Eb3','Bb3','Cs3','G3','C3','Fs3','D3','Ab3','G3',null,
+      'C3','G3','Eb3','A3','Fs3','C3','G3','D3','Ab3','Eb3','B3','F3','C3','Fs3','C3',null
+    ]
+  },
+  6: {
+    bpm: 164, wave: 'square', harmWave: 'sawtooth', bassWave: 'sawtooth',
+    melody: [
+      'A5','E5','F5','E5','D5','E5','C5','B4','A4','C5','E5','A5','Ab5','E5','B5','A5',
+      'C6','B5','A5','G5','F5','E5','D5','C5','B4','D5','F5','Ab5','A5',null,'E5',null
+    ],
+    harmony: [
+      'E5',null,'C5',null,'A4',null,'Ab4',null,'E4',null,'A4',null,'B4',null,'E5',null,
+      'A5',null,'E5',null,'D5',null,'A4',null,'Ab4',null,'E4',null,'C5',null,'A4',null
+    ],
+    bass: [
+      'A3','A3','F3','F3','D3','D3','E3','E3','A3','A3','C3','C3','E3','E3','A3','E3',
+      'F3','F3','C3','C3','D3','D3','A3','A3','E3','E3','Ab3','E3','A3','E3','A3',null
+    ]
+  }
+};
+
+class SoundEngine {
+  constructor(settings) {
+    this.settings = settings;
+    this.ctx = null;
+    this.musicBus = null;
+    this.musicFilter = null;
+    this.bgmTimer = null;
+    this.nextNoteTime = 0;
+    this.currentChapter = 0;
+    this.stepIdx = 0;
+    this.unlocked = false;
+    this.tensionMode = false;
+    this.cutoutUntil = 0;
+    this.lastSfxTime = {};
+    this.dynState = { timeScale: 1.0, gravityDir: 1, reversed: false };
+  }
+
+  unlock() {
+    if (typeof window === 'undefined') return;
+    try {
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        this.ctx = new AC();
+        this.musicFilter = this.ctx.createBiquadFilter();
+        this.musicFilter.type = 'lowpass';
+        this.musicFilter.frequency.value = 18000;
+        this.musicBus = this.ctx.createGain();
+        this.musicBus.gain.value = 1.0;
+        this.musicBus.connect(this.musicFilter);
+        this.musicFilter.connect(this.ctx.destination);
+      }
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+      this.unlocked = true;
+    } catch {
+      this.ctx = null;
+    }
+  }
+
+  suspend() {
+    try {
+      if (this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => {});
+    } catch { /* ignore */ }
+  }
+
+  resume() {
+    try {
+      if (this.ctx && this.ctx.state === 'suspended' && this.unlocked) {
+        this.ctx.resume().catch(() => {});
+        this.nextNoteTime = this.ctx.currentTime + 0.05;
+      }
+    } catch { /* ignore */ }
+  }
+
+  setTension(active) {
+    this.tensionMode = !!active;
+  }
+
+  // Real-time music reactivity driven by physics zone state
+  setDynamicState(state = {}) {
+    this.dynState.timeScale = state.timeScale ?? 1.0;
+    this.dynState.gravityDir = state.gravityDir ?? 1;
+    this.dynState.reversed = !!state.reversed;
+    if (!this.ctx || !this.musicFilter) return;
+    try {
+      const now = this.ctx.currentTime;
+      const targetFreq =
+        this.dynState.timeScale < 0.8 ? 1100
+          : this.dynState.gravityDir < 0 ? 3200
+            : this.dynState.reversed ? 2400
+              : 18000;
+      const targetType = this.dynState.gravityDir < 0 ? 'bandpass' : 'lowpass';
+      if (this.musicFilter.type !== targetType) this.musicFilter.type = targetType;
+      this.musicFilter.frequency.setTargetAtTime(targetFreq, now, 0.08);
+      this.musicFilter.Q.setTargetAtTime(this.dynState.gravityDir < 0 ? 1.8 : 0.7, now, 0.08);
+    } catch { /* ignore */ }
+  }
+
+  cutMusicBrief(ms = 1400) {
+    this.cutoutUntil = Date.now() + ms;
+  }
+
+  _vol(type) {
+    if (this.settings.muted) return 0;
+    const m = this.settings.masterVol ?? 0.75;
+    const sub = type === 'music' ? (this.settings.musicVol ?? 0.55) : (this.settings.sfxVol ?? 0.85);
+    return Math.max(0, Math.min(1, m * sub));
+  }
+
+  _toneAt(when, freq, dur, wave = 'square', gainAmt = 0.12, slideTo = null, dest = null) {
+    if (!this.ctx || this.ctx.state !== 'running' || gainAmt <= 0.001) return;
+    try {
+      const start = Math.max(this.ctx.currentTime, when);
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = wave;
+      osc.frequency.setValueAtTime(freq, start);
+      if (slideTo) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(24, slideTo), start + dur);
+      }
+      g.gain.setValueAtTime(0.0001, start);
+      g.gain.linearRampToValueAtTime(gainAmt, start + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0008, start + dur);
+      osc.connect(g);
+      g.connect(dest || this.ctx.destination);
+      osc.start(start);
+      osc.stop(start + dur + 0.025);
+      osc.onended = () => {
+        try { osc.disconnect(); g.disconnect(); } catch {}
+      };
+    } catch { /* ignore audio errors */ }
+  }
+
+  _tone(freq, dur, wave = 'square', gainAmt = 0.12, slideTo = null, delay = 0) {
+    if (!this.ctx) return;
+    this._toneAt(this.ctx.currentTime + delay, freq, dur, wave, gainAmt, slideTo, this.ctx.destination);
+  }
+
+  _noiseAt(when, dur, gainAmt = 0.1, dest = null) {
+    if (!this.ctx || this.ctx.state !== 'running' || gainAmt <= 0.001) return;
+    try {
+      const start = Math.max(this.ctx.currentTime, when);
+      const bufSize = Math.max(1, Math.floor(this.ctx.sampleRate * dur));
+      const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / bufSize);
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(gainAmt, start);
+      g.gain.exponentialRampToValueAtTime(0.001, start + dur);
+      src.connect(g);
+      g.connect(dest || this.ctx.destination);
+      src.start(start);
+      src.onended = () => {
+        try { src.disconnect(); g.disconnect(); } catch {}
+      };
+    } catch { /* ignore */ }
+  }
+
+  _noise(dur, gainAmt = 0.1, delay = 0) {
+    if (!this.ctx) return;
+    this._noiseAt(this.ctx.currentTime + delay, dur, gainAmt, this.ctx.destination);
+  }
+
+  // Web Audio lookahead scheduler: rock-solid timing with live tempo & zone pitch modulation
+  startMusic(chapter) {
+    if (this.currentChapter === chapter && this.bgmTimer) return;
+    this.stopMusic();
+    this.currentChapter = chapter;
+    const theme = CHAPTER_THEMES[chapter] || CHAPTER_THEMES[1];
+    this.stepIdx = 0;
+    this.nextNoteTime = this.ctx ? this.ctx.currentTime + 0.06 : 0;
+
+    const scheduleAhead = 0.12;
+    this.bgmTimer = setInterval(() => {
+      if (!this.ctx || this.ctx.state !== 'running') return;
+      if (this.nextNoteTime < this.ctx.currentTime - 0.1) {
+        this.nextNoteTime = this.ctx.currentTime + 0.02;
+      }
+      while (this.nextNoteTime < this.ctx.currentTime + scheduleAhead) {
+        const ts = Math.max(0.55, Math.min(1.35, this.dynState.timeScale || 1.0));
+        const tempoMult = (this.tensionMode ? 1.18 : 1.0) * ts;
+        const stepSec = (60 / (theme.bpm * tempoMult)) / 2;
+
+        if (Date.now() >= this.cutoutUntil) {
+          const v = this._vol('music');
+          if (v > 0.001) {
+            const len = theme.melody.length;
+            const rawIdx = this.stepIdx % len;
+            const idx = this.dynState.reversed ? (len - 1 - rawIdx) : rawIdx;
+            const pitchMult =
+              (this.tensionMode ? 1.06 : 1.0) *
+              (this.dynState.timeScale < 0.85 ? 0.88 : this.dynState.timeScale > 1.08 ? 1.04 : 1.0);
+
+            const dest = this.musicBus || this.ctx.destination;
+            const mNote = theme.melody[idx];
+            const hNote = theme.harmony[idx];
+            const bNote = theme.bass[idx];
+
+            if (mNote && NOTE_FREQ[mNote]) {
+              const mFreq = NOTE_FREQ[mNote] * pitchMult * (this.dynState.gravityDir < 0 ? 1.122 : 1.0);
+              this._toneAt(this.nextNoteTime, mFreq, stepSec * 0.86, theme.wave, v * 0.075, null, dest);
+            }
+            if (hNote && NOTE_FREQ[hNote]) {
+              const hFreq = NOTE_FREQ[hNote] * pitchMult;
+              this._toneAt(this.nextNoteTime, hFreq, stepSec * 0.96, theme.harmWave, v * 0.045, null, dest);
+            }
+            if (bNote && NOTE_FREQ[bNote]) {
+              const bFreq = NOTE_FREQ[bNote] * pitchMult;
+              this._toneAt(this.nextNoteTime, bFreq, stepSec * 0.98, theme.bassWave, v * 0.09, null, dest);
+            }
+            if (rawIdx % 4 === 2) this._noiseAt(this.nextNoteTime, 0.03, v * 0.035, dest);
+            else if (this.tensionMode && rawIdx % 2 === 1) this._noiseAt(this.nextNoteTime, 0.02, v * 0.028, dest);
+          }
+        }
+        this.nextNoteTime += stepSec;
+        this.stepIdx++;
+      }
+    }, 28);
+  }
+
+  stopMusic() {
+    if (this.bgmTimer) {
+      clearInterval(this.bgmTimer);
+      this.bgmTimer = null;
+    }
+    this.currentChapter = 0;
+    this.tensionMode = false;
+    this.setDynamicState({ timeScale: 1.0, gravityDir: 1, reversed: false });
+  }
+
+  play(sfxName) {
+    const v = this._vol('sfx');
+    if (!this.ctx || this.ctx.state !== 'running' || v <= 0.001) return;
+    const nowMs = Date.now();
+    const minGap = sfxName === 'step' ? 90 : 45;
+    if (nowMs - (this.lastSfxTime[sfxName] || 0) < minGap) return;
+    this.lastSfxTime[sfxName] = nowMs;
+
+    switch (sfxName) {
+      case 'jump':
+        this._tone(265, 0.11, 'square', v * 0.14, 570);
+        break;
+      case 'double_jump':
+        this._tone(390, 0.08, 'triangle', v * 0.16, 760);
+        this._tone(550, 0.11, 'square', v * 0.11, 940, 0.035);
+        break;
+      case 'land':
+        this._tone(115, 0.055, 'triangle', v * 0.13, 62);
+        break;
+      case 'step':
+        this._tone(155 + Math.random() * 35, 0.028, 'triangle', v * 0.045);
+        break;
+      case 'spike':
+        this._tone(540, 0.075, 'sawtooth', v * 0.14, 175);
+        break;
+      case 'crumble':
+        this._noise(0.13, v * 0.14);
+        this._tone(135, 0.11, 'square', v * 0.11, 68);
+        break;
+      case 'spring':
+        this._tone(210, 0.2, 'sine', v * 0.18, 900);
+        break;
+      case 'laser':
+        this._tone(860, 0.16, 'sawtooth', v * 0.14, 210);
+        break;
+      case 'coin':
+        this._tone(987, 0.065, 'square', v * 0.12);
+        this._tone(1318, 0.13, 'square', v * 0.12, null, 0.065);
+        break;
+      case 'angry':
+        this._tone(185, 0.16, 'sawtooth', v * 0.18, 92);
+        break;
+      case 'switch':
+        this._tone(440, 0.055, 'square', v * 0.13, 680);
+        break;
+      case 'gravity':
+        this._tone(290, 0.2, 'sine', v * 0.16, 740);
+        break;
+      case 'glitch':
+        this._noise(0.07, v * 0.12);
+        this._tone(720, 0.05, 'sawtooth', v * 0.12, 185);
+        break;
+      case 'countdown':
+        this._tone(880, 0.05, 'square', v * 0.11);
+        break;
+      case 'narrator':
+        this._tone(340 + Math.random() * 90, 0.04, 'triangle', v * 0.06, 420);
+        break;
+      case 'death': {
+        const r = Math.floor(Math.random() * 4);
+        if (r === 0) {
+          this._tone(700, 0.22, 'sine', v * 0.2, 130);
+          this._noise(0.09, v * 0.13, 0.05);
+        } else if (r === 1) {
+          this._tone(311, 0.11, 'sawtooth', v * 0.16, 293);
+          this._tone(277, 0.19, 'sawtooth', v * 0.16, 180, 0.11);
+        } else if (r === 2) {
+          this._noise(0.16, v * 0.2);
+          this._tone(235, 0.16, 'square', v * 0.16, 55);
+        } else {
+          this._tone(420, 0.08, 'triangle', v * 0.17, 150);
+          this._tone(160, 0.16, 'sawtooth', v * 0.16, 70, 0.08);
+        }
+        break;
+      }
+      case 'fake_clear':
+        this.cutMusicBrief(1600);
+        this._tone(523, 0.085, 'square', v * 0.14);
+        this._tone(659, 0.085, 'square', v * 0.14, null, 0.085);
+        this._tone(784, 0.085, 'square', v * 0.14, null, 0.17);
+        this._tone(1046, 0.22, 'square', v * 0.15, null, 0.255);
+        // Delayed glitch record-scratch reveal!
+        this._tone(740, 0.28, 'sawtooth', v * 0.18, 190, 0.78);
+        this._noise(0.12, v * 0.16, 0.78);
+        break;
+      case 'clear':
+        this._tone(523, 0.085, 'square', v * 0.14);
+        this._tone(659, 0.085, 'square', v * 0.14, null, 0.085);
+        this._tone(784, 0.085, 'square', v * 0.14, null, 0.17);
+        this._tone(1046, 0.26, 'square', v * 0.16, null, 0.255);
+        break;
+      case 'secret':
+        this._tone(587, 0.08, 'triangle', v * 0.16);
+        this._tone(880, 0.08, 'triangle', v * 0.16, null, 0.08);
+        this._tone(1174, 0.2, 'triangle', v * 0.16, null, 0.16);
+        break;
+      case 'ui':
+        this._tone(620, 0.038, 'triangle', v * 0.11, 830);
+        break;
+    }
+  }
+}

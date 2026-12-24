@@ -1,0 +1,802 @@
+// V3 Deterministic 60 FPS Fixed-Timestep Platformer Physics Engine
+// Upgrades:
+// - Fixed inverted-gravity & scaled-player pushout + flush horizontal wall snapping
+// - Head corner correction (6px ceiling-edge forgiveness) & 45ms hitstop freeze frames
+// - Death echo markers, deterministic RLE ghost replay recording & playback
+// - True Extra Glitch Mirror psychological interference & S/A/B rank calculation
+const TILE_SIZE = 30;
+const VIEW_W = 960;
+const VIEW_H = 540;
+const FIXED_DT = 1 / 60;
+const MAX_PARTICLES = 140;
+const MAX_PROJECTILES = 60;
+const MAX_DEATH_MARKERS = 5;
+const MAX_GHOST_FRAMES = 3600;
+
+class GameEngine {
+  constructor(options = {}) {
+    this.sound = options.sound || null;
+    this.narrator = options.narrator || null;
+    this.lang = options.lang || 'zh-TW';
+    this.extraMode = !!options.extraMode;
+    this.onDeath = options.onDeath || null;
+    this.onClear = options.onClear || null;
+    this.onSecret = options.onSecret || null;
+    this.onFakeStarDeath = options.onFakeStarDeath || null;
+    this.onPatienceGate = options.onPatienceGate || null;
+
+    this.level = null;
+    this.cameraZoom = 1.55;
+    this.levelElapsed = 0;
+    this.lastDeathPos = null;
+    this.deathMarkers = [];
+    this.levelDeathCount = 0;
+
+    // Ghost replay support (best run playback + current attempt recording)
+    this.ghostFrames = [];
+    this.ghostReplayInputs = [];
+    this.ghostEngine = null;
+    this.ghostPos = null;
+    this.ghostFrameIdx = 0;
+
+    this.resetInternalState();
+  }
+
+  resetInternalState() {
+    this.player = {
+      x: 60, y: 360, w: 20, h: 26,
+      vx: 0, vy: 0,
+      facing: 1,
+      onGround: false,
+      coyoteTimer: 0,
+      airJumpsLeft: 1,
+      doubleJumpTimer: 0,
+      jumpBufferTimer: 0,
+      animState: 'idle',
+      animTimer: 0,
+      emotion: 'normal', // normal | surprised | scared
+      emotionTimer: 0,
+      squashX: 1,
+      squashY: 1,
+      alive: true,
+      deathCause: 'generic',
+      deathTimer: 0,
+      stepTimer: 0,
+      idleTimer: 0,
+      idleNarrated: false,
+      reverseNarrated: false
+    };
+    this.traps = [];
+    this.triggers = [];
+    this.projectiles = [];
+    this.particles = [];
+    this.exitPos = { x: 840, y: 360, w: 36, h: 48 };
+    this.exitLocked = false;
+    this.gravityDir = 1;
+    this.jumpScale = 1.0;
+    this.playerScale = 1.0;
+    this.cameraFlipped = false;
+    this.cameraX = 0;
+    this.cameraY = 0;
+    this.shakeTimer = 0;
+    this.shakeMag = 0;
+    this.hitstopTimer = 0;
+    this.elapsed = 0;
+    this.cleared = false;
+    this.secretTriggered = false;
+    this.bannerText = '';
+    this.bannerTimer = 0;
+    this.fakeVictoryTimer = 0;
+    this.fakeVictoryTotal = 2.6;
+    this.fakeDeathTimer = 0;
+    this.fakeDeathTotal = 2.6;
+    this.fakeInvincibleTimer = 0;
+    this.fakeCountdownVal = 0;
+    this.shadowActive = false;
+    this.shadowHistory = [];
+    this.shadowPos = null;
+    this.inputQueue = [];
+
+    // Extra Glitch Mirror state (purely psychological/cosmetic, fair & non-softlocking)
+    this.extraEventTimer = 6.5;
+    this.extraGlitchTimer = 0;
+    this.extraDeathFakeOffset = 0;
+    this.extraHudPrankTimer = 0;
+
+    this.frameReverseControls = false;
+    this.frameJumpScale = 1.0;
+    this.frameFrictionMode = 'normal';
+    this.frameTimeScale = this.extraMode ? 1.12 : 1.0;
+    this.frameInputDelay = false;
+
+    this.ghostFrames = [];
+    this.ghostFrameIdx = 0;
+    this.ghostPos = null;
+    this.ghostEngine = null;
+  }
+
+  // Exact full-state clone for 100% deterministic solver & replay parity
+  cloneState() {
+    const copy = new GameEngine({ lang: this.lang, extraMode: this.extraMode });
+    copy.level = this.level;
+    copy.cameraZoom = this.cameraZoom;
+    copy.levelElapsed = this.levelElapsed;
+    copy.lastDeathPos = this.lastDeathPos ? { ...this.lastDeathPos } : null;
+    copy.levelDeathCount = this.levelDeathCount;
+    copy.player = { ...this.player };
+    copy.traps = this.traps.map((t) => ({
+      ...t,
+      props: { ...t.props },
+      path: t.path ? t.path.map((pt) => ({ ...pt })) : null
+    }));
+    copy.triggers = this.triggers.map((tr) => ({ ...tr }));
+    copy.projectiles = this.projectiles.map((pr) => ({ ...pr }));
+    copy.particles = [];
+    copy.exitPos = { ...this.exitPos };
+    copy.exitLocked = this.exitLocked;
+    copy.gravityDir = this.gravityDir;
+    copy.jumpScale = this.jumpScale;
+    copy.playerScale = this.playerScale;
+    copy.cameraFlipped = this.cameraFlipped;
+    copy.cameraX = this.cameraX;
+    copy.cameraY = this.cameraY;
+    copy.hitstopTimer = this.hitstopTimer;
+    copy.elapsed = this.elapsed;
+    copy.cleared = this.cleared;
+    copy.secretTriggered = this.secretTriggered;
+    copy.fakeVictoryTimer = this.fakeVictoryTimer;
+    copy.fakeVictoryTotal = this.fakeVictoryTotal;
+    copy.fakeDeathTimer = this.fakeDeathTimer;
+    copy.fakeDeathTotal = this.fakeDeathTotal;
+    copy.fakeInvincibleTimer = this.fakeInvincibleTimer;
+    copy.fakeCountdownVal = this.fakeCountdownVal;
+    copy.shadowActive = this.shadowActive;
+    copy.shadowHistory = this.shadowHistory.map((h) => ({ ...h }));
+    copy.shadowPos = this.shadowPos ? { ...this.shadowPos } : null;
+    copy.inputQueue = this.inputQueue.map((q) => ({ ...q }));
+    copy.frameReverseControls = this.frameReverseControls;
+    copy.frameJumpScale = this.frameJumpScale;
+    copy.frameFrictionMode = this.frameFrictionMode;
+    copy.frameTimeScale = this.frameTimeScale;
+    copy.frameInputDelay = this.frameInputDelay;
+    copy.extraEventTimer = this.extraEventTimer;
+    copy.extraGlitchTimer = this.extraGlitchTimer;
+    copy.extraDeathFakeOffset = this.extraDeathFakeOffset;
+    copy.extraHudPrankTimer = this.extraHudPrankTimer;
+    return copy;
+  }
+
+  static computeRank(levelElapsed, deaths, noHint = true) {
+    if (deaths === 0 && noHint && levelElapsed <= 14) return 'S';
+    if (deaths <= 2 && levelElapsed <= 35) return 'A';
+    return 'B';
+  }
+
+  loadLevel(levelData, extraMode = false, ghostInputs = []) {
+    this.level = levelData;
+    this.extraMode = extraMode;
+    this.levelElapsed = 0;
+    this.lastDeathPos = null;
+    this.deathMarkers = [];
+    this.levelDeathCount = 0;
+    this.ghostReplayInputs = Array.isArray(ghostInputs) ? ghostInputs : [];
+    this.resetLevel();
+    this.emitNarrator('level_enter', {
+      chapter: levelData?.chapter || 1,
+      levelId: levelData?.id,
+      extraMode: this.extraMode
+    });
+  }
+
+  setGhostInputs(inputs) {
+    this.ghostReplayInputs = Array.isArray(inputs) ? inputs : [];
+    if (this.ghostReplayInputs.length > 0 && this.level && !this._isGhost) {
+      this._initGhostRunner();
+    }
+  }
+
+  _initGhostRunner() {
+    if (this._isGhost || !this.level || !this.ghostReplayInputs.length) {
+      this.ghostEngine = null;
+      this.ghostPos = null;
+      return;
+    }
+    const g = new GameEngine({ lang: this.lang, extraMode: this.extraMode });
+    g._isGhost = true;
+    g.level = this.level;
+    g.resetLevel();
+    this.ghostEngine = g;
+    this.ghostFrameIdx = 0;
+    this.ghostPos = { x: g.player.x, y: g.player.y, facing: g.player.facing, gravDir: g.gravityDir };
+  }
+
+  resetLevel() {
+    this.resetInternalState();
+    const lv = this.level;
+    if (!lv) return;
+    if (this.sound) {
+      this.sound.setTension(false);
+      this.sound.setDynamicState({ timeScale: this.extraMode ? 1.12 : 1.0, gravityDir: 1, reversed: false });
+    }
+    this.player.x = lv.spawn.x;
+    this.player.y = lv.spawn.y;
+    this.exitPos = {
+      x: lv.exit.x,
+      y: lv.exit.y,
+      w: lv.exit.w || 36,
+      h: lv.exit.h || 48
+    };
+    this.traps = (lv.traps || []).map((t) => initTrapState(t));
+    this.triggers = (lv.triggers || []).map((tr) => ({ ...tr, fired: false }));
+    this.exitLocked = this.traps.some(
+      (t) => t.type === 'true_key' || t.type === 'flee_item' || t.props?.unlockExit
+    );
+    const visW = VIEW_W / this.cameraZoom;
+    const visH = VIEW_H / this.cameraZoom;
+    const maxCamX = Math.max(0, lv.width * TILE_SIZE - visW);
+    const maxCamY = Math.max(0, lv.height * TILE_SIZE - visH);
+    this.cameraX = Math.max(0, Math.min(maxCamX, this.player.x - visW * 0.42));
+    this.cameraY = Math.max(0, Math.min(maxCamY, this.player.y - visH * 0.55));
+    this._initGhostRunner();
+  }
+
+  triggerHitstop(dur = 0.045) {
+    this.hitstopTimer = Math.max(this.hitstopTimer, dur);
+  }
+
+  emitSfx(name) {
+    if (this.sound) this.sound.play(name);
+    if (name === 'spike' || name === 'angry' || name === 'glitch' || name === 'fake_clear') {
+      this.player.emotion = 'surprised';
+      this.player.emotionTimer = 0.55;
+    }
+  }
+
+  emitNarrator(event, ctx) {
+    if (this.narrator) this.narrator.emit(event, ctx);
+  }
+
+  showBanner(text, dur = 1.8) {
+    this.bannerText = text;
+    this.bannerTimer = dur;
+  }
+
+  fireTarget(targetId) {
+    for (const t of this.traps) {
+      if (t.id === targetId || t.triggerId === targetId) {
+        triggerTrap(t, this);
+      }
+    }
+  }
+
+  spawnProjectile(pr) {
+    if (this.projectiles.length >= MAX_PROJECTILES) this.projectiles.shift();
+    this.projectiles.push(pr);
+  }
+
+  spawnParticles(x, y, color, count = 12) {
+    for (let i = 0; i < count; i++) {
+      if (this.particles.length >= MAX_PARTICLES) this.particles.shift();
+      const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+      const spd = 60 + Math.random() * 190;
+      this.particles.push({
+        x, y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 60,
+        size: 3 + Math.random() * 4,
+        color,
+        life: 0.32 + Math.random() * 0.24,
+        maxLife: 0.56
+      });
+    }
+  }
+
+  getPlayerHitbox() {
+    const sc = this.playerScale;
+    const w = this.player.w * sc;
+    const h = this.player.h * sc;
+    return {
+      x: this.player.x,
+      y: this.player.y + (this.player.h - h),
+      w,
+      h
+    };
+  }
+
+  isTileSolid(tx, ty) {
+    if (!this.level) return false;
+    if (tx < 0 || tx >= this.level.width) return true;
+    if (ty < 0) return true;
+    if (ty >= this.level.height) return false;
+    const cell = this.level.tiles[ty]?.[tx] || 0;
+    return cell === 1 || cell === 2 || cell === 3;
+  }
+
+  isSolidAt(x, y, w, h, ignoreTrapId = null) {
+    const x0 = Math.floor(x / TILE_SIZE);
+    const x1 = Math.floor((x + w - 0.01) / TILE_SIZE);
+    const y0 = Math.floor(y / TILE_SIZE);
+    const y1 = Math.floor((y + h - 0.01) / TILE_SIZE);
+    for (let ty = y0; ty <= y1; ty++) {
+      for (let tx = x0; tx <= x1; tx++) {
+        if (this.isTileSolid(tx, ty)) return true;
+      }
+    }
+    const box = { x, y, w, h };
+    for (const t of this.traps) {
+      if (t.active && t.solid && t.id !== ignoreTrapId && rectsOverlap(box, t)) return true;
+    }
+    return false;
+  }
+
+  killPlayer(cause = 'generic') {
+    if (!this.player.alive || this.cleared) return;
+    this.player.alive = false;
+    this.player.deathCause = cause;
+    this.player.deathTimer = 0.28;
+    this.lastDeathPos = { x: this.player.x, y: this.player.y };
+
+    // Record translucent death echo marker (capped at MAX_DEATH_MARKERS)
+    if (!this._isGhost) {
+      this.deathMarkers.push({ x: this.player.x, y: this.player.y, cause });
+      if (this.deathMarkers.length > MAX_DEATH_MARKERS) this.deathMarkers.shift();
+    }
+
+    this.levelDeathCount += 1;
+    this.triggerHitstop(0.045);
+    this.shakeTimer = 0.22;
+    this.shakeMag = 7;
+    this.emitSfx('death');
+
+    const pColor = cause === 'lava' ? '#fb923c' : cause === 'crush' ? '#94a3b8' : '#f43f5e';
+    this.spawnParticles(this.player.x + 10, this.player.y + 13, pColor, 18);
+    this.spawnParticles(this.player.x + 10, this.player.y + 13, '#ffffff', 8);
+
+    // Did the player fall for the Fake Invincibility Star?
+    if (this.fakeInvincibleTimer > 0 && !this._isGhost) {
+      this.fakeInvincibleTimer = 0;
+      this.emitNarrator('death_fake_star', { cause });
+      if (this.onFakeStarDeath) this.onFakeStarDeath();
+    } else if (this.levelDeathCount >= 3 && this.levelDeathCount % 3 === 0) {
+      this.emitNarrator('repeated_death', { count: this.levelDeathCount, cause });
+    } else {
+      this.emitNarrator('death_at_spot', { cause });
+    }
+    if (this.onDeath) this.onDeath(cause);
+  }
+
+  _updateExtraMode(dt) {
+    if (!this.extraMode || this._isGhost || this.cleared) return;
+    if (this.extraGlitchTimer > 0) this.extraGlitchTimer = Math.max(0, this.extraGlitchTimer - dt);
+    if (this.extraHudPrankTimer > 0) {
+      this.extraHudPrankTimer = Math.max(0, this.extraHudPrankTimer - dt);
+      if (this.extraHudPrankTimer === 0) this.extraDeathFakeOffset = 0;
+    }
+    this.extraEventTimer -= dt;
+    if (this.extraEventTimer <= 0) {
+      this.extraEventTimer = 7.5 + Math.random() * 5.5;
+      const roll = Math.floor(Math.random() * 4);
+      if (roll === 0) {
+        this.extraGlitchTimer = 0.55;
+        this.emitSfx('glitch');
+        this.showBanner(this.lang === 'zh-TW' ? '⚠ 鏡像同步異常？' : '⚠ MIRROR DESYNC?', 1.1);
+      } else if (roll === 1) {
+        this.extraHudPrankTimer = 2.0;
+        this.extraDeathFakeOffset = 77 + Math.floor(Math.random() * 88);
+        this.emitSfx('countdown');
+      } else if (roll === 2) {
+        this.fakeCountdownVal = 3.0;
+        this.emitSfx('countdown');
+      } else {
+        this.emitNarrator('extra_enter', { extraMode: true });
+      }
+    }
+    if (this.fakeCountdownVal > 0 && !this.traps.some((t) => t.type === 'fake_countdown' && t.triggered && t.timer > 0)) {
+      this.fakeCountdownVal = Math.max(0, this.fakeCountdownVal - dt);
+      if (this.fakeCountdownVal === 0) {
+        this.showBanner(this.lang === 'zh-TW' ? '假的！繼續跑！' : 'BLUFF! KEEP RUNNING!', 1.0);
+      }
+    }
+  }
+
+  step(rawInput, dt = FIXED_DT) {
+    if (!this.level) return;
+
+    if (this.narrator) this.narrator.update(dt);
+    if (this.shakeTimer > 0) this.shakeTimer = Math.max(0, this.shakeTimer - dt);
+    if (this.bannerTimer > 0) this.bannerTimer = Math.max(0, this.bannerTimer - dt);
+    if (this.fakeVictoryTimer > 0) this.fakeVictoryTimer = Math.max(0, this.fakeVictoryTimer - dt);
+    if (this.fakeDeathTimer > 0) this.fakeDeathTimer = Math.max(0, this.fakeDeathTimer - dt);
+    if (this.fakeInvincibleTimer > 0) this.fakeInvincibleTimer = Math.max(0, this.fakeInvincibleTimer - dt);
+
+    // Hitstop freeze frame (keeps particles/shakes alive for punchy impact!)
+    if (this.hitstopTimer > 0) {
+      this.hitstopTimer = Math.max(0, this.hitstopTimer - dt);
+      return;
+    }
+
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const pt = this.particles[i];
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.vy += 420 * dt;
+      pt.life -= dt;
+      if (pt.life <= 0) this.particles.splice(i, 1);
+    }
+
+    if (this.cleared) return;
+    this.levelElapsed += dt;
+
+    if (!this.player.alive) {
+      this.player.deathTimer -= dt;
+      if (this.player.deathTimer <= 0) {
+        this.resetLevel();
+      }
+      return;
+    }
+
+    // Record compact bitmask input for deterministic ghost replay
+    if (!this._isGhost && this.ghostFrames.length < MAX_GHOST_FRAMES) {
+      const mask = (rawInput.left ? 1 : 0) | (rawInput.right ? 2 : 0) | (rawInput.jumpHeld ? 4 : 0);
+      this.ghostFrames.push(mask);
+    }
+
+    // Advance best-run ghost playback in lockstep
+    if (this.ghostEngine && this.ghostFrameIdx < this.ghostReplayInputs.length) {
+      const gMask = this.ghostReplayInputs[this.ghostFrameIdx];
+      const prevMask = this.ghostFrameIdx > 0 ? this.ghostReplayInputs[this.ghostFrameIdx - 1] : 0;
+      const gJump = !!(gMask & 4);
+      const prevGJump = !!(prevMask & 4);
+      this.ghostEngine.step({
+        left: !!(gMask & 1),
+        right: !!(gMask & 2),
+        jumpHeld: gJump,
+        jumpPressed: gJump && !prevGJump,
+        jumpReleased: !gJump && prevGJump
+      }, dt);
+      this.ghostFrameIdx++;
+      if (this.ghostEngine.player.alive && !this.ghostEngine.cleared) {
+        this.ghostPos = {
+          x: this.ghostEngine.player.x,
+          y: this.ghostEngine.player.y,
+          facing: this.ghostEngine.player.facing,
+          gravDir: this.ghostEngine.gravityDir
+        };
+      } else {
+        this.ghostPos = null;
+      }
+    }
+
+    this.elapsed += dt;
+    if (this.player.emotionTimer > 0) {
+      this.player.emotionTimer = Math.max(0, this.player.emotionTimer - dt);
+      if (this.player.emotionTimer === 0) this.player.emotion = 'normal';
+    }
+
+    this._updateExtraMode(dt);
+
+    this.frameReverseControls = false;
+    this.frameJumpScale = 1.0;
+    this.frameFrictionMode = 'normal';
+    this.frameTimeScale = this.extraMode ? 1.12 : 1.0;
+    this.frameInputDelay = false;
+
+    evaluatePassiveZones(this);
+    if (this.sound && !this._isGhost) {
+      this.sound.setDynamicState({
+        timeScale: this.frameTimeScale,
+        gravityDir: this.gravityDir,
+        reversed: this.frameReverseControls
+      });
+    }
+    const simDt = dt * this.frameTimeScale;
+
+    const pBoxPre = this.getPlayerHitbox();
+    for (const tr of this.triggers) {
+      if (tr.fired && tr.once !== false) continue;
+      if (rectsOverlap(pBoxPre, tr)) {
+        tr.fired = true;
+        if (tr.targetId) this.fireTarget(tr.targetId);
+      }
+    }
+
+    updateTraps(this, simDt, rawInput);
+
+    // Swept moving-platform pushout & crush check (scale-accurate!)
+    for (const t of this.traps) {
+      if (!t.active || !t.solid || (t.vx === 0 && t.vy === 0)) continue;
+      const hb = this.getPlayerHitbox();
+      if (rectsOverlap(hb, t)) {
+        const yOff = this.player.h - hb.h;
+        if (Math.abs(t.vy) >= Math.abs(t.vx)) {
+          if (t.vy < 0) this.player.y = t.y - this.player.h;
+          else this.player.y = t.y + t.h - yOff;
+        } else {
+          if (t.vx > 0) this.player.x = t.x + t.w;
+          else this.player.x = t.x - hb.w;
+        }
+        const afterHb = this.getPlayerHitbox();
+        if (this.isSolidAt(afterHb.x, afterHb.y, afterHb.w, afterHb.h, t.id)) {
+          this.killPlayer('crush');
+          return;
+        }
+      }
+    }
+
+    let input = {
+      left: !!rawInput.left,
+      right: !!rawInput.right,
+      jumpHeld: !!rawInput.jumpHeld,
+      jumpPressed: !!rawInput.jumpPressed,
+      jumpReleased: !!rawInput.jumpReleased
+    };
+    if (this.frameInputDelay) {
+      this.inputQueue.push(input);
+      if (this.inputQueue.length > 9) input = this.inputQueue.shift();
+      else input = { left: false, right: false, jumpHeld: false, jumpPressed: false, jumpReleased: false };
+    } else if (this.inputQueue.length > 0) {
+      this.inputQueue.length = 0;
+    }
+
+    if (this.frameReverseControls) {
+      const tmp = input.left;
+      input.left = input.right;
+      input.right = tmp;
+    }
+
+    const p = this.player;
+    const prevGround = p.onGround;
+    p.squashX += (1 - p.squashX) * Math.min(1, dt * 16);
+    p.squashY += (1 - p.squashY) * Math.min(1, dt * 16);
+
+    const maxSpeed = this.frameFrictionMode === 'mud' ? 125 : 235;
+    const accel = this.frameFrictionMode === 'ice' ? 480 : p.onGround ? 2450 : 1650;
+    const friction = this.frameFrictionMode === 'ice' ? 120 : p.onGround ? 1650 : 280;
+
+    const moveDir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+    if (moveDir !== 0) {
+      p.facing = moveDir;
+      p.vx += moveDir * accel * simDt;
+      if (Math.abs(p.vx) > maxSpeed) p.vx = Math.sign(p.vx) * maxSpeed;
+      p.idleTimer = 0;
+      if (moveDir < 0 && this.elapsed < 1.8 && !p.reverseNarrated && p.x < this.level.spawn.x - 18) {
+        p.reverseNarrated = true;
+        this.emitNarrator('reverse_move');
+      }
+    } else {
+      const drop = friction * simDt;
+      if (Math.abs(p.vx) <= drop) p.vx = 0;
+      else p.vx -= Math.sign(p.vx) * drop;
+      if (p.onGround) {
+        p.idleTimer += dt;
+        if (p.idleTimer > 4.5 && !p.idleNarrated) {
+          p.idleNarrated = true;
+          this.emitNarrator('idle_long');
+        }
+      }
+    }
+
+    if (p.onGround) {
+      p.coyoteTimer = 0.12;
+      p.airJumpsLeft = 1;
+    } else {
+      p.coyoteTimer = Math.max(0, p.coyoteTimer - simDt);
+    }
+    if (p.doubleJumpTimer > 0) p.doubleJumpTimer = Math.max(0, p.doubleJumpTimer - simDt);
+
+    if (input.jumpPressed) p.jumpBufferTimer = 0.15;
+    else p.jumpBufferTimer = Math.max(0, p.jumpBufferTimer - simDt);
+
+    const totalJumpScale = this.jumpScale * this.frameJumpScale * (this.frameFrictionMode === 'mud' ? 0.78 : 1.0);
+    if (p.jumpBufferTimer > 0 && p.coyoteTimer > 0) {
+      p.vy = -475 * totalJumpScale * this.gravityDir;
+      p.onGround = false;
+      p.coyoteTimer = 0;
+      p.jumpBufferTimer = 0;
+      p.squashX = 0.8;
+      p.squashY = 1.24;
+      this.emitSfx('jump');
+      this.spawnParticles(p.x + 10, p.y + (this.gravityDir > 0 ? p.h : 0), '#e0f7fa', 6);
+    } else if (input.jumpPressed && p.coyoteTimer <= 0 && p.airJumpsLeft > 0) {
+      p.airJumpsLeft -= 1;
+      p.vy = -345 * totalJumpScale * this.gravityDir;
+      p.jumpBufferTimer = 0;
+      p.doubleJumpTimer = 0.2;
+      p.squashX = 0.76;
+      p.squashY = 1.28;
+      if (moveDir !== 0 && Math.sign(p.vx) !== moveDir) {
+        p.vx = moveDir * Math.max(175, Math.abs(p.vx) * 0.85);
+      }
+      this.emitSfx('double_jump');
+      this.spawnParticles(p.x + 10, p.y + (this.gravityDir > 0 ? p.h : 0), '#38bdf8', 10);
+      this.spawnParticles(p.x + 10, p.y + (this.gravityDir > 0 ? p.h : 0), '#ffffff', 5);
+    }
+
+    if (input.jumpReleased && ((this.gravityDir > 0 && p.vy < -150) || (this.gravityDir < 0 && p.vy > 150))) {
+      p.vy *= 0.54;
+    }
+
+    const apexFactor = (!p.onGround && Math.abs(p.vy) < 75) ? 0.78 : 1.0;
+    const gravity = 1320 * apexFactor * this.gravityDir;
+    p.vy += gravity * simDt;
+    if (Math.abs(p.vy) > 640) p.vy = Math.sign(p.vy) * 640;
+
+    // Safe moving-platform carry (handles both normal & inverted gravity)
+    if (p.onGround) {
+      const footBox = this.getPlayerHitbox();
+      for (const t of this.traps) {
+        if (!t.active || !t.solid || (t.vx === 0 && t.vy === 0)) continue;
+        const touchingSurface = this.gravityDir > 0
+          ? Math.abs(footBox.y + footBox.h - t.y) <= 6
+          : Math.abs(footBox.y - (t.y + t.h)) <= 6;
+        if (footBox.x + footBox.w > t.x + 1 && footBox.x < t.x + t.w - 1 && touchingSurface) {
+          const nextX = p.x + t.vx * simDt;
+          const nextY = p.y + t.vy * simDt;
+          if (!this.isSolidAt(nextX, p.y + (p.h - footBox.h), footBox.w, footBox.h, t.id)) p.x = nextX;
+          if (!this.isSolidAt(p.x, nextY + (p.h - footBox.h), footBox.w, footBox.h, t.id)) p.y = nextY;
+          break;
+        }
+      }
+    }
+
+    const subSteps = Math.max(1, Math.ceil(Math.max(Math.abs(p.vx * simDt), Math.abs(p.vy * simDt)) / 5));
+    const subDt = simDt / subSteps;
+    p.onGround = false;
+
+    for (let s = 0; s < subSteps; s++) {
+      // Horizontal movement with flush wall snapping (no gap!)
+      const prevX = p.x;
+      p.x += p.vx * subDt;
+      let hb = this.getPlayerHitbox();
+      if (this.isSolidAt(hb.x, hb.y, hb.w, hb.h)) {
+        // Binary search up to 4 iterations for flush contact
+        let lo = prevX;
+        let hi = p.x;
+        for (let k = 0; k < 4; k++) {
+          const mid = (lo + hi) * 0.5;
+          if (this.isSolidAt(mid, hb.y, hb.w, hb.h)) hi = mid;
+          else lo = mid;
+        }
+        p.x = lo;
+        p.vx = 0;
+      }
+
+      // Vertical movement with 6px ceiling corner-correction nudge
+      const prevY = p.y;
+      p.y += p.vy * subDt;
+      hb = this.getPlayerHitbox();
+      if (this.isSolidAt(hb.x, hb.y, hb.w, hb.h)) {
+        const jumpingIntoCeiling = (this.gravityDir > 0 && p.vy < 0) || (this.gravityDir < 0 && p.vy > 0);
+        let nudged = false;
+        if (jumpingIntoCeiling) {
+          for (const offset of [2, -2, 4, -4, 6, -6]) {
+            if (!this.isSolidAt(hb.x + offset, hb.y, hb.w, hb.h)) {
+              p.x += offset;
+              nudged = true;
+              break;
+            }
+          }
+        }
+        if (!nudged) {
+          const fallingTowardFloor = (this.gravityDir > 0 && p.vy > 0) || (this.gravityDir < 0 && p.vy < 0);
+          p.y = prevY;
+          if (fallingTowardFloor) {
+            if (!prevGround && Math.abs(p.vy) > 120) {
+              this.emitSfx('land');
+              p.squashX = 1.22;
+              p.squashY = 0.8;
+              this.spawnParticles(p.x + 10, p.y + (this.gravityDir > 0 ? p.h : 0), '#cbd5e1', 4);
+            }
+            p.onGround = true;
+          }
+          p.vy = 0;
+        }
+      }
+    }
+
+    p.animTimer += simDt;
+    if (!p.onGround) {
+      p.animState = (p.vy * this.gravityDir) < 0 ? 'jump' : 'fall';
+    } else if (Math.abs(p.vx) > 25) {
+      p.animState = (moveDir !== 0 && Math.sign(p.vx) !== moveDir) ? 'turn' : 'run';
+      p.stepTimer -= simDt;
+      if (p.stepTimer <= 0) {
+        p.stepTimer = 0.22;
+        this.emitSfx('step');
+      }
+    } else {
+      p.animState = 'idle';
+    }
+
+    const hbFinal = this.getPlayerHitbox();
+    for (let i = this.projectiles.length - 1; i >= 0; i--) {
+      const pr = this.projectiles[i];
+      pr.x += pr.vx * simDt;
+      pr.y += pr.vy * simDt;
+      pr.life -= simDt;
+      if (rectsOverlap(hbFinal, pr)) {
+        this.killPlayer('projectile');
+        return;
+      }
+      if (pr.life <= 0 || this.isSolidAt(pr.x, pr.y, pr.w, pr.h)) {
+        this.projectiles.splice(i, 1);
+      }
+    }
+
+    if (this.shadowActive) {
+      this.shadowHistory.push({ x: hbFinal.x, y: hbFinal.y });
+      if (this.shadowHistory.length > 42) {
+        this.shadowPos = this.shadowHistory.shift();
+        const sBox = { x: this.shadowPos.x + 3, y: this.shadowPos.y + 3, w: hbFinal.w - 6, h: hbFinal.h - 6 };
+        if (rectsOverlap(hbFinal, sBox)) {
+          this.killPlayer('shadow');
+          return;
+        }
+      }
+    }
+
+    const hurtBox = { x: hbFinal.x + 3, y: hbFinal.y + 3, w: Math.max(4, hbFinal.w - 6), h: Math.max(4, hbFinal.h - 6) };
+    for (const t of this.traps) {
+      if (!t.active || !t.lethal) continue;
+      if (rectsOverlap(hurtBox, t)) {
+        const cause =
+          t.type === 'attack_coin' ? 'coin'
+            : t.type === 'trap_exit' ? 'trap_exit'
+              : t.type === 'rising_hazard' ? 'lava'
+                : t.type === 'drop_ceiling' || t.type === 'closing_walls' ? 'crush'
+                  : 'spike';
+        this.killPlayer(cause);
+        return;
+      }
+    }
+
+    const tx0 = Math.floor(hurtBox.x / TILE_SIZE);
+    const tx1 = Math.floor((hurtBox.x + hurtBox.w) / TILE_SIZE);
+    const ty0 = Math.floor(hurtBox.y / TILE_SIZE);
+    const ty1 = Math.floor((hurtBox.y + hurtBox.h) / TILE_SIZE);
+    for (let ty = ty0; ty <= ty1; ty++) {
+      for (let tx = tx0; tx <= tx1; tx++) {
+        const c = this.level.tiles[ty]?.[tx];
+        if (c === 4) { this.killPlayer('spike'); return; }
+        if (c === 5) { this.killPlayer('lava'); return; }
+      }
+    }
+
+    if (p.y > this.level.height * TILE_SIZE + 40 || p.y < -80) {
+      this.killPlayer('pit');
+      return;
+    }
+
+    if (this.level.secretRoom && !this.secretTriggered && rectsOverlap(hbFinal, this.level.secretRoom)) {
+      this.secretTriggered = true;
+      this.emitSfx('secret');
+      this.showBanner(this.lang === 'zh-TW' ? '★ 發現隱藏房間彩蛋！' : '★ Secret Room Discovered!', 2.4);
+      this.emitNarrator('secret_found');
+      if (this.onSecret) this.onSecret(this.level.id);
+    }
+
+    if (!this.exitLocked && rectsOverlap(hbFinal, this.exitPos)) {
+      this.cleared = true;
+      if (this.sound) {
+        this.sound.setTension(false);
+        this.sound.setDynamicState({ timeScale: 1.0, gravityDir: 1, reversed: false });
+      }
+      this.emitSfx('clear');
+      this.spawnParticles(this.exitPos.x + 18, this.exitPos.y + 24, '#69f0ae', 24);
+      if (this.levelElapsed < 7) this.emitNarrator('fast_clear');
+      else this.emitNarrator('true_exit', { isFinal: this.level.id === '6-10' });
+      if (this.onClear) this.onClear(this.levelElapsed, this.ghostFrames.slice());
+    }
+
+    const visW = VIEW_W / this.cameraZoom;
+    const visH = VIEW_H / this.cameraZoom;
+    const maxCamX = Math.max(0, this.level.width * TILE_SIZE - visW);
+    const maxCamY = Math.max(0, this.level.height * TILE_SIZE - visH);
+    const lookX = p.facing * 42;
+    const desiredCamX = Math.max(0, Math.min(maxCamX, p.x + p.w * 0.5 + lookX - visW * 0.48));
+    const desiredCamY = Math.max(0, Math.min(maxCamY, p.y + p.h * 0.5 - visH * 0.55));
+    const lerp = Math.min(1, dt * 11);
+    this.cameraX += (desiredCamX - this.cameraX) * lerp;
+    this.cameraY += (desiredCamY - this.cameraY) * lerp;
+  }
+}

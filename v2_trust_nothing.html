@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>別相信任何東西 V2 | Trust Nothing</title>
+  <title>別相信任何東西 V3 | Trust Nothing</title>
   <style>
     :root {
       --bg: #0b0f19;
@@ -131,7 +131,17 @@
     .tn-dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
     .tn-editor-canvas-wrap { flex: 1; background: #000; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
 
-    .tn-toast { position: fixed; top: 48px; right: 14px; max-width: 300px; pointer-events: none; background: rgba(15, 23, 42, 0.84); color: #fef08a; border: 1px solid rgba(250, 204, 21, 0.72); padding: 6px 12px; border-radius: 10px; font-size: 12px; font-weight: 700; z-index: 100; backdrop-filter: blur(4px); }
+    .tn-rank-badge { display: inline-block; padding: 1px 6px; border-radius: 6px; font-size: 11px; font-weight: 900; margin-left: 4px; }
+    .tn-rank-S { background: rgba(250,204,21,0.22); color: #fde047; border: 1px solid #facc15; }
+    .tn-rank-A { background: rgba(56,189,248,0.2); color: #7dd3fc; border: 1px solid #38bdf8; }
+    .tn-rank-B { background: rgba(148,163,184,0.2); color: #cbd5e1; border: 1px solid #64748b; }
+    .tn-scope-bar { display: flex; align-items: center; justify-content: center; gap: 10px; max-width: 900px; margin: 0 auto 14px; font-size: 13.5px; color: var(--muted); }
+    .tn-custom-row { display: flex; align-items: center; gap: 8px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; }
+    .tn-custom-row-main { flex: 1; display: flex; align-items: center; gap: 10px; text-align: left; background: none; border: none; color: var(--text); cursor: pointer; font-weight: 600; font-size: 13px; }
+    .tn-tile-brush { display: flex; gap: 4px; align-items: center; font-size: 11px; }
+    .tn-insp-grid select, .tn-insp-grid input[type="text"] { width: 100%; background: var(--surface-2); color: #fff; border: 1px solid var(--border); border-radius: 4px; padding: 2px 4px; font-size: 11px; }
+    .tn-insp-check { display: flex; align-items: center; gap: 4px; color: var(--muted); grid-column: span 2; }
+    .tn-toast { position: fixed; top: 48px; right: 14px; max-width: 340px; pointer-events: none; background: rgba(15, 23, 42, 0.88); color: #fef08a; border: 1px solid rgba(250, 204, 21, 0.72); padding: 6px 12px; border-radius: 10px; font-size: 12px; font-weight: 700; z-index: 100; backdrop-filter: blur(4px); }
     @media (max-width: 720px) {
       .tn-editor-workspace { flex-direction: column; }
       .tn-editor-sidebar { width: 100%; max-height: 190px; }
@@ -146,7 +156,7 @@
 'use strict';
 
 // === MODULE: src/i18n/translations.js ===
-// V2 Bilingual localization dictionary (zh-TW & en) + Achievements
+// V3 Bilingual localization dictionary (zh-TW & en) + Expanded Achievements (22)
 const TRANSLATIONS = {
   'zh-TW': {
     title: '別相信任何東西',
@@ -164,7 +174,13 @@ const TRANSLATIONS = {
     resume: '繼續遊玩',
     restart: '重新開始',
     hint: '提示',
-    hintLocked: '死亡 5 次後解鎖提示',
+    hintLocked: '死亡 3 次解鎖線索，6 次解鎖攻略',
+    hintTier1Label: '線索提示（第 1 階）',
+    hintTier2Label: '明確攻略（第 2 階）',
+    hintRiddleSuffix: '（提示：別照直覺走，留意視覺破綻或反向路徑。）',
+    hintUsedNote: '（本關已使用提示）',
+    noHintBonus: '零提示',
+    rankLabel: '評級',
     mainMenu: '返回主選單',
     paused: '遊戲暫停',
     levelClear: '通關成功！',
@@ -177,15 +193,22 @@ const TRANSLATIONS = {
     totalTime: '總遊玩時間',
     cleared: '已通關',
     secrets: '隱藏彩蛋',
+    ready: '可遊玩',
+    locked: '未解鎖',
+    resetComplete: '進度已重置',
     levelLockedMsg: '請先通關前一關解鎖此關卡！',
     speedrunMode: '速通模式',
     zeroDeathMode: '零死亡挑戰',
     extraMode: '額外挑戰（崩壞鏡像）',
     extraLocked: '通關全部 50 關後解鎖',
+    extraActive: '崩壞鏡像啟用：1.12x 極速＋心理干擾',
     normalMode: '標準模式',
-    speedrunDesc: '跨死亡累計真實耗時，挑戰 50 關全程最速紀錄',
-    zeroDeathDesc: '任何一次死亡都會立即重置本章節，考驗絕對記憶',
-    extraDesc: '全關卡極速節奏與額外心理干擾',
+    speedrunDesc: '跨死亡累計真實耗時，支援單章或 50 關全程最速紀錄',
+    zeroDeathDesc: '任何一次死亡立即重置範圍進度，支援單章或全程挑戰',
+    extraDesc: '1.12x 極速節奏＋假警示橫幅、HUD 竄改與額外旁白心理干擾',
+    challengeScope: '挑戰範圍',
+    allChapters: '全部 50 關',
+    chapterOption: '第 {n} 章',
     language: '介面語言',
     masterVol: '總音量',
     musicVol: '音樂音量',
@@ -196,6 +219,8 @@ const TRANSLATIONS = {
     reduceMotion: '減少動態效果',
     antiFlash: '防閃爍視覺安全',
     showTouchDock: '顯示觸控操作列',
+    deathMarkers: '顯示死亡殘影標記',
+    ghostReplay: '顯示最佳紀錄幽靈',
     quality: '畫質設定',
     cameraZoom: '視野聚焦倍率',
     qHigh: '高',
@@ -221,7 +246,7 @@ const TRANSLATIONS = {
     confirmReset: '確定要清除所有進度？此操作無法復原。',
     confirm: '確定',
     cancel: '取消',
-    editorTitle: 'V2 惡意關卡編輯器',
+    editorTitle: 'V3 惡意關卡編輯器',
     toolTile: '繪製地形',
     toolErase: '橡皮擦',
     toolTrap: '放置陷阱',
@@ -231,6 +256,14 @@ const TRANSLATIONS = {
     toolPath: '移動路徑',
     toolSpawn: '起點',
     toolExit: '終點',
+    toolSecret: '隱藏房',
+    tileSolid: '實心',
+    tileSpike: '尖刺',
+    tileLava: '岩漿',
+    layerTiles: '地形',
+    layerTraps: '陷阱',
+    layerTriggers: '觸發',
+    layerChains: '連線',
     playtest: '即時試玩',
     stopTest: '返回編輯',
     undo: '復原',
@@ -240,13 +273,27 @@ const TRANSLATIONS = {
     delObj: '刪除',
     validate: '驗證可解性',
     saveCustom: '保存自訂',
-    loadCustom: '載入自訂',
+    loadCustom: '管理自訂',
+    customLevels: '自訂關卡管理',
+    noCustomLevels: '尚無本地自訂關卡',
+    playCustom: '遊玩',
+    renameCustom: '改名',
+    deleteCustom: '刪除',
+    confirmDeleteCustom: '確定刪除此自訂關卡？',
+    customDeleted: '已刪除自訂關卡',
+    customRenamed: '關卡已重新命名',
     exportJson: '下載關卡',
     importJson: '匯入關卡',
+    shareCode: '分享碼',
+    copyShareCode: '複製分享碼 / 連結',
+    importShareCode: '貼上分享碼或 JSON',
+    shareCopied: '分享連結與分享碼已複製至剪貼簿！',
+    shareInvalid: '分享碼格式無效',
     clearMap: '清空',
     mapSize: '地圖尺寸',
     presets: '陷阱組合包',
     inspector: '屬性檢視器',
+    triggerInspector: '觸發區屬性',
     layers: '圖層',
     catTerrain: '地形',
     catAttack: '攻擊',
@@ -267,7 +314,7 @@ const TRANSLATIONS = {
     achUnlocked: '解鎖成就：',
     allClearTitle: '恭喜通關《別相信任何東西》V3！',
     allClearDesc: '你識破了所有謊言與旁白的騙局。崩壞鏡像額外挑戰已解鎖！',
-    controlsHelp: '鍵盤：A/D 或 ←/→ 移動｜W/↑/Space 跳躍（支援二段跳）｜R 重試｜Esc/P 暫停｜支援手把與觸控',
+    controlsHelp: '鍵盤：A/D 或 ←/→ 移動｜W/↑/Space 跳躍（二段跳）｜R 重試｜Esc/P 暫停｜編輯器支援 Ctrl+Z/Y/C/V 與 Delete',
     chaptersList: [
       { id: 1, name: '第一章：虛假的樂園', desc: '建立安全感，再用第一道謊言擊碎它', color: '#84cc16' },
       { id: 2, name: '第二章：詭異森林', desc: '地形欺騙、追蹤荊棘與視覺盲點', color: '#2dd4bf' },
@@ -293,7 +340,13 @@ const TRANSLATIONS = {
     resume: 'Resume',
     restart: 'Restart',
     hint: 'Hint',
-    hintLocked: 'Unlocks after 5 deaths',
+    hintLocked: 'Riddle unlocks at 3 deaths, full hint at 6',
+    hintTier1Label: 'Cryptic Clue (Tier 1)',
+    hintTier2Label: 'Direct Hint (Tier 2)',
+    hintRiddleSuffix: ' (Clue: defy instinct, look for subtle pixel tells or alternate routes.)',
+    hintUsedNote: ' (Hint used on this stage)',
+    noHintBonus: 'No Hint',
+    rankLabel: 'Rank',
     mainMenu: 'Main Menu',
     paused: 'Paused',
     levelClear: 'Level Clear!',
@@ -303,18 +356,25 @@ const TRANSLATIONS = {
     best: 'Best',
     bestFullRun: 'Best Full Speedrun',
     totalDeaths: 'Total Deaths',
-    totalTime: 'Total Playtime',
+    totalTime: 'Total Play Time',
     cleared: 'Cleared',
-    secrets: 'Secrets Found',
-    levelLockedMsg: 'Clear the previous stage first to unlock!',
+    secrets: 'Secrets',
+    ready: 'Ready',
+    locked: 'Locked',
+    resetComplete: 'Progress Reset',
+    levelLockedMsg: 'Clear the previous level to unlock this one!',
     speedrunMode: 'Speedrun Mode',
     zeroDeathMode: 'Zero-Death Challenge',
-    extraMode: 'Extra Challenge (Chaos Mirror)',
-    extraLocked: 'Clear all 50 levels to unlock',
+    extraMode: 'Extra Challenge (Glitch Mirror)',
+    extraLocked: 'Clear all 50 main levels to unlock',
+    extraActive: 'Glitch Mirror: 1.12x Speed + Mind Games',
     normalMode: 'Standard Mode',
-    speedrunDesc: 'True cumulative timer across deaths for all 50 levels',
-    zeroDeathDesc: 'Any death resets the current chapter immediately',
-    extraDesc: 'Faster tempo and heightened psychological chaos',
+    speedrunDesc: 'Cumulative timer across deaths — single chapter or all 50 stages',
+    zeroDeathDesc: 'Any death resets the chosen chapter or full-run challenge',
+    extraDesc: '1.12x tempo plus fake alert banners, HUD pranks & narrator interference',
+    challengeScope: 'Scope',
+    allChapters: 'All 50 Stages',
+    chapterOption: 'Chapter {n}',
     language: 'Language',
     masterVol: 'Master Volume',
     musicVol: 'Music Volume',
@@ -325,15 +385,17 @@ const TRANSLATIONS = {
     reduceMotion: 'Reduce Motion',
     antiFlash: 'Anti-Flash Safety',
     showTouchDock: 'Show Touch Dock',
-    quality: 'Graphics Quality',
-    cameraZoom: 'Camera Focus Zoom',
+    deathMarkers: 'Death Echo Markers',
+    ghostReplay: 'Best Ghost Replay',
+    quality: 'Visual Quality',
+    cameraZoom: 'Camera Zoom',
     qHigh: 'High',
     qMed: 'Medium',
     qLow: 'Low',
     touchSize: 'Touch Button Size',
     touchOpacity: 'Touch Opacity',
-    fullscreen: 'Toggle Fullscreen',
-    keybinds: 'Key Bindings (Full Override)',
+    fullscreen: 'Fullscreen',
+    keybinds: 'Keybinds (Full Override)',
     keyLeft: 'Move Left',
     keyRight: 'Move Right',
     keyJump: 'Jump',
@@ -346,20 +408,28 @@ const TRANSLATIONS = {
     resetSave: 'Reset Progress',
     saveExported: 'Save downloaded & copied to clipboard',
     saveImported: 'Save imported! Settings synced immediately.',
-    saveError: 'Invalid or corrupted save format',
-    confirmReset: 'Erase all progress? This cannot be undone.',
+    saveError: 'Invalid or corrupted save file',
+    confirmReset: 'Clear all progress? This cannot be undone.',
     confirm: 'Confirm',
     cancel: 'Cancel',
-    editorTitle: 'V2 Troll Level Editor',
-    toolTile: 'Tiles',
+    editorTitle: 'V3 Troll Level Editor',
+    toolTile: 'Paint Tile',
     toolErase: 'Erase',
-    toolTrap: 'Trap',
-    toolSelect: 'Select',
-    toolTrigger: 'Trigger',
-    toolChain: 'Chain',
-    toolPath: 'Path',
+    toolTrap: 'Place Trap',
+    toolSelect: 'Select/Drag',
+    toolTrigger: 'Trigger Zone',
+    toolChain: 'Chain Link',
+    toolPath: 'Move Path',
     toolSpawn: 'Spawn',
     toolExit: 'Exit',
+    toolSecret: 'Secret Room',
+    tileSolid: 'Solid',
+    tileSpike: 'Spike',
+    tileLava: 'Lava',
+    layerTiles: 'Tiles',
+    layerTraps: 'Traps',
+    layerTriggers: 'Triggers',
+    layerChains: 'Chains',
     playtest: 'Playtest',
     stopTest: 'Back to Editor',
     undo: 'Undo',
@@ -367,15 +437,29 @@ const TRANSLATIONS = {
     copyObj: 'Copy',
     pasteObj: 'Paste',
     delObj: 'Delete',
-    validate: 'Validate & Solve',
-    saveCustom: 'Save',
-    loadCustom: 'Load',
-    exportJson: 'Download',
-    importJson: 'Import',
+    validate: 'Validate',
+    saveCustom: 'Save Level',
+    loadCustom: 'Manage',
+    customLevels: 'Custom Levels',
+    noCustomLevels: 'No saved custom levels yet',
+    playCustom: 'Play',
+    renameCustom: 'Rename',
+    deleteCustom: 'Delete',
+    confirmDeleteCustom: 'Delete this custom level?',
+    customDeleted: 'Custom level deleted',
+    customRenamed: 'Level renamed',
+    exportJson: 'Export JSON',
+    importJson: 'Import JSON',
+    shareCode: 'Share Code',
+    copyShareCode: 'Copy Share Link / Code',
+    importShareCode: 'Paste Share Code or JSON',
+    shareCopied: 'Share link & code copied!',
+    shareInvalid: 'Invalid share code',
     clearMap: 'Clear',
     mapSize: 'Map Size',
     presets: 'Trap Combos',
     inspector: 'Inspector',
+    triggerInspector: 'Trigger Zone',
     layers: 'Layers',
     catTerrain: 'Terrain',
     catAttack: 'Attack',
@@ -396,7 +480,7 @@ const TRANSLATIONS = {
     achUnlocked: 'Achievement Unlocked:',
     allClearTitle: 'You Beat Trust Nothing V3!',
     allClearDesc: 'You outsmarted every lie and silenced the narrator. Extra Challenge unlocked!',
-    controlsHelp: 'Keys: A/D or ←/→ Move | W/↑/Space Jump (Double Jump) | R Restart | Esc/P Pause | Gamepad & Touch',
+    controlsHelp: 'Keys: A/D or ←/→ Move | W/↑/Space Jump (Double Jump) | R Restart | Esc/P Pause | Editor: Ctrl+Z/Y/C/V & Del',
     chaptersList: [
       { id: 1, name: 'Ch.1: False Paradise', desc: 'Build trust, then shatter it', color: '#84cc16' },
       { id: 2, name: 'Ch.2: Eerie Forest', desc: 'Terrain lies, homing thorns & blind spots', color: '#2dd4bf' },
@@ -407,9 +491,11 @@ const TRANSLATIONS = {
     ]
   }
 };
+
 const ACHIEVEMENTS = [
   { id: 'first_death', nameZh: '信任破裂', nameEn: 'Trust Broken', descZh: '首次死於惡意陷阱', descEn: 'Die to a trap for the first time', icon: '💀' },
   { id: 'deaths_50', nameZh: '越挫越勇', nameEn: 'Persistent Soul', descZh: '累計死亡達 50 次', descEn: 'Reach 50 total deaths', icon: '🔥' },
+  { id: 'deaths_100', nameZh: '百死不屈', nameEn: 'Centurion of Pain', descZh: '累計死亡達 100 次', descEn: 'Reach 100 total deaths', icon: '💥' },
   { id: 'ch1_clear', nameZh: '離開樂園', nameEn: 'Leaving Paradise', descZh: '通關第一章全部 8 關', descEn: 'Clear all 8 levels of Chapter 1', icon: '🌿' },
   { id: 'ch2_clear', nameZh: '迷霧破局', nameEn: 'Out of the Woods', descZh: '通關第二章全部 8 關', descEn: 'Clear all 8 levels of Chapter 2', icon: '🌲' },
   { id: 'ch3_clear', nameZh: '拆解機關', nameEn: 'Master Mechanic', descZh: '通關第三章全部 8 關', descEn: 'Clear all 8 levels of Chapter 3', icon: '⚙️' },
@@ -417,18 +503,40 @@ const ACHIEVEMENTS = [
   { id: 'ch5_clear', nameZh: '維度行者', nameEn: 'Dimension Walker', descZh: '通關第五章全部 8 關', descEn: 'Clear all 8 levels of Chapter 5', icon: '🌀' },
   { id: 'all_clear', nameZh: '看穿一切', nameEn: 'Trust Nobody', descZh: '通關全部 50 關主線', descEn: 'Clear all 50 main levels', icon: '👑' },
   { id: 'zero_death_lv', nameZh: '完美預判', nameEn: 'Flawless Run', descZh: '單一關卡零死亡通關', descEn: 'Clear any level with zero deaths', icon: '⭐' },
+  { id: 'rank_s', nameZh: '完美演出', nameEn: 'S-Rank Master', descZh: '在任一關卡取得 S 評級', descEn: 'Earn an S rank on any stage', icon: '💎' },
   { id: 'secret_hunter', nameZh: '反骨探險家', nameEn: 'Secret Hunter', descZh: '發現至少 1 個隱藏房間彩蛋', descEn: 'Discover at least 1 hidden secret room', icon: '🗝️' },
+  { id: 'secret_master', nameZh: '全秘密蒐集家', nameEn: 'Secret Master', descZh: '找齊全部 6 個隱藏房間彩蛋', descEn: 'Find all 6 hidden secret rooms', icon: '🧿' },
   { id: 'architect', nameZh: '惡意建築師', nameEn: 'Evil Architect', descZh: '在關卡編輯器中保存一張自訂關卡', descEn: 'Save a custom level in the Level Editor', icon: '🛠️' },
+  { id: 'custom_played', nameZh: '玩家試煉', nameEn: 'Custom Challenger', descZh: '直接遊玩一張自訂關卡', descEn: 'Play a custom saved or shared level', icon: '🎮' },
   { id: 'speed_demon', nameZh: '極速破局者', nameEn: 'Speed Demon', descZh: '在 8 秒內通關任一關卡', descEn: 'Clear any level in under 8 seconds', icon: '⚡' },
   { id: 'outsmart_narrator', nameZh: '氣死旁白', nameEn: 'Narrator Rage', descZh: '在單次遊玩中識破 10 個以上的陷阱', descEn: 'Outsmart 10+ triggered traps in a session', icon: '🎭' },
-  { id: 'full_speedrun', nameZh: '全線速通王', nameEn: 'Speedrun Finisher', descZh: '於速通模式完成全部 50 關', descEn: 'Finish all 50 levels in Speedrun Mode', icon: '⏱️' }
+  { id: 'patience_virtue', nameZh: '不動如山', nameEn: 'Zen Patience', descZh: '成功開啟靜止之門', descEn: 'Successfully unlock a Patience Gate', icon: '🧘' },
+  { id: 'fake_star_victim', nameZh: '相信光的人', nameEn: 'Believed the Star', descZh: '在「假無敵星」期間死亡', descEn: 'Die while glowing with Fake Invincibility', icon: '🌟' },
+  { id: 'no_hint_ch', nameZh: '拒絕劇透', nameEn: 'No Spoilers', descZh: '零提示通關一整個章節（8 關）', descEn: 'Clear 8+ stages without opening any hint', icon: '🧠' },
+  { id: 'full_speedrun', nameZh: '全線速通王', nameEn: 'Speedrun Finisher', descZh: '於速通模式完成全部 50 關', descEn: 'Finish all 50 levels in Speedrun Mode', icon: '⏱️' },
+  { id: 'extra_clear', nameZh: '崩壞主宰', nameEn: 'Glitch Sovereign', descZh: '於額外挑戰模式通關至少 10 關', descEn: 'Clear 10+ stages in Extra Glitch Mirror mode', icon: '👾' }
 ];
 
-
 // === MODULE: src/save/saveManager.js ===
-// V2 Persistent SaveManager with strict schema validation, V1->V2 migration, and live settings reference stability
-const STORAGE_KEY = 'trust_nothing_save_v2';
-const LEGACY_KEY = 'trust_nothing_save_v1';
+// V3 Persistent SaveManager with strict schema validation, V1->V2->V3 migration, ghost RLE storage & narrator memory
+const STORAGE_KEY = 'trust_nothing_save_v3';
+const LEGACY_KEY_V2 = 'trust_nothing_save_v2';
+const LEGACY_KEY_V1 = 'trust_nothing_save_v1';
+const MAX_GHOST_BYTES = 1600;
+
+function createDefaultNarratorMemory() {
+  return {
+    coinDeaths: 0,
+    trapExitDeaths: 0,
+    fakeStarDeaths: 0,
+    totalSessionDeaths: 0,
+    levelsClearedSession: 0,
+    totalHintsUsed: 0,
+    totalResets: 0,
+    saveImports: 0
+  };
+}
+
 function createDefaultSettings() {
   return {
     lang: 'zh-TW',
@@ -441,6 +549,8 @@ function createDefaultSettings() {
     reduceMotion: false,
     antiFlash: false,
     showTouchDock: true,
+    deathMarkers: true,
+    ghostReplay: true,
     quality: 'high',
     cameraZoom: 1.55,
     touchSize: 1.0,
@@ -454,9 +564,10 @@ function createDefaultSettings() {
     }
   };
 }
+
 function createDefaultSave() {
   return {
-    version: 2,
+    version: 3,
     unlockedLevel: 1,
     clearedLevels: {},
     totalDeaths: 0,
@@ -464,6 +575,10 @@ function createDefaultSave() {
     bestFullRunTime: null,
     achievements: [],
     secretsFound: [],
+    noHintClears: [],
+    extraCleared: [],
+    bestReplays: {},
+    narratorMemory: createDefaultNarratorMemory(),
     customLevels: [],
     settings: createDefaultSettings()
   };
@@ -472,14 +587,75 @@ function createDefaultSave() {
 function clamp(v, min, max, fallback) {
   return typeof v === 'number' && Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : fallback;
 }
+
+function encodeRLEInputs(frames) {
+  if (!Array.isArray(frames) || !frames.length) return '';
+  const runs = [];
+  let cur = frames[0] & 7;
+  let len = 1;
+  for (let i = 1; i < frames.length; i++) {
+    const mask = frames[i] & 7;
+    if (mask === cur && len < 999) {
+      len++;
+    } else {
+      runs.push(`${cur}:${len}`);
+      cur = mask;
+      len = 1;
+    }
+  }
+  runs.push(`${cur}:${len}`);
+  const str = runs.join(',');
+  return str.length <= MAX_GHOST_BYTES ? str : '';
+}
+
+function decodeRLEInputs(rle) {
+  if (typeof rle !== 'string' || !rle) return [];
+  const out = [];
+  const parts = rle.split(',');
+  for (const part of parts) {
+    const [mStr, lStr] = part.split(':');
+    const mask = Number(mStr);
+    const len = Number(lStr);
+    if (!Number.isInteger(mask) || !Number.isInteger(len) || len <= 0 || len > 1000) continue;
+    for (let i = 0; i < len; i++) {
+      out.push(mask);
+      if (out.length > 7200) return out;
+    }
+  }
+  return out;
+}
+
+function encodeShareCode(levelObj) {
+  const json = JSON.stringify(levelObj);
+  const bytes = new TextEncoder().encode(json);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return 'TN3:' + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function decodeShareCode(input) {
+  if (typeof input !== 'string') throw new Error('Invalid input');
+  const trimmed = input.trim();
+  if (trimmed.startsWith('TN3:')) {
+    const b64 = trimmed.slice(4).replace(/-/g, '+').replace(/_/g, '/');
+    const pad = b64.length % 4 === 0 ? '' : '='.repeat(4 - (b64.length % 4));
+    const bin = atob(b64 + pad);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
+  return JSON.parse(trimmed);
+}
+
 function validateAndMigrateSave(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  if (raw.version !== 1 && raw.version !== 2) return null;
+  if (raw.version !== 1 && raw.version !== 2 && raw.version !== 3) return null;
   if (typeof raw.unlockedLevel !== 'number' || !Number.isFinite(raw.unlockedLevel)) return null;
 
   const def = createDefaultSave();
   const sRaw = raw.settings && typeof raw.settings === 'object' ? raw.settings : {};
   const kbRaw = sRaw.keybinds && typeof sRaw.keybinds === 'object' ? sRaw.keybinds : {};
+  const nmRaw = raw.narratorMemory && typeof raw.narratorMemory === 'object' ? raw.narratorMemory : {};
 
   // Validate clearedLevels strictly
   const clearedLevels = {};
@@ -490,8 +666,21 @@ function validateAndMigrateSave(raw) {
       clearedLevels[lvId] = {
         bestTime: clamp(rec.bestTime, 0.01, 99999, 99),
         deaths: Math.floor(clamp(rec.deaths, 0, 999999, 0)),
-        zeroDeath: !!rec.zeroDeath
+        zeroDeath: !!rec.zeroDeath,
+        noHint: !!rec.noHint,
+        rank: ['S', 'A', 'B'].includes(rec.rank) ? rec.rank : (rec.zeroDeath ? 'A' : 'B')
       };
+    }
+  }
+
+  // Validate bestReplays strictly
+  const bestReplays = {};
+  if (raw.bestReplays && typeof raw.bestReplays === 'object' && !Array.isArray(raw.bestReplays)) {
+    for (const [lvId, rle] of Object.entries(raw.bestReplays)) {
+      if (!/^[1-6]-([1-9]|10)$/.test(lvId)) continue;
+      if (typeof rle === 'string' && rle.length > 0 && rle.length <= MAX_GHOST_BYTES) {
+        bestReplays[lvId] = rle;
+      }
     }
   }
 
@@ -513,6 +702,8 @@ function validateAndMigrateSave(raw) {
     reduceMotion: !!sRaw.reduceMotion,
     antiFlash: !!sRaw.antiFlash,
     showTouchDock: sRaw.showTouchDock !== undefined ? !!sRaw.showTouchDock : true,
+    deathMarkers: sRaw.deathMarkers !== undefined ? !!sRaw.deathMarkers : true,
+    ghostReplay: sRaw.ghostReplay !== undefined ? !!sRaw.ghostReplay : true,
     quality: ['high', 'medium', 'low'].includes(sRaw.quality) ? sRaw.quality : 'high',
     cameraZoom: clamp(sRaw.cameraZoom, 1.0, 2.0, 1.55),
     touchSize: clamp(sRaw.touchSize, 0.7, 1.4, 1.0),
@@ -526,8 +717,19 @@ function validateAndMigrateSave(raw) {
     }
   };
 
+  const narratorMemory = {
+    coinDeaths: Math.floor(clamp(nmRaw.coinDeaths, 0, 999999, 0)),
+    trapExitDeaths: Math.floor(clamp(nmRaw.trapExitDeaths, 0, 999999, 0)),
+    fakeStarDeaths: Math.floor(clamp(nmRaw.fakeStarDeaths, 0, 999999, 0)),
+    totalSessionDeaths: Math.floor(clamp(nmRaw.totalSessionDeaths, 0, 999999, 0)),
+    levelsClearedSession: Math.floor(clamp(nmRaw.levelsClearedSession, 0, 999999, 0)),
+    totalHintsUsed: Math.floor(clamp(nmRaw.totalHintsUsed, 0, 999999, 0)),
+    totalResets: Math.floor(clamp(nmRaw.totalResets, 0, 999999, 0)),
+    saveImports: Math.floor(clamp(nmRaw.saveImports, 0, 999999, 0))
+  };
+
   return {
-    version: 2,
+    version: 3,
     unlockedLevel: Math.floor(clamp(raw.unlockedLevel, 1, 50, 1)),
     clearedLevels,
     totalDeaths: Math.floor(clamp(raw.totalDeaths, 0, 9999999, 0)),
@@ -537,10 +739,15 @@ function validateAndMigrateSave(raw) {
       : null,
     achievements: Array.isArray(raw.achievements) ? [...new Set(raw.achievements.filter((a) => typeof a === 'string'))] : [],
     secretsFound: Array.isArray(raw.secretsFound) ? [...new Set(raw.secretsFound.filter((a) => typeof a === 'string'))] : [],
+    noHintClears: Array.isArray(raw.noHintClears) ? [...new Set(raw.noHintClears.filter((a) => /^[1-6]-([1-9]|10)$/.test(a)))] : [],
+    extraCleared: Array.isArray(raw.extraCleared) ? [...new Set(raw.extraCleared.filter((a) => /^[1-6]-([1-9]|10)$/.test(a)))] : [],
+    bestReplays,
+    narratorMemory,
     customLevels,
     settings
   };
 }
+
 class SaveManager {
   constructor() {
     this.data = createDefaultSave();
@@ -552,7 +759,10 @@ class SaveManager {
   _loadInitial() {
     try {
       if (typeof localStorage !== 'undefined') {
-        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_KEY);
+        const raw =
+          localStorage.getItem(STORAGE_KEY) ||
+          localStorage.getItem(LEGACY_KEY_V2) ||
+          localStorage.getItem(LEGACY_KEY_V1);
         if (raw) {
           const migrated = validateAndMigrateSave(JSON.parse(raw));
           if (migrated) this._applyDataInPlace(migrated);
@@ -563,13 +773,15 @@ class SaveManager {
     }
   }
 
-  // Mutates settings & keybinds in-place so ALL subsystem references stay 100% live!
+  // Mutates settings, keybinds & narratorMemory in-place so ALL subsystem references stay 100% live!
   _applyDataInPlace(nextData) {
     const liveSettings = this.data.settings;
     const liveKeybinds = liveSettings.keybinds;
+    const liveMemory = this.data.narratorMemory;
     Object.assign(liveKeybinds, nextData.settings.keybinds);
     Object.assign(liveSettings, nextData.settings, { keybinds: liveKeybinds });
-    Object.assign(this.data, nextData, { settings: liveSettings });
+    Object.assign(liveMemory, nextData.narratorMemory);
+    Object.assign(this.data, nextData, { settings: liveSettings, narratorMemory: liveMemory });
     if (this.onSettingsChanged) this.onSettingsChanged(liveSettings);
   }
 
@@ -583,27 +795,80 @@ class SaveManager {
     }
   }
 
-  recordDeath() {
-    this.data.totalDeaths += 1;
-    this.unlockAchievement('first_death');
-    if (this.data.totalDeaths >= 50) this.unlockAchievement('deaths_50');
+  flush() {
     this.save();
   }
 
-  recordClear(levelId, globalIndex, levelElapsedSec, sessionDeaths) {
+  recordDeath(cause = 'generic') {
+    this.data.totalDeaths += 1;
+    this.unlockAchievement('first_death');
+    if (this.data.totalDeaths >= 50) this.unlockAchievement('deaths_50');
+    if (this.data.totalDeaths >= 100) this.unlockAchievement('deaths_100');
+    if (cause === 'coin') this.data.narratorMemory.coinDeaths += 1;
+    if (cause === 'trap_exit') this.data.narratorMemory.trapExitDeaths += 1;
+    this.save();
+  }
+
+  recordFakeStarDeath() {
+    this.data.narratorMemory.fakeStarDeaths += 1;
+    this.unlockAchievement('fake_star_victim');
+    this.save();
+  }
+
+  recordHintUsed() {
+    this.data.narratorMemory.totalHintsUsed += 1;
+    this.save();
+  }
+
+  recordPatienceGate() {
+    this.unlockAchievement('patience_virtue');
+    this.save();
+  }
+
+  recordCustomPlayed() {
+    this.unlockAchievement('custom_played');
+    this.save();
+  }
+
+  recordGhostReplay(levelId, rle, runTime) {
+    if (!/^[1-6]-([1-9]|10)$/.test(levelId) || !rle) return;
+    const prev = this.data.clearedLevels[levelId];
+    if (!prev || !this.data.bestReplays[levelId] || runTime <= prev.bestTime + 0.01) {
+      this.data.bestReplays[levelId] = rle;
+      this.save();
+    }
+  }
+
+  recordClear(levelId, globalIndex, levelElapsedSec, sessionDeaths, opts = {}) {
+    const noHint = !opts.hintUsed;
+    const rank = opts.rank || (sessionDeaths === 0 && noHint && levelElapsedSec <= 12 ? 'S' : sessionDeaths <= 2 ? 'A' : 'B');
+    const rankOrder = { S: 3, A: 2, B: 1 };
     const prev = this.data.clearedLevels[levelId];
     const zeroDeath = sessionDeaths === 0 || (prev?.zeroDeath ?? false);
     const bestTime = prev ? Math.min(prev.bestTime, levelElapsedSec) : levelElapsedSec;
     const deaths = prev ? Math.min(prev.deaths, sessionDeaths) : sessionDeaths;
+    const bestRank = prev && (rankOrder[prev.rank] || 0) >= (rankOrder[rank] || 0) ? prev.rank : rank;
+
     this.data.clearedLevels[levelId] = {
       bestTime: Number(bestTime.toFixed(2)),
       deaths,
-      zeroDeath
+      zeroDeath,
+      noHint: noHint || (prev?.noHint ?? false),
+      rank: bestRank
     };
     if (globalIndex + 1 > this.data.unlockedLevel) {
       this.data.unlockedLevel = Math.min(50, globalIndex + 1);
     }
+    if (noHint && !this.data.noHintClears.includes(levelId)) {
+      this.data.noHintClears.push(levelId);
+      if (this.data.noHintClears.length >= 8) this.unlockAchievement('no_hint_ch');
+    }
+    if (opts.extraMode && !this.data.extraCleared.includes(levelId)) {
+      this.data.extraCleared.push(levelId);
+      if (this.data.extraCleared.length >= 10) this.unlockAchievement('extra_clear');
+    }
     if (sessionDeaths === 0) this.unlockAchievement('zero_death_lv');
+    if (rank === 'S') this.unlockAchievement('rank_s');
     if (levelElapsedSec < 8) this.unlockAchievement('speed_demon');
 
     const countChapter = (ch, total) => {
@@ -624,8 +889,8 @@ class SaveManager {
     this.save();
   }
 
-  recordFullSpeedrun(totalRunSeconds) {
-    const rounded = Number(totalRunSeconds.toFixed(2));
+  recordFullSpeedrun(totalSec) {
+    const rounded = Number(totalSec.toFixed(2));
     if (this.data.bestFullRunTime === null || rounded < this.data.bestFullRunTime) {
       this.data.bestFullRunTime = rounded;
     }
@@ -633,14 +898,13 @@ class SaveManager {
     this.save();
   }
 
-  recordSecret(secretId) {
-    if (!this.data.secretsFound.includes(secretId)) {
-      this.data.secretsFound.push(secretId);
+  recordSecret(levelId) {
+    if (!this.data.secretsFound.includes(levelId)) {
+      this.data.secretsFound.push(levelId);
       this.unlockAchievement('secret_hunter');
+      if (this.data.secretsFound.length >= 6) this.unlockAchievement('secret_master');
       this.save();
-      return true;
     }
-    return false;
   }
 
   unlockAchievement(id) {
@@ -648,22 +912,37 @@ class SaveManager {
       this.data.achievements.push(id);
       if (this.onAchievement) this.onAchievement(id);
       this.save();
-      return true;
     }
-    return false;
   }
 
   saveCustomLevel(level) {
     const idx = this.data.customLevels.findIndex((l) => l.id === level.id);
     if (idx >= 0) this.data.customLevels[idx] = level;
-    else this.data.customLevels.push(level);
+    else this.data.customLevels.unshift(level);
+    if (this.data.customLevels.length > 50) this.data.customLevels.length = 50;
     this.unlockAchievement('architect');
     this.save();
   }
 
-  deleteCustomLevel(id) {
-    this.data.customLevels = this.data.customLevels.filter((l) => l.id !== id);
+  renameCustomLevel(id, newName) {
+    const item = this.data.customLevels.find((l) => l.id === id);
+    if (!item) return false;
+    const clean = String(newName || '').trim().slice(0, 48);
+    if (!clean) return false;
+    item.nameZh = clean;
+    item.nameEn = clean;
     this.save();
+    return true;
+  }
+
+  deleteCustomLevel(id) {
+    const before = this.data.customLevels.length;
+    this.data.customLevels = this.data.customLevels.filter((l) => l.id !== id);
+    if (this.data.customLevels.length !== before) {
+      this.save();
+      return true;
+    }
+    return false;
   }
 
   exportJSON() {
@@ -675,6 +954,7 @@ class SaveManager {
       const parsed = JSON.parse(jsonStr);
       const migrated = validateAndMigrateSave(parsed);
       if (!migrated) return false;
+      migrated.narratorMemory.saveImports += 1;
       this._applyDataInPlace(migrated);
       this.save();
       return true;
@@ -684,14 +964,15 @@ class SaveManager {
   }
 
   reset() {
+    const prevResets = (this.data.narratorMemory?.totalResets || 0) + 1;
     const lang = this.data.settings.lang;
     const fresh = createDefaultSave();
     fresh.settings.lang = lang;
+    fresh.narratorMemory.totalResets = prevResets;
     this._applyDataInPlace(fresh);
     this.save();
   }
 }
-
 
 // === MODULE: src/input/inputManager.js ===
 // V3 InputManager: Authoritative Custom Keybinds (true full override + duplicate swap conflict resolution), Zero-Drop Jump Latch, Touch & Gamepad
@@ -870,9 +1151,8 @@ class InputManager {
   }
 }
 
-
 // === MODULE: src/audio/soundEngine.js ===
-// V2 Procedural Web Audio Engine: 32-step A/B 6-Chapter Chiptune BGM, Dynamic Tension/Cutout, Voice Limiter & Comedic SFX
+// V3 Procedural Web Audio Engine: Lookahead Scheduler (ctx.currentTime), Dynamic Reactivity (time_warp/gravity/reverse/tension), Voice Limiter & Comedic SFX
 const NOTE_FREQ = {
   C3: 130.81, Cs3: 138.59, D3: 146.83, Eb3: 155.56, E3: 164.81, F3: 174.61, Fs3: 185.0, G3: 196.0, Ab3: 207.65, A3: 220.0, Bb3: 233.08, B3: 246.94,
   C4: 261.63, Cs4: 277.18, D4: 293.66, Eb4: 311.13, E4: 329.63, F4: 349.23, Fs4: 369.99, G4: 392.0, Ab4: 415.3, A4: 440.0, Bb4: 466.16, B4: 493.88,
@@ -880,9 +1160,8 @@ const NOTE_FREQ = {
   C6: 1046.5
 };
 
-// 32-step A/B compositions per chapter (melody + harmony + bass)
 const CHAPTER_THEMES = {
-  1: { // False Paradise: sunny bouncy A-section -> playful B-section
+  1: {
     bpm: 134, wave: 'square', harmWave: 'triangle', bassWave: 'triangle',
     melody: [
       'C5','E5','G5','E5','A5','G5','E5','C5','D5','F5','A5','F5','G5',null,'E5',null,
@@ -897,7 +1176,7 @@ const CHAPTER_THEMES = {
       'C3','G3','A3','E3','F3','C3','G3','D3','F3','D3','G3','G3','C3','G3','C3',null
     ]
   },
-  2: { // Eerie Forest: mysterious minor woodwind pulse
+  2: {
     bpm: 114, wave: 'triangle', harmWave: 'sine', bassWave: 'sine',
     melody: [
       'A4','C5','E5','Eb5','D5','C5','B4',null,'A4','E5','F5','E5','D5','B4','C5',null,
@@ -912,7 +1191,7 @@ const CHAPTER_THEMES = {
       'C3',null,'G3',null,'D3',null,'A3',null,'E3',null,'E3',null,'A3',null,'E3',null
     ]
   },
-  3: { // Clockwork Castle: baroque harpsichord arpeggios
+  3: {
     bpm: 130, wave: 'sawtooth', harmWave: 'square', bassWave: 'triangle',
     melody: [
       'D5','F5','A5','F5','Cs5','E5','A5','E5','D5','G5','Bb5','G5','A5','G5','F5','E5',
@@ -927,7 +1206,7 @@ const CHAPTER_THEMES = {
       'F3','C3','F3','C3','G3','D3','G3','D3','A3','E3','A3','A3','D3','A3','D3',null
     ]
   },
-  4: { // Frost & Flame: crystalline high arps + volcanic bass
+  4: {
     bpm: 148, wave: 'square', harmWave: 'triangle', bassWave: 'sawtooth',
     melody: [
       'E5','G5','B5','E5','Fs5','A5','B5',null,'G5','Fs5','E5','D5','C5','D5','E5',null,
@@ -942,7 +1221,7 @@ const CHAPTER_THEMES = {
       'E3','B3','D3','A3','C3','G3','B3','Fs3','C3','G3','D3','A3','E3','B3','E3',null
     ]
   },
-  5: { // Chaos Dimension: chromatic glitch synth
+  5: {
     bpm: 154, wave: 'sawtooth', harmWave: 'square', bassWave: 'triangle',
     melody: [
       'C5','Eb5','Fs5','G5','Bb5','Fs5','Eb5','C5','Cs5','E5','G5','Bb5','A5','Eb5','D5',null,
@@ -957,7 +1236,7 @@ const CHAPTER_THEMES = {
       'C3','G3','Eb3','A3','Fs3','C3','G3','D3','Ab3','Eb3','B3','F3','C3','Fs3','C3',null
     ]
   },
-  6: { // Collapse of Trust: intense finale boss pulse
+  6: {
     bpm: 164, wave: 'square', harmWave: 'sawtooth', bassWave: 'sawtooth',
     melody: [
       'A5','E5','F5','E5','D5','E5','C5','B4','A4','C5','E5','A5','Ab5','E5','B5','A5',
@@ -973,17 +1252,22 @@ const CHAPTER_THEMES = {
     ]
   }
 };
+
 class SoundEngine {
   constructor(settings) {
     this.settings = settings;
     this.ctx = null;
+    this.musicBus = null;
+    this.musicFilter = null;
     this.bgmTimer = null;
+    this.nextNoteTime = 0;
     this.currentChapter = 0;
     this.stepIdx = 0;
     this.unlocked = false;
     this.tensionMode = false;
     this.cutoutUntil = 0;
     this.lastSfxTime = {};
+    this.dynState = { timeScale: 1.0, gravityDir: 1, reversed: false };
   }
 
   unlock() {
@@ -993,6 +1277,13 @@ class SoundEngine {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return;
         this.ctx = new AC();
+        this.musicFilter = this.ctx.createBiquadFilter();
+        this.musicFilter.type = 'lowpass';
+        this.musicFilter.frequency.value = 18000;
+        this.musicBus = this.ctx.createGain();
+        this.musicBus.gain.value = 1.0;
+        this.musicBus.connect(this.musicFilter);
+        this.musicFilter.connect(this.ctx.destination);
       }
       if (this.ctx.state === 'suspended') {
         this.ctx.resume().catch(() => {});
@@ -1011,7 +1302,10 @@ class SoundEngine {
 
   resume() {
     try {
-      if (this.ctx && this.ctx.state === 'suspended' && this.unlocked) this.ctx.resume().catch(() => {});
+      if (this.ctx && this.ctx.state === 'suspended' && this.unlocked) {
+        this.ctx.resume().catch(() => {});
+        this.nextNoteTime = this.ctx.currentTime + 0.05;
+      }
     } catch { /* ignore */ }
   }
 
@@ -1019,7 +1313,26 @@ class SoundEngine {
     this.tensionMode = !!active;
   }
 
-  // Psychological dead-silence cutout for fake victory / fake death twists
+  // Real-time music reactivity driven by physics zone state
+  setDynamicState(state = {}) {
+    this.dynState.timeScale = state.timeScale ?? 1.0;
+    this.dynState.gravityDir = state.gravityDir ?? 1;
+    this.dynState.reversed = !!state.reversed;
+    if (!this.ctx || !this.musicFilter) return;
+    try {
+      const now = this.ctx.currentTime;
+      const targetFreq =
+        this.dynState.timeScale < 0.8 ? 1100
+          : this.dynState.gravityDir < 0 ? 3200
+            : this.dynState.reversed ? 2400
+              : 18000;
+      const targetType = this.dynState.gravityDir < 0 ? 'bandpass' : 'lowpass';
+      if (this.musicFilter.type !== targetType) this.musicFilter.type = targetType;
+      this.musicFilter.frequency.setTargetAtTime(targetFreq, now, 0.08);
+      this.musicFilter.Q.setTargetAtTime(this.dynState.gravityDir < 0 ? 1.8 : 0.7, now, 0.08);
+    } catch { /* ignore */ }
+  }
+
   cutMusicBrief(ms = 1400) {
     this.cutoutUntil = Date.now() + ms;
   }
@@ -1031,34 +1344,39 @@ class SoundEngine {
     return Math.max(0, Math.min(1, m * sub));
   }
 
-  _tone(freq, dur, wave = 'square', gainAmt = 0.12, slideTo = null, delay = 0) {
+  _toneAt(when, freq, dur, wave = 'square', gainAmt = 0.12, slideTo = null, dest = null) {
     if (!this.ctx || this.ctx.state !== 'running' || gainAmt <= 0.001) return;
     try {
-      const now = this.ctx.currentTime + delay;
+      const start = Math.max(this.ctx.currentTime, when);
       const osc = this.ctx.createOscillator();
       const g = this.ctx.createGain();
       osc.type = wave;
-      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.setValueAtTime(freq, start);
       if (slideTo) {
-        osc.frequency.exponentialRampToValueAtTime(Math.max(24, slideTo), now + dur);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(24, slideTo), start + dur);
       }
-      g.gain.setValueAtTime(0.0001, now);
-      g.gain.linearRampToValueAtTime(gainAmt, now + 0.008);
-      g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+      g.gain.setValueAtTime(0.0001, start);
+      g.gain.linearRampToValueAtTime(gainAmt, start + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0008, start + dur);
       osc.connect(g);
-      g.connect(this.ctx.destination);
-      osc.start(now);
-      osc.stop(now + dur + 0.02);
+      g.connect(dest || this.ctx.destination);
+      osc.start(start);
+      osc.stop(start + dur + 0.025);
       osc.onended = () => {
         try { osc.disconnect(); g.disconnect(); } catch {}
       };
     } catch { /* ignore audio errors */ }
   }
 
-  _noise(dur, gainAmt = 0.1, delay = 0) {
+  _tone(freq, dur, wave = 'square', gainAmt = 0.12, slideTo = null, delay = 0) {
+    if (!this.ctx) return;
+    this._toneAt(this.ctx.currentTime + delay, freq, dur, wave, gainAmt, slideTo, this.ctx.destination);
+  }
+
+  _noiseAt(when, dur, gainAmt = 0.1, dest = null) {
     if (!this.ctx || this.ctx.state !== 'running' || gainAmt <= 0.001) return;
     try {
-      const now = this.ctx.currentTime + delay;
+      const start = Math.max(this.ctx.currentTime, when);
       const bufSize = Math.max(1, Math.floor(this.ctx.sampleRate * dur));
       const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
       const data = buf.getChannelData(0);
@@ -1066,49 +1384,77 @@ class SoundEngine {
       const src = this.ctx.createBufferSource();
       src.buffer = buf;
       const g = this.ctx.createGain();
-      g.gain.setValueAtTime(gainAmt, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      g.gain.setValueAtTime(gainAmt, start);
+      g.gain.exponentialRampToValueAtTime(0.001, start + dur);
       src.connect(g);
-      g.connect(this.ctx.destination);
-      src.start(now);
+      g.connect(dest || this.ctx.destination);
+      src.start(start);
       src.onended = () => {
         try { src.disconnect(); g.disconnect(); } catch {}
       };
     } catch { /* ignore */ }
   }
 
+  _noise(dur, gainAmt = 0.1, delay = 0) {
+    if (!this.ctx) return;
+    this._noiseAt(this.ctx.currentTime + delay, dur, gainAmt, this.ctx.destination);
+  }
+
+  // Web Audio lookahead scheduler: rock-solid timing with live tempo & zone pitch modulation
   startMusic(chapter) {
     if (this.currentChapter === chapter && this.bgmTimer) return;
     this.stopMusic();
     this.currentChapter = chapter;
     const theme = CHAPTER_THEMES[chapter] || CHAPTER_THEMES[1];
     this.stepIdx = 0;
-    const baseStepMs = (60 / theme.bpm / 2) * 1000;
+    this.nextNoteTime = this.ctx ? this.ctx.currentTime + 0.06 : 0;
+
+    const scheduleAhead = 0.12;
     this.bgmTimer = setInterval(() => {
       if (!this.ctx || this.ctx.state !== 'running') return;
-      if (Date.now() < this.cutoutUntil) return;
-      const v = this._vol('music');
-      if (v <= 0.001) return;
+      if (this.nextNoteTime < this.ctx.currentTime - 0.1) {
+        this.nextNoteTime = this.ctx.currentTime + 0.02;
+      }
+      while (this.nextNoteTime < this.ctx.currentTime + scheduleAhead) {
+        const ts = Math.max(0.55, Math.min(1.35, this.dynState.timeScale || 1.0));
+        const tempoMult = (this.tensionMode ? 1.18 : 1.0) * ts;
+        const stepSec = (60 / (theme.bpm * tempoMult)) / 2;
 
-      const idx = this.stepIdx % theme.melody.length;
-      const pitchMult = this.tensionMode ? 1.06 : 1.0;
-      const mNote = theme.melody[idx];
-      const hNote = theme.harmony[idx];
-      const bNote = theme.bass[idx];
+        if (Date.now() >= this.cutoutUntil) {
+          const v = this._vol('music');
+          if (v > 0.001) {
+            const len = theme.melody.length;
+            const rawIdx = this.stepIdx % len;
+            const idx = this.dynState.reversed ? (len - 1 - rawIdx) : rawIdx;
+            const pitchMult =
+              (this.tensionMode ? 1.06 : 1.0) *
+              (this.dynState.timeScale < 0.85 ? 0.88 : this.dynState.timeScale > 1.08 ? 1.04 : 1.0);
 
-      if (mNote && NOTE_FREQ[mNote]) {
-        this._tone(NOTE_FREQ[mNote] * pitchMult, baseStepMs / 1150, theme.wave, v * 0.075);
+            const dest = this.musicBus || this.ctx.destination;
+            const mNote = theme.melody[idx];
+            const hNote = theme.harmony[idx];
+            const bNote = theme.bass[idx];
+
+            if (mNote && NOTE_FREQ[mNote]) {
+              const mFreq = NOTE_FREQ[mNote] * pitchMult * (this.dynState.gravityDir < 0 ? 1.122 : 1.0);
+              this._toneAt(this.nextNoteTime, mFreq, stepSec * 0.86, theme.wave, v * 0.075, null, dest);
+            }
+            if (hNote && NOTE_FREQ[hNote]) {
+              const hFreq = NOTE_FREQ[hNote] * pitchMult;
+              this._toneAt(this.nextNoteTime, hFreq, stepSec * 0.96, theme.harmWave, v * 0.045, null, dest);
+            }
+            if (bNote && NOTE_FREQ[bNote]) {
+              const bFreq = NOTE_FREQ[bNote] * pitchMult;
+              this._toneAt(this.nextNoteTime, bFreq, stepSec * 0.98, theme.bassWave, v * 0.09, null, dest);
+            }
+            if (rawIdx % 4 === 2) this._noiseAt(this.nextNoteTime, 0.03, v * 0.035, dest);
+            else if (this.tensionMode && rawIdx % 2 === 1) this._noiseAt(this.nextNoteTime, 0.02, v * 0.028, dest);
+          }
+        }
+        this.nextNoteTime += stepSec;
+        this.stepIdx++;
       }
-      if (hNote && NOTE_FREQ[hNote]) {
-        this._tone(NOTE_FREQ[hNote] * pitchMult, baseStepMs / 1000, theme.harmWave, v * 0.045);
-      }
-      if (bNote && NOTE_FREQ[bNote]) {
-        this._tone(NOTE_FREQ[bNote] * pitchMult, baseStepMs / 950, theme.bassWave, v * 0.09);
-      }
-      if (idx % 4 === 2) this._noise(0.03, v * 0.035);
-      else if (this.tensionMode && idx % 2 === 1) this._noise(0.02, v * 0.025);
-      this.stepIdx++;
-    }, baseStepMs);
+    }, 28);
   }
 
   stopMusic() {
@@ -1118,12 +1464,12 @@ class SoundEngine {
     }
     this.currentChapter = 0;
     this.tensionMode = false;
+    this.setDynamicState({ timeScale: 1.0, gravityDir: 1, reversed: false });
   }
 
   play(sfxName) {
     const v = this._vol('sfx');
     if (!this.ctx || this.ctx.state !== 'running' || v <= 0.001) return;
-    // Per-SFX voice throttle to avoid harsh overlapping clips
     const nowMs = Date.now();
     const minGap = sfxName === 'step' ? 90 : 45;
     if (nowMs - (this.lastSfxTime[sfxName] || 0) < minGap) return;
@@ -1191,18 +1537,20 @@ class SoundEngine {
           this._noise(0.16, v * 0.2);
           this._tone(235, 0.16, 'square', v * 0.16, 55);
         } else {
-          // Comedic cartoon boing-splat
           this._tone(420, 0.08, 'triangle', v * 0.17, 150);
           this._tone(160, 0.16, 'sawtooth', v * 0.16, 70, 0.08);
         }
         break;
       }
       case 'fake_clear':
-        this.cutMusicBrief(1500);
+        this.cutMusicBrief(1600);
         this._tone(523, 0.085, 'square', v * 0.14);
         this._tone(659, 0.085, 'square', v * 0.14, null, 0.085);
         this._tone(784, 0.085, 'square', v * 0.14, null, 0.17);
-        this._tone(740, 0.26, 'sawtooth', v * 0.17, 290, 0.26);
+        this._tone(1046, 0.22, 'square', v * 0.15, null, 0.255);
+        // Delayed glitch record-scratch reveal!
+        this._tone(740, 0.28, 'sawtooth', v * 0.18, 190, 0.78);
+        this._noise(0.12, v * 0.16, 0.78);
         break;
       case 'clear':
         this._tone(523, 0.085, 'square', v * 0.14);
@@ -1222,87 +1570,161 @@ class SoundEngine {
   }
 }
 
-
 // === MODULE: src/narrator/narrator.js ===
-// V3 Deepened Narrator System: 6-Act Story Arc, Cross-Level Memory & Interactive Personality (Zero External APIs)
+// V3 Deepened Narrator System: 6-Act Story Arc, Expanded Pools, Persistent Memory & 4th-Wall Pranks
 const CHAPTER_ARCS = {
-  1: [ // Act 1: Pretends to be friendly tutorial guide
+  1: [
     { id: 'a1_1', zh: '歡迎來到樂園！別緊張，這只是輕鬆的基礎教學關卡。', en: 'Welcome to Paradise! Relax, this is just a friendly tutorial.' },
     { id: 'a1_2', zh: '相信我，前面那條路平坦得很——嗯，大概有九成機率吧。', en: 'Trust me, the path ahead is totally flat—well, 90% of it.' },
-    { id: 'a1_3', zh: '看到我立的木牌了嗎？乖乖照做就能拿滿分喔！', en: 'See the signpost I built for you? Follow it for an easy win!' }
+    { id: 'a1_3', zh: '看到我立的木牌了嗎？乖乖照做就能拿滿分喔！', en: 'See the signpost I built for you? Follow it for an easy win!' },
+    { id: 'a1_4', zh: '有種就閉著眼睛往前衝啊，反正地板應該不會消失……吧？', en: 'Go ahead, sprint blindly! Floors never vanish... right?' }
   ],
-  2: [ // Act 2: Half-truths & playful taunting
+  2: [
     { id: 'a2_1', zh: '進入詭異森林囉。我說的話現在只有一半是真的，猜猜是哪一半？', en: 'Welcome to Eerie Forest. Only half of what I say is true now.' },
-    { id: 'a2_2', zh: '森林裡有些牆壁只是幻覺，但也有些地板只是空氣。祝你好運！', en: 'Some walls here are illusions, and some floors are just air!' }
+    { id: 'a2_2', zh: '森林裡有些牆壁只是幻覺，但也有些地板只是空氣。祝你好運！', en: 'Some walls here are illusions, and some floors are just air!' },
+    { id: 'a2_3', zh: '看到發亮的路徑了嗎？有時候往後退才是真正的進步。', en: 'Sometimes stepping backward is the only real way forward.' }
   ],
-  3: [ // Act 3: Actively baiting the player into traps
+  3: [
     { id: 'a3_1', zh: '機關城堡的發條都上緊了！快去踩那個發光的紅色按鈕吧，超安全的。', en: 'Clockwork Castle is wound up! Go press that shiny button—totally safe.' },
-    { id: 'a3_2', zh: '這座城堡最講究因果關係：你躲開第一個機關，第二個才剛要開始呢。', en: 'This castle loves chain reactions: dodging trap one wakes up trap two.' }
+    { id: 'a3_2', zh: '這座城堡最講究因果關係：你躲開第一個機關，第二個才剛要開始呢。', en: 'This castle loves chain reactions: dodging trap one wakes up trap two.' },
+    { id: 'a3_3', zh: '齒輪不會撒謊，但放在齒輪旁邊的我會。', en: 'Gears do not lie—only the narrator standing next to them does.' }
   ],
-  4: [ // Act 4: Realizes player is catching on
+  4: [
     { id: 'a4_1', zh: '等等，你竟然開始預判我的陷阱了？那我就把地心引力也拆掉！', en: 'Wait, are you actually predicting my traps? Fine—goodbye gravity!' },
-    { id: 'a4_2', zh: '又滑又燙還會顛倒，我就不信這次你還能冷靜通關。', en: 'Slippery ice, rising lava, flipped gravity—try staying calm now!' }
+    { id: 'a4_2', zh: '又滑又燙還會顛倒，我就不信這次你還能冷靜通關。', en: 'Slippery ice, rising lava, flipped gravity—try staying calm now!' },
+    { id: 'a4_3', zh: '溫馨提醒：天花板現在是地板，但尖刺還是尖刺。', en: 'Friendly reminder: the ceiling is floor now, spikes are still spikes.' }
   ],
-  5: [ // Act 5: Manipulates UI, camera, and rules directly
+  5: [
     { id: 'a5_1', zh: '既然地形困不住你，我只好直接動手改你的操作按鍵和視角了！', en: 'Terrain cannot stop you? Then I will rewrite your controls and camera!' },
-    { id: 'a5_2', zh: '連標題欄和錯誤視窗都歸我管——歡迎來到規則崩壞的維度。', en: 'Even the title bar and error popups answer to me now!' }
+    { id: 'a5_2', zh: '連標題欄和錯誤視窗都歸我管——歡迎來到規則崩壞的維度。', en: 'Even the title bar and error popups answer to me now!' },
+    { id: 'a5_3', zh: '別一直盯著 HUD，它最近也開始聽我的話了。', en: 'Stop staring at the HUD—it works for me now.' }
   ],
-  6: [ // Act 6: Losing control, desperate finale
+  6: [
     { id: 'a6_1', zh: '住手！你已經闖進核心控制室了！為什麼你還在往前走？！', en: 'Stop! You breached the core! Why are you still moving forward?!' },
-    { id: 'a6_2', zh: '警告：系統信任值已歸零！我會用盡所有假結局把你留在這裡！', en: 'WARNING: Trust Integrity 0%! I will throw every fake ending at you!' }
+    { id: 'a6_2', zh: '警告：系統信任值已歸零！我會用盡所有假結局把你留在這裡！', en: 'WARNING: Trust Integrity 0%! I will throw every fake ending at you!' },
+    { id: 'a6_3', zh: '如果我現在跪下求你別再破關，會有用嗎？不會？好吧接招！', en: 'If I beg you to stop right now, will it work? No? Fine—take this!' }
   ]
 };
 
 const EVENT_LINES = {
   death_spike: [
     { id: 'ds1', zh: '噗哧！那根尖刺出現的時機簡直是藝術品。', en: 'Pfft! The timing on that spike was pure art.' },
-    { id: 'ds2', zh: '痛嗎？記住這個位置，下次我可能會換個地方藏喔。', en: 'Ouch! Memorize that spot—next time I might move it.' }
+    { id: 'ds2', zh: '痛嗎？記住這個位置，下次我可能會換個地方藏喔。', en: 'Ouch! Memorize that spot—next time I might move it.' },
+    { id: 'ds3', zh: '你的反應速度比這根刺慢了整整 0.2 秒。', en: 'Your reflexes were a full 0.2 seconds behind that spike.' },
+    { id: 'ds4', zh: '剛才地板好像特別熱情地親了你的腳底一下。', en: 'That floor sure gave your boots an enthusiastic kiss.' },
+    { id: 'ds5', zh: '統計顯示：大多數玩家在這裡會喊出同一個字。', en: 'Statistically, most players say the exact same word here.' }
   ],
   death_pit: [
     { id: 'dp1', zh: '地心引力永遠是你最誠實的朋友！', en: 'Gravity is the one thing here that never lies!' },
-    { id: 'dp2', zh: '差一點就勾到邊緣了，真可惜（才怪）。', en: 'Missed the ledge by inches. What a tragedy (not).' }
+    { id: 'dp2', zh: '差一點就勾到邊緣了，真可惜（才怪）。', en: 'Missed the ledge by inches. What a tragedy (not).' },
+    { id: 'dp3', zh: '空中二段跳不是拿來省的，是拿來救命的！', en: 'Your double jump is not a collectible—spend it!' },
+    { id: 'dp4', zh: '下面沒有隱藏獎勵，只有我燦爛的笑聲。', en: 'No secret loot down there—only my laughter.' },
+    { id: 'dp5', zh: '歡迎搭乘直達重生點特快車。', en: 'Welcome aboard the express elevator back to spawn.' }
   ],
   death_coin: [
-    { id: 'dc1', zh: '我就知道你忍不住想吃金幣！這叫貪心稅。', en: 'Knew you could not resist shiny coins! That is the greed tax.' }
+    { id: 'dc1', zh: '我就知道你忍不住想吃金幣！這叫貪心稅。', en: 'Knew you could not resist shiny coins! That is the greed tax.' },
+    { id: 'dc2', zh: '金幣會咬人，這是本遊戲的基本常識。', en: 'Coins bite back. Basic survival 101 here.' },
+    { id: 'dc3', zh: '你不是在收集金幣，你是在給金幣送外賣。', en: 'You are not collecting gold—you are delivering lunch to it.' },
+    { id: 'dc4', zh: '亮晶晶的東西不一定友好，比如我。', en: 'Not everything shiny is friendly. Present company included.' }
   ],
   death_lava: [
-    { id: 'dl1', zh: '岩漿溫泉水溫 1200 度，還滿意嗎？', en: '1200-degree magma spa—how is the temperature?' }
+    { id: 'dl1', zh: '岩漿溫泉水溫 1200 度，還滿意嗎？', en: '1200-degree magma spa—how is the temperature?' },
+    { id: 'dl2', zh: '全熟的 Pipo 出爐囉！', en: 'Order up! One well-done Pipo!' },
+    { id: 'dl3', zh: '這比冰塊滑溜好多了吧？至少非常保暖。', en: 'Warmer than the ice tiles, at least!' },
+    { id: 'dl4', zh: '提醒：熔岩並不會因為你跳起來就停止上漲。', en: 'Reminder: jumping in panic does not slow rising lava.' }
   ],
   death_crush: [
-    { id: 'dcr1', zh: '恭喜解鎖新形態：二維像素貼紙！', en: 'New form unlocked: 2D pixel pancake!' }
+    { id: 'dcr1', zh: '恭喜解鎖新形態：二維像素貼紙！', en: 'New form unlocked: 2D pixel pancake!' },
+    { id: 'dcr2', zh: '夾心餅乾剛做好，要吃一口嗎？', en: 'Freshly pressed pixel sandwich!' },
+    { id: 'dcr3', zh: '牆壁只是想給你一個緊緊的擁抱。', en: 'Those walls just wanted a really tight hug.' },
+    { id: 'dcr4', zh: '物理引擎認證：這裡真的沒有縫隙可以躲。', en: 'Physics certified: zero breathing room there.' }
   ],
   death_trap_exit: [
-    { id: 'dte1', zh: '哈哈！那扇門等著咬你已經等了三十分鐘！', en: 'Haha! That mimic door waited all day for a bite!' }
+    { id: 'dte1', zh: '哈哈！那扇門等著咬你已經等了三十分鐘！', en: 'Haha! That mimic door waited all day for a bite!' },
+    { id: 'dte2', zh: '終點就在眼前——然後它長出了牙齒。', en: 'The goal was right there—then it grew teeth.' },
+    { id: 'dte3', zh: '這叫「最後一哩路的驚喜」。', en: 'Call that a last-mile surprise.' },
+    { id: 'dte4', zh: '別相信看起來最像出口的門。', en: 'Never trust the door that looks the most like an exit.' }
+  ],
+  death_projectile: [
+    { id: 'dpr1', zh: '咚！命中紅心，砲台今天加班加得很開心。', en: 'Boom! Bullseye—the turret is proud of that shot.' },
+    { id: 'dpr2', zh: '有沒有看到那個紅色預警？沒有的話我也沒辦法囉。', en: 'Missed the telegraph? Well, it was moving fast.' },
+    { id: 'dpr3', zh: '預判砲台說它算準了你每一幀的跳躍弧線。', en: 'The predictive turret sends its mathematical regards.' },
+    { id: 'dpr4', zh: '躲不過子彈的話，試試看不要站在彈道上。', en: 'Pro tip: avoid the glowing fast-moving things.' }
+  ],
+  death_shadow: [
+    { id: 'dsh1', zh: '被自己的過去追上了！多富有哲理的死法。', en: 'Caught by your own past! How poetic.' },
+    { id: 'dsh2', zh: '原來你最大的敵人真的是你自己。', en: 'Turns out your worst enemy really is yourself.' },
+    { id: 'dsh3', zh: '別回頭停下來跟影子敘舊，它不喜歡你。', en: 'Stop pausing to chat with your shadow—it bites.' },
+    { id: 'dsh4', zh: '影子說：你 0.7 秒前的走位太好猜了！', en: 'Your shadow says your path 0.7s ago was way too predictable!' }
+  ],
+  death_generic: [
+    { id: 'dg1', zh: '連我都沒看清你是怎麼沒的，但反正是我贏了！', en: 'Even I blinked and missed that—still counts as my win!' },
+    { id: 'dg2', zh: '系統紀錄：一次充滿戲劇張力的失誤。', en: 'System log: one deeply dramatic mistake.' },
+    { id: 'dg3', zh: '沒關係，重生只要 0.28 秒，再來演一次吧。', en: 'Relax—respawn takes 0.28s. Encore!' },
+    { id: 'dg4', zh: '相信我，剛剛那次絕對不算數……才怪。', en: 'Do not worry, that one totally did not count. (It did.)' }
+  ],
+  death_fake_star: [
+    { id: 'dfs1', zh: '哇哈哈！你真的以為撿了黃色星星就無敵了嗎？！', en: 'WAHAHA! You genuinely thought that yellow star made you invincible?!' },
+    { id: 'dfs2', zh: '防禦力：0，信心值：100%，結果：秒殺！', en: 'Armor: 0. Confidence: 100%. Result: instant splat!' },
+    { id: 'dfs3', zh: '恭喜獲得「相信光的人」榮譽頭銜！', en: 'You earned the badge of someone who believed the shiny star!' }
   ],
   repeated_death: [
     { id: 'rd1', zh: '連續栽在這裡這麼多次……好啦，提示你：別照直覺走。', en: 'Dying here again? Fine, hint: do the opposite of your instinct.' },
-    { id: 'rd2', zh: '你該不會愛上這個重生音效了吧？', en: 'Are you just farming my comedic death sound effects?' }
+    { id: 'rd2', zh: '你該不會愛上這個重生音效了吧？', en: 'Are you just farming my comedic death sound effects?' },
+    { id: 'rd3', zh: '我已經開始覺得有點不好意思了……只有一點點。', en: 'I am almost feeling guilty... almost.' },
+    { id: 'rd4', zh: '需要打開提示嗎？放心，我不會記在心裡（我會）。', en: 'Need a hint? I promise I will not remember it (I will).' }
   ],
   trap_outsmarted: [
     { id: 'to1', zh: '喂！不准偷看劇本！你怎麼知道那裡會彈刺？！', en: 'Hey! No peeking at the script! How did you dodge that?!' },
-    { id: 'to2', zh: '可惡，居然被你看穿了……我的面子往哪擺！', en: 'Darn it, you saw right through that! My pride!' }
+    { id: 'to2', zh: '可惡，居然被你看穿了……我的面子往哪擺！', en: 'Darn it, you saw right through that! My pride!' },
+    { id: 'to3', zh: '剛剛那個走位太可疑了，你是不是在錄攻略？', en: 'That dodge was suspiciously clean. Are you speedrunning?' },
+    { id: 'to4', zh: '不講武德！居然真的停下來觀察機關！', en: 'Unfair! You actually stopped to observe the trap!' }
   ],
   idle_long: [
-    { id: 'il1', zh: '怎麼突然當機不動了？是在懷疑我，還是在等靜止門？', en: 'Frozen? Doubting me, or waiting for a patience gate?' }
+    { id: 'il1', zh: '怎麼突然當機不動了？是在懷疑我，還是在等靜止門？', en: 'Frozen? Doubting me, or waiting for a patience gate?' },
+    { id: 'il2', zh: '放心，在你發呆的時候我不會偷襲……應該吧。', en: 'Relax, I will not ambush you while you AFK... probably.' }
   ],
   reverse_move: [
-    { id: 'rm1', zh: '喂！出口在另一邊！別亂翻我藏在身後的秘密！', en: 'Hey! The exit is the other way! Stop snooping behind spawn!' }
+    { id: 'rm1', zh: '喂！出口在另一邊！別亂翻我藏在身後的秘密！', en: 'Hey! The exit is the other way! Stop snooping behind spawn!' },
+    { id: 'rm2', zh: '反向探索的傢伙最難搞了……', en: 'Backtrackers are the worst kind of players...' }
   ],
   secret_found: [
-    { id: 'sf1', zh: '不可能！那個隱藏房間明明藏得超隱密！', en: 'Impossible! How did you find my hidden room?!' }
+    { id: 'sf1', zh: '不可能！那個隱藏房間明明藏得超隱密！', en: 'Impossible! How did you find my hidden room?!' },
+    { id: 'sf2', zh: '你連牆壁的像素都一格一格撞嗎？！', en: 'Do you literally headbutt every single wall pixel?!' }
   ],
   fast_clear: [
-    { id: 'fc1', zh: '太快了吧？！我連台詞都還沒唸完你就過關了！', en: 'Too fast! I did not even finish my monologue!' }
+    { id: 'fc1', zh: '太快了吧？！我連台詞都還沒唸完你就過關了！', en: 'Too fast! I did not even finish my monologue!' },
+    { id: 'fc2', zh: '等等，這關明明設計來折磨你至少兩分鐘的！', en: 'Wait—that room was engineered to hold you for two minutes!' }
   ],
   true_exit: [
-    { id: 'te1', zh: '切……算你過關。下一張地圖絕對讓你懷疑人生。', en: 'Tch... fine, you cleared it. Next room will break you.' }
+    { id: 'te1', zh: '切……算你過關。下一張地圖絕對讓你懷疑人生。', en: 'Tch... fine, you cleared it. Next room will break you.' },
+    { id: 'te2', zh: '別得意，你只是剛好踩到唯一安全的那一條路。', en: 'Do not celebrate—you just stumbled onto the one safe path.' },
+    { id: 'te3', zh: '下一關的地板可是我親自挑選的「特等品」。', en: 'The next floor is hand-picked from my finest lies.' }
+  ],
+  extra_enter: [
+    { id: 'ex1', zh: '歡迎來到崩壞鏡像！速度變快、連介面都可能對你說謊！', en: 'Welcome to Glitch Mirror! Faster tempo, and even the UI lies!' },
+    { id: 'ex2', zh: '你通關了主線卻還想回來受苦？真令人敬佩。', en: 'You beat the game and came back for more pain? Respect.' },
+    { id: 'ex3', zh: '別相信右上角的數字，有時它只是我在嚇你。', en: 'Ignore sudden flashes and weird HUD labels—maybe!' }
   ],
   final_ending: [
     { id: 'fe_end', zh: '……系統權限已移交。你識破了全部 50 關的謊言。好吧，這次我真的服了你！', en: '...Admin control lost. You saw through all 50 lies. Fine—you truly beat me!' }
   ]
 };
+
+const PRANK_HUD_LABELS = {
+  hint: [
+    { zh: '💡 別按', en: '💡 NOPE' },
+    { zh: '💡 假提示', en: '💡 LIE?' },
+    { zh: '💡 放棄吧', en: '💡 GIVE UP' }
+  ],
+  restart: [
+    { zh: '↻ 又來?', en: '↻ AGAIN?' },
+    { zh: '↻ 救命', en: '↻ HELP' }
+  ]
+};
+
 class NarratorSystem {
-  constructor(settings, sound) {
+  constructor(settings, sound, persistentMemory = null) {
     this.settings = settings;
     this.sound = sound;
     this.usedIds = new Set();
@@ -1311,12 +1733,16 @@ class NarratorSystem {
     this.cooldown = 0;
     this.outsmartCount = 0;
     this.onOutsmartMilestone = null;
-    // V3 Cross-level memory!
-    this.memory = {
+    // Persistent reference straight to SaveManager.data.narratorMemory when provided
+    this.memory = persistentMemory || {
       coinDeaths: 0,
       trapExitDeaths: 0,
+      fakeStarDeaths: 0,
       totalSessionDeaths: 0,
-      levelsClearedSession: 0
+      levelsClearedSession: 0,
+      totalHintsUsed: 0,
+      totalResets: 0,
+      saveImports: 0
     };
   }
 
@@ -1339,7 +1765,7 @@ class NarratorSystem {
     const list = fresh.length ? fresh : pool;
     const chosen = list[Math.floor(Math.random() * list.length)];
     this.usedIds.add(chosen.id);
-    if (this.usedIds.size > 48) this.usedIds.clear();
+    if (this.usedIds.size > 64) this.usedIds.clear();
     return chosen;
   }
 
@@ -1351,41 +1777,75 @@ class NarratorSystem {
     if (this.sound) this.sound.play('narrator');
   }
 
+  getPrankHudLabel(kind, lang) {
+    const pool = PRANK_HUD_LABELS[kind];
+    if (!pool || !pool.length) return null;
+    const item = pool[Math.floor(Math.random() * pool.length)];
+    return lang === 'en' ? item.en : item.zh;
+  }
+
   emit(eventType, ctx = {}) {
     if (!this.settings.narratorOn) return;
-    if (this.cooldown > 0 && eventType !== 'true_exit' && eventType !== 'secret_found' && eventType !== 'final_ending') return;
+    const highPriority =
+      eventType === 'true_exit' ||
+      eventType === 'secret_found' ||
+      eventType === 'final_ending' ||
+      eventType === 'death_fake_star';
+    if (this.cooldown > 0 && !highPriority) return;
 
-    // Cross-level memory callbacks!
-    if (eventType === 'level_enter' && this.memory.coinDeaths >= 2 && (ctx.chapter || 1) >= 2 && !this.usedIds.has('mem_coin')) {
-      this.usedIds.add('mem_coin');
-      this.sayCustom('順帶一提，我還記得你上次被金幣咬的事喔～', 'By the way, I still remember you getting bitten by that coin~');
-      return;
-    }
-    if (eventType === 'level_enter' && this.memory.levelsClearedSession >= 5 && this.memory.totalSessionDeaths === 0 && !this.usedIds.has('mem_god')) {
-      this.usedIds.add('mem_god');
-      this.sayCustom('連過五關零死亡？！你該不會偷看過原始碼吧？！', 'Five stages in a row with ZERO deaths?! Did you read my source code?!');
-      return;
+    // Persistent cross-session memory callbacks!
+    if (eventType === 'level_enter') {
+      if (ctx.extraMode && !this.usedIds.has('ex_intro')) {
+        this.usedIds.add('ex_intro');
+        const ex = this._pick(EVENT_LINES.extra_enter);
+        if (ex) { this.sayCustom(ex.zh, ex.en, 3.6); return; }
+      }
+      if (this.memory.totalResets > 0 && !this.usedIds.has('mem_reset')) {
+        this.usedIds.add('mem_reset');
+        this.sayCustom('咦？你以為重置存檔我就會忘記你以前死幾次嗎？太天真了！', 'Oh, you thought resetting your save erased my memory? Cute!');
+        return;
+      }
+      if (this.memory.saveImports > 0 && !this.usedIds.has('mem_import')) {
+        this.usedIds.add('mem_import');
+        this.sayCustom('偵測到存檔匯入！你該不會偷偷從別處搬救兵吧？', 'Save import detected! Importing someone else’s courage?');
+        return;
+      }
+      if (this.memory.totalHintsUsed >= 5 && !this.usedIds.has('mem_hints')) {
+        this.usedIds.add('mem_hints');
+        this.sayCustom('你已經偷看這麼多次提示了，這次靠自己試試吧！', 'You have peeked at so many hints—try this one solo!');
+        return;
+      }
+      if (this.memory.coinDeaths >= 2 && (ctx.chapter || 1) >= 2 && !this.usedIds.has('mem_coin')) {
+        this.usedIds.add('mem_coin');
+        this.sayCustom('順帶一提，我還記得你上次被金幣咬的事喔～', 'By the way, I still remember you getting bitten by that coin~');
+        return;
+      }
+      if (this.memory.levelsClearedSession >= 5 && this.memory.totalSessionDeaths === 0 && !this.usedIds.has('mem_god')) {
+        this.usedIds.add('mem_god');
+        this.sayCustom('連過五關零死亡？！你該不會偷看過原始碼吧？！', 'Five stages in a row with ZERO deaths?! Did you read my source code?!');
+        return;
+      }
     }
 
     let item = null;
     if (eventType === 'level_enter') {
-      item = this._pick(CHAPTER_ARCS[ctx.chapter || 1] || CHAPTER_ARCS[1]);
+      item = ctx.extraMode
+        ? this._pick(EVENT_LINES.extra_enter)
+        : this._pick(CHAPTER_ARCS[ctx.chapter || 1] || CHAPTER_ARCS[1]);
     } else if (eventType === 'death_at_spot') {
-      this.memory.totalSessionDeaths += 1;
-      if (ctx.cause === 'coin') this.memory.coinDeaths += 1;
-      if (ctx.cause === 'trap_exit') this.memory.trapExitDeaths += 1;
+      this.memory.totalSessionDeaths = (this.memory.totalSessionDeaths || 0) + 1;
       const key = `death_${ctx.cause}`;
-      item = this._pick(EVENT_LINES[key] || EVENT_LINES.death_spike);
+      item = this._pick(EVENT_LINES[key] || EVENT_LINES.death_generic);
     } else if (eventType === 'repeated_death') {
-      this.memory.totalSessionDeaths += 1;
+      this.memory.totalSessionDeaths = (this.memory.totalSessionDeaths || 0) + 1;
       item = this._pick(EVENT_LINES.repeated_death);
     } else if (eventType === 'trap_outsmarted') {
       this.outsmartCount += 1;
       if (this.outsmartCount >= 10 && this.onOutsmartMilestone) this.onOutsmartMilestone();
       if (this.outsmartCount % 2 === 1) item = this._pick(EVENT_LINES.trap_outsmarted);
     } else if (eventType === 'true_exit') {
-      this.memory.levelsClearedSession += 1;
-      item = ctx.isFinal ? EVENT_LINES.final_ending[0] : EVENT_LINES.true_exit[0];
+      this.memory.levelsClearedSession = (this.memory.levelsClearedSession || 0) + 1;
+      item = ctx.isFinal ? EVENT_LINES.final_ending[0] : this._pick(EVENT_LINES.true_exit);
     } else if (EVENT_LINES[eventType]) {
       item = this._pick(EVENT_LINES[eventType]);
     }
@@ -1393,12 +1853,11 @@ class NarratorSystem {
     if (item) {
       this.currentText = this.settings.lang === 'en' ? item.en : item.zh;
       this.timer = eventType === 'true_exit' && ctx.isFinal ? 5.0 : 3.2;
-      this.cooldown = 1.9;
+      this.cooldown = 1.8;
       if (this.sound) this.sound.play('narrator');
     }
   }
 }
-
 
 // === MODULE: src/traps/registry.js ===
 // V2 Registry of 70 distinct trap mechanisms across 6 categories (64 V1 + 6 innovative V2 psychological/meta traps)
@@ -1486,7 +1945,6 @@ const TRAP_REGISTRY = [
   { type: 'multi_fake_exit', category: 'goal_ui', nameZh: '連環假終點', nameEn: 'Multi-Stage Fake Exit', descZh: '連續逃跑或切換多次位置後才定錨的終極門', descEn: 'Relocates through multiple stages before settling', color: '#10b981', defaultW: 36, defaultH: 48, lethal: false, solid: false }
 ];
 const TRAP_MAP = Object.fromEntries(TRAP_REGISTRY.map((t) => [t.type, t]));
-
 
 // === MODULE: src/traps/behaviors.js ===
 // V2 Deterministic runtime simulation for all 70 trap types, passive zone pre-pass, and event chaining
@@ -1601,14 +2059,22 @@ function updateTraps(engine, dt, rawInput = {}) {
     const standingOn =
       pBox.x + pBox.w > t.x + 2 &&
       pBox.x < t.x + t.w - 2 &&
-      Math.abs(pBox.y + pBox.h - t.y) <= 5 &&
+      (engine.gravityDir > 0
+        ? Math.abs(pBox.y + pBox.h - t.y) <= 5
+        : Math.abs(pBox.y - (t.y + t.h)) <= 5) &&
       player.vy * engine.gravityDir >= -5;
 
     t.vx = 0;
     t.vy = 0;
 
-    // Narrator: detect outsmarting a triggered trap after passing cleanly beyond it
-    if (t.triggered && !t.outsmarted && px > t.x + t.w + 48 && t.lethal) {
+    // Narrator: detect outsmarting ANY triggered trap after clearing past it in either direction
+    const outsmartPast = px > t.x + t.w + 48 || px < t.x - 48;
+    const outsmartType = t.lethal || [
+      'disappear_floor', 'crumble_floor', 'flip_platform', 'flee_platform',
+      'decoy_danger', 'fake_checkpoint', 'fake_countdown', 'fake_victory',
+      'fake_death_screen', 'jump_triggered_spike', 'offscreen_missile'
+    ].includes(t.type);
+    if (t.triggered && !t.outsmarted && outsmartPast && outsmartType) {
       t.outsmarted = true;
       engine.emitNarrator('trap_outsmarted', { trapType: t.type });
     }
@@ -1882,8 +2348,11 @@ function updateTraps(engine, dt, rawInput = {}) {
               wall.visible = false;
               t.active = false;
               t.visible = false;
+              engine.triggerHitstop(0.05);
+              engine.shakeTimer = 0.25;
+              engine.shakeMag = 8;
               engine.emitSfx('crumble');
-              engine.spawnParticles(wall.x + wall.w / 2, wall.y + wall.h / 2, '#fb923c', 18);
+              engine.spawnParticles(wall.x + wall.w / 2, wall.y + wall.h / 2, '#fb923c', 22);
               engine.showBanner(engine.lang === 'zh-TW' ? '反殺成功！障礙已被炸開！' : 'Barrier Smashed!');
               fireChain(t, engine);
             }
@@ -2125,6 +2594,7 @@ function updateTraps(engine, dt, rawInput = {}) {
             t.visible = false;
             t.triggered = true;
             engine.emitSfx('switch');
+            if (engine.onPatienceGate) engine.onPatienceGate();
             fireChain(t, engine);
           }
         } else if (!t.triggered) {
@@ -2235,8 +2705,9 @@ function updateTraps(engine, dt, rawInput = {}) {
         const hitFromBelow =
           pBox.x + pBox.w > t.x + 2 &&
           pBox.x < t.x + t.w - 2 &&
-          Math.abs(pBox.y - (t.y + t.h)) < 6 &&
-          player.vy < 0;
+          (engine.gravityDir > 0
+            ? Math.abs(pBox.y - (t.y + t.h)) < 6 && player.vy < 0
+            : Math.abs(pBox.y + pBox.h - t.y) < 6 && player.vy > 0);
         if (!t.triggered && hitFromBelow) {
           t.triggered = true;
           engine.emitSfx('angry');
@@ -2494,7 +2965,8 @@ function updateTraps(engine, dt, rawInput = {}) {
       case 'fake_victory': {
         if (!t.triggered && rectsOverlap(pBox, t)) {
           t.triggered = true;
-          engine.fakeVictoryTimer = 2.0;
+          engine.fakeVictoryTotal = 2.6;
+          engine.fakeVictoryTimer = 2.6;
           engine.emitSfx('fake_clear');
           fireChain(t, engine);
         }
@@ -2516,7 +2988,8 @@ function updateTraps(engine, dt, rawInput = {}) {
       case 'fake_death_screen': {
         if (!t.triggered && rectsOverlap(pBox, t)) {
           t.triggered = true;
-          engine.fakeDeathTimer = 2.4;
+          engine.fakeDeathTotal = 2.6;
+          engine.fakeDeathTimer = 2.6;
           if (engine.sound) engine.sound.cutMusicBrief(1500);
           engine.emitSfx('death');
           fireChain(t, engine);
@@ -2559,16 +3032,22 @@ function updateTraps(engine, dt, rawInput = {}) {
   }
 }
 
-
 // === MODULE: src/physics/engine.js ===
 // V3 Deterministic 60 FPS Fixed-Timestep Platformer Physics Engine
-// Upgrades: Exact full-state clone/snapshot for 100% faithful replay verification, expressive Pipo emotion state, crisp double jump & gravity-flip consistency
+// Upgrades:
+// - Fixed inverted-gravity & scaled-player pushout + flush horizontal wall snapping
+// - Head corner correction (6px ceiling-edge forgiveness) & 45ms hitstop freeze frames
+// - Death echo markers, deterministic RLE ghost replay recording & playback
+// - True Extra Glitch Mirror psychological interference & S/A/B rank calculation
 const TILE_SIZE = 30;
 const VIEW_W = 960;
 const VIEW_H = 540;
 const FIXED_DT = 1 / 60;
 const MAX_PARTICLES = 140;
 const MAX_PROJECTILES = 60;
+const MAX_DEATH_MARKERS = 5;
+const MAX_GHOST_FRAMES = 3600;
+
 class GameEngine {
   constructor(options = {}) {
     this.sound = options.sound || null;
@@ -2578,12 +3057,23 @@ class GameEngine {
     this.onDeath = options.onDeath || null;
     this.onClear = options.onClear || null;
     this.onSecret = options.onSecret || null;
+    this.onFakeStarDeath = options.onFakeStarDeath || null;
+    this.onPatienceGate = options.onPatienceGate || null;
 
     this.level = null;
     this.cameraZoom = 1.55;
     this.levelElapsed = 0;
     this.lastDeathPos = null;
+    this.deathMarkers = [];
     this.levelDeathCount = 0;
+
+    // Ghost replay support (best run playback + current attempt recording)
+    this.ghostFrames = [];
+    this.ghostReplayInputs = [];
+    this.ghostEngine = null;
+    this.ghostPos = null;
+    this.ghostFrameIdx = 0;
+
     this.resetInternalState();
   }
 
@@ -2625,13 +3115,16 @@ class GameEngine {
     this.cameraY = 0;
     this.shakeTimer = 0;
     this.shakeMag = 0;
+    this.hitstopTimer = 0;
     this.elapsed = 0;
     this.cleared = false;
     this.secretTriggered = false;
     this.bannerText = '';
     this.bannerTimer = 0;
     this.fakeVictoryTimer = 0;
+    this.fakeVictoryTotal = 2.6;
     this.fakeDeathTimer = 0;
+    this.fakeDeathTotal = 2.6;
     this.fakeInvincibleTimer = 0;
     this.fakeCountdownVal = 0;
     this.shadowActive = false;
@@ -2639,14 +3132,25 @@ class GameEngine {
     this.shadowPos = null;
     this.inputQueue = [];
 
+    // Extra Glitch Mirror state (purely psychological/cosmetic, fair & non-softlocking)
+    this.extraEventTimer = 6.5;
+    this.extraGlitchTimer = 0;
+    this.extraDeathFakeOffset = 0;
+    this.extraHudPrankTimer = 0;
+
     this.frameReverseControls = false;
     this.frameJumpScale = 1.0;
     this.frameFrictionMode = 'normal';
-    this.frameTimeScale = 1.0;
+    this.frameTimeScale = this.extraMode ? 1.12 : 1.0;
     this.frameInputDelay = false;
+
+    this.ghostFrames = [];
+    this.ghostFrameIdx = 0;
+    this.ghostPos = null;
+    this.ghostEngine = null;
   }
 
-  // V3: Exact full-state clone for 100% deterministic solver & replay parity
+  // Exact full-state clone for 100% deterministic solver & replay parity
   cloneState() {
     const copy = new GameEngine({ lang: this.lang, extraMode: this.extraMode });
     copy.level = this.level;
@@ -2671,11 +3175,14 @@ class GameEngine {
     copy.cameraFlipped = this.cameraFlipped;
     copy.cameraX = this.cameraX;
     copy.cameraY = this.cameraY;
+    copy.hitstopTimer = this.hitstopTimer;
     copy.elapsed = this.elapsed;
     copy.cleared = this.cleared;
     copy.secretTriggered = this.secretTriggered;
     copy.fakeVictoryTimer = this.fakeVictoryTimer;
+    copy.fakeVictoryTotal = this.fakeVictoryTotal;
     copy.fakeDeathTimer = this.fakeDeathTimer;
+    copy.fakeDeathTotal = this.fakeDeathTotal;
     copy.fakeInvincibleTimer = this.fakeInvincibleTimer;
     copy.fakeCountdownVal = this.fakeCountdownVal;
     copy.shadowActive = this.shadowActive;
@@ -2687,24 +3194,65 @@ class GameEngine {
     copy.frameFrictionMode = this.frameFrictionMode;
     copy.frameTimeScale = this.frameTimeScale;
     copy.frameInputDelay = this.frameInputDelay;
+    copy.extraEventTimer = this.extraEventTimer;
+    copy.extraGlitchTimer = this.extraGlitchTimer;
+    copy.extraDeathFakeOffset = this.extraDeathFakeOffset;
+    copy.extraHudPrankTimer = this.extraHudPrankTimer;
     return copy;
   }
 
-  loadLevel(levelData, extraMode = false) {
+  static computeRank(levelElapsed, deaths, noHint = true) {
+    if (deaths === 0 && noHint && levelElapsed <= 14) return 'S';
+    if (deaths <= 2 && levelElapsed <= 35) return 'A';
+    return 'B';
+  }
+
+  loadLevel(levelData, extraMode = false, ghostInputs = []) {
     this.level = levelData;
     this.extraMode = extraMode;
     this.levelElapsed = 0;
     this.lastDeathPos = null;
+    this.deathMarkers = [];
     this.levelDeathCount = 0;
+    this.ghostReplayInputs = Array.isArray(ghostInputs) ? ghostInputs : [];
     this.resetLevel();
-    this.emitNarrator('level_enter', { chapter: levelData?.chapter || 1, levelId: levelData?.id });
+    this.emitNarrator('level_enter', {
+      chapter: levelData?.chapter || 1,
+      levelId: levelData?.id,
+      extraMode: this.extraMode
+    });
+  }
+
+  setGhostInputs(inputs) {
+    this.ghostReplayInputs = Array.isArray(inputs) ? inputs : [];
+    if (this.ghostReplayInputs.length > 0 && this.level && !this._isGhost) {
+      this._initGhostRunner();
+    }
+  }
+
+  _initGhostRunner() {
+    if (this._isGhost || !this.level || !this.ghostReplayInputs.length) {
+      this.ghostEngine = null;
+      this.ghostPos = null;
+      return;
+    }
+    const g = new GameEngine({ lang: this.lang, extraMode: this.extraMode });
+    g._isGhost = true;
+    g.level = this.level;
+    g.resetLevel();
+    this.ghostEngine = g;
+    this.ghostFrameIdx = 0;
+    this.ghostPos = { x: g.player.x, y: g.player.y, facing: g.player.facing, gravDir: g.gravityDir };
   }
 
   resetLevel() {
     this.resetInternalState();
     const lv = this.level;
     if (!lv) return;
-    if (this.sound) this.sound.setTension(false);
+    if (this.sound) {
+      this.sound.setTension(false);
+      this.sound.setDynamicState({ timeScale: this.extraMode ? 1.12 : 1.0, gravityDir: 1, reversed: false });
+    }
     this.player.x = lv.spawn.x;
     this.player.y = lv.spawn.y;
     this.exitPos = {
@@ -2724,6 +3272,11 @@ class GameEngine {
     const maxCamY = Math.max(0, lv.height * TILE_SIZE - visH);
     this.cameraX = Math.max(0, Math.min(maxCamX, this.player.x - visW * 0.42));
     this.cameraY = Math.max(0, Math.min(maxCamY, this.player.y - visH * 0.55));
+    this._initGhostRunner();
+  }
+
+  triggerHitstop(dur = 0.045) {
+    this.hitstopTimer = Math.max(this.hitstopTimer, dur);
   }
 
   emitSfx(name) {
@@ -2817,7 +3370,15 @@ class GameEngine {
     this.player.deathCause = cause;
     this.player.deathTimer = 0.28;
     this.lastDeathPos = { x: this.player.x, y: this.player.y };
+
+    // Record translucent death echo marker (capped at MAX_DEATH_MARKERS)
+    if (!this._isGhost) {
+      this.deathMarkers.push({ x: this.player.x, y: this.player.y, cause });
+      if (this.deathMarkers.length > MAX_DEATH_MARKERS) this.deathMarkers.shift();
+    }
+
     this.levelDeathCount += 1;
+    this.triggerHitstop(0.045);
     this.shakeTimer = 0.22;
     this.shakeMag = 7;
     this.emitSfx('death');
@@ -2826,12 +3387,51 @@ class GameEngine {
     this.spawnParticles(this.player.x + 10, this.player.y + 13, pColor, 18);
     this.spawnParticles(this.player.x + 10, this.player.y + 13, '#ffffff', 8);
 
-    if (this.levelDeathCount >= 3 && this.levelDeathCount % 3 === 0) {
+    // Did the player fall for the Fake Invincibility Star?
+    if (this.fakeInvincibleTimer > 0 && !this._isGhost) {
+      this.fakeInvincibleTimer = 0;
+      this.emitNarrator('death_fake_star', { cause });
+      if (this.onFakeStarDeath) this.onFakeStarDeath();
+    } else if (this.levelDeathCount >= 3 && this.levelDeathCount % 3 === 0) {
       this.emitNarrator('repeated_death', { count: this.levelDeathCount, cause });
     } else {
       this.emitNarrator('death_at_spot', { cause });
     }
     if (this.onDeath) this.onDeath(cause);
+  }
+
+  _updateExtraMode(dt) {
+    if (!this.extraMode || this._isGhost || this.cleared) return;
+    if (this.extraGlitchTimer > 0) this.extraGlitchTimer = Math.max(0, this.extraGlitchTimer - dt);
+    if (this.extraHudPrankTimer > 0) {
+      this.extraHudPrankTimer = Math.max(0, this.extraHudPrankTimer - dt);
+      if (this.extraHudPrankTimer === 0) this.extraDeathFakeOffset = 0;
+    }
+    this.extraEventTimer -= dt;
+    if (this.extraEventTimer <= 0) {
+      this.extraEventTimer = 7.5 + Math.random() * 5.5;
+      const roll = Math.floor(Math.random() * 4);
+      if (roll === 0) {
+        this.extraGlitchTimer = 0.55;
+        this.emitSfx('glitch');
+        this.showBanner(this.lang === 'zh-TW' ? '⚠ 鏡像同步異常？' : '⚠ MIRROR DESYNC?', 1.1);
+      } else if (roll === 1) {
+        this.extraHudPrankTimer = 2.0;
+        this.extraDeathFakeOffset = 77 + Math.floor(Math.random() * 88);
+        this.emitSfx('countdown');
+      } else if (roll === 2) {
+        this.fakeCountdownVal = 3.0;
+        this.emitSfx('countdown');
+      } else {
+        this.emitNarrator('extra_enter', { extraMode: true });
+      }
+    }
+    if (this.fakeCountdownVal > 0 && !this.traps.some((t) => t.type === 'fake_countdown' && t.triggered && t.timer > 0)) {
+      this.fakeCountdownVal = Math.max(0, this.fakeCountdownVal - dt);
+      if (this.fakeCountdownVal === 0) {
+        this.showBanner(this.lang === 'zh-TW' ? '假的！繼續跑！' : 'BLUFF! KEEP RUNNING!', 1.0);
+      }
+    }
   }
 
   step(rawInput, dt = FIXED_DT) {
@@ -2843,6 +3443,12 @@ class GameEngine {
     if (this.fakeVictoryTimer > 0) this.fakeVictoryTimer = Math.max(0, this.fakeVictoryTimer - dt);
     if (this.fakeDeathTimer > 0) this.fakeDeathTimer = Math.max(0, this.fakeDeathTimer - dt);
     if (this.fakeInvincibleTimer > 0) this.fakeInvincibleTimer = Math.max(0, this.fakeInvincibleTimer - dt);
+
+    // Hitstop freeze frame (keeps particles/shakes alive for punchy impact!)
+    if (this.hitstopTimer > 0) {
+      this.hitstopTimer = Math.max(0, this.hitstopTimer - dt);
+      return;
+    }
 
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const pt = this.particles[i];
@@ -2864,11 +3470,45 @@ class GameEngine {
       return;
     }
 
+    // Record compact bitmask input for deterministic ghost replay
+    if (!this._isGhost && this.ghostFrames.length < MAX_GHOST_FRAMES) {
+      const mask = (rawInput.left ? 1 : 0) | (rawInput.right ? 2 : 0) | (rawInput.jumpHeld ? 4 : 0);
+      this.ghostFrames.push(mask);
+    }
+
+    // Advance best-run ghost playback in lockstep
+    if (this.ghostEngine && this.ghostFrameIdx < this.ghostReplayInputs.length) {
+      const gMask = this.ghostReplayInputs[this.ghostFrameIdx];
+      const prevMask = this.ghostFrameIdx > 0 ? this.ghostReplayInputs[this.ghostFrameIdx - 1] : 0;
+      const gJump = !!(gMask & 4);
+      const prevGJump = !!(prevMask & 4);
+      this.ghostEngine.step({
+        left: !!(gMask & 1),
+        right: !!(gMask & 2),
+        jumpHeld: gJump,
+        jumpPressed: gJump && !prevGJump,
+        jumpReleased: !gJump && prevGJump
+      }, dt);
+      this.ghostFrameIdx++;
+      if (this.ghostEngine.player.alive && !this.ghostEngine.cleared) {
+        this.ghostPos = {
+          x: this.ghostEngine.player.x,
+          y: this.ghostEngine.player.y,
+          facing: this.ghostEngine.player.facing,
+          gravDir: this.ghostEngine.gravityDir
+        };
+      } else {
+        this.ghostPos = null;
+      }
+    }
+
     this.elapsed += dt;
     if (this.player.emotionTimer > 0) {
       this.player.emotionTimer = Math.max(0, this.player.emotionTimer - dt);
       if (this.player.emotionTimer === 0) this.player.emotion = 'normal';
     }
+
+    this._updateExtraMode(dt);
 
     this.frameReverseControls = false;
     this.frameJumpScale = 1.0;
@@ -2877,6 +3517,13 @@ class GameEngine {
     this.frameInputDelay = false;
 
     evaluatePassiveZones(this);
+    if (this.sound && !this._isGhost) {
+      this.sound.setDynamicState({
+        timeScale: this.frameTimeScale,
+        gravityDir: this.gravityDir,
+        reversed: this.frameReverseControls
+      });
+    }
     const simDt = dt * this.frameTimeScale;
 
     const pBoxPre = this.getPlayerHitbox();
@@ -2890,14 +3537,15 @@ class GameEngine {
 
     updateTraps(this, simDt, rawInput);
 
-    // Swept moving-platform pushout & crush check
+    // Swept moving-platform pushout & crush check (scale-accurate!)
     for (const t of this.traps) {
       if (!t.active || !t.solid || (t.vx === 0 && t.vy === 0)) continue;
       const hb = this.getPlayerHitbox();
       if (rectsOverlap(hb, t)) {
+        const yOff = this.player.h - hb.h;
         if (Math.abs(t.vy) >= Math.abs(t.vx)) {
           if (t.vy < 0) this.player.y = t.y - this.player.h;
-          else this.player.y = t.y + t.h;
+          else this.player.y = t.y + t.h - yOff;
         } else {
           if (t.vx > 0) this.player.x = t.x + t.w;
           else this.player.x = t.x - hb.w;
@@ -3031,28 +3679,53 @@ class GameEngine {
     p.onGround = false;
 
     for (let s = 0; s < subSteps; s++) {
+      // Horizontal movement with flush wall snapping (no gap!)
+      const prevX = p.x;
       p.x += p.vx * subDt;
       let hb = this.getPlayerHitbox();
       if (this.isSolidAt(hb.x, hb.y, hb.w, hb.h)) {
-        p.x -= p.vx * subDt;
+        // Binary search up to 4 iterations for flush contact
+        let lo = prevX;
+        let hi = p.x;
+        for (let k = 0; k < 4; k++) {
+          const mid = (lo + hi) * 0.5;
+          if (this.isSolidAt(mid, hb.y, hb.w, hb.h)) hi = mid;
+          else lo = mid;
+        }
+        p.x = lo;
         p.vx = 0;
       }
 
+      // Vertical movement with 6px ceiling corner-correction nudge
+      const prevY = p.y;
       p.y += p.vy * subDt;
       hb = this.getPlayerHitbox();
       if (this.isSolidAt(hb.x, hb.y, hb.w, hb.h)) {
-        const fallingTowardFloor = (this.gravityDir > 0 && p.vy > 0) || (this.gravityDir < 0 && p.vy < 0);
-        p.y -= p.vy * subDt;
-        if (fallingTowardFloor) {
-          if (!prevGround && Math.abs(p.vy) > 120) {
-            this.emitSfx('land');
-            p.squashX = 1.22;
-            p.squashY = 0.8;
-            this.spawnParticles(p.x + 10, p.y + (this.gravityDir > 0 ? p.h : 0), '#cbd5e1', 4);
+        const jumpingIntoCeiling = (this.gravityDir > 0 && p.vy < 0) || (this.gravityDir < 0 && p.vy > 0);
+        let nudged = false;
+        if (jumpingIntoCeiling) {
+          for (const offset of [2, -2, 4, -4, 6, -6]) {
+            if (!this.isSolidAt(hb.x + offset, hb.y, hb.w, hb.h)) {
+              p.x += offset;
+              nudged = true;
+              break;
+            }
           }
-          p.onGround = true;
         }
-        p.vy = 0;
+        if (!nudged) {
+          const fallingTowardFloor = (this.gravityDir > 0 && p.vy > 0) || (this.gravityDir < 0 && p.vy < 0);
+          p.y = prevY;
+          if (fallingTowardFloor) {
+            if (!prevGround && Math.abs(p.vy) > 120) {
+              this.emitSfx('land');
+              p.squashX = 1.22;
+              p.squashY = 0.8;
+              this.spawnParticles(p.x + 10, p.y + (this.gravityDir > 0 ? p.h : 0), '#cbd5e1', 4);
+            }
+            p.onGround = true;
+          }
+          p.vy = 0;
+        }
       }
     }
 
@@ -3139,12 +3812,15 @@ class GameEngine {
 
     if (!this.exitLocked && rectsOverlap(hbFinal, this.exitPos)) {
       this.cleared = true;
-      if (this.sound) this.sound.setTension(false);
+      if (this.sound) {
+        this.sound.setTension(false);
+        this.sound.setDynamicState({ timeScale: 1.0, gravityDir: 1, reversed: false });
+      }
       this.emitSfx('clear');
       this.spawnParticles(this.exitPos.x + 18, this.exitPos.y + 24, '#69f0ae', 24);
       if (this.levelElapsed < 7) this.emitNarrator('fast_clear');
       else this.emitNarrator('true_exit', { isFinal: this.level.id === '6-10' });
-      if (this.onClear) this.onClear(this.levelElapsed);
+      if (this.onClear) this.onClear(this.levelElapsed, this.ghostFrames.slice());
     }
 
     const visW = VIEW_W / this.cameraZoom;
@@ -3159,7 +3835,6 @@ class GameEngine {
     this.cameraY += (desiredCamY - this.cameraY) * lerp;
   }
 }
-
 
 // === MODULE: src/levels/builder.js ===
 // Helper utilities for constructing clean, readable handcrafted tilemaps
@@ -3214,7 +3889,6 @@ function makeLevel(cfg) {
     secretRoom: cfg.secretRoom || null
   };
 }
-
 
 // === MODULE: src/levels/ch1.js ===
 // V3 Redesigned Chapter 1: 虛假的樂園 (False Paradise) — 8 fresh spatial layouts
@@ -3436,7 +4110,6 @@ function buildChapter1() {
   return levels;
 }
 
-
 // === MODULE: src/levels/ch2.js ===
 // V3 Redesigned Chapter 2: 詭異森林 (Eerie Forest) — 8 fresh spatial layouts
 function buildChapter2() {
@@ -3653,7 +4326,6 @@ function buildChapter2() {
 
   return levels;
 }
-
 
 // === MODULE: src/levels/ch3.js ===
 // V3 Redesigned Chapter 3: 機關城堡 (Clockwork Castle) — 8 fresh spatial layouts
@@ -3873,7 +4545,6 @@ function buildChapter3() {
   return levels;
 }
 
-
 // === MODULE: src/levels/ch4.js ===
 // V3 Redesigned Chapter 4: 冰火世界 (Frost & Flame) — 8 fresh spatial layouts
 function buildChapter4() {
@@ -4082,7 +4753,6 @@ function buildChapter4() {
   return levels;
 }
 
-
 // === MODULE: src/levels/ch5.js ===
 // V3 Redesigned Chapter 5: 混亂維度 (Chaos Dimension) — 8 fresh spatial layouts
 function buildChapter5() {
@@ -4277,7 +4947,6 @@ function buildChapter5() {
 
   return levels;
 }
-
 
 // === MODULE: src/levels/ch6.js ===
 // V3 Redesigned Chapter 6: 信任崩潰 (Collapse of Trust) — 10 fresh finale layouts culminating in 3-phase 6-10
@@ -4547,7 +5216,6 @@ function buildChapter6() {
   return levels;
 }
 
-
 // === MODULE: src/levels/index.js ===
 // Master index of all 50 handcrafted levels across 6 chapters
 const CHAPTER_PALETTES = {
@@ -4596,7 +5264,6 @@ const ALL_LEVELS = [
   ...buildChapter5(),
   ...buildChapter6()
 ];
-
 
 // === MODULE: src/render/renderer.js ===
 // V3 High-Craft Modern Pixel Art Renderer:
@@ -4876,6 +5543,34 @@ class GameRenderer {
       ctx.fillRect(pr.x + 3, pr.y + 3, pr.w - 6, pr.h - 6);
     }
 
+    // Death Echo Markers (last 5 death positions in current level)
+    if (this.settings.deathMarkers !== false && engine.deathMarkers && engine.deathMarkers.length) {
+      ctx.save();
+      for (let i = 0; i < engine.deathMarkers.length; i++) {
+        const dm = engine.deathMarkers[i];
+        const alpha = 0.18 + (i / engine.deathMarkers.length) * 0.28;
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = '#fda4af';
+        ctx.fillRect(dm.x + 5, dm.y + 8, 10, 9);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(dm.x + 7, dm.y + 11, 2, 2);
+        ctx.fillRect(dm.x + 11, dm.y + 11, 2, 2);
+        ctx.fillStyle = '#fda4af';
+        ctx.fillRect(dm.x + 7, dm.y + 17, 2, 2);
+        ctx.fillRect(dm.x + 11, dm.y + 17, 2, 2);
+      }
+      ctx.restore();
+    }
+
+    // Deterministic Best-Run Ghost Replay Silhouette
+    if (this.settings.ghostReplay !== false && engine.ghostPos) {
+      ctx.save();
+      ctx.globalAlpha = 0.36;
+      const gp = engine.ghostPos;
+      this._drawPipo(ctx, gp.x - 2, gp.y - 2, gp.facing || 1, gp.gravDir || 1, 'run1', 1, 1, 1, 0, 'ghost');
+      ctx.restore();
+    }
+
     // Shadow Clone
     if (engine.shadowActive && engine.shadowPos) {
       ctx.globalAlpha = 0.62;
@@ -5021,35 +5716,108 @@ class GameRenderer {
       ctx.textAlign = 'left';
     }
 
-    if (engine.fakeVictoryTimer > 0) {
-      ctx.fillStyle = 'rgba(16, 185, 129, 0.84)';
-      ctx.fillRect(VIEW_W / 2 - 210, 120, 420, 72);
-      ctx.strokeStyle = '#fff';
-      ctx.lineWidth = 3;
-      ctx.strokeRect(VIEW_W / 2 - 210, 120, 420, 72);
-      ctx.fillStyle = '#fff';
-      ctx.font = 'bold 26px monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText(engine.lang === 'zh-TW' ? '★ 通關成功！★' : '★ LEVEL CLEAR! ★', VIEW_W / 2, 158);
-      ctx.font = '12.5px monospace';
-      ctx.fillText(engine.lang === 'zh-TW' ? '(別放下手把，你確定嗎？)' : '(Stay sharp—are you sure?)', VIEW_W / 2, 180);
-      ctx.textAlign = 'left';
+    // Offscreen Missile / Homing Spike Edge Warnings
+    const visW = VIEW_W / zoom;
+    for (const t of engine.traps) {
+      if (!t.active || !t.triggered) continue;
+      if (t.type !== 'offscreen_missile' && t.type !== 'homing_spike') continue;
+      const sx = (t.x - engine.cameraX) * zoom;
+      const sy = Math.max(46, Math.min(VIEW_H - 46, (t.y - engine.cameraY) * zoom));
+      if (sx < -20 || sx > VIEW_W + 20) {
+        const onRight = sx > VIEW_W;
+        const ax = onRight ? VIEW_W - 28 : 28;
+        ctx.save();
+        ctx.fillStyle = antiFlash ? '#ef4444' : (Math.floor(this.time * 14) % 2 ? '#ef4444' : '#fde047');
+        ctx.beginPath();
+        ctx.moveTo(onRight ? ax + 14 : ax - 14, sy);
+        ctx.lineTo(ax, sy - 10);
+        ctx.lineTo(ax, sy + 10);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 11px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('!', ax + (onRight ? 4 : -4), sy + 4);
+        ctx.restore();
+      }
     }
 
-    if (engine.fakeDeathTimer > 0) {
-      ctx.fillStyle = 'rgba(127, 29, 29, 0.72)';
-      ctx.fillRect(VIEW_W / 2 - 200, 120, 400, 74);
-      ctx.strokeStyle = '#ef4444';
+    // Authentic Delayed-Reveal Fake Victory Modal (first 0.78s gives zero spoiler!)
+    if (engine.fakeVictoryTimer > 0) {
+      const elapsed = (engine.fakeVictoryTotal || 2.6) - engine.fakeVictoryTimer;
+      const revealed = elapsed >= 0.78;
+      const jx = revealed && !antiFlash && !reduceMotion && elapsed < 1.35 ? (Math.random() - 0.5) * 14 : 0;
+      const jy = revealed && !antiFlash && !reduceMotion && elapsed < 1.35 ? (Math.random() - 0.5) * 6 : 0;
+      ctx.save();
+      ctx.fillStyle = revealed ? 'rgba(127, 29, 29, 0.24)' : 'rgba(9, 13, 24, 0.55)';
+      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+      const bx = VIEW_W / 2 - 220 + jx;
+      const by = VIEW_H / 2 - 74 + jy;
+      ctx.fillStyle = revealed ? '#2b0d17' : '#131a2a';
+      ctx.fillRect(bx, by, 440, 148);
+      ctx.strokeStyle = revealed ? '#f43f5e' : '#22c55e';
       ctx.lineWidth = 3;
-      ctx.strokeRect(VIEW_W / 2 - 200, 120, 400, 74);
-      ctx.fillStyle = '#fca5a5';
-      ctx.font = 'bold 28px monospace';
+      ctx.strokeRect(bx, by, 440, 148);
       ctx.textAlign = 'center';
-      ctx.fillText('YOU DIED', VIEW_W / 2, 160);
-      ctx.font = '12px monospace';
-      ctx.fillStyle = '#fff';
-      ctx.fillText(engine.lang === 'zh-TW' ? '（假的！你還活著，繼續走！）' : '(Fake! You are still alive—keep moving!)', VIEW_W / 2, 182);
-      ctx.textAlign = 'left';
+      if (!revealed) {
+        ctx.fillStyle = '#69f0ae';
+        ctx.font = 'bold 28px sans-serif';
+        ctx.fillText(engine.lang === 'zh-TW' ? '通關成功！' : 'Level Clear!', VIEW_W / 2 + jx, by + 56);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '15px monospace';
+        ctx.fillText(`${engine.lang === 'zh-TW' ? '時間' : 'Time'}: ${engine.levelElapsed.toFixed(2)}s  •  ${engine.lang === 'zh-TW' ? '死亡' : 'Deaths'}: ${engine.levelDeathCount}`, VIEW_W / 2 + jx, by + 92);
+        ctx.fillStyle = '#0284c7';
+        ctx.fillRect(VIEW_W / 2 - 80, by + 106, 160, 28);
+        ctx.fillStyle = '#fff';
+        ctx.font = 'bold 13px sans-serif';
+        ctx.fillText(engine.lang === 'zh-TW' ? '下一關' : 'Next Level', VIEW_W / 2, by + 125);
+      } else {
+        ctx.fillStyle = '#fda4af';
+        ctx.font = 'bold 28px sans-serif';
+        ctx.fillText(engine.lang === 'zh-TW' ? '騙你的！還沒結束！' : 'SIKE! NOT CLEAR!', VIEW_W / 2 + jx, by + 64);
+        ctx.fillStyle = '#fde047';
+        ctx.font = '14px monospace';
+        ctx.fillText(engine.lang === 'zh-TW' ? '快躲開暗箭，繼續往前！' : 'Dodge the ambush and keep moving!', VIEW_W / 2 + jx, by + 104);
+      }
+      ctx.restore();
+    }
+
+    // Authentic Delayed-Reveal Fake Death Screen (first 0.78s mimics genuine death overlay!)
+    if (engine.fakeDeathTimer > 0) {
+      const elapsed = (engine.fakeDeathTotal || 2.6) - engine.fakeDeathTimer;
+      const revealed = elapsed >= 0.78;
+      ctx.save();
+      ctx.fillStyle = revealed ? 'rgba(15, 23, 42, 0.35)' : 'rgba(40, 6, 12, 0.78)';
+      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+      const jx = revealed && !antiFlash && !reduceMotion && elapsed < 1.25 ? (Math.random() - 0.5) * 16 : 0;
+      ctx.fillStyle = revealed ? 'rgba(16, 185, 129, 0.22)' : 'rgba(127, 29, 29, 0.9)';
+      ctx.fillRect(0, VIEW_H / 2 - 54, VIEW_W, 108);
+      ctx.textAlign = 'center';
+      if (!revealed) {
+        ctx.fillStyle = '#f43f5e';
+        ctx.font = 'bold 42px serif';
+        ctx.fillText('YOU DIED', VIEW_W / 2, VIEW_H / 2 + 12);
+      } else {
+        ctx.fillStyle = '#5eead4';
+        ctx.font = 'bold 30px monospace';
+        ctx.fillText(engine.lang === 'zh-TW' ? '還活著！繼續走！' : 'STILL ALIVE — RUN!', VIEW_W / 2 + jx, VIEW_H / 2 + 4);
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '13px monospace';
+        ctx.fillText(engine.lang === 'zh-TW' ? '剛才的死亡畫面是假的' : 'That death screen was a bluff', VIEW_W / 2 + jx, VIEW_H / 2 + 30);
+      }
+      ctx.restore();
+    }
+
+    // Extra Glitch Mirror cosmetic scan-tear overlay
+    if (engine.extraGlitchTimer > 0 && !antiFlash && !reduceMotion) {
+      ctx.save();
+      for (let i = 0; i < 6; i++) {
+        const y = Math.floor(Math.random() * VIEW_H);
+        const h = 4 + Math.floor(Math.random() * 14);
+        ctx.fillStyle = i % 2 ? 'rgba(34,211,238,0.22)' : 'rgba(244,63,94,0.22)';
+        ctx.fillRect(0, y, VIEW_W, h);
+      }
+      ctx.restore();
     }
 
     ctx.restore();
@@ -5500,6 +6268,15 @@ class GameRenderer {
         case 'pattern_breaker':
         case 'secret_wall': {
           this._drawDisguisedBlock(ctx, t, engine, pal, 0, false);
+          // Subtle fair pixel tell for observant players (1px hue/dot cue)
+          if (t.type === 'fake_solid') {
+            ctx.fillStyle = 'rgba(0,0,0,0.22)';
+            ctx.fillRect(t.x + 2, t.y + 5, t.w - 4, 1);
+          } else if (t.type === 'secret_wall') {
+            ctx.fillStyle = 'rgba(255,255,255,0.16)';
+            ctx.fillRect(t.x + t.w / 2 - 1, t.y + 8, 2, 4);
+            ctx.fillRect(t.x + t.w / 2 - 1, t.y + t.h - 12, 2, 4);
+          }
           break;
         }
         case 'offscreen_shift': {
@@ -5627,10 +6404,30 @@ class GameRenderer {
         }
         case 'homing_spike':
         case 'offscreen_missile': {
+          const dir = t.vx < 0 ? -1 : 1;
+          const cx = t.x + t.w / 2;
+          const cy = t.y + t.h / 2;
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.scale(dir, 1);
+          // Pointed missile / homing thorn body
           ctx.fillStyle = '#ef4444';
-          ctx.fillRect(t.x, t.y, t.w, t.h);
-          ctx.fillStyle = '#fef08a';
-          ctx.fillRect(t.x + 4, t.y + 4, 6, 6);
+          ctx.beginPath();
+          ctx.moveTo(t.w / 2, 0);
+          ctx.lineTo(-t.w / 2 + 4, -t.h / 2);
+          ctx.lineTo(-t.w / 2, -t.h / 2 + 4);
+          ctx.lineTo(-t.w / 2, t.h / 2 - 4);
+          ctx.lineTo(-t.w / 2 + 4, t.h / 2);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = '#fff';
+          ctx.fillRect(2, -3, 5, 3);
+          // Flickering thruster flame
+          if (!antiFlash) {
+            ctx.fillStyle = Math.floor(this.time * 24) % 2 ? '#fde047' : '#fb923c';
+            ctx.fillRect(-t.w / 2 - 8, -3, 8, 6);
+          }
+          ctx.restore();
           break;
         }
         case 'predictive_turret': {
@@ -5787,10 +6584,15 @@ class GameRenderer {
         case 'fake_key':
         case 'true_key':
         case 'flee_item': {
-          ctx.fillStyle = '#facc15';
+          const isFake = t.type === 'fake_key';
+          ctx.fillStyle = isFake ? '#eab308' : '#facc15';
           ctx.fillRect(t.x + 4, t.y + 4, 10, 10);
           ctx.fillRect(t.x + 14, t.y + 8, 10, 4);
-          ctx.fillRect(t.x + 20, t.y + 12, 3, 5);
+          ctx.fillRect(t.x + (isFake ? 17 : 20), t.y + 12, 3, 5);
+          if (!isFake) {
+            ctx.fillStyle = '#fef9c3';
+            ctx.fillRect(t.x + 6, t.y + 6, 3, 3);
+          }
           break;
         }
         case 'fake_invincible':
@@ -5873,6 +6675,38 @@ class GameRenderer {
           ctx.fillText('STAGE TITLE', t.x + 12, t.y + 18);
           break;
         }
+        case 'reverse_controls':
+        case 'jump_mod':
+        case 'time_warp':
+        case 'input_delay_zone':
+          // Rendered in _drawZones() pre-pass with animated borders & icons
+          break;
+        case 'flee_exit':
+        case 'exit_to_start':
+        case 'multi_fake_exit': {
+          if (!t.triggered && t.phase === 0) {
+            ctx.fillStyle = 'rgba(16, 185, 129, 0.14)';
+            ctx.fillRect(t.x, t.y, t.w, t.h);
+          }
+          break;
+        }
+        case 'last_second_trap': {
+          if (t.triggered) {
+            ctx.strokeStyle = 'rgba(244, 63, 94, 0.55)';
+            ctx.setLineDash([4, 3]);
+            ctx.strokeRect(t.x, t.y, t.w, t.h);
+            ctx.setLineDash([]);
+          }
+          break;
+        }
+        case 'fake_victory':
+        case 'fake_death_screen': {
+          if (!t.triggered) {
+            ctx.fillStyle = t.type === 'fake_victory' ? 'rgba(52, 211, 153, 0.10)' : 'rgba(239, 68, 68, 0.10)';
+            ctx.fillRect(t.x, t.y, t.w, t.h);
+          }
+          break;
+        }
       }
     }
   }
@@ -5891,14 +6725,13 @@ class GameRenderer {
       for (let c = 0; c < row.length; c++) {
         const ch = row[c];
         if (ch === '.') continue;
-        ctx.fillStyle = isShadow ? '#0f172a' : (PIPO_COLORS[ch] || '#fff');
+        ctx.fillStyle = isShadow === 'ghost' ? '#22d3ee' : isShadow ? '#0f172a' : (PIPO_COLORS[ch] || '#fff');
         ctx.fillRect(-w / 2 + c * pxSize, -h / 2 + r * pxSize, Math.ceil(pxSize), Math.ceil(pxSize));
       }
     }
     ctx.restore();
   }
 }
-
 
 // === MODULE: src/editor/editor.js ===
 // V2 Production-Grade Local Level Editor: Multi-select, Copy/Paste, Property Inspector, Layers, Map Resize, Presets, Thumbnail & Full Validator
@@ -5969,18 +6802,19 @@ function createBlankCustomLevel(w = 32, h = 18) {
     thumbnail: ''
   };
 }
-function quickSolvabilityCheck(level, maxNodes = 260) {
+function quickSolvabilityCheck(level, maxNodes = 520) {
   try {
     const start = new GameEngine();
     start.loadLevel(level);
     for (let i = 0; i < 6; i++) start.step({});
     if (!start.player.alive) return false;
     const acts = [
-      { frames: 14, inp: () => ({ right: true }) },
-      { frames: 20, inp: (f) => ({ right: true, jumpPressed: f === 0, jumpHeld: f < 14, jumpReleased: f === 14 }) },
-      { frames: 14, inp: () => ({ left: true }) },
-      { frames: 20, inp: (f) => ({ left: true, jumpPressed: f === 0, jumpHeld: f < 14, jumpReleased: f === 14 }) },
-      { frames: 24, inp: () => ({}) }
+      { frames: 16, inp: () => ({ right: true }) },
+      { frames: 22, inp: (f) => ({ right: true, jumpPressed: f === 0, jumpHeld: f < 14, jumpReleased: f === 14 }) },
+      { frames: 32, inp: (f) => ({ right: true, jumpPressed: f === 0 || f === 16, jumpHeld: f < 13 || (f >= 16 && f < 28), jumpReleased: f === 13 || f === 28 }) },
+      { frames: 16, inp: () => ({ left: true }) },
+      { frames: 22, inp: (f) => ({ left: true, jumpPressed: f === 0, jumpHeld: f < 14, jumpReleased: f === 14 }) },
+      { frames: 112, inp: () => ({}) } // ~1.86s idle for patience_gate!
     ];
     const visited = new Set();
     const q = [{ eng: start, d: Math.hypot(start.player.x - start.exitPos.x, start.player.y - start.exitPos.y) }];
@@ -5990,16 +6824,7 @@ function quickSolvabilityCheck(level, maxNodes = 260) {
       const cur = q.shift();
       exp++;
       for (const a of acts) {
-        const next = new GameEngine();
-        next.level = level;
-        next.player = { ...cur.eng.player };
-        next.traps = cur.eng.traps.map((t) => ({ ...t, props: { ...t.props }, path: t.path ? t.path.map((pt) => ({ ...pt })) : null }));
-        next.triggers = cur.eng.triggers.map((tr) => ({ ...tr }));
-        next.projectiles = cur.eng.projectiles.map((p) => ({ ...p }));
-        next.exitPos = { ...cur.eng.exitPos };
-        next.exitLocked = cur.eng.exitLocked;
-        next.gravityDir = cur.eng.gravityDir;
-        next.playerScale = cur.eng.playerScale;
+        const next = cur.eng.cloneState();
         let dead = false;
         for (let f = 0; f < a.frames; f++) {
           next.step(a.inp(f), FIXED_DT);
@@ -6007,7 +6832,8 @@ function quickSolvabilityCheck(level, maxNodes = 260) {
           if (next.cleared) return true;
         }
         if (dead) continue;
-        const k = `${Math.round(next.player.x / 20)},${Math.round(next.player.y / 20)},${next.exitLocked ? 1 : 0}`;
+        const trigCount = next.traps.reduce((acc, t) => acc + (t.triggered ? 1 : 0) + (!t.solid && t.type === 'patience_gate' ? 10 : 0), 0);
+        const k = `${Math.round(next.player.x / 20)},${Math.round(next.player.y / 20)},${next.exitLocked ? 1 : 0},${next.gravityDir > 0 ? 1 : 0},${trigCount}`;
         if (!visited.has(k)) {
           visited.add(k);
           q.push({ eng: next, d: Math.hypot(next.player.x - next.exitPos.x, next.player.y - next.exitPos.y) });
@@ -6077,6 +6903,7 @@ class LevelEditor {
     this.tileVal = 1;
     this.selectedTrapType = 'hidden_spike';
     this.selectedObjs = [];
+    this.selectedTrigger = null;
     this.clipboard = [];
     this.chainSource = null;
     this.dragging = false;
@@ -6139,6 +6966,15 @@ class LevelEditor {
   }
 
   deleteSelected() {
+    if (this.selectedTrigger) {
+      this._snapshot();
+      const id = this.selectedTrigger.id;
+      this.level.triggers = (this.level.triggers || []).filter((tr) => tr.id !== id);
+      this.selectedTrigger = null;
+      this.onChange();
+      this.render();
+      return;
+    }
     if (!this.selectedObjs.length) return;
     this._snapshot();
     const rem = new Set(this.selectedObjs.map((o) => o.id));
@@ -6183,12 +7019,33 @@ class LevelEditor {
     if (!obj) return;
     if (typeof val === 'number' && !Number.isFinite(val)) return;
     this._snapshot();
-    if (key === 'delay' || key === 'chainTo') {
-      obj[key] = val;
+    if (key === 'delay') {
+      obj.delay = Number(val) || 0;
+    } else if (key === 'w' || key === 'h') {
+      obj[key] = Math.max(8, Number(val) || 30);
+    } else if (key === 'chainTo') {
+      obj.chainTo = String(val || '').trim() || null;
     } else {
       obj.props = obj.props || {};
-      obj.props[key] = val;
+      if (key === 'textZh' || key === 'textEn' || key === 'breakId' || key === 'removeId') {
+        obj.props[key] = String(val ?? '');
+      } else if (key === 'unlockExit' || key === 'flipGravity' || key === 'explode') {
+        obj.props[key] = !!val;
+      } else {
+        obj.props[key] = Number(val) || 0;
+      }
     }
+    this.onChange();
+    this.render();
+  }
+
+  updateSelectedTriggerProp(key, val) {
+    const tr = this.selectedTrigger;
+    if (!tr) return;
+    this._snapshot();
+    if (key === 'w' || key === 'h') tr[key] = Math.max(12, Number(val) || 60);
+    else if (key === 'once') tr.once = !!val;
+    else if (key === 'targetId') tr.targetId = String(val ?? '');
     this.onChange();
     this.render();
   }
@@ -6276,6 +7133,9 @@ class LevelEditor {
     } else if (this.tool === 'exit') {
       this._snapshot();
       this.level.exit = { x: snapX, y: snapY - 18, w: 36, h: 48 };
+    } else if (this.tool === 'secret') {
+      this._snapshot();
+      this.level.secretRoom = { x: snapX, y: snapY, w: 72, h: 60, reward: 'custom_secret' };
     } else if (this.tool === 'trap') {
       this._snapshot();
       const def = TRAP_MAP[this.selectedTrapType] || TRAP_REGISTRY[0];
@@ -6293,7 +7153,7 @@ class LevelEditor {
     } else if (this.tool === 'trigger') {
       this._snapshot();
       this.level.triggers = this.level.triggers || [];
-      this.level.triggers.push({
+      const newTrig = {
         id: 'trig_' + Math.random().toString(36).slice(2, 6),
         x: snapX,
         y: snapY,
@@ -6301,10 +7161,14 @@ class LevelEditor {
         h: 90,
         once: true,
         targetId: this.selectedObj ? this.selectedObj.id : ''
-      });
+      };
+      this.level.triggers.push(newTrig);
+      this.selectedObjs = [];
+      this.selectedTrigger = newTrig;
     } else if (this.tool === 'select') {
       const hit = this._findTrapAt(x, y);
       if (hit) {
+        this.selectedTrigger = null;
         if (shiftKey) {
           if (!this.selectedObjs.includes(hit)) this.selectedObjs.push(hit);
         } else {
@@ -6312,8 +7176,15 @@ class LevelEditor {
         }
         this._snapshot();
         this.dragging = true;
-      } else if (!shiftKey) {
-        this.selectedObjs = [];
+      } else {
+        const trig = (this.level.triggers || []).find((tr) => x >= tr.x && x <= tr.x + tr.w && y >= tr.y && y <= tr.y + tr.h);
+        if (trig) {
+          this.selectedObjs = [];
+          this.selectedTrigger = trig;
+        } else if (!shiftKey) {
+          this.selectedObjs = [];
+          this.selectedTrigger = null;
+        }
       }
     } else if (this.tool === 'chain') {
       const hit = this._findTrapAt(x, y);
@@ -6399,7 +7270,7 @@ class LevelEditor {
         for (let x = 0; x < this.level.width; x++) {
           const c = this.level.tiles[y]?.[x];
           if (!c) continue;
-          ctx.fillStyle = c === 1 ? '#475569' : c === 4 ? '#ef4444' : '#f97316';
+          ctx.fillStyle = c === 1 || c === 2 || c === 3 ? '#475569' : c === 4 ? '#ef4444' : '#f97316';
           ctx.fillRect(x * TILE_SIZE + 1, y * TILE_SIZE + 1, TILE_SIZE - 2, TILE_SIZE - 2);
         }
       }
@@ -6415,6 +7286,20 @@ class LevelEditor {
         ctx.strokeRect(tr.x, tr.y, tr.w, tr.h);
         ctx.setLineDash([]);
       }
+    }
+
+    // Secret Room preview
+    if (this.level.secretRoom) {
+      const sr = this.level.secretRoom;
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.2)';
+      ctx.fillRect(sr.x, sr.y, sr.w, sr.h);
+      ctx.strokeStyle = '#fde047';
+      ctx.setLineDash([4, 3]);
+      ctx.strokeRect(sr.x, sr.y, sr.w, sr.h);
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#fde047';
+      ctx.font = 'bold 10px monospace';
+      ctx.fillText('★ SECRET', sr.x + 4, sr.y - 4);
     }
 
     // Spawn & Exit
@@ -6477,28 +7362,31 @@ class LevelEditor {
   }
 }
 
-
 // === MODULE: src/ui/app.js ===
-// V2 Complete UI & Game Loop Controller for Trust Nothing (Beta Quality)
+// V3 Complete UI & Game Loop Controller for Trust Nothing
 class TrustNothingApp {
   constructor() {
     this.save = new SaveManager();
     this.sound = new SoundEngine(this.save.data.settings);
-    this.narrator = new NarratorSystem(this.save.data.settings, this.sound);
+    this.narrator = new NarratorSystem(this.save.data.settings, this.sound, this.save.data.narratorMemory);
     this.input = new InputManager(this.save.data.settings);
     this.engine = new GameEngine({
       sound: this.sound,
       narrator: this.narrator,
       lang: this.save.data.settings.lang,
-      onDeath: () => this._onPlayerDeath(),
-      onClear: (levelElapsed) => this._onLevelClear(levelElapsed),
-      onSecret: (lvId) => this._onSecretFound(lvId)
+      onDeath: (cause) => this._onPlayerDeath(cause),
+      onClear: (levelElapsed, ghostFrames) => this._onLevelClear(levelElapsed, ghostFrames),
+      onSecret: (lvId) => this._onSecretFound(lvId),
+      onFakeStarDeath: () => this.save.recordFakeStarDeath(),
+      onPatienceGate: () => this.save.recordPatienceGate()
     });
 
     this.screen = 'menu';
     this.playMode = 'normal';
+    this.challengeScope = 0; // 0 = all 50, 1..6 = specific chapter
     this.currentLevelIdx = 0;
     this.sessionDeaths = 0;
+    this.levelHintUsed = false;
     this.speedrunTotal = 0;
     this.paused = false;
     this.modalPaused = false;
@@ -6548,6 +7436,7 @@ class TrustNothingApp {
       if (typeof document === 'undefined') return;
       if (document.hidden) {
         this.input.clearAll();
+        this.save.flush();
         this.sound.suspend();
         if (this.screen === 'play' && !this.paused && !this.engine.cleared) {
           this.togglePause(true);
@@ -6575,8 +7464,10 @@ class TrustNothingApp {
     }
     this._renderShell();
     this._bindGlobalUI();
+    this._bindEditorShortcuts();
     this.showScreen('menu');
     this._startLoop();
+    this._checkUrlHashLevel();
   }
 
   _renderShell() {
@@ -6589,7 +7480,7 @@ class TrustNothingApp {
         <section id="screen-menu" class="tn-screen tn-center tn-menu-screen">
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
-            <div class="tn-badge">V3 REMASTERED • 50 REDESIGNED STAGES • 70 TRAPS</div>
+            <div class="tn-badge">V3.0 • 50 STAGES • 70 TRAPS • GHOST REPLAY</div>
             <h1 id="menu-title" class="tn-title"></h1>
             <div id="menu-subtitle" class="tn-subtitle"></div>
             <p id="menu-tagline" class="tn-tagline"></p>
@@ -6625,6 +7516,7 @@ class TrustNothingApp {
             <h2 id="modes-heading"></h2>
             <div></div>
           </div>
+          <div id="modes-scope" class="tn-scope-bar"></div>
           <div id="modes-grid" class="tn-modes-grid"></div>
         </section>
 
@@ -6734,6 +7626,7 @@ class TrustNothingApp {
             <button id="ed-validate" class="tn-btn tn-btn-xs"></button>
             <button id="ed-save" class="tn-btn tn-btn-xs"></button>
             <button id="ed-load" class="tn-btn tn-btn-xs"></button>
+            <button id="ed-share" class="tn-btn tn-btn-xs"></button>
             <button id="ed-export" class="tn-btn tn-btn-xs"></button>
             <button id="ed-import" class="tn-btn tn-btn-xs"></button>
             <button id="ed-clear" class="tn-btn tn-btn-xs"></button>
@@ -6742,6 +7635,7 @@ class TrustNothingApp {
           <div class="tn-editor-workspace">
             <div class="tn-editor-sidebar">
               <div id="ed-tools" class="tn-tool-grid"></div>
+              <div id="ed-tile-brush" class="tn-tile-brush"></div>
               <div id="ed-layers" class="tn-layer-row"></div>
               <div id="ed-presets" class="tn-preset-row"></div>
               <div id="ed-inspector" class="tn-inspector hidden"></div>
@@ -6833,13 +7727,19 @@ class TrustNothingApp {
     $('#btn-hint').addEventListener('click', () => {
       const lv = this.engine.level;
       if (!lv) return;
-      if (this.sessionDeaths < 5 && this.playMode !== 'playtest') {
-        this.showToast(`${this.t('hintLocked')} (${this.sessionDeaths}/5)`);
+      if (this.sessionDeaths < 3 && this.playMode !== 'playtest') {
+        this.showToast(`${this.t('hintLocked')} (${this.sessionDeaths}/3)`);
         return;
       }
-      const msg = this.lang() === 'zh-TW' ? lv.hintZh : lv.hintEn;
-      // V2 FIX: openModal pauses gameplay automatically while reading hint!
-      this.openModal(this.t('hint'), msg, { onlyOk: true });
+      this.levelHintUsed = true;
+      if (this.playMode !== 'playtest') this.save.recordHintUsed();
+      const fullHint = this.lang() === 'zh-TW' ? lv.hintZh : lv.hintEn;
+      if (this.sessionDeaths < 6 && this.playMode !== 'playtest') {
+        const clue = fullHint.slice(0, Math.max(8, Math.floor(fullHint.length * 0.42))) + '… ' + this.t('hintRiddleSuffix');
+        this.openModal(`${this.t('hintTier1Label')} (${this.sessionDeaths}/6)`, clue, { onlyOk: true });
+      } else {
+        this.openModal(this.t('hintTier2Label'), fullHint, { onlyOk: true });
+      }
     });
     $('#btn-stop-test').addEventListener('click', () => {
       this.sound.stopMusic();
@@ -6858,6 +7758,7 @@ class TrustNothingApp {
     });
     $('#btn-pause-menu').addEventListener('click', () => {
       this.paused = false;
+      this.save.flush();
       this.sound.stopMusic();
       this.showScreen('menu');
     });
@@ -6869,9 +7770,19 @@ class TrustNothingApp {
         this.showScreen('editor');
         return;
       }
-      if (this.currentLevelIdx + 1 < ALL_LEVELS.length) {
-        this.startLevel(this.currentLevelIdx + 1, this.playMode);
+      const nextIdx = this.currentLevelIdx + 1;
+      const inScope = nextIdx < ALL_LEVELS.length && (
+        this.challengeScope === 0 ||
+        (this.playMode !== 'speedrun' && this.playMode !== 'zero_death') ||
+        ALL_LEVELS[nextIdx].chapter === this.challengeScope
+      );
+      if (inScope) {
+        this.startLevel(nextIdx, this.playMode);
       } else {
+        if (this.playMode === 'speedrun' && this.challengeScope > 0) {
+          this.showToast(`⚡ Ch.${this.challengeScope}: ${this.speedrunTotal.toFixed(2)}s`);
+        }
+        this.save.flush();
         this.sound.stopMusic();
         this.showScreen('menu');
       }
@@ -6882,6 +7793,7 @@ class TrustNothingApp {
     });
     $('#btn-clear-menu').addEventListener('click', () => {
       this.root.querySelector('#overlay-clear').classList.add('hidden');
+      this.save.flush();
       this.sound.stopMusic();
       this.showScreen('menu');
     });
@@ -6975,24 +7887,17 @@ class TrustNothingApp {
       this.save.saveCustomLevel(copy);
       this.showToast(this.lang() === 'zh-TW' ? '自訂關卡與預覽圖已保存！' : 'Custom level & thumbnail saved!');
     });
-    $('#ed-load').addEventListener('click', () => {
-      const list = this.save.data.customLevels;
-      if (!list.length) {
-        this.showToast(this.lang() === 'zh-TW' ? '尚無本地自訂關卡' : 'No saved custom levels yet');
-        return;
+    $('#ed-load').addEventListener('click', () => this._openCustomManager());
+    $('#ed-share').addEventListener('click', () => {
+      try {
+        const code = encodeShareCode(this.editor.level);
+        const url = `${location.href.split('#')[0]}#level=${encodeURIComponent(code)}`;
+        this._copyText(url);
+        this.showToast(this.t('shareCopied'));
+        this.openModal(this.t('shareCode'), this.t('shareCopied'), { textareaValue: code, onlyOk: true });
+      } catch {
+        this.showToast(this.t('shareInvalid'));
       }
-      this.openModal(this.t('loadCustom'), '', {
-        items: list.map((l) => ({
-          label: `${l.nameZh} (Ch.${l.chapter} · ${l.width}×${l.height})`,
-          thumb: l.thumbnail || '',
-          onClick: () => {
-            this.editor.loadLevel(l);
-            $('#ed-name').value = l.nameZh;
-            $('#ed-chapter').value = String(l.chapter);
-            $('#ed-size').value = `${l.width}x${l.height}`;
-          }
-        }))
-      });
     });
     $('#ed-export').addEventListener('click', () => {
       const str = JSON.stringify(this.editor.level, null, 2);
@@ -7004,18 +7909,21 @@ class TrustNothingApp {
       });
     });
     $('#ed-import').addEventListener('click', () => {
-      this.openModal(this.t('importJson'), this.lang() === 'zh-TW' ? '貼上關卡 JSON 或點擊載入 .json 檔案：' : 'Paste level JSON or upload a .json file:', {
+      this.openModal(this.t('importJson'), this.t('importShareCode'), {
         textareaValue: '',
         allowFileUpload: true,
         onConfirm: (val) => {
           try {
-            const parsed = JSON.parse(val);
+            const parsed = decodeShareCode(val);
             const check = validateLevel(parsed, false);
             if (!check.valid) throw new Error('Invalid');
             this.editor.loadLevel(parsed);
+            $('#ed-name').value = parsed.nameZh || 'Custom';
+            $('#ed-chapter').value = String(parsed.chapter || 1);
+            $('#ed-size').value = `${parsed.width}x${parsed.height}`;
             this.showToast(this.t('saveImported'));
           } catch {
-            this.showToast(this.t('saveError'));
+            this.showToast(this.t('shareInvalid'));
           }
         }
       });
@@ -7098,6 +8006,7 @@ class TrustNothingApp {
     $('#ed-validate').textContent = this.t('validate');
     $('#ed-save').textContent = this.t('saveCustom');
     $('#ed-load').textContent = this.t('loadCustom');
+    $('#ed-share').textContent = '🔗 ' + this.t('shareCode');
     $('#ed-export').textContent = this.t('exportJson');
     $('#ed-import').textContent = this.t('importJson');
     $('#ed-clear').textContent = this.t('clearMap');
@@ -7138,9 +8047,9 @@ class TrustNothingApp {
         const name = this.lang() === 'zh-TW' ? lv.nameZh : lv.nameEn;
         return `
           <button class="tn-level-card ${rec ? 'cleared' : ''} ${unlocked ? '' : 'locked'}" data-idx="${idx}" data-unlocked="${unlocked ? '1' : '0'}">
-            <div class="tn-lv-id">${lv.id} ${rec?.zeroDeath ? '⭐' : rec ? '✓' : unlocked ? '' : '🔒'}</div>
+            <div class="tn-lv-id">${lv.id} ${rec?.zeroDeath ? '⭐' : rec ? '✓' : unlocked ? '' : '🔒'}${rec?.rank ? `<span class="tn-rank-badge tn-rank-${rec.rank}">${rec.rank}</span>` : ''}</div>
             <div class="tn-lv-name">${name}</div>
-            <div class="tn-lv-meta">${rec ? `⏱ ${rec.bestTime}s · 💀 ${rec.deaths}` : (unlocked ? 'Ready' : 'Locked')}</div>
+            <div class="tn-lv-meta">${rec ? `⏱ ${rec.bestTime}s · 💀 ${rec.deaths}${rec.noHint ? ' · 🧠' : ''}` : (unlocked ? this.t('ready') : this.t('locked'))}</div>
           </button>
         `;
       })
@@ -7163,6 +8072,19 @@ class TrustNothingApp {
   }
 
   _renderModes() {
+    const scopeEl = this.root.querySelector('#modes-scope');
+    if (scopeEl) {
+      scopeEl.innerHTML = `
+        <label>${this.t('challengeScope')}:</label>
+        <select id="mode-scope-sel" class="tn-select">
+          <option value="0" ${this.challengeScope === 0 ? 'selected' : ''}>${this.t('allChapters')}</option>
+          ${[1, 2, 3, 4, 5, 6].map((c) => `<option value="${c}" ${this.challengeScope === c ? 'selected' : ''}>${this.t('chapterOption').replace('{n}', c)}</option>`).join('')}
+        </select>
+      `;
+      scopeEl.querySelector('#mode-scope-sel')?.addEventListener('change', (e) => {
+        this.challengeScope = Number(e.target.value) || 0;
+      });
+    }
     const grid = this.root.querySelector('#modes-grid');
     const allCleared = Object.keys(this.save.data.clearedLevels).length >= 50;
     const modes = [
@@ -7185,7 +8107,10 @@ class TrustNothingApp {
         const m = b.getAttribute('data-mode');
         this.sound.unlock();
         this.speedrunTotal = 0;
-        this.startLevel(0, m);
+        const startIdx = (m === 'speedrun' || m === 'zero_death') && this.challengeScope > 0
+          ? Math.max(0, ALL_LEVELS.findIndex((l) => l.chapter === this.challengeScope))
+          : 0;
+        this.startLevel(startIdx, m);
       });
     });
   }
@@ -7246,6 +8171,8 @@ class TrustNothingApp {
         <label><input id="set-motion" type="checkbox" ${s.reduceMotion ? 'checked' : ''} /> ${this.t('reduceMotion')}</label>
         <label><input id="set-flash" type="checkbox" ${s.antiFlash ? 'checked' : ''} /> ${this.t('antiFlash')}</label>
         <label><input id="set-dock" type="checkbox" ${s.showTouchDock !== false ? 'checked' : ''} /> ${this.t('showTouchDock')}</label>
+        <label><input id="set-dmarkers" type="checkbox" ${s.deathMarkers !== false ? 'checked' : ''} /> ${this.t('deathMarkers')}</label>
+        <label><input id="set-ghost" type="checkbox" ${s.ghostReplay !== false ? 'checked' : ''} /> ${this.t('ghostReplay')}</label>
       </div>
       <div class="tn-set-group">
         <label>${this.t('quality')}</label>
@@ -7294,6 +8221,8 @@ class TrustNothingApp {
     bind('#set-motion', (e) => { s.reduceMotion = e.target.checked; this.save.save(); });
     bind('#set-flash', (e) => { s.antiFlash = e.target.checked; this.save.save(); });
     bind('#set-dock', (e) => { s.showTouchDock = e.target.checked; this.save.save(); this._refreshTexts(); });
+    bind('#set-dmarkers', (e) => { s.deathMarkers = e.target.checked; this.save.save(); });
+    bind('#set-ghost', (e) => { s.ghostReplay = e.target.checked; this.save.save(); });
     bind('#set-qual', (e) => { s.quality = e.target.value; this.save.save(); });
     bind('#set-zoom', (e) => { s.cameraZoom = Number(e.target.value); this.engine.cameraZoom = s.cameraZoom; this.save.save(); this._refreshTexts(); this._renderSettings(); });
     bind('#set-tsize', (e) => { s.touchSize = Number(e.target.value); this.save.save(); this._refreshTexts(); this._renderSettings(); });
@@ -7341,7 +8270,7 @@ class TrustNothingApp {
       this.openModal(this.t('resetSave'), this.t('confirmReset'), {
         onConfirm: () => {
           this.save.reset();
-          this.showToast('Reset Complete');
+          this.showToast(this.t('resetComplete'));
           this._refreshTexts();
           this._renderSettings();
         }
@@ -7352,27 +8281,76 @@ class TrustNothingApp {
   _renderEditorInspector() {
     const insp = this.root.querySelector('#ed-inspector');
     if (!insp) return;
+    const trig = this.editor.selectedTrigger;
     const obj = this.editor.selectedObj;
-    if (!obj) {
+    if (!obj && !trig) {
       insp.classList.add('hidden');
       return;
     }
     insp.classList.remove('hidden');
+    if (trig && !obj) {
+      const targetOpts = ['', ...this.editor.level.traps.map((t) => t.id)]
+        .map((id) => `<option value="${id}" ${trig.targetId === id ? 'selected' : ''}>${id || '(none)'}</option>`).join('');
+      insp.innerHTML = `
+        <div class="tn-insp-title">${this.t('triggerInspector')}: <b>${trig.id}</b></div>
+        <div class="tn-insp-grid">
+          <label>w <input type="number" data-tprop="w" value="${trig.w}" /></label>
+          <label>h <input type="number" data-tprop="h" value="${trig.h}" /></label>
+          <label style="grid-column:span 2">targetId <select data-tprop="targetId">${targetOpts}</select></label>
+          <label class="tn-insp-check"><input type="checkbox" data-tprop="once" ${trig.once !== false ? 'checked' : ''} /> once</label>
+        </div>
+      `;
+      insp.querySelectorAll('[data-tprop]').forEach((inp) => {
+        inp.addEventListener('change', () => {
+          const k = inp.getAttribute('data-tprop');
+          const v = inp.type === 'checkbox' ? inp.checked : inp.type === 'number' ? Number(inp.value) : inp.value;
+          this.editor.updateSelectedTriggerProp(k, v);
+        });
+      });
+      return;
+    }
+
     const p = obj.props || {};
+    const chainOpts = ['', ...this.editor.level.traps.filter((t) => t.id !== obj.id).map((t) => t.id)]
+      .map((id) => `<option value="${id}" ${obj.chainTo === id ? 'selected' : ''}>${id || '(none)'}</option>`).join('');
+    const extras = [];
+    if (obj.type === 'lying_sign') {
+      extras.push(`<label>textZh <input type="text" data-prop="textZh" value="${p.textZh ?? '安全 →'}" /></label>`);
+      extras.push(`<label>textEn <input type="text" data-prop="textEn" value="${p.textEn ?? 'SAFE →'}" /></label>`);
+    }
+    if (obj.type === 'patience_gate') extras.push(`<label>waitSec <input type="number" step="0.1" data-prop="waitSec" value="${p.waitSec ?? 1.8}" /></label>`);
+    if (obj.type === 'fake_countdown') extras.push(`<label>seconds <input type="number" step="0.5" data-prop="seconds" value="${p.seconds ?? 5}" /></label>`);
+    if (obj.type === 'time_warp') extras.push(`<label>timeScale <input type="number" step="0.1" data-prop="timeScale" value="${p.timeScale ?? 0.5}" /></label>`);
+    if (obj.type === 'jump_mod' || obj.type === 'cursed_coin') extras.push(`<label>jumpScale <input type="number" step="0.05" data-prop="jumpScale" value="${p.jumpScale ?? 1.45}" /></label>`);
+    if (obj.type === 'size_shift') extras.push(`<label>scale <input type="number" step="0.1" data-prop="scale" value="${p.scale ?? 0.6}" /></label>`);
+    if (obj.type === 'flee_exit' || obj.type === 'reverse_progress') {
+      extras.push(`<label>destX <input type="number" data-prop="destX" value="${p.destX ?? 120}" /></label>`);
+      extras.push(`<label>destY <input type="number" data-prop="destY" value="${p.destY ?? 360}" /></label>`);
+    }
+    if (obj.type === 'weaponized_trap') extras.push(`<label>breakId <input type="text" data-prop="breakId" value="${p.breakId ?? ''}" /></label>`);
+    if (obj.type === 'bait_switch' || obj.type === 'world_shift_item') {
+      extras.push(`<label class="tn-insp-check"><input type="checkbox" data-prop="unlockExit" ${p.unlockExit ? 'checked' : ''} /> unlockExit</label>`);
+    }
+
     insp.innerHTML = `
       <div class="tn-insp-title">${this.t('inspector')}: <b>${obj.type}</b> (${obj.id})</div>
       <div class="tn-insp-grid">
+        <label>w <input type="number" data-prop="w" value="${obj.w}" /></label>
+        <label>h <input type="number" data-prop="h" value="${obj.h}" /></label>
         <label>range <input type="number" data-prop="range" value="${p.range ?? 80}" /></label>
         <label>speed <input type="number" data-prop="speed" value="${p.speed ?? 180}" /></label>
         <label>delay <input type="number" step="0.05" data-prop="delay" value="${obj.delay ?? 0}" /></label>
         <label>moveX <input type="number" data-prop="moveX" value="${p.moveX ?? 0}" /></label>
         <label>moveY <input type="number" data-prop="moveY" value="${p.moveY ?? 0}" /></label>
+        <label>chainTo <select data-prop="chainTo">${chainOpts}</select></label>
+        ${extras.join('')}
       </div>
     `;
     insp.querySelectorAll('[data-prop]').forEach((inp) => {
-      inp.addEventListener('change', (e) => {
+      inp.addEventListener('change', () => {
         const k = inp.getAttribute('data-prop');
-        this.editor.updateSelectedProp(k, Number(e.target.value));
+        const v = inp.type === 'checkbox' ? inp.checked : inp.type === 'number' ? Number(inp.value) : inp.value;
+        this.editor.updateSelectedProp(k, v);
       });
     });
   }
@@ -7388,7 +8366,8 @@ class TrustNothingApp {
       { id: 'chain', label: this.t('toolChain') },
       { id: 'path', label: this.t('toolPath') },
       { id: 'spawn', label: this.t('toolSpawn') },
-      { id: 'exit', label: this.t('toolExit') }
+      { id: 'exit', label: this.t('toolExit') },
+      { id: 'secret', label: this.t('toolSecret') }
     ];
     toolsEl.innerHTML = tools
       .map((tl) => `<button class="tn-btn tn-btn-xs ${this.editor.tool === tl.id ? 'tn-btn-primary' : ''}" data-tool="${tl.id}">${tl.label}</button>`)
@@ -7400,10 +8379,36 @@ class TrustNothingApp {
       });
     });
 
-    // Layer toggles
+    // Tile brush selector (Solid / Spike / Lava)
+    const brushEl = this.root.querySelector('#ed-tile-brush');
+    if (brushEl) {
+      const brushes = [
+        { v: 1, label: this.t('tileSolid'), col: '#64748b' },
+        { v: 4, label: this.t('tileSpike'), col: '#ef4444' },
+        { v: 5, label: this.t('tileLava'), col: '#f97316' }
+      ];
+      brushEl.innerHTML = brushes.map((b) =>
+        `<button class="tn-cat-btn ${this.editor.tileVal === b.v && this.editor.tool === 'tile' ? 'active' : ''}" data-tv="${b.v}"><span class="tn-dot" style="display:inline-block;margin-right:3px;background:${b.col}"></span>${b.label}</button>`
+      ).join('');
+      brushEl.querySelectorAll('[data-tv]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.editor.tileVal = Number(btn.getAttribute('data-tv'));
+          this.editor.tool = 'tile';
+          this._renderEditorUI();
+        });
+      });
+    }
+
+    // Layer toggles (localized!)
+    const layerLabelMap = {
+      tiles: this.t('layerTiles'),
+      traps: this.t('layerTraps'),
+      triggers: this.t('layerTriggers'),
+      chains: this.t('layerChains')
+    };
     const layersEl = this.root.querySelector('#ed-layers');
     layersEl.innerHTML = ['tiles', 'traps', 'triggers', 'chains']
-      .map((ly) => `<label class="tn-layer-chip"><input type="checkbox" data-ly="${ly}" ${this.editor.layers[ly] ? 'checked' : ''}/>${ly}</label>`)
+      .map((ly) => `<label class="tn-layer-chip"><input type="checkbox" data-ly="${ly}" ${this.editor.layers[ly] ? 'checked' : ''}/>${layerLabelMap[ly]}</label>`)
       .join('');
     layersEl.querySelectorAll('[data-ly]').forEach((cb) => {
       cb.addEventListener('change', () => {
@@ -7471,12 +8476,16 @@ class TrustNothingApp {
     this.currentLevelIdx = idx;
     this.playMode = mode;
     this.sessionDeaths = 0;
+    this.levelHintUsed = false;
     this.paused = false;
     this.modalPaused = false;
     const lv = ALL_LEVELS[idx];
     this.engine.lang = this.lang();
     this.engine.cameraZoom = this.save.data.settings.cameraZoom ?? 1.55;
-    this.engine.loadLevel(lv, mode === 'extra');
+    const ghostInputs = this.save.data.settings.ghostReplay !== false
+      ? decodeRLEInputs(this.save.data.bestReplays[lv.id] || '')
+      : [];
+    this.engine.loadLevel(lv, mode === 'extra', ghostInputs);
     this.renderer.triggerTransition();
     this.sound.startMusic(lv.chapter);
     this.showScreen('play');
@@ -7486,14 +8495,16 @@ class TrustNothingApp {
     this._updateHUD();
   }
 
-  playCustomLevel(levelData) {
+  playCustomLevel(levelData, fromManager = false) {
     this.playMode = 'playtest';
     this.sessionDeaths = 0;
+    this.levelHintUsed = false;
     this.paused = false;
     this.modalPaused = false;
+    if (fromManager) this.save.recordCustomPlayed();
     this.engine.lang = this.lang();
     this.engine.cameraZoom = this.save.data.settings.cameraZoom ?? 1.55;
-    this.engine.loadLevel(levelData, false);
+    this.engine.loadLevel(levelData, false, []);
     this.renderer.triggerTransition();
     this.sound.startMusic(levelData.chapter || 1);
     this.showScreen('play');
@@ -7505,9 +8516,10 @@ class TrustNothingApp {
 
   _handleManualRestart() {
     if (this.playMode === 'zero_death') {
-      const curCh = ALL_LEVELS[this.currentLevelIdx].chapter;
-      const firstOfCh = ALL_LEVELS.findIndex((l) => l.chapter === curCh);
-      this.startLevel(firstOfCh, 'zero_death');
+      const targetIdx = this.challengeScope > 0
+        ? Math.max(0, ALL_LEVELS.findIndex((l) => l.chapter === this.challengeScope))
+        : 0;
+      this.startLevel(targetIdx, 'zero_death');
     } else {
       this.engine.resetLevel();
     }
@@ -7518,20 +8530,23 @@ class TrustNothingApp {
     this.root.querySelector('#overlay-pause').classList.toggle('hidden', !this.paused);
   }
 
-  _onPlayerDeath() {
+  _onPlayerDeath(cause) {
     this.sessionDeaths += 1;
     if (this.playMode !== 'playtest') {
-      this.save.recordDeath();
+      this.save.recordDeath(cause);
     }
     // V2 FIX: Complete Zero-Death reset logic (even on first level of chapter, no timer race!)
     if (this.playMode === 'zero_death') {
       if (this.zeroDeathTimer) clearTimeout(this.zeroDeathTimer);
-      const curCh = ALL_LEVELS[this.currentLevelIdx].chapter;
-      const firstOfCh = ALL_LEVELS.findIndex((l) => l.chapter === curCh);
-      this.showToast(this.lang() === 'zh-TW' ? '💎 零死亡失敗！重置本章進度' : '💎 Zero-Death failed! Chapter reset');
+      const targetIdx = this.challengeScope > 0
+        ? Math.max(0, ALL_LEVELS.findIndex((l) => l.chapter === this.challengeScope))
+        : 0;
+      this.showToast(this.challengeScope > 0
+        ? (this.lang() === 'zh-TW' ? `💎 零死亡失敗！重置第 ${this.challengeScope} 章進度` : `💎 Zero-Death failed! Resetting Ch.${this.challengeScope}`)
+        : (this.lang() === 'zh-TW' ? '💎 零死亡失敗！重置全程進度' : '💎 Zero-Death failed! Full run reset'));
       this.zeroDeathTimer = setTimeout(() => {
         this.zeroDeathTimer = null;
-        this.startLevel(firstOfCh, 'zero_death');
+        this.startLevel(targetIdx, 'zero_death');
       }, 290);
     }
   }
@@ -7542,24 +8557,34 @@ class TrustNothingApp {
     }
   }
 
-  _onLevelClear(levelElapsed) {
+  _onLevelClear(levelElapsed, ghostFrames = []) {
     const lv = this.engine.level;
+    const noHint = !this.levelHintUsed;
+    const rank = GameEngine.computeRank(levelElapsed, this.sessionDeaths, noHint);
     if (this.playMode === 'speedrun') {
       this.speedrunTotal += levelElapsed;
     }
     if (this.playMode !== 'playtest') {
-      this.save.recordClear(lv.id, this.currentLevelIdx + 1, levelElapsed, this.sessionDeaths);
-      // V2 FIX: Persist bestFullRunTime on finishing 6-10 in Speedrun mode!
-      if (this.playMode === 'speedrun' && this.currentLevelIdx === ALL_LEVELS.length - 1) {
+      if (this.sessionDeaths === 0 && ghostFrames.length > 0) {
+        const rle = encodeRLEInputs(ghostFrames);
+        if (rle) this.save.recordGhostReplay(lv.id, rle, levelElapsed);
+      }
+      this.save.recordClear(lv.id, this.currentLevelIdx + 1, levelElapsed, this.sessionDeaths, {
+        hintUsed: this.levelHintUsed,
+        rank,
+        extraMode: this.playMode === 'extra'
+      });
+      if (this.playMode === 'speedrun' && this.challengeScope === 0 && this.currentLevelIdx === ALL_LEVELS.length - 1) {
         this.save.recordFullSpeedrun(this.speedrunTotal);
       }
     }
     const isFinal = this.playMode !== 'playtest' && this.currentLevelIdx === ALL_LEVELS.length - 1;
     this.root.querySelector('#clear-title').textContent = isFinal ? this.t('allClearTitle') : this.t('levelClear');
     const extraInfo = isFinal && this.playMode === 'speedrun' ? `  •  ⚡ ${this.speedrunTotal.toFixed(2)}s` : '';
+    const hintNote = noHint ? `  •  🧠 ${this.t('noHintBonus')}` : `  ${this.t('hintUsedNote')}`;
     this.root.querySelector('#clear-stats').textContent = isFinal
       ? `${this.t('allClearDesc')}${extraInfo}`
-      : `${this.t('time')}: ${levelElapsed.toFixed(2)}s  •  ${this.t('deaths')}: ${this.sessionDeaths}`;
+      : `${this.t('rankLabel')}: ${rank}  •  ${this.t('time')}: ${levelElapsed.toFixed(2)}s  •  ${this.t('deaths')}: ${this.sessionDeaths}${hintNote}`;
     this.root.querySelector('#btn-next-level').textContent =
       this.playMode === 'playtest' ? this.t('stopTest') : isFinal ? this.t('mainMenu') : this.t('nextLevel');
     this.root.querySelector('#overlay-clear').classList.remove('hidden');
@@ -7570,7 +8595,12 @@ class TrustNothingApp {
     if (!lv) return;
     const name = this.lang() === 'zh-TW' ? lv.nameZh : lv.nameEn;
     this.root.querySelector('#hud-level').textContent = `${lv.id} · ${name}`;
-    this.root.querySelector('#hud-deaths').textContent = `💀 ${this.sessionDeaths}`;
+    const fakeOff = (!this.save.data.settings.reduceMotion && this.engine.extraHudPrankTimer > 0) ? (this.engine.extraDeathFakeOffset || 0) : 0;
+    this.root.querySelector('#hud-deaths').textContent = `💀 ${this.sessionDeaths + fakeOff}`;
+    const hintBtn = this.root.querySelector('#btn-hint');
+    if (hintBtn) {
+      hintBtn.textContent = fakeOff > 0 ? this.narrator.getPrankHudLabel('hint', this.lang()) : ('💡 ' + this.t('hint'));
+    }
     // V2 FIX: Show true cumulative levelElapsed (does not reset on death!)
     const speedrunDisplay = this.engine.cleared ? this.speedrunTotal : (this.speedrunTotal + this.engine.levelElapsed);
     const timerTxt =
@@ -7705,6 +8735,113 @@ class TrustNothingApp {
     } catch { /* ignore in restricted environments */ }
   }
 
+  _bindEditorShortcuts() {
+    window.addEventListener('keydown', (e) => {
+      if (this.screen !== 'editor' || !this.editor) return;
+      const tag = e.target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) this.editor.redo();
+        else this.editor.undo();
+      } else if (mod && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        this.editor.redo();
+      } else if (mod && e.key.toLowerCase() === 'c') {
+        e.preventDefault();
+        if (this.editor.copySelected()) this.showToast(this.lang() === 'zh-TW' ? '已複製選取物件' : 'Copied selection');
+      } else if (mod && e.key.toLowerCase() === 'v') {
+        e.preventDefault();
+        this.editor.pasteSelected();
+      } else if (e.key === 'Delete' || e.key === 'Backspace') {
+        e.preventDefault();
+        this.editor.deleteSelected();
+      }
+    });
+  }
+
+  _openCustomManager() {
+    const list = this.save.data.customLevels;
+    if (!list.length) {
+      this.showToast(this.t('noCustomLevels'));
+      return;
+    }
+    this.openModal(this.t('customLevels'), '', { onlyOk: true });
+    const listEl = this.root.querySelector('#mg-list');
+    listEl.classList.remove('hidden');
+    listEl.innerHTML = list.map((l, i) => `
+      <div class="tn-custom-row">
+        <button class="tn-custom-row-main" data-load="${i}">
+          ${l.thumbnail ? `<img src="${l.thumbnail}" class="tn-thumb-img" alt="preview" />` : ''}
+          <span>${l.nameZh} (Ch.${l.chapter} · ${l.width}×${l.height})</span>
+        </button>
+        <button class="tn-btn tn-btn-xs tn-btn-primary" data-play="${i}">${this.t('playCustom')}</button>
+        <button class="tn-btn tn-btn-xs" data-ren="${i}">${this.t('renameCustom')}</button>
+        <button class="tn-btn tn-btn-xs tn-btn-danger" data-del="${i}">${this.t('deleteCustom')}</button>
+      </div>
+    `).join('');
+
+    const closeModal = () => {
+      this.root.querySelector('#modal-generic').classList.add('hidden');
+      this.modalPaused = false;
+    };
+    listEl.querySelectorAll('[data-load]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const l = list[Number(b.getAttribute('data-load'))];
+        this.editor.loadLevel(l);
+        this.root.querySelector('#ed-name').value = l.nameZh;
+        this.root.querySelector('#ed-chapter').value = String(l.chapter);
+        this.root.querySelector('#ed-size').value = `${l.width}x${l.height}`;
+        closeModal();
+      });
+    });
+    listEl.querySelectorAll('[data-play]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const l = list[Number(b.getAttribute('data-play'))];
+        closeModal();
+        this.playCustomLevel(JSON.parse(JSON.stringify(l)), true);
+      });
+    });
+    listEl.querySelectorAll('[data-ren]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const l = list[Number(b.getAttribute('data-ren'))];
+        this.openModal(this.t('renameCustom'), l.nameZh, {
+          textareaValue: l.nameZh,
+          onConfirm: (val) => {
+            if (this.save.renameCustomLevel(l.id, val)) {
+              this.showToast(this.t('customRenamed'));
+            }
+          }
+        });
+      });
+    });
+    listEl.querySelectorAll('[data-del]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const l = list[Number(b.getAttribute('data-del'))];
+        if (this.save.deleteCustomLevel(l.id)) {
+          this.showToast(this.t('customDeleted'));
+          if (this.save.data.customLevels.length) this._openCustomManager();
+          else closeModal();
+        }
+      });
+    });
+  }
+
+  _checkUrlHashLevel() {
+    try {
+      const h = location.hash || '';
+      if (!h.startsWith('#level=')) return;
+      const code = decodeURIComponent(h.slice(7));
+      const parsed = decodeShareCode(code);
+      const check = validateLevel(parsed, false);
+      if (check.valid) {
+        this.playCustomLevel(parsed, true);
+        this.showToast(this.t('customLevels') + ': ' + (parsed.nameZh || 'Shared'));
+      }
+    } catch { /* ignore invalid hash */ }
+  }
+
   _copyText(str) {
     try {
       if (navigator.clipboard?.writeText) {
@@ -7721,9 +8858,7 @@ class TrustNothingApp {
   }
 }
 
-
 // === MODULE: src/main.js ===
-
 function boot() {
   const root = document.getElementById('app');
   if (!root) return;
@@ -7737,7 +8872,6 @@ if (document.readyState === 'loading') {
 } else {
   boot();
 }
-
 
 })();
 </script>

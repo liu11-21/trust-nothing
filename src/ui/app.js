@@ -1,0 +1,1494 @@
+// V3 Complete UI & Game Loop Controller for Trust Nothing
+class TrustNothingApp {
+  constructor() {
+    this.save = new SaveManager();
+    this.sound = new SoundEngine(this.save.data.settings);
+    this.narrator = new NarratorSystem(this.save.data.settings, this.sound, this.save.data.narratorMemory);
+    this.input = new InputManager(this.save.data.settings);
+    this.engine = new GameEngine({
+      sound: this.sound,
+      narrator: this.narrator,
+      lang: this.save.data.settings.lang,
+      onDeath: (cause) => this._onPlayerDeath(cause),
+      onClear: (levelElapsed, ghostFrames) => this._onLevelClear(levelElapsed, ghostFrames),
+      onSecret: (lvId) => this._onSecretFound(lvId),
+      onFakeStarDeath: () => this.save.recordFakeStarDeath(),
+      onPatienceGate: () => this.save.recordPatienceGate()
+    });
+
+    this.screen = 'menu';
+    this.playMode = 'normal';
+    this.challengeScope = 0; // 0 = all 50, 1..6 = specific chapter
+    this.currentLevelIdx = 0;
+    this.sessionDeaths = 0;
+    this.levelHintUsed = false;
+    this.speedrunTotal = 0;
+    this.paused = false;
+    this.modalPaused = false;
+    this.zeroDeathTimer = null;
+    this.rafId = null;
+    this.lastTime = 0;
+    this.menuAnimTime = 0;
+    this.accumulator = 0;
+    this.toastTimer = null;
+    this.editor = null;
+    this.selectedChapterTab = 1;
+    this.selectedTrapCat = 'terrain';
+
+    this.narrator.onOutsmartMilestone = () => {
+      this.save.unlockAchievement('outsmart_narrator');
+    };
+
+    this.save.onAchievement = (id) => {
+      const ach = ACHIEVEMENTS.find((a) => a.id === id);
+      if (ach) {
+        const name = this.lang() === 'zh-TW' ? ach.nameZh : ach.nameEn;
+        this.showToast(`${ach.icon} ${this.t('achUnlocked')} ${name}`);
+      }
+    };
+
+    // Live sync whenever SaveManager imports or resets settings
+    this.save.onSettingsChanged = (s) => {
+      this.engine.lang = s.lang;
+      this.engine.cameraZoom = s.cameraZoom ?? 1.55;
+      this._refreshTexts();
+    };
+
+    this.input.onAnyInteraction = () => this.sound.unlock();
+    this.input.onPausePressed = () => {
+      if (this.screen === 'play' && !this.engine.cleared && !this.modalPaused) {
+        this.togglePause();
+      }
+    };
+    this.input.onRestartPressed = () => {
+      if (this.screen === 'play' && !this.paused && !this.modalPaused && !this.engine.cleared) {
+        this._handleManualRestart();
+      }
+    };
+
+    // Tab visibility reliability: auto-pause & suspend audio when hidden
+    this._onVisibilityChange = () => {
+      if (typeof document === 'undefined') return;
+      if (document.hidden) {
+        this.input.clearAll();
+        this.save.flush();
+        this.sound.suspend();
+        if (this.screen === 'play' && !this.paused && !this.engine.cleared) {
+          this.togglePause(true);
+        }
+      } else {
+        this.lastTime = performance.now();
+        this.sound.resume();
+      }
+    };
+  }
+
+  lang() {
+    return this.save.data.settings.lang || 'zh-TW';
+  }
+
+  t(key) {
+    return TRANSLATIONS[this.lang()]?.[key] ?? TRANSLATIONS['zh-TW'][key] ?? key;
+  }
+
+  mount(rootEl) {
+    this.root = rootEl;
+    this.input.attach();
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', this._onVisibilityChange);
+    }
+    this._renderShell();
+    this._bindGlobalUI();
+    this._bindEditorShortcuts();
+    this.showScreen('menu');
+    this._startLoop();
+    this._checkUrlHashLevel();
+  }
+
+  _renderShell() {
+    this.root.innerHTML = `
+      <div id="tn-app" class="tn-app">
+        <div id="tn-toast" class="tn-toast hidden"></div>
+        <input id="tn-file-input" type="file" accept=".json,application/json" class="hidden" />
+
+        <!-- MAIN MENU WITH LIVE ANIMATED PIXEL BACKGROUND -->
+        <section id="screen-menu" class="tn-screen tn-center tn-menu-screen">
+          <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
+          <div class="tn-hero-card">
+            <div class="tn-badge">V3.0 • 50 STAGES • 70 TRAPS • GHOST REPLAY</div>
+            <h1 id="menu-title" class="tn-title"></h1>
+            <div id="menu-subtitle" class="tn-subtitle"></div>
+            <p id="menu-tagline" class="tn-tagline"></p>
+            <div class="tn-menu-grid">
+              <button id="btn-continue" class="tn-btn tn-btn-primary"></button>
+              <button id="btn-chapters" class="tn-btn"></button>
+              <button id="btn-modes" class="tn-btn"></button>
+              <button id="btn-editor" class="tn-btn"></button>
+              <button id="btn-achievements" class="tn-btn"></button>
+              <button id="btn-settings" class="tn-btn"></button>
+            </div>
+            <div id="menu-stats-bar" class="tn-stats-bar"></div>
+            <div id="menu-controls-help" class="tn-help-line"></div>
+          </div>
+        </section>
+
+        <!-- CHAPTER & LEVEL SELECT -->
+        <section id="screen-chapters" class="tn-screen hidden">
+          <div class="tn-topbar">
+            <button data-nav="menu" class="tn-btn tn-btn-sm" id="ch-back"></button>
+            <h2 id="ch-heading"></h2>
+            <div></div>
+          </div>
+          <div id="ch-tabs" class="tn-tabs"></div>
+          <div id="ch-desc" class="tn-ch-desc"></div>
+          <div id="ch-levels-grid" class="tn-levels-grid"></div>
+        </section>
+
+        <!-- CHALLENGE MODES -->
+        <section id="screen-modes" class="tn-screen hidden">
+          <div class="tn-topbar">
+            <button data-nav="menu" class="tn-btn tn-btn-sm" id="modes-back"></button>
+            <h2 id="modes-heading"></h2>
+            <div></div>
+          </div>
+          <div id="modes-scope" class="tn-scope-bar"></div>
+          <div id="modes-grid" class="tn-modes-grid"></div>
+        </section>
+
+        <!-- ACHIEVEMENTS & STATS -->
+        <section id="screen-achievements" class="tn-screen hidden">
+          <div class="tn-topbar">
+            <button data-nav="menu" class="tn-btn tn-btn-sm" id="ach-back"></button>
+            <h2 id="ach-heading"></h2>
+            <div></div>
+          </div>
+          <div id="ach-summary" class="tn-stats-bar"></div>
+          <div id="ach-grid" class="tn-ach-grid"></div>
+        </section>
+
+        <!-- SETTINGS -->
+        <section id="screen-settings" class="tn-screen hidden">
+          <div class="tn-topbar">
+            <button id="settings-back" class="tn-btn tn-btn-sm"></button>
+            <h2 id="settings-heading"></h2>
+            <div></div>
+          </div>
+          <div id="settings-body" class="tn-settings-body"></div>
+        </section>
+
+        <!-- GAMEPLAY -->
+        <section id="screen-play" class="tn-screen tn-play-screen hidden">
+          <div class="tn-hud">
+            <div class="tn-hud-left">
+              <span id="hud-level" class="tn-hud-pill">1-1</span>
+              <span id="hud-mode" class="tn-hud-pill tn-pill-accent hidden"></span>
+            </div>
+            <div class="tn-hud-center">
+              <span id="hud-deaths" class="tn-hud-pill">💀 0</span>
+              <span id="hud-timer" class="tn-hud-pill">⏱ 0.0s</span>
+            </div>
+            <div class="tn-hud-right">
+              <button id="btn-zoom" class="tn-btn tn-btn-xs">🔍 1.6x</button>
+              <button id="btn-toggle-dock" class="tn-btn tn-btn-xs" title="Touch Dock">🎮</button>
+              <button id="btn-hint" class="tn-btn tn-btn-xs"></button>
+              <button id="btn-quick-restart" class="tn-btn tn-btn-xs">↻</button>
+              <button id="btn-stop-test" class="tn-btn tn-btn-xs tn-btn-warn hidden"></button>
+              <button id="btn-pause" class="tn-btn tn-btn-xs">⏸</button>
+            </div>
+          </div>
+
+          <div class="tn-stage-wrap">
+            <canvas id="game-canvas" width="${VIEW_W}" height="${VIEW_H}"></canvas>
+
+            <!-- Pause Overlay (ALWAYS ACCESSIBLE) -->
+            <div id="overlay-pause" class="tn-overlay hidden">
+              <div class="tn-modal">
+                <h2 id="pause-title"></h2>
+                <div class="tn-modal-actions">
+                  <button id="btn-resume" class="tn-btn tn-btn-primary"></button>
+                  <button id="btn-pause-restart" class="tn-btn"></button>
+                  <button id="btn-pause-settings" class="tn-btn"></button>
+                  <button id="btn-pause-menu" class="tn-btn"></button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Level Clear Overlay -->
+            <div id="overlay-clear" class="tn-overlay hidden">
+              <div class="tn-modal">
+                <h2 id="clear-title"></h2>
+                <p id="clear-stats" class="tn-modal-sub"></p>
+                <div class="tn-modal-actions">
+                  <button id="btn-next-level" class="tn-btn tn-btn-primary"></button>
+                  <button id="btn-replay-level" class="tn-btn"></button>
+                  <button id="btn-clear-menu" class="tn-btn"></button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Dedicated Non-Overlapping Touch Dock -->
+          <div id="touch-controls" class="tn-touch-dock">
+            <div id="tc-dpad" class="tn-touch-left">
+              <button id="tc-left" class="tn-tc-btn" aria-label="Left">◀</button>
+              <button id="tc-right" class="tn-tc-btn" aria-label="Right">▶</button>
+            </div>
+            <div class="tn-touch-right">
+              <button id="tc-jump" class="tn-tc-btn tn-tc-jump" aria-label="Jump">▲</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- V2 LEVEL EDITOR -->
+        <section id="screen-editor" class="tn-screen tn-editor-screen hidden">
+          <div class="tn-topbar tn-editor-bar">
+            <button data-nav="menu" class="tn-btn tn-btn-xs" id="ed-back"></button>
+            <input id="ed-name" class="tn-input tn-input-sm" type="text" value="我的惡意關卡" />
+            <select id="ed-chapter" class="tn-select">
+              <option value="1">Ch.1</option><option value="2">Ch.2</option><option value="3">Ch.3</option>
+              <option value="4">Ch.4</option><option value="5">Ch.5</option><option value="6">Ch.6</option>
+            </select>
+            <select id="ed-size" class="tn-select">
+              <option value="32x18">32×18</option>
+              <option value="44x18">44×18</option>
+              <option value="32x22">32×22</option>
+            </select>
+            <button id="ed-undo" class="tn-btn tn-btn-xs"></button>
+            <button id="ed-redo" class="tn-btn tn-btn-xs"></button>
+            <button id="ed-copy" class="tn-btn tn-btn-xs"></button>
+            <button id="ed-paste" class="tn-btn tn-btn-xs"></button>
+            <button id="ed-del" class="tn-btn tn-btn-xs"></button>
+            <button id="ed-validate" class="tn-btn tn-btn-xs"></button>
+            <button id="ed-save" class="tn-btn tn-btn-xs"></button>
+            <button id="ed-load" class="tn-btn tn-btn-xs"></button>
+            <button id="ed-share" class="tn-btn tn-btn-xs"></button>
+            <button id="ed-export" class="tn-btn tn-btn-xs"></button>
+            <button id="ed-import" class="tn-btn tn-btn-xs"></button>
+            <button id="ed-clear" class="tn-btn tn-btn-xs"></button>
+            <button id="ed-playtest" class="tn-btn tn-btn-xs tn-btn-primary"></button>
+          </div>
+          <div class="tn-editor-workspace">
+            <div class="tn-editor-sidebar">
+              <div id="ed-tools" class="tn-tool-grid"></div>
+              <div id="ed-tile-brush" class="tn-tile-brush"></div>
+              <div id="ed-layers" class="tn-layer-row"></div>
+              <div id="ed-presets" class="tn-preset-row"></div>
+              <div id="ed-inspector" class="tn-inspector hidden"></div>
+              <div id="ed-trap-cats" class="tn-cat-tabs"></div>
+              <div id="ed-trap-list" class="tn-trap-list"></div>
+            </div>
+            <div class="tn-editor-canvas-wrap">
+              <canvas id="editor-canvas" width="${VIEW_W}" height="${VIEW_H}"></canvas>
+            </div>
+          </div>
+        </section>
+
+        <!-- GENERIC IN-PAGE MODAL -->
+        <div id="modal-generic" class="tn-overlay hidden">
+          <div class="tn-modal tn-modal-wide">
+            <h3 id="mg-title"></h3>
+            <p id="mg-desc" class="tn-modal-sub"></p>
+            <textarea id="mg-textarea" class="tn-textarea hidden" rows="7"></textarea>
+            <div id="mg-list" class="tn-list-box hidden"></div>
+            <div class="tn-modal-row">
+              <button id="mg-upload" class="tn-btn tn-btn-sm hidden">📂 .json</button>
+              <button id="mg-cancel" class="tn-btn"></button>
+              <button id="mg-confirm" class="tn-btn tn-btn-primary"></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    this.menuBgCanvas = this.root.querySelector('#menu-bg-canvas');
+    this.gameCanvas = this.root.querySelector('#game-canvas');
+    this.renderer = new GameRenderer(this.gameCanvas, this.save.data.settings);
+    this.editorCanvas = this.root.querySelector('#editor-canvas');
+    this.editor = new LevelEditor(this.editorCanvas, () => this._renderEditorInspector());
+  }
+
+  _bindGlobalUI() {
+    const $ = (s) => this.root.querySelector(s);
+
+    this.root.querySelectorAll('[data-nav]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.sound.unlock();
+        this.sound.play('ui');
+        this.showScreen(btn.getAttribute('data-nav'));
+      });
+    });
+
+    $('#btn-continue').addEventListener('click', () => {
+      this.sound.unlock();
+      this.sound.play('ui');
+      const idx = Math.min(ALL_LEVELS.length - 1, Math.max(0, this.save.data.unlockedLevel - 1));
+      this.startLevel(idx, 'normal');
+    });
+    $('#btn-chapters').addEventListener('click', () => { this.sound.unlock(); this.sound.play('ui'); this.showScreen('chapters'); });
+    $('#btn-modes').addEventListener('click', () => { this.sound.unlock(); this.sound.play('ui'); this.showScreen('modes'); });
+    $('#btn-editor').addEventListener('click', () => { this.sound.unlock(); this.sound.play('ui'); this.showScreen('editor'); });
+    $('#btn-achievements').addEventListener('click', () => { this.sound.unlock(); this.sound.play('ui'); this.showScreen('achievements'); });
+    $('#btn-settings').addEventListener('click', () => {
+      this.sound.unlock();
+      this.sound.play('ui');
+      this._returnFromSettings = 'menu';
+      this.showScreen('settings');
+    });
+    $('#settings-back').addEventListener('click', () => {
+      this.sound.play('ui');
+      this.showScreen(this._returnFromSettings || 'menu');
+    });
+
+    // Gameplay HUD
+    $('#btn-pause').addEventListener('click', () => this.togglePause());
+    $('#btn-zoom').addEventListener('click', () => {
+      const presets = [1.55, 1.85, 1.0];
+      const cur = this.save.data.settings.cameraZoom ?? 1.55;
+      const idx = presets.findIndex((z) => Math.abs(z - cur) < 0.12);
+      const next = presets[(idx + 1) % presets.length];
+      this.save.data.settings.cameraZoom = next;
+      this.engine.cameraZoom = next;
+      this.save.save();
+      this._refreshTexts();
+    });
+    $('#btn-toggle-dock').addEventListener('click', () => {
+      this.save.data.settings.showTouchDock = !this.save.data.settings.showTouchDock;
+      this.save.save();
+      this._refreshTexts();
+    });
+    $('#btn-quick-restart').addEventListener('click', () => {
+      if (!this.paused && !this.modalPaused) this._handleManualRestart();
+    });
+    $('#btn-hint').addEventListener('click', () => {
+      const lv = this.engine.level;
+      if (!lv) return;
+      if (this.sessionDeaths < 3 && this.playMode !== 'playtest') {
+        this.showToast(`${this.t('hintLocked')} (${this.sessionDeaths}/3)`);
+        return;
+      }
+      this.levelHintUsed = true;
+      if (this.playMode !== 'playtest') this.save.recordHintUsed();
+      const fullHint = this.lang() === 'zh-TW' ? lv.hintZh : lv.hintEn;
+      if (this.sessionDeaths < 6 && this.playMode !== 'playtest') {
+        const clue = fullHint.slice(0, Math.max(8, Math.floor(fullHint.length * 0.42))) + '… ' + this.t('hintRiddleSuffix');
+        this.openModal(`${this.t('hintTier1Label')} (${this.sessionDeaths}/6)`, clue, { onlyOk: true });
+      } else {
+        this.openModal(this.t('hintTier2Label'), fullHint, { onlyOk: true });
+      }
+    });
+    $('#btn-stop-test').addEventListener('click', () => {
+      this.sound.stopMusic();
+      this.showScreen('editor');
+    });
+
+    // Pause modal
+    $('#btn-resume').addEventListener('click', () => this.togglePause(false));
+    $('#btn-pause-restart').addEventListener('click', () => {
+      this.togglePause(false);
+      this.engine.resetLevel();
+    });
+    $('#btn-pause-settings').addEventListener('click', () => {
+      this._returnFromSettings = 'play';
+      this.showScreen('settings');
+    });
+    $('#btn-pause-menu').addEventListener('click', () => {
+      this.paused = false;
+      this.save.flush();
+      this.sound.stopMusic();
+      this.showScreen('menu');
+    });
+
+    // Clear modal
+    $('#btn-next-level').addEventListener('click', () => {
+      this.root.querySelector('#overlay-clear').classList.add('hidden');
+      if (this.playMode === 'playtest') {
+        this.showScreen('editor');
+        return;
+      }
+      const nextIdx = this.currentLevelIdx + 1;
+      const inScope = nextIdx < ALL_LEVELS.length && (
+        this.challengeScope === 0 ||
+        (this.playMode !== 'speedrun' && this.playMode !== 'zero_death') ||
+        ALL_LEVELS[nextIdx].chapter === this.challengeScope
+      );
+      if (inScope) {
+        this.startLevel(nextIdx, this.playMode);
+      } else {
+        if (this.playMode === 'speedrun' && this.challengeScope > 0) {
+          this.showToast(`⚡ Ch.${this.challengeScope}: ${this.speedrunTotal.toFixed(2)}s`);
+        }
+        this.save.flush();
+        this.sound.stopMusic();
+        this.showScreen('menu');
+      }
+    });
+    $('#btn-replay-level').addEventListener('click', () => {
+      this.root.querySelector('#overlay-clear').classList.add('hidden');
+      this.startLevel(this.currentLevelIdx, this.playMode);
+    });
+    $('#btn-clear-menu').addEventListener('click', () => {
+      this.root.querySelector('#overlay-clear').classList.add('hidden');
+      this.save.flush();
+      this.sound.stopMusic();
+      this.showScreen('menu');
+    });
+
+    // Ultra-responsive multi-touch D-pad with slide-across switching
+    const leftBtn = $('#tc-left');
+    const rightBtn = $('#tc-right');
+    const dpad = $('#tc-dpad');
+    let dpadPointerId = null;
+
+    const updateDpadFromX = (clientX) => {
+      const lr = leftBtn.getBoundingClientRect();
+      const rr = rightBtn.getBoundingClientRect();
+      const mid = (lr.right + rr.left) * 0.5;
+      const isLeft = clientX < mid;
+      this.input.setTouch('left', isLeft);
+      this.input.setTouch('right', !isLeft);
+      leftBtn.classList.toggle('active', isLeft);
+      rightBtn.classList.toggle('active', !isLeft);
+    };
+    const clearDpad = () => {
+      dpadPointerId = null;
+      this.input.setTouch('left', false);
+      this.input.setTouch('right', false);
+      leftBtn.classList.remove('active');
+      rightBtn.classList.remove('active');
+    };
+    dpad.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      dpadPointerId = e.pointerId;
+      try { dpad.setPointerCapture(e.pointerId); } catch {}
+      updateDpadFromX(e.clientX);
+    });
+    dpad.addEventListener('pointermove', (e) => {
+      if (dpadPointerId !== e.pointerId) return;
+      e.preventDefault();
+      updateDpadFromX(e.clientX);
+    });
+    dpad.addEventListener('pointerup', (e) => { if (dpadPointerId === e.pointerId) clearDpad(); });
+    dpad.addEventListener('pointercancel', (e) => { if (dpadPointerId === e.pointerId) clearDpad(); });
+
+    const jumpBtn = $('#tc-jump');
+    let jumpPointerId = null;
+    jumpBtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      jumpPointerId = e.pointerId;
+      try { jumpBtn.setPointerCapture(e.pointerId); } catch {}
+      this.input.setTouch('jump', true);
+      jumpBtn.classList.add('active');
+    });
+    const clearJump = (e) => {
+      if (jumpPointerId !== null && e && e.pointerId !== jumpPointerId) return;
+      jumpPointerId = null;
+      this.input.setTouch('jump', false);
+      jumpBtn.classList.remove('active');
+    };
+    jumpBtn.addEventListener('pointerup', clearJump);
+    jumpBtn.addEventListener('pointercancel', clearJump);
+
+    // Editor toolbar
+    $('#ed-name').addEventListener('input', (e) => {
+      this.editor.level.nameZh = e.target.value;
+      this.editor.level.nameEn = e.target.value;
+    });
+    $('#ed-chapter').addEventListener('change', (e) => {
+      this.editor.level.chapter = Number(e.target.value);
+    });
+    $('#ed-size').addEventListener('change', (e) => {
+      const [w, h] = e.target.value.split('x').map(Number);
+      this.editor.resizeMap(w, h);
+    });
+    $('#ed-undo').addEventListener('click', () => this.editor.undo());
+    $('#ed-redo').addEventListener('click', () => this.editor.redo());
+    $('#ed-copy').addEventListener('click', () => {
+      if (this.editor.copySelected()) this.showToast(this.lang() === 'zh-TW' ? '已複製選取物件' : 'Copied selection');
+    });
+    $('#ed-paste').addEventListener('click', () => this.editor.pasteSelected());
+    $('#ed-del').addEventListener('click', () => this.editor.deleteSelected());
+    $('#ed-clear').addEventListener('click', () => this.editor.clearMap());
+    $('#ed-validate').addEventListener('click', () => {
+      const res = validateLevel(this.editor.level, true);
+      const msgs = [...res.errors, ...res.warnings].map((k) => this.t(k));
+      if (res.valid) {
+        msgs.push(res.solvable ? this.t('valSolvable') : this.t('valUnverified'));
+      }
+      this.showToast(msgs.join(' | '));
+    });
+    $('#ed-save').addEventListener('click', () => {
+      const copy = JSON.parse(JSON.stringify(this.editor.level));
+      copy.thumbnail = this.editor.generateThumbnail();
+      this.save.saveCustomLevel(copy);
+      this.showToast(this.lang() === 'zh-TW' ? '自訂關卡與預覽圖已保存！' : 'Custom level & thumbnail saved!');
+    });
+    $('#ed-load').addEventListener('click', () => this._openCustomManager());
+    $('#ed-share').addEventListener('click', () => {
+      try {
+        const code = encodeShareCode(this.editor.level);
+        const url = `${location.href.split('#')[0]}#level=${encodeURIComponent(code)}`;
+        this._copyText(url);
+        this.showToast(this.t('shareCopied'));
+        this.openModal(this.t('shareCode'), this.t('shareCopied'), { textareaValue: code, onlyOk: true });
+      } catch {
+        this.showToast(this.t('shareInvalid'));
+      }
+    });
+    $('#ed-export').addEventListener('click', () => {
+      const str = JSON.stringify(this.editor.level, null, 2);
+      this._downloadFile(str, `${this.editor.level.id || 'custom-level'}.json`);
+      this._copyText(str);
+      this.openModal(this.t('exportJson'), this.lang() === 'zh-TW' ? '已下載 .json 關卡檔並複製至剪貼簿：' : 'Downloaded .json & copied to clipboard:', {
+        textareaValue: str,
+        onlyOk: true
+      });
+    });
+    $('#ed-import').addEventListener('click', () => {
+      this.openModal(this.t('importJson'), this.t('importShareCode'), {
+        textareaValue: '',
+        allowFileUpload: true,
+        onConfirm: (val) => {
+          try {
+            const parsed = decodeShareCode(val);
+            const check = validateLevel(parsed, false);
+            if (!check.valid) throw new Error('Invalid');
+            this.editor.loadLevel(parsed);
+            $('#ed-name').value = parsed.nameZh || 'Custom';
+            $('#ed-chapter').value = String(parsed.chapter || 1);
+            $('#ed-size').value = `${parsed.width}x${parsed.height}`;
+            this.showToast(this.t('saveImported'));
+          } catch {
+            this.showToast(this.t('shareInvalid'));
+          }
+        }
+      });
+    });
+    $('#ed-playtest').addEventListener('click', () => {
+      const res = validateLevel(this.editor.level, false);
+      if (!res.valid) {
+        this.showToast(res.errors.map((k) => this.t(k)).join(' '));
+        return;
+      }
+      this.playCustomLevel(JSON.parse(JSON.stringify(this.editor.level)));
+    });
+  }
+
+  showScreen(name) {
+    this.screen = name;
+    this.root.querySelectorAll('.tn-screen').forEach((el) => el.classList.add('hidden'));
+    const target = this.root.querySelector(`#screen-${name}`);
+    if (target) target.classList.remove('hidden');
+
+    this._refreshTexts();
+    if (name === 'chapters') this._renderChapters();
+    else if (name === 'modes') this._renderModes();
+    else if (name === 'achievements') this._renderAchievements();
+    else if (name === 'settings') this._renderSettings();
+    else if (name === 'editor') this._renderEditorUI();
+  }
+
+  _refreshTexts() {
+    const $ = (s) => this.root.querySelector(s);
+    const hasProgress = Object.keys(this.save.data.clearedLevels).length > 0;
+    $('#menu-title').textContent = this.t('title');
+    $('#menu-subtitle').textContent = this.t('subtitle');
+    $('#menu-tagline').textContent = this.t('tagline');
+    $('#btn-continue').textContent = hasProgress ? `${this.t('continue')} (${this.save.data.unlockedLevel}/50)` : this.t('play');
+    $('#btn-chapters').textContent = this.t('chapters');
+    $('#btn-modes').textContent = this.t('modes');
+    $('#btn-editor').textContent = this.t('editor');
+    $('#btn-achievements').textContent = this.t('achievements');
+    $('#btn-settings').textContent = this.t('settings');
+    $('#menu-controls-help').textContent = this.t('controlsHelp');
+
+    const clearedCount = Object.keys(this.save.data.clearedLevels).length;
+    const bestRun = this.save.data.bestFullRunTime ? `<span>⚡ ${this.t('bestFullRun')}: <b>${this.save.data.bestFullRunTime}s</b></span>` : '';
+    $('#menu-stats-bar').innerHTML = `
+      <span>🏆 ${this.t('cleared')}: <b>${clearedCount}/50</b></span>
+      <span>💀 ${this.t('totalDeaths')}: <b>${this.save.data.totalDeaths}</b></span>
+      <span>🗝️ ${this.t('secrets')}: <b>${this.save.data.secretsFound.length}/6</b></span>
+      ${bestRun}
+    `;
+
+    $('#ch-back').textContent = '← ' + this.t('back');
+    $('#ch-heading').textContent = this.t('chapters');
+    $('#modes-back').textContent = '← ' + this.t('back');
+    $('#modes-heading').textContent = this.t('modes');
+    $('#ach-back').textContent = '← ' + this.t('back');
+    $('#ach-heading').textContent = this.t('achievements');
+    $('#settings-back').textContent = '← ' + this.t('back');
+    $('#settings-heading').textContent = this.t('settings');
+
+    const cz = this.save.data.settings.cameraZoom ?? 1.55;
+    $('#btn-zoom').textContent = `🔍 ${cz.toFixed(1)}x`;
+    $('#btn-hint').textContent = '💡 ' + this.t('hint');
+    $('#btn-stop-test').textContent = this.t('stopTest');
+    $('#pause-title').textContent = this.t('paused');
+    $('#btn-resume').textContent = this.t('resume');
+    $('#btn-pause-restart').textContent = this.t('restart');
+    $('#btn-pause-settings').textContent = this.t('settings');
+    $('#btn-pause-menu').textContent = this.t('mainMenu');
+    $('#btn-next-level').textContent = this.t('nextLevel');
+    $('#btn-replay-level').textContent = this.t('restart');
+    $('#btn-clear-menu').textContent = this.t('mainMenu');
+
+    $('#ed-back').textContent = '← ' + this.t('back');
+    $('#ed-undo').textContent = this.t('undo');
+    $('#ed-redo').textContent = this.t('redo');
+    $('#ed-copy').textContent = this.t('copyObj');
+    $('#ed-paste').textContent = this.t('pasteObj');
+    $('#ed-del').textContent = this.t('delObj');
+    $('#ed-validate').textContent = this.t('validate');
+    $('#ed-save').textContent = this.t('saveCustom');
+    $('#ed-load').textContent = this.t('loadCustom');
+    $('#ed-share').textContent = '🔗 ' + this.t('shareCode');
+    $('#ed-export').textContent = this.t('exportJson');
+    $('#ed-import').textContent = this.t('importJson');
+    $('#ed-clear').textContent = this.t('clearMap');
+    $('#ed-playtest').textContent = '▶ ' + this.t('playtest');
+
+    const tc = $('#touch-controls');
+    if (tc) {
+      tc.classList.toggle('hidden', this.save.data.settings.showTouchDock === false);
+      tc.style.opacity = String(this.save.data.settings.touchOpacity ?? 0.85);
+      tc.style.setProperty('--tc-scale', String(this.save.data.settings.touchSize ?? 1.0));
+    }
+  }
+
+  _renderChapters() {
+    const tabsEl = this.root.querySelector('#ch-tabs');
+    const descEl = this.root.querySelector('#ch-desc');
+    const gridEl = this.root.querySelector('#ch-levels-grid');
+    const chapters = this.t('chaptersList');
+
+    tabsEl.innerHTML = chapters
+      .map((c) => `<button class="tn-tab ${c.id === this.selectedChapterTab ? 'active' : ''}" data-ch="${c.id}" style="--ch-col:${c.color}">${c.name}</button>`)
+      .join('');
+    tabsEl.querySelectorAll('.tn-tab').forEach((b) => {
+      b.addEventListener('click', () => {
+        this.selectedChapterTab = Number(b.getAttribute('data-ch'));
+        this._renderChapters();
+      });
+    });
+
+    const curCh = chapters.find((c) => c.id === this.selectedChapterTab) || chapters[0];
+    descEl.textContent = curCh.desc;
+
+    const list = ALL_LEVELS.map((lv, idx) => ({ lv, idx })).filter((x) => x.lv.chapter === this.selectedChapterTab);
+    gridEl.innerHTML = list
+      .map(({ lv, idx }) => {
+        const rec = this.save.data.clearedLevels[lv.id];
+        const unlocked = idx + 1 <= this.save.data.unlockedLevel || !!rec;
+        const name = this.lang() === 'zh-TW' ? lv.nameZh : lv.nameEn;
+        return `
+          <button class="tn-level-card ${rec ? 'cleared' : ''} ${unlocked ? '' : 'locked'}" data-idx="${idx}" data-unlocked="${unlocked ? '1' : '0'}">
+            <div class="tn-lv-id">${lv.id} ${rec?.zeroDeath ? '⭐' : rec ? '✓' : unlocked ? '' : '🔒'}${rec?.rank ? `<span class="tn-rank-badge tn-rank-${rec.rank}">${rec.rank}</span>` : ''}</div>
+            <div class="tn-lv-name">${name}</div>
+            <div class="tn-lv-meta">${rec ? `⏱ ${rec.bestTime}s · 💀 ${rec.deaths}${rec.noHint ? ' · 🧠' : ''}` : (unlocked ? this.t('ready') : this.t('locked'))}</div>
+          </button>
+        `;
+      })
+      .join('');
+
+    // V2 FIX: Strictly enforce locked levels!
+    gridEl.querySelectorAll('.tn-level-card').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (btn.getAttribute('data-unlocked') !== '1') {
+          this.sound.play('angry');
+          this.showToast(this.t('levelLockedMsg'));
+          return;
+        }
+        const idx = Number(btn.getAttribute('data-idx'));
+        this.sound.unlock();
+        this.sound.play('ui');
+        this.startLevel(idx, 'normal');
+      });
+    });
+  }
+
+  _renderModes() {
+    const scopeEl = this.root.querySelector('#modes-scope');
+    if (scopeEl) {
+      scopeEl.innerHTML = `
+        <label>${this.t('challengeScope')}:</label>
+        <select id="mode-scope-sel" class="tn-select">
+          <option value="0" ${this.challengeScope === 0 ? 'selected' : ''}>${this.t('allChapters')}</option>
+          ${[1, 2, 3, 4, 5, 6].map((c) => `<option value="${c}" ${this.challengeScope === c ? 'selected' : ''}>${this.t('chapterOption').replace('{n}', c)}</option>`).join('')}
+        </select>
+      `;
+      scopeEl.querySelector('#mode-scope-sel')?.addEventListener('change', (e) => {
+        this.challengeScope = Number(e.target.value) || 0;
+      });
+    }
+    const grid = this.root.querySelector('#modes-grid');
+    const allCleared = Object.keys(this.save.data.clearedLevels).length >= 50;
+    const modes = [
+      { id: 'speedrun', title: this.t('speedrunMode'), desc: this.t('speedrunDesc'), icon: '⚡', locked: false },
+      { id: 'zero_death', title: this.t('zeroDeathMode'), desc: this.t('zeroDeathDesc'), icon: '💎', locked: false },
+      { id: 'extra', title: this.t('extraMode'), desc: allCleared ? this.t('extraDesc') : this.t('extraLocked'), icon: '🔥', locked: !allCleared }
+    ];
+    grid.innerHTML = modes
+      .map((m) => `
+        <div class="tn-mode-card ${m.locked ? 'locked' : ''}">
+          <div class="tn-mode-icon">${m.icon}</div>
+          <h3>${m.title}</h3>
+          <p>${m.desc}</p>
+          <button class="tn-btn tn-btn-primary" data-mode="${m.id}" ${m.locked ? 'disabled' : ''}>${this.t('play')}</button>
+        </div>
+      `)
+      .join('');
+    grid.querySelectorAll('[data-mode]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const m = b.getAttribute('data-mode');
+        this.sound.unlock();
+        this.speedrunTotal = 0;
+        const startIdx = (m === 'speedrun' || m === 'zero_death') && this.challengeScope > 0
+          ? Math.max(0, ALL_LEVELS.findIndex((l) => l.chapter === this.challengeScope))
+          : 0;
+        this.startLevel(startIdx, m);
+      });
+    });
+  }
+
+  _renderAchievements() {
+    const sum = this.root.querySelector('#ach-summary');
+    const grid = this.root.querySelector('#ach-grid');
+    const d = this.save.data;
+    sum.innerHTML = `
+      <span>🏆 ${d.achievements.length}/${ACHIEVEMENTS.length}</span>
+      <span>💀 ${this.t('totalDeaths')}: ${d.totalDeaths}</span>
+      <span>⏱ ${this.t('totalTime')}: ${Math.floor(d.totalPlayTime)}s</span>
+      ${d.bestFullRunTime ? `<span>⚡ ${this.t('bestFullRun')}: ${d.bestFullRunTime}s</span>` : ''}
+    `;
+    grid.innerHTML = ACHIEVEMENTS.map((a) => {
+      const unlocked = d.achievements.includes(a.id);
+      const name = this.lang() === 'zh-TW' ? a.nameZh : a.nameEn;
+      const desc = this.lang() === 'zh-TW' ? a.descZh : a.descEn;
+      return `
+        <div class="tn-ach-card ${unlocked ? 'unlocked' : ''}">
+          <div class="tn-ach-icon">${unlocked ? a.icon : '❓'}</div>
+          <div>
+            <div class="tn-ach-name">${name}</div>
+            <div class="tn-ach-desc">${desc}</div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  _renderSettings() {
+    const s = this.save.data.settings;
+    const body = this.root.querySelector('#settings-body');
+    body.innerHTML = `
+      <div class="tn-set-group">
+        <label>${this.t('language')}</label>
+        <select id="set-lang" class="tn-select">
+          <option value="zh-TW" ${s.lang === 'zh-TW' ? 'selected' : ''}>繁體中文</option>
+          <option value="en" ${s.lang === 'en' ? 'selected' : ''}>English</option>
+        </select>
+      </div>
+      <div class="tn-set-group">
+        <label>${this.t('masterVol')} (${Math.round(s.masterVol * 100)}%)</label>
+        <input id="set-mvol" type="range" min="0" max="1" step="0.05" value="${s.masterVol}" />
+      </div>
+      <div class="tn-set-group">
+        <label>${this.t('musicVol')} (${Math.round(s.musicVol * 100)}%)</label>
+        <input id="set-bgmvol" type="range" min="0" max="1" step="0.05" value="${s.musicVol}" />
+      </div>
+      <div class="tn-set-group">
+        <label>${this.t('sfxVol')} (${Math.round(s.sfxVol * 100)}%)</label>
+        <input id="set-sfxvol" type="range" min="0" max="1" step="0.05" value="${s.sfxVol}" />
+      </div>
+      <div class="tn-set-row">
+        <label><input id="set-mute" type="checkbox" ${s.muted ? 'checked' : ''} /> ${this.t('mute')}</label>
+        <label><input id="set-narrator" type="checkbox" ${s.narratorOn !== false ? 'checked' : ''} /> ${this.t('narratorOn')}</label>
+        <label><input id="set-shake" type="checkbox" ${s.screenShake ? 'checked' : ''} /> ${this.t('screenShake')}</label>
+        <label><input id="set-motion" type="checkbox" ${s.reduceMotion ? 'checked' : ''} /> ${this.t('reduceMotion')}</label>
+        <label><input id="set-flash" type="checkbox" ${s.antiFlash ? 'checked' : ''} /> ${this.t('antiFlash')}</label>
+        <label><input id="set-dock" type="checkbox" ${s.showTouchDock !== false ? 'checked' : ''} /> ${this.t('showTouchDock')}</label>
+        <label><input id="set-dmarkers" type="checkbox" ${s.deathMarkers !== false ? 'checked' : ''} /> ${this.t('deathMarkers')}</label>
+        <label><input id="set-ghost" type="checkbox" ${s.ghostReplay !== false ? 'checked' : ''} /> ${this.t('ghostReplay')}</label>
+      </div>
+      <div class="tn-set-group">
+        <label>${this.t('quality')}</label>
+        <select id="set-qual" class="tn-select">
+          <option value="high" ${s.quality === 'high' ? 'selected' : ''}>${this.t('qHigh')}</option>
+          <option value="medium" ${s.quality === 'medium' ? 'selected' : ''}>${this.t('qMed')}</option>
+          <option value="low" ${s.quality === 'low' ? 'selected' : ''}>${this.t('qLow')}</option>
+        </select>
+      </div>
+      <div class="tn-set-group">
+        <label>${this.t('cameraZoom')} (${(s.cameraZoom ?? 1.55).toFixed(2)}x)</label>
+        <input id="set-zoom" type="range" min="1.0" max="2.0" step="0.05" value="${s.cameraZoom ?? 1.55}" />
+      </div>
+      <div class="tn-set-group">
+        <label>${this.t('touchSize')} (${Math.round(s.touchSize * 100)}%)</label>
+        <input id="set-tsize" type="range" min="0.7" max="1.4" step="0.05" value="${s.touchSize}" />
+      </div>
+      <div class="tn-set-group">
+        <label>${this.t('touchOpacity')} (${Math.round(s.touchOpacity * 100)}%)</label>
+        <input id="set-topac" type="range" min="0.2" max="1.0" step="0.05" value="${s.touchOpacity}" />
+      </div>
+      <div class="tn-set-group">
+        <label>${this.t('keybinds')}</label>
+        <div class="tn-keybind-grid">
+          ${['left', 'right', 'jump', 'restart', 'pause'].map((act) => `
+            <button class="tn-btn tn-btn-xs" data-rebind="${act}">${this.t('key' + act[0].toUpperCase() + act.slice(1))}: <b>${s.keybinds[act]}</b></button>
+          `).join('')}
+        </div>
+      </div>
+      <div class="tn-set-actions">
+        <button id="set-fullscreen" class="tn-btn tn-btn-sm">${this.t('fullscreen')}</button>
+        <button id="set-export" class="tn-btn tn-btn-sm">${this.t('exportSave')}</button>
+        <button id="set-import" class="tn-btn tn-btn-sm">${this.t('importSave')}</button>
+        <button id="set-reset" class="tn-btn tn-btn-sm tn-btn-danger">${this.t('resetSave')}</button>
+      </div>
+    `;
+
+    const bind = (id, fn) => body.querySelector(id)?.addEventListener('change', fn);
+    bind('#set-lang', (e) => { s.lang = e.target.value; this.engine.lang = s.lang; this.save.save(); this._refreshTexts(); this._renderSettings(); });
+    bind('#set-mvol', (e) => { s.masterVol = Number(e.target.value); this.save.save(); this._renderSettings(); });
+    bind('#set-bgmvol', (e) => { s.musicVol = Number(e.target.value); this.save.save(); this._renderSettings(); });
+    bind('#set-sfxvol', (e) => { s.sfxVol = Number(e.target.value); this.save.save(); this._renderSettings(); });
+    bind('#set-mute', (e) => { s.muted = e.target.checked; this.save.save(); });
+    bind('#set-narrator', (e) => { s.narratorOn = e.target.checked; this.save.save(); });
+    bind('#set-shake', (e) => { s.screenShake = e.target.checked; this.save.save(); });
+    bind('#set-motion', (e) => { s.reduceMotion = e.target.checked; this.save.save(); });
+    bind('#set-flash', (e) => { s.antiFlash = e.target.checked; this.save.save(); });
+    bind('#set-dock', (e) => { s.showTouchDock = e.target.checked; this.save.save(); this._refreshTexts(); });
+    bind('#set-dmarkers', (e) => { s.deathMarkers = e.target.checked; this.save.save(); });
+    bind('#set-ghost', (e) => { s.ghostReplay = e.target.checked; this.save.save(); });
+    bind('#set-qual', (e) => { s.quality = e.target.value; this.save.save(); });
+    bind('#set-zoom', (e) => { s.cameraZoom = Number(e.target.value); this.engine.cameraZoom = s.cameraZoom; this.save.save(); this._refreshTexts(); this._renderSettings(); });
+    bind('#set-tsize', (e) => { s.touchSize = Number(e.target.value); this.save.save(); this._refreshTexts(); this._renderSettings(); });
+    bind('#set-topac', (e) => { s.touchOpacity = Number(e.target.value); this.save.save(); this._refreshTexts(); this._renderSettings(); });
+
+    body.querySelectorAll('[data-rebind]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const act = btn.getAttribute('data-rebind');
+        btn.textContent = this.t('pressAnyKey');
+        this.input.startRebind(act, () => {
+          this.save.save();
+          this._renderSettings();
+        });
+      });
+    });
+
+    body.querySelector('#set-fullscreen').addEventListener('click', () => {
+      try {
+        if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+        else document.exitFullscreen?.();
+      } catch { /* ignore */ }
+    });
+    body.querySelector('#set-export').addEventListener('click', () => {
+      const json = this.save.exportJSON();
+      this._downloadFile(json, 'trust-nothing-save.json');
+      this._copyText(json);
+      this.openModal(this.t('exportSave'), this.t('saveExported'), { textareaValue: json, onlyOk: true });
+    });
+    body.querySelector('#set-import').addEventListener('click', () => {
+      this.openModal(this.t('importSave'), this.lang() === 'zh-TW' ? '貼上存檔 JSON 或載入 .json 檔案：' : 'Paste save JSON or upload .json file:', {
+        textareaValue: '',
+        allowFileUpload: true,
+        onConfirm: (val) => {
+          if (this.save.importJSON(val)) {
+            this.showToast(this.t('saveImported'));
+            this._refreshTexts();
+            this._renderSettings();
+          } else {
+            this.showToast(this.t('saveError'));
+          }
+        }
+      });
+    });
+    body.querySelector('#set-reset').addEventListener('click', () => {
+      this.openModal(this.t('resetSave'), this.t('confirmReset'), {
+        onConfirm: () => {
+          this.save.reset();
+          this.showToast(this.t('resetComplete'));
+          this._refreshTexts();
+          this._renderSettings();
+        }
+      });
+    });
+  }
+
+  _renderEditorInspector() {
+    const insp = this.root.querySelector('#ed-inspector');
+    if (!insp) return;
+    const trig = this.editor.selectedTrigger;
+    const obj = this.editor.selectedObj;
+    if (!obj && !trig) {
+      insp.classList.add('hidden');
+      return;
+    }
+    insp.classList.remove('hidden');
+    if (trig && !obj) {
+      const targetOpts = ['', ...this.editor.level.traps.map((t) => t.id)]
+        .map((id) => `<option value="${id}" ${trig.targetId === id ? 'selected' : ''}>${id || '(none)'}</option>`).join('');
+      insp.innerHTML = `
+        <div class="tn-insp-title">${this.t('triggerInspector')}: <b>${trig.id}</b></div>
+        <div class="tn-insp-grid">
+          <label>w <input type="number" data-tprop="w" value="${trig.w}" /></label>
+          <label>h <input type="number" data-tprop="h" value="${trig.h}" /></label>
+          <label style="grid-column:span 2">targetId <select data-tprop="targetId">${targetOpts}</select></label>
+          <label class="tn-insp-check"><input type="checkbox" data-tprop="once" ${trig.once !== false ? 'checked' : ''} /> once</label>
+        </div>
+      `;
+      insp.querySelectorAll('[data-tprop]').forEach((inp) => {
+        inp.addEventListener('change', () => {
+          const k = inp.getAttribute('data-tprop');
+          const v = inp.type === 'checkbox' ? inp.checked : inp.type === 'number' ? Number(inp.value) : inp.value;
+          this.editor.updateSelectedTriggerProp(k, v);
+        });
+      });
+      return;
+    }
+
+    const p = obj.props || {};
+    const chainOpts = ['', ...this.editor.level.traps.filter((t) => t.id !== obj.id).map((t) => t.id)]
+      .map((id) => `<option value="${id}" ${obj.chainTo === id ? 'selected' : ''}>${id || '(none)'}</option>`).join('');
+    const extras = [];
+    if (obj.type === 'lying_sign') {
+      extras.push(`<label>textZh <input type="text" data-prop="textZh" value="${p.textZh ?? '安全 →'}" /></label>`);
+      extras.push(`<label>textEn <input type="text" data-prop="textEn" value="${p.textEn ?? 'SAFE →'}" /></label>`);
+    }
+    if (obj.type === 'patience_gate') extras.push(`<label>waitSec <input type="number" step="0.1" data-prop="waitSec" value="${p.waitSec ?? 1.8}" /></label>`);
+    if (obj.type === 'fake_countdown') extras.push(`<label>seconds <input type="number" step="0.5" data-prop="seconds" value="${p.seconds ?? 5}" /></label>`);
+    if (obj.type === 'time_warp') extras.push(`<label>timeScale <input type="number" step="0.1" data-prop="timeScale" value="${p.timeScale ?? 0.5}" /></label>`);
+    if (obj.type === 'jump_mod' || obj.type === 'cursed_coin') extras.push(`<label>jumpScale <input type="number" step="0.05" data-prop="jumpScale" value="${p.jumpScale ?? 1.45}" /></label>`);
+    if (obj.type === 'size_shift') extras.push(`<label>scale <input type="number" step="0.1" data-prop="scale" value="${p.scale ?? 0.6}" /></label>`);
+    if (obj.type === 'flee_exit' || obj.type === 'reverse_progress') {
+      extras.push(`<label>destX <input type="number" data-prop="destX" value="${p.destX ?? 120}" /></label>`);
+      extras.push(`<label>destY <input type="number" data-prop="destY" value="${p.destY ?? 360}" /></label>`);
+    }
+    if (obj.type === 'weaponized_trap') extras.push(`<label>breakId <input type="text" data-prop="breakId" value="${p.breakId ?? ''}" /></label>`);
+    if (obj.type === 'bait_switch' || obj.type === 'world_shift_item') {
+      extras.push(`<label class="tn-insp-check"><input type="checkbox" data-prop="unlockExit" ${p.unlockExit ? 'checked' : ''} /> unlockExit</label>`);
+    }
+
+    insp.innerHTML = `
+      <div class="tn-insp-title">${this.t('inspector')}: <b>${obj.type}</b> (${obj.id})</div>
+      <div class="tn-insp-grid">
+        <label>w <input type="number" data-prop="w" value="${obj.w}" /></label>
+        <label>h <input type="number" data-prop="h" value="${obj.h}" /></label>
+        <label>range <input type="number" data-prop="range" value="${p.range ?? 80}" /></label>
+        <label>speed <input type="number" data-prop="speed" value="${p.speed ?? 180}" /></label>
+        <label>delay <input type="number" step="0.05" data-prop="delay" value="${obj.delay ?? 0}" /></label>
+        <label>moveX <input type="number" data-prop="moveX" value="${p.moveX ?? 0}" /></label>
+        <label>moveY <input type="number" data-prop="moveY" value="${p.moveY ?? 0}" /></label>
+        <label>chainTo <select data-prop="chainTo">${chainOpts}</select></label>
+        ${extras.join('')}
+      </div>
+    `;
+    insp.querySelectorAll('[data-prop]').forEach((inp) => {
+      inp.addEventListener('change', () => {
+        const k = inp.getAttribute('data-prop');
+        const v = inp.type === 'checkbox' ? inp.checked : inp.type === 'number' ? Number(inp.value) : inp.value;
+        this.editor.updateSelectedProp(k, v);
+      });
+    });
+  }
+
+  _renderEditorUI() {
+    const toolsEl = this.root.querySelector('#ed-tools');
+    const tools = [
+      { id: 'tile', label: this.t('toolTile') },
+      { id: 'erase', label: this.t('toolErase') },
+      { id: 'trap', label: this.t('toolTrap') },
+      { id: 'select', label: this.t('toolSelect') },
+      { id: 'trigger', label: this.t('toolTrigger') },
+      { id: 'chain', label: this.t('toolChain') },
+      { id: 'path', label: this.t('toolPath') },
+      { id: 'spawn', label: this.t('toolSpawn') },
+      { id: 'exit', label: this.t('toolExit') },
+      { id: 'secret', label: this.t('toolSecret') }
+    ];
+    toolsEl.innerHTML = tools
+      .map((tl) => `<button class="tn-btn tn-btn-xs ${this.editor.tool === tl.id ? 'tn-btn-primary' : ''}" data-tool="${tl.id}">${tl.label}</button>`)
+      .join('');
+    toolsEl.querySelectorAll('[data-tool]').forEach((b) => {
+      b.addEventListener('click', () => {
+        this.editor.tool = b.getAttribute('data-tool');
+        this._renderEditorUI();
+      });
+    });
+
+    // Tile brush selector (Solid / Spike / Lava)
+    const brushEl = this.root.querySelector('#ed-tile-brush');
+    if (brushEl) {
+      const brushes = [
+        { v: 1, label: this.t('tileSolid'), col: '#64748b' },
+        { v: 4, label: this.t('tileSpike'), col: '#ef4444' },
+        { v: 5, label: this.t('tileLava'), col: '#f97316' }
+      ];
+      brushEl.innerHTML = brushes.map((b) =>
+        `<button class="tn-cat-btn ${this.editor.tileVal === b.v && this.editor.tool === 'tile' ? 'active' : ''}" data-tv="${b.v}"><span class="tn-dot" style="display:inline-block;margin-right:3px;background:${b.col}"></span>${b.label}</button>`
+      ).join('');
+      brushEl.querySelectorAll('[data-tv]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.editor.tileVal = Number(btn.getAttribute('data-tv'));
+          this.editor.tool = 'tile';
+          this._renderEditorUI();
+        });
+      });
+    }
+
+    // Layer toggles (localized!)
+    const layerLabelMap = {
+      tiles: this.t('layerTiles'),
+      traps: this.t('layerTraps'),
+      triggers: this.t('layerTriggers'),
+      chains: this.t('layerChains')
+    };
+    const layersEl = this.root.querySelector('#ed-layers');
+    layersEl.innerHTML = ['tiles', 'traps', 'triggers', 'chains']
+      .map((ly) => `<label class="tn-layer-chip"><input type="checkbox" data-ly="${ly}" ${this.editor.layers[ly] ? 'checked' : ''}/>${layerLabelMap[ly]}</label>`)
+      .join('');
+    layersEl.querySelectorAll('[data-ly]').forEach((cb) => {
+      cb.addEventListener('change', () => {
+        this.editor.layers[cb.getAttribute('data-ly')] = cb.checked;
+        this.editor.render();
+      });
+    });
+
+    // Reusable trap combo presets
+    const preEl = this.root.querySelector('#ed-presets');
+    preEl.innerHTML = EDITOR_PRESETS.map(
+      (pr) => `<button class="tn-cat-btn" data-pre="${pr.id}">+ ${this.lang() === 'zh-TW' ? pr.nameZh : pr.nameEn}</button>`
+    ).join('');
+    preEl.querySelectorAll('[data-pre]').forEach((b) => {
+      b.addEventListener('click', () => {
+        this.editor.placePreset(b.getAttribute('data-pre'));
+        this.showToast(this.lang() === 'zh-TW' ? '已放入陷阱組合包！' : 'Trap combo placed!');
+      });
+    });
+
+    const cats = [
+      { id: 'terrain', label: this.t('catTerrain') },
+      { id: 'attack', label: this.t('catAttack') },
+      { id: 'psych', label: this.t('catPsych') },
+      { id: 'item', label: this.t('catItem') },
+      { id: 'physics', label: this.t('catPhysics') },
+      { id: 'goal_ui', label: this.t('catGoalUi') }
+    ];
+    const catEl = this.root.querySelector('#ed-trap-cats');
+    catEl.innerHTML = cats
+      .map((c) => `<button class="tn-cat-btn ${this.selectedTrapCat === c.id ? 'active' : ''}" data-cat="${c.id}">${c.label}</button>`)
+      .join('');
+    catEl.querySelectorAll('[data-cat]').forEach((b) => {
+      b.addEventListener('click', () => {
+        this.selectedTrapCat = b.getAttribute('data-cat');
+        this._renderEditorUI();
+      });
+    });
+
+    const listEl = this.root.querySelector('#ed-trap-list');
+    const traps = TRAP_REGISTRY.filter((tr) => tr.category === this.selectedTrapCat);
+    listEl.innerHTML = traps
+      .map((tr) => {
+        const name = this.lang() === 'zh-TW' ? tr.nameZh : tr.nameEn;
+        const active = this.editor.selectedTrapType === tr.type && this.editor.tool === 'trap';
+        return `<button class="tn-trap-item ${active ? 'active' : ''}" data-tr="${tr.type}" title="${this.lang() === 'zh-TW' ? tr.descZh : tr.descEn}">
+          <span class="tn-dot" style="background:${tr.color}"></span>${name}
+        </button>`;
+      })
+      .join('');
+    listEl.querySelectorAll('[data-tr]').forEach((b) => {
+      b.addEventListener('click', () => {
+        this.editor.selectedTrapType = b.getAttribute('data-tr');
+        this.editor.tool = 'trap';
+        this._renderEditorUI();
+      });
+    });
+
+    this._renderEditorInspector();
+    this.editor.render();
+  }
+
+  startLevel(idx, mode = 'normal') {
+    if (this.zeroDeathTimer) { clearTimeout(this.zeroDeathTimer); this.zeroDeathTimer = null; }
+    this.currentLevelIdx = idx;
+    this.playMode = mode;
+    this.sessionDeaths = 0;
+    this.levelHintUsed = false;
+    this.paused = false;
+    this.modalPaused = false;
+    const lv = ALL_LEVELS[idx];
+    this.engine.lang = this.lang();
+    this.engine.cameraZoom = this.save.data.settings.cameraZoom ?? 1.55;
+    const ghostInputs = this.save.data.settings.ghostReplay !== false
+      ? decodeRLEInputs(this.save.data.bestReplays[lv.id] || '')
+      : [];
+    this.engine.loadLevel(lv, mode === 'extra', ghostInputs);
+    this.renderer.triggerTransition();
+    this.sound.startMusic(lv.chapter);
+    this.showScreen('play');
+    this.root.querySelector('#overlay-pause').classList.add('hidden');
+    this.root.querySelector('#overlay-clear').classList.add('hidden');
+    this.root.querySelector('#btn-stop-test').classList.add('hidden');
+    this._updateHUD();
+  }
+
+  playCustomLevel(levelData, fromManager = false) {
+    this.playMode = 'playtest';
+    this.sessionDeaths = 0;
+    this.levelHintUsed = false;
+    this.paused = false;
+    this.modalPaused = false;
+    if (fromManager) this.save.recordCustomPlayed();
+    this.engine.lang = this.lang();
+    this.engine.cameraZoom = this.save.data.settings.cameraZoom ?? 1.55;
+    this.engine.loadLevel(levelData, false, []);
+    this.renderer.triggerTransition();
+    this.sound.startMusic(levelData.chapter || 1);
+    this.showScreen('play');
+    this.root.querySelector('#overlay-pause').classList.add('hidden');
+    this.root.querySelector('#overlay-clear').classList.add('hidden');
+    this.root.querySelector('#btn-stop-test').classList.remove('hidden');
+    this._updateHUD();
+  }
+
+  _handleManualRestart() {
+    if (this.playMode === 'zero_death') {
+      const targetIdx = this.challengeScope > 0
+        ? Math.max(0, ALL_LEVELS.findIndex((l) => l.chapter === this.challengeScope))
+        : 0;
+      this.startLevel(targetIdx, 'zero_death');
+    } else {
+      this.engine.resetLevel();
+    }
+  }
+
+  togglePause(force) {
+    this.paused = force !== undefined ? force : !this.paused;
+    this.root.querySelector('#overlay-pause').classList.toggle('hidden', !this.paused);
+  }
+
+  _onPlayerDeath(cause) {
+    this.sessionDeaths += 1;
+    if (this.playMode !== 'playtest') {
+      this.save.recordDeath(cause);
+    }
+    // V2 FIX: Complete Zero-Death reset logic (even on first level of chapter, no timer race!)
+    if (this.playMode === 'zero_death') {
+      if (this.zeroDeathTimer) clearTimeout(this.zeroDeathTimer);
+      const targetIdx = this.challengeScope > 0
+        ? Math.max(0, ALL_LEVELS.findIndex((l) => l.chapter === this.challengeScope))
+        : 0;
+      this.showToast(this.challengeScope > 0
+        ? (this.lang() === 'zh-TW' ? `💎 零死亡失敗！重置第 ${this.challengeScope} 章進度` : `💎 Zero-Death failed! Resetting Ch.${this.challengeScope}`)
+        : (this.lang() === 'zh-TW' ? '💎 零死亡失敗！重置全程進度' : '💎 Zero-Death failed! Full run reset'));
+      this.zeroDeathTimer = setTimeout(() => {
+        this.zeroDeathTimer = null;
+        this.startLevel(targetIdx, 'zero_death');
+      }, 290);
+    }
+  }
+
+  _onSecretFound(lvId) {
+    if (this.playMode !== 'playtest') {
+      this.save.recordSecret(lvId);
+    }
+  }
+
+  _onLevelClear(levelElapsed, ghostFrames = []) {
+    const lv = this.engine.level;
+    const noHint = !this.levelHintUsed;
+    const rank = GameEngine.computeRank(levelElapsed, this.sessionDeaths, noHint);
+    if (this.playMode === 'speedrun') {
+      this.speedrunTotal += levelElapsed;
+    }
+    if (this.playMode !== 'playtest') {
+      if (this.sessionDeaths === 0 && ghostFrames.length > 0) {
+        const rle = encodeRLEInputs(ghostFrames);
+        if (rle) this.save.recordGhostReplay(lv.id, rle, levelElapsed);
+      }
+      this.save.recordClear(lv.id, this.currentLevelIdx + 1, levelElapsed, this.sessionDeaths, {
+        hintUsed: this.levelHintUsed,
+        rank,
+        extraMode: this.playMode === 'extra'
+      });
+      if (this.playMode === 'speedrun' && this.challengeScope === 0 && this.currentLevelIdx === ALL_LEVELS.length - 1) {
+        this.save.recordFullSpeedrun(this.speedrunTotal);
+      }
+    }
+    const isFinal = this.playMode !== 'playtest' && this.currentLevelIdx === ALL_LEVELS.length - 1;
+    this.root.querySelector('#clear-title').textContent = isFinal ? this.t('allClearTitle') : this.t('levelClear');
+    const extraInfo = isFinal && this.playMode === 'speedrun' ? `  •  ⚡ ${this.speedrunTotal.toFixed(2)}s` : '';
+    const hintNote = noHint ? `  •  🧠 ${this.t('noHintBonus')}` : `  ${this.t('hintUsedNote')}`;
+    this.root.querySelector('#clear-stats').textContent = isFinal
+      ? `${this.t('allClearDesc')}${extraInfo}`
+      : `${this.t('rankLabel')}: ${rank}  •  ${this.t('time')}: ${levelElapsed.toFixed(2)}s  •  ${this.t('deaths')}: ${this.sessionDeaths}${hintNote}`;
+    this.root.querySelector('#btn-next-level').textContent =
+      this.playMode === 'playtest' ? this.t('stopTest') : isFinal ? this.t('mainMenu') : this.t('nextLevel');
+    this.root.querySelector('#overlay-clear').classList.remove('hidden');
+  }
+
+  _updateHUD() {
+    const lv = this.engine.level;
+    if (!lv) return;
+    const name = this.lang() === 'zh-TW' ? lv.nameZh : lv.nameEn;
+    this.root.querySelector('#hud-level').textContent = `${lv.id} · ${name}`;
+    const fakeOff = (!this.save.data.settings.reduceMotion && this.engine.extraHudPrankTimer > 0) ? (this.engine.extraDeathFakeOffset || 0) : 0;
+    this.root.querySelector('#hud-deaths').textContent = `💀 ${this.sessionDeaths + fakeOff}`;
+    const hintBtn = this.root.querySelector('#btn-hint');
+    if (hintBtn) {
+      hintBtn.textContent = fakeOff > 0 ? this.narrator.getPrankHudLabel('hint', this.lang()) : ('💡 ' + this.t('hint'));
+    }
+    // V2 FIX: Show true cumulative levelElapsed (does not reset on death!)
+    const speedrunDisplay = this.engine.cleared ? this.speedrunTotal : (this.speedrunTotal + this.engine.levelElapsed);
+    const timerTxt =
+      this.playMode === 'speedrun'
+        ? `⚡ ${speedrunDisplay.toFixed(1)}s`
+        : `⏱ ${this.engine.levelElapsed.toFixed(1)}s`;
+    this.root.querySelector('#hud-timer').textContent = timerTxt;
+
+    const modeBadge = this.root.querySelector('#hud-mode');
+    if (this.playMode !== 'normal') {
+      modeBadge.classList.remove('hidden');
+      modeBadge.textContent = this.playMode.toUpperCase();
+    } else {
+      modeBadge.classList.add('hidden');
+    }
+  }
+
+  _startLoop() {
+    if (this.rafId) cancelAnimationFrame(this.rafId);
+    this.lastTime = performance.now();
+    const tick = (now) => {
+      const rawDt = Math.max(0, (now - this.lastTime) / 1000);
+      const dt = Math.min(0.05, rawDt);
+      this.lastTime = now;
+
+      if (this.screen === 'menu' && this.menuBgCanvas && !this.save.data.settings.reduceMotion) {
+        this.menuAnimTime += dt;
+        renderMenuBackground(this.menuBgCanvas, this.menuAnimTime);
+      } else if (this.screen === 'play' && !this.paused && !this.modalPaused) {
+        this.save.data.totalPlayTime += Math.min(0.25, rawDt);
+        this.accumulator += dt;
+        while (this.accumulator >= FIXED_DT) {
+          const inp = this.input.sample();
+          this.engine.step(inp, FIXED_DT);
+          this.accumulator -= FIXED_DT;
+        }
+        this.renderer.render(this.engine, dt);
+        this._updateHUD();
+      } else if (this.screen === 'play' && (this.paused || this.modalPaused)) {
+        this.input.sample();
+      }
+
+      this.rafId = requestAnimationFrame(tick);
+    };
+    this.rafId = requestAnimationFrame(tick);
+  }
+
+  showToast(msg) {
+    const el = this.root.querySelector('#tn-toast');
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => el.classList.add('hidden'), 1900);
+  }
+
+  openModal(title, desc, opts = {}) {
+    // V2 FIX: Auto-pause gameplay whenever a modal (such as Hint) opens!
+    if (this.screen === 'play') this.modalPaused = true;
+
+    const ov = this.root.querySelector('#modal-generic');
+    const ta = this.root.querySelector('#mg-textarea');
+    const list = this.root.querySelector('#mg-list');
+    const uploadBtn = this.root.querySelector('#mg-upload');
+    const fileInput = this.root.querySelector('#tn-file-input');
+    const cancelBtn = this.root.querySelector('#mg-cancel');
+    const okBtn = this.root.querySelector('#mg-confirm');
+
+    this.root.querySelector('#mg-title').textContent = title;
+    this.root.querySelector('#mg-desc').textContent = desc;
+    cancelBtn.textContent = this.t('cancel');
+    okBtn.textContent = this.t('confirm');
+
+    ta.classList.toggle('hidden', opts.textareaValue === undefined);
+    if (opts.textareaValue !== undefined) ta.value = opts.textareaValue;
+
+    uploadBtn.classList.toggle('hidden', !opts.allowFileUpload);
+    uploadBtn.onclick = () => {
+      fileInput.value = '';
+      fileInput.onchange = (e) => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        const reader = new FileReader();
+        reader.onload = () => { ta.value = String(reader.result || ''); };
+        reader.readAsText(f);
+      };
+      fileInput.click();
+    };
+
+    list.classList.toggle('hidden', !opts.items);
+    if (opts.items) {
+      list.innerHTML = opts.items
+        .map((it, i) => `<button class="tn-btn tn-btn-sm tn-thumb-btn" data-mi="${i}">
+          ${it.thumb ? `<img src="${it.thumb}" class="tn-thumb-img" alt="preview" />` : ''}
+          <span>${it.label}</span>
+        </button>`)
+        .join('');
+      list.querySelectorAll('[data-mi]').forEach((b) => {
+        b.addEventListener('click', () => {
+          opts.items[Number(b.getAttribute('data-mi'))].onClick();
+          close();
+        });
+      });
+    }
+
+    cancelBtn.classList.toggle('hidden', !!opts.onlyOk);
+    okBtn.classList.toggle('hidden', !!opts.items);
+
+    const close = () => {
+      ov.classList.add('hidden');
+      this.modalPaused = false;
+      this.lastTime = performance.now();
+    };
+    cancelBtn.onclick = close;
+    okBtn.onclick = () => {
+      if (opts.onConfirm) opts.onConfirm(ta.value);
+      close();
+    };
+    ov.classList.remove('hidden');
+  }
+
+  _downloadFile(content, filename) {
+    try {
+      const blob = new Blob([content], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch { /* ignore in restricted environments */ }
+  }
+
+  _bindEditorShortcuts() {
+    window.addEventListener('keydown', (e) => {
+      if (this.screen !== 'editor' || !this.editor) return;
+      const tag = e.target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) this.editor.redo();
+        else this.editor.undo();
+      } else if (mod && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        this.editor.redo();
+      } else if (mod && e.key.toLowerCase() === 'c') {
+        e.preventDefault();
+        if (this.editor.copySelected()) this.showToast(this.lang() === 'zh-TW' ? '已複製選取物件' : 'Copied selection');
+      } else if (mod && e.key.toLowerCase() === 'v') {
+        e.preventDefault();
+        this.editor.pasteSelected();
+      } else if (e.key === 'Delete' || e.key === 'Backspace') {
+        e.preventDefault();
+        this.editor.deleteSelected();
+      }
+    });
+  }
+
+  _openCustomManager() {
+    const list = this.save.data.customLevels;
+    if (!list.length) {
+      this.showToast(this.t('noCustomLevels'));
+      return;
+    }
+    this.openModal(this.t('customLevels'), '', { onlyOk: true });
+    const listEl = this.root.querySelector('#mg-list');
+    listEl.classList.remove('hidden');
+    listEl.innerHTML = list.map((l, i) => `
+      <div class="tn-custom-row">
+        <button class="tn-custom-row-main" data-load="${i}">
+          ${l.thumbnail ? `<img src="${l.thumbnail}" class="tn-thumb-img" alt="preview" />` : ''}
+          <span>${l.nameZh} (Ch.${l.chapter} · ${l.width}×${l.height})</span>
+        </button>
+        <button class="tn-btn tn-btn-xs tn-btn-primary" data-play="${i}">${this.t('playCustom')}</button>
+        <button class="tn-btn tn-btn-xs" data-ren="${i}">${this.t('renameCustom')}</button>
+        <button class="tn-btn tn-btn-xs tn-btn-danger" data-del="${i}">${this.t('deleteCustom')}</button>
+      </div>
+    `).join('');
+
+    const closeModal = () => {
+      this.root.querySelector('#modal-generic').classList.add('hidden');
+      this.modalPaused = false;
+    };
+    listEl.querySelectorAll('[data-load]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const l = list[Number(b.getAttribute('data-load'))];
+        this.editor.loadLevel(l);
+        this.root.querySelector('#ed-name').value = l.nameZh;
+        this.root.querySelector('#ed-chapter').value = String(l.chapter);
+        this.root.querySelector('#ed-size').value = `${l.width}x${l.height}`;
+        closeModal();
+      });
+    });
+    listEl.querySelectorAll('[data-play]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const l = list[Number(b.getAttribute('data-play'))];
+        closeModal();
+        this.playCustomLevel(JSON.parse(JSON.stringify(l)), true);
+      });
+    });
+    listEl.querySelectorAll('[data-ren]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const l = list[Number(b.getAttribute('data-ren'))];
+        this.openModal(this.t('renameCustom'), l.nameZh, {
+          textareaValue: l.nameZh,
+          onConfirm: (val) => {
+            if (this.save.renameCustomLevel(l.id, val)) {
+              this.showToast(this.t('customRenamed'));
+            }
+          }
+        });
+      });
+    });
+    listEl.querySelectorAll('[data-del]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const l = list[Number(b.getAttribute('data-del'))];
+        if (this.save.deleteCustomLevel(l.id)) {
+          this.showToast(this.t('customDeleted'));
+          if (this.save.data.customLevels.length) this._openCustomManager();
+          else closeModal();
+        }
+      });
+    });
+  }
+
+  _checkUrlHashLevel() {
+    try {
+      const h = location.hash || '';
+      if (!h.startsWith('#level=')) return;
+      const code = decodeURIComponent(h.slice(7));
+      const parsed = decodeShareCode(code);
+      const check = validateLevel(parsed, false);
+      if (check.valid) {
+        this.playCustomLevel(parsed, true);
+        this.showToast(this.t('customLevels') + ': ' + (parsed.nameZh || 'Shared'));
+      }
+    } catch { /* ignore invalid hash */ }
+  }
+
+  _copyText(str) {
+    try {
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(str).catch(() => {});
+      } else {
+        const tmp = document.createElement('textarea');
+        tmp.value = str;
+        document.body.appendChild(tmp);
+        tmp.select();
+        document.execCommand('copy');
+        document.body.removeChild(tmp);
+      }
+    } catch { /* ignore */ }
+  }
+}

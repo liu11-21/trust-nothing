@@ -1,0 +1,627 @@
+// V2 Production-Grade Local Level Editor: Multi-select, Copy/Paste, Property Inspector, Layers, Map Resize, Presets, Thumbnail & Full Validator
+const EDITOR_PRESETS = [
+  {
+    id: 'disappear_chain',
+    nameZh: '消失橋 + 補刀刺',
+    nameEn: 'Vanish + Chain Spike',
+    build: (x, y) => {
+      const id1 = 'p_' + Math.random().toString(36).slice(2, 6);
+      const id2 = 'p_' + Math.random().toString(36).slice(2, 6);
+      return [
+        { id: id1, type: 'disappear_floor', x, y, w: 90, h: 30, chainTo: id2, props: { range: 52 } },
+        { id: id2, type: 'chain_spike', x: x + 120, y: y - 30, w: 30, h: 30, delay: 0.15, props: {} }
+      ];
+    }
+  },
+  {
+    id: 'fake_key_ambush',
+    nameZh: '假鑰匙 + 落刺伏擊',
+    nameEn: 'Fake Key + Ambush',
+    build: (x, y) => {
+      const id1 = 'p_' + Math.random().toString(36).slice(2, 6);
+      const id2 = 'p_' + Math.random().toString(36).slice(2, 6);
+      return [
+        { id: id1, type: 'fake_key', x, y, w: 26, h: 26, chainTo: id2, props: {} },
+        { id: id2, type: 'falling_spike', x: x + 30, y: Math.max(60, y - 180), w: 26, h: 34, props: { range: 45 } }
+      ];
+    }
+  },
+  {
+    id: 'patience_decoy',
+    nameZh: '靜止門 + 虛張聲勢',
+    nameEn: 'Patience Gate + Decoy',
+    build: (x, y) => [
+      { id: 'p_' + Math.random().toString(36).slice(2, 6), type: 'decoy_danger', x: x - 60, y: y + 30, w: 48, h: 48, props: { range: 150, moveX: -60 } },
+      { id: 'p_' + Math.random().toString(36).slice(2, 6), type: 'patience_gate', x, y, w: 30, h: 90, props: { waitSec: 1.6 } }
+    ]
+  },
+  {
+    id: 'flee_betray',
+    nameZh: '背叛地 + 逃跑門',
+    nameEn: 'Betray Floor + Flee Exit',
+    build: (x, y) => [
+      { id: 'p_' + Math.random().toString(36).slice(2, 6), type: 'betray_floor', x: x - 150, y: y + 48, w: 90, h: 30, props: {} },
+      { id: 'p_' + Math.random().toString(36).slice(2, 6), type: 'flee_exit', x, y, w: 36, h: 48, props: { range: 80, destX: 120, destY: y } }
+    ]
+  }
+];
+function createBlankCustomLevel(w = 32, h = 18) {
+  const g = buildArena(w, h, h - 4);
+  return {
+    id: 'custom_' + Date.now(),
+    chapter: 1,
+    index: 99,
+    nameZh: '我的惡意關卡',
+    nameEn: 'My Troll Level',
+    hintZh: '作者自訂的秘密機關！',
+    hintEn: 'A custom-crafted trap gauntlet!',
+    intentZh: '玩家自訂關卡',
+    width: w,
+    height: h,
+    spawn: { x: 60, y: (h - 6) * 30 },
+    exit: { x: (w - 5) * 30, y: (h - 6) * 30 + 12, w: 36, h: 48 },
+    tiles: g,
+    traps: [],
+    triggers: [],
+    thumbnail: ''
+  };
+}
+function quickSolvabilityCheck(level, maxNodes = 520) {
+  try {
+    const start = new GameEngine();
+    start.loadLevel(level);
+    for (let i = 0; i < 6; i++) start.step({});
+    if (!start.player.alive) return false;
+    const acts = [
+      { frames: 16, inp: () => ({ right: true }) },
+      { frames: 22, inp: (f) => ({ right: true, jumpPressed: f === 0, jumpHeld: f < 14, jumpReleased: f === 14 }) },
+      { frames: 32, inp: (f) => ({ right: true, jumpPressed: f === 0 || f === 16, jumpHeld: f < 13 || (f >= 16 && f < 28), jumpReleased: f === 13 || f === 28 }) },
+      { frames: 16, inp: () => ({ left: true }) },
+      { frames: 22, inp: (f) => ({ left: true, jumpPressed: f === 0, jumpHeld: f < 14, jumpReleased: f === 14 }) },
+      { frames: 112, inp: () => ({}) } // ~1.86s idle for patience_gate!
+    ];
+    const visited = new Set();
+    const q = [{ eng: start, d: Math.hypot(start.player.x - start.exitPos.x, start.player.y - start.exitPos.y) }];
+    let exp = 0;
+    while (q.length && exp < maxNodes) {
+      q.sort((a, b) => a.d - b.d);
+      const cur = q.shift();
+      exp++;
+      for (const a of acts) {
+        const next = cur.eng.cloneState();
+        let dead = false;
+        for (let f = 0; f < a.frames; f++) {
+          next.step(a.inp(f), FIXED_DT);
+          if (!next.player.alive) { dead = true; break; }
+          if (next.cleared) return true;
+        }
+        if (dead) continue;
+        const trigCount = next.traps.reduce((acc, t) => acc + (t.triggered ? 1 : 0) + (!t.solid && t.type === 'patience_gate' ? 10 : 0), 0);
+        const k = `${Math.round(next.player.x / 20)},${Math.round(next.player.y / 20)},${next.exitLocked ? 1 : 0},${next.gravityDir > 0 ? 1 : 0},${trigCount}`;
+        if (!visited.has(k)) {
+          visited.add(k);
+          q.push({ eng: next, d: Math.hypot(next.player.x - next.exitPos.x, next.player.y - next.exitPos.y) });
+        }
+      }
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+function validateLevel(level, runSolvability = false) {
+  const errors = [];
+  const warnings = [];
+  if (!level || !Array.isArray(level.tiles) || level.tiles.length < 12 || (level.tiles[0]?.length || 0) < 16) {
+    errors.push('valOutOfBounds');
+    return { valid: false, solvable: false, errors, warnings };
+  }
+  const wPx = level.width * TILE_SIZE;
+  const hPx = level.height * TILE_SIZE;
+
+  if (!level.spawn) errors.push('valNoSpawn');
+  if (!level.exit) errors.push('valNoExit');
+
+  if (level.spawn) {
+    if (!Number.isFinite(level.spawn.x) || !Number.isFinite(level.spawn.y) || level.spawn.x < 0 || level.spawn.x > wPx - 20 || level.spawn.y < 0 || level.spawn.y > hPx - 26) {
+      errors.push('valOutOfBounds');
+    } else {
+      const tx = Math.floor(level.spawn.x / TILE_SIZE);
+      const ty = Math.floor(level.spawn.y / TILE_SIZE);
+      const cell = level.tiles[ty]?.[tx];
+      if (cell === 1 || cell === 4 || cell === 5) errors.push('valSpawnBlocked');
+    }
+  }
+
+  if (level.exit) {
+    if (!Number.isFinite(level.exit.x) || !Number.isFinite(level.exit.y) || level.exit.x < 0 || level.exit.x > wPx - 20 || level.exit.y < 0 || level.exit.y > hPx - 20) {
+      errors.push('valOutOfBounds');
+    } else {
+      const ex = Math.floor((level.exit.x + 16) / TILE_SIZE);
+      const ey = Math.floor((level.exit.y + 24) / TILE_SIZE);
+      if (level.tiles[ey]?.[ex] === 1) warnings.push('valExitBlocked');
+    }
+  }
+
+  const ids = new Set((level.traps || []).map((t) => t.id));
+  for (const t of level.traps || []) {
+    if (t.chainTo && (!ids.has(t.chainTo) || t.chainTo === t.id)) {
+      warnings.push('valBadChain');
+      break;
+    }
+  }
+
+  let solvable = null;
+  if (runSolvability && errors.length === 0) {
+    solvable = quickSolvabilityCheck(level);
+  }
+  return { valid: errors.length === 0, solvable, errors, warnings };
+}
+class LevelEditor {
+  constructor(canvas, onChange) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.onChange = onChange || (() => {});
+    this.level = createBlankCustomLevel();
+    this.tool = 'tile';
+    this.tileVal = 1;
+    this.selectedTrapType = 'hidden_spike';
+    this.selectedObjs = [];
+    this.selectedTrigger = null;
+    this.clipboard = [];
+    this.chainSource = null;
+    this.dragging = false;
+    this.painting = false;
+    this.layers = { tiles: true, traps: true, triggers: true, chains: true };
+    this.undoStack = [];
+    this.redoStack = [];
+    this._bindEvents();
+  }
+
+  get selectedObj() {
+    return this.selectedObjs[0] || null;
+  }
+
+  _snapshot() {
+    this.undoStack.push(JSON.stringify(this.level));
+    if (this.undoStack.length > 50) this.undoStack.shift();
+    this.redoStack.length = 0;
+  }
+
+  undo() {
+    if (!this.undoStack.length) return;
+    this.redoStack.push(JSON.stringify(this.level));
+    this.level = JSON.parse(this.undoStack.pop());
+    this.selectedObjs = [];
+    this.onChange();
+    this.render();
+  }
+
+  redo() {
+    if (!this.redoStack.length) return;
+    this.undoStack.push(JSON.stringify(this.level));
+    this.level = JSON.parse(this.redoStack.pop());
+    this.selectedObjs = [];
+    this.onChange();
+    this.render();
+  }
+
+  copySelected() {
+    if (!this.selectedObjs.length) return false;
+    this.clipboard = this.selectedObjs.map((o) => JSON.parse(JSON.stringify(o)));
+    return true;
+  }
+
+  pasteSelected() {
+    if (!this.clipboard.length) return false;
+    this._snapshot();
+    const pasted = [];
+    for (const item of this.clipboard) {
+      const clone = JSON.parse(JSON.stringify(item));
+      clone.id = 't_' + Math.random().toString(36).slice(2, 7);
+      clone.x = Math.min((this.level.width - 2) * TILE_SIZE, clone.x + TILE_SIZE);
+      this.level.traps.push(clone);
+      pasted.push(clone);
+    }
+    this.selectedObjs = pasted;
+    this.onChange();
+    this.render();
+    return true;
+  }
+
+  deleteSelected() {
+    if (this.selectedTrigger) {
+      this._snapshot();
+      const id = this.selectedTrigger.id;
+      this.level.triggers = (this.level.triggers || []).filter((tr) => tr.id !== id);
+      this.selectedTrigger = null;
+      this.onChange();
+      this.render();
+      return;
+    }
+    if (!this.selectedObjs.length) return;
+    this._snapshot();
+    const rem = new Set(this.selectedObjs.map((o) => o.id));
+    this.level.traps = this.level.traps.filter((t) => !rem.has(t.id));
+    this.selectedObjs = [];
+    this.onChange();
+    this.render();
+  }
+
+  placePreset(presetId) {
+    const pr = EDITOR_PRESETS.find((x) => x.id === presetId);
+    if (!pr) return;
+    this._snapshot();
+    const objs = pr.build(12 * TILE_SIZE, 12 * TILE_SIZE);
+    this.level.traps.push(...objs);
+    this.selectedObjs = objs;
+    this.onChange();
+    this.render();
+  }
+
+  resizeMap(newW, newH) {
+    this._snapshot();
+    const g = buildArena(newW, newH, newH - 4);
+    for (let y = 1; y < Math.min(newH - 1, this.level.height - 1); y++) {
+      for (let x = 1; x < Math.min(newW - 1, this.level.width - 1); x++) {
+        g[y][x] = this.level.tiles[y]?.[x] || 0;
+      }
+    }
+    this.level.width = newW;
+    this.level.height = newH;
+    this.level.tiles = g;
+    this.level.spawn.x = Math.min((newW - 3) * TILE_SIZE, this.level.spawn.x);
+    this.level.spawn.y = Math.min((newH - 5) * TILE_SIZE, this.level.spawn.y);
+    this.level.exit.x = Math.min((newW - 4) * TILE_SIZE, this.level.exit.x);
+    this.level.exit.y = Math.min((newH - 5) * TILE_SIZE, this.level.exit.y);
+    this.onChange();
+    this.render();
+  }
+
+  updateSelectedProp(key, val) {
+    const obj = this.selectedObj;
+    if (!obj) return;
+    if (typeof val === 'number' && !Number.isFinite(val)) return;
+    this._snapshot();
+    if (key === 'delay') {
+      obj.delay = Number(val) || 0;
+    } else if (key === 'w' || key === 'h') {
+      obj[key] = Math.max(8, Number(val) || 30);
+    } else if (key === 'chainTo') {
+      obj.chainTo = String(val || '').trim() || null;
+    } else {
+      obj.props = obj.props || {};
+      if (key === 'textZh' || key === 'textEn' || key === 'breakId' || key === 'removeId') {
+        obj.props[key] = String(val ?? '');
+      } else if (key === 'unlockExit' || key === 'flipGravity' || key === 'explode') {
+        obj.props[key] = !!val;
+      } else {
+        obj.props[key] = Number(val) || 0;
+      }
+    }
+    this.onChange();
+    this.render();
+  }
+
+  updateSelectedTriggerProp(key, val) {
+    const tr = this.selectedTrigger;
+    if (!tr) return;
+    this._snapshot();
+    if (key === 'w' || key === 'h') tr[key] = Math.max(12, Number(val) || 60);
+    else if (key === 'once') tr.once = !!val;
+    else if (key === 'targetId') tr.targetId = String(val ?? '');
+    this.onChange();
+    this.render();
+  }
+
+  generateThumbnail() {
+    try {
+      const mini = document.createElement('canvas');
+      mini.width = 160;
+      mini.height = 90;
+      const mctx = mini.getContext('2d');
+      mctx.drawImage(this.canvas, 0, 0, 160, 90);
+      return mini.toDataURL('image/png');
+    } catch {
+      return '';
+    }
+  }
+
+  loadLevel(lvl) {
+    this._snapshot();
+    this.level = JSON.parse(JSON.stringify(lvl));
+    this.selectedObjs = [];
+    this.onChange();
+    this.render();
+  }
+
+  clearMap() {
+    this._snapshot();
+    const ch = this.level.chapter;
+    const nameZh = this.level.nameZh;
+    this.level = createBlankCustomLevel(this.level.width, this.level.height);
+    this.level.chapter = ch;
+    this.level.nameZh = nameZh;
+    this.selectedObjs = [];
+    this.onChange();
+    this.render();
+  }
+
+  _getCanvasPos(e) {
+    const rect = this.canvas.getBoundingClientRect();
+    const worldW = this.level.width * TILE_SIZE;
+    const worldH = this.level.height * TILE_SIZE;
+    return {
+      x: ((e.clientX - rect.left) / rect.width) * worldW,
+      y: ((e.clientY - rect.top) / rect.height) * worldH
+    };
+  }
+
+  _bindEvents() {
+    this.canvas.addEventListener('pointerdown', (e) => {
+      const pos = this._getCanvasPos(e);
+      this._handleDown(pos.x, pos.y, e.shiftKey);
+    });
+    this.canvas.addEventListener('pointermove', (e) => {
+      if (!this.painting && !this.dragging) return;
+      const pos = this._getCanvasPos(e);
+      this._handleMove(pos.x, pos.y);
+    });
+    window.addEventListener('pointerup', () => {
+      this.painting = false;
+      this.dragging = false;
+    });
+  }
+
+  _findTrapAt(x, y) {
+    for (let i = this.level.traps.length - 1; i >= 0; i--) {
+      const t = this.level.traps[i];
+      if (x >= t.x && x <= t.x + t.w && y >= t.y && y <= t.y + t.h) return t;
+    }
+    return null;
+  }
+
+  _handleDown(x, y, shiftKey = false) {
+    const tx = Math.floor(x / TILE_SIZE);
+    const ty = Math.floor(y / TILE_SIZE);
+    const snapX = tx * TILE_SIZE;
+    const snapY = ty * TILE_SIZE;
+
+    if (this.tool === 'tile' || this.tool === 'erase') {
+      this._snapshot();
+      this.painting = true;
+      this._paintAt(tx, ty);
+    } else if (this.tool === 'spawn') {
+      this._snapshot();
+      this.level.spawn = { x: snapX + 4, y: snapY };
+    } else if (this.tool === 'exit') {
+      this._snapshot();
+      this.level.exit = { x: snapX, y: snapY - 18, w: 36, h: 48 };
+    } else if (this.tool === 'secret') {
+      this._snapshot();
+      this.level.secretRoom = { x: snapX, y: snapY, w: 72, h: 60, reward: 'custom_secret' };
+    } else if (this.tool === 'trap') {
+      this._snapshot();
+      const def = TRAP_MAP[this.selectedTrapType] || TRAP_REGISTRY[0];
+      const obj = {
+        id: 't_' + Math.random().toString(36).slice(2, 7),
+        type: def.type,
+        x: snapX,
+        y: snapY,
+        w: def.defaultW,
+        h: def.defaultH,
+        props: {}
+      };
+      this.level.traps.push(obj);
+      this.selectedObjs = [obj];
+    } else if (this.tool === 'trigger') {
+      this._snapshot();
+      this.level.triggers = this.level.triggers || [];
+      const newTrig = {
+        id: 'trig_' + Math.random().toString(36).slice(2, 6),
+        x: snapX,
+        y: snapY,
+        w: 60,
+        h: 90,
+        once: true,
+        targetId: this.selectedObj ? this.selectedObj.id : ''
+      };
+      this.level.triggers.push(newTrig);
+      this.selectedObjs = [];
+      this.selectedTrigger = newTrig;
+    } else if (this.tool === 'select') {
+      const hit = this._findTrapAt(x, y);
+      if (hit) {
+        this.selectedTrigger = null;
+        if (shiftKey) {
+          if (!this.selectedObjs.includes(hit)) this.selectedObjs.push(hit);
+        } else {
+          this.selectedObjs = [hit];
+        }
+        this._snapshot();
+        this.dragging = true;
+      } else {
+        const trig = (this.level.triggers || []).find((tr) => x >= tr.x && x <= tr.x + tr.w && y >= tr.y && y <= tr.y + tr.h);
+        if (trig) {
+          this.selectedObjs = [];
+          this.selectedTrigger = trig;
+        } else if (!shiftKey) {
+          this.selectedObjs = [];
+          this.selectedTrigger = null;
+        }
+      }
+    } else if (this.tool === 'chain') {
+      const hit = this._findTrapAt(x, y);
+      if (hit) {
+        if (!this.chainSource) {
+          this.chainSource = hit;
+        } else if (this.chainSource !== hit) {
+          this._snapshot();
+          this.chainSource.chainTo = hit.id;
+          this.chainSource = null;
+        }
+      } else {
+        this.chainSource = null;
+      }
+    } else if (this.tool === 'path') {
+      if (this.selectedObj) {
+        this._snapshot();
+        this.selectedObj.path = this.selectedObj.path || [{ x: this.selectedObj.x, y: this.selectedObj.y }];
+        this.selectedObj.path.push({ x: snapX, y: snapY });
+      }
+    }
+    this.onChange();
+    this.render();
+  }
+
+  _handleMove(x, y) {
+    const tx = Math.floor(x / TILE_SIZE);
+    const ty = Math.floor(y / TILE_SIZE);
+    if (this.painting) {
+      this._paintAt(tx, ty);
+      this.render();
+    } else if (this.dragging && this.selectedObj) {
+      const dx = tx * TILE_SIZE - this.selectedObj.x;
+      const dy = ty * TILE_SIZE - this.selectedObj.y;
+      for (const o of this.selectedObjs) {
+        o.x += dx;
+        o.y += dy;
+      }
+      this.render();
+    }
+  }
+
+  _paintAt(tx, ty) {
+    if (tx < 0 || tx >= this.level.width || ty < 0 || ty >= this.level.height) return;
+    if (this.tool === 'erase') {
+      this.level.tiles[ty][tx] = 0;
+      const px = tx * TILE_SIZE + 15;
+      const py = ty * TILE_SIZE + 15;
+      this.level.traps = this.level.traps.filter(
+        (t) => !(px >= t.x && px <= t.x + t.w && py >= t.y && py <= t.y + t.h)
+      );
+      this.level.triggers = (this.level.triggers || []).filter(
+        (tr) => !(px >= tr.x && px <= tr.x + tr.w && py >= tr.y && py <= tr.y + tr.h)
+      );
+    } else {
+      this.level.tiles[ty][tx] = this.tileVal;
+    }
+  }
+
+  render() {
+    const ctx = this.ctx;
+    const worldW = this.level.width * TILE_SIZE;
+    const worldH = this.level.height * TILE_SIZE;
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+
+    ctx.save();
+    ctx.scale(VIEW_W / worldW, VIEW_H / worldH);
+
+    // Grid
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x <= worldW; x += TILE_SIZE) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, worldH); ctx.stroke();
+    }
+    for (let y = 0; y <= worldH; y += TILE_SIZE) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(worldW, y); ctx.stroke();
+    }
+
+    // Tiles layer
+    if (this.layers.tiles) {
+      for (let y = 0; y < this.level.height; y++) {
+        for (let x = 0; x < this.level.width; x++) {
+          const c = this.level.tiles[y]?.[x];
+          if (!c) continue;
+          ctx.fillStyle = c === 1 || c === 2 || c === 3 ? '#475569' : c === 4 ? '#ef4444' : '#f97316';
+          ctx.fillRect(x * TILE_SIZE + 1, y * TILE_SIZE + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+        }
+      }
+    }
+
+    // Triggers layer
+    if (this.layers.triggers) {
+      for (const tr of this.level.triggers || []) {
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.18)';
+        ctx.fillRect(tr.x, tr.y, tr.w, tr.h);
+        ctx.strokeStyle = '#facc15';
+        ctx.setLineDash([4, 3]);
+        ctx.strokeRect(tr.x, tr.y, tr.w, tr.h);
+        ctx.setLineDash([]);
+      }
+    }
+
+    // Secret Room preview
+    if (this.level.secretRoom) {
+      const sr = this.level.secretRoom;
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.2)';
+      ctx.fillRect(sr.x, sr.y, sr.w, sr.h);
+      ctx.strokeStyle = '#fde047';
+      ctx.setLineDash([4, 3]);
+      ctx.strokeRect(sr.x, sr.y, sr.w, sr.h);
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#fde047';
+      ctx.font = 'bold 10px monospace';
+      ctx.fillText('★ SECRET', sr.x + 4, sr.y - 4);
+    }
+
+    // Spawn & Exit
+    if (this.level.spawn) {
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(this.level.spawn.x, this.level.spawn.y, 20, 26);
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 10px monospace';
+      ctx.fillText('SPAWN', this.level.spawn.x - 4, this.level.spawn.y - 4);
+    }
+    if (this.level.exit) {
+      ctx.fillStyle = '#22c55e';
+      ctx.fillRect(this.level.exit.x, this.level.exit.y, 36, 48);
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 10px monospace';
+      ctx.fillText('EXIT', this.level.exit.x + 4, this.level.exit.y - 4);
+    }
+
+    // Traps layer
+    if (this.layers.traps) {
+      for (const t of this.level.traps) {
+        const def = TRAP_MAP[t.type];
+        ctx.fillStyle = def ? def.color : '#f43f5e';
+        ctx.globalAlpha = 0.85;
+        ctx.fillRect(t.x, t.y, t.w, t.h);
+        ctx.globalAlpha = 1;
+        const isSel = this.selectedObjs.includes(t);
+        ctx.strokeStyle = isSel ? '#ffffff' : t === this.chainSource ? '#facc15' : '#0f172a';
+        ctx.lineWidth = isSel ? 2.5 : 1;
+        ctx.strokeRect(t.x, t.y, t.w, t.h);
+        ctx.lineWidth = 1;
+        ctx.fillStyle = '#fff';
+        ctx.font = '9px monospace';
+        ctx.fillText(t.type.slice(0, 8), t.x + 2, t.y + 11);
+
+        if (this.layers.chains && t.chainTo) {
+          const target = this.level.traps.find((x) => x.id === t.chainTo);
+          if (target) {
+            ctx.strokeStyle = '#facc15';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(t.x + t.w / 2, t.y + t.h / 2);
+            ctx.lineTo(target.x + target.w / 2, target.y + target.h / 2);
+            ctx.stroke();
+            ctx.lineWidth = 1;
+          }
+        }
+        if (this.layers.chains && t.path && t.path.length > 1) {
+          ctx.strokeStyle = '#22d3ee';
+          ctx.beginPath();
+          ctx.moveTo(t.path[0].x + t.w / 2, t.path[0].y + t.h / 2);
+          for (let i = 1; i < t.path.length; i++) {
+            ctx.lineTo(t.path[i].x + t.w / 2, t.path[i].y + t.h / 2);
+          }
+          ctx.stroke();
+        }
+      }
+    }
+    ctx.restore();
+  }
+}
