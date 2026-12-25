@@ -64,7 +64,7 @@ const testJs = js.replace(
     MultiplayerClient, MP_COLORS, normalizeServerHttpUrl, toWebSocketBaseUrl, generateRoomCode,
     Viewport2D, InputManager, GameEngine, FIXED_DT, TILE_SIZE, ALL_LEVELS,
     buildArena, makeLevel, quickSolvabilityCheck, validateLevel, updateTraps,
-    riftRegion, editorStarter, LevelEditor,
+    riftRegion, riftHit, editorStarter, LevelEditor,
     dailyRun, stageGoals, sanitizeTrials, FrameBudget, PAR_FRAMES, TrustNothingApp, bossStage, verifyAuthorRun, archiveStage, archivesOpen
   };
 })();`
@@ -86,7 +86,7 @@ console.log('Running Trust Nothing V3 verification suite...\n');
 // 1. HTML build & syntax integrity
 check('Single-file HTML contains script & zero unclosed inline </script>', () => {
   const html = fs.readFileSync(path.join(ROOT, 'v2_trust_nothing.html'), 'utf8');
-  assert.ok(html.includes('<title>別相信任何東西 V3.8.0 | Trust Nothing</title>'), 'Title should be V3.8.0');
+  assert.ok(html.includes('<title>別相信任何東西 V3.8.1 | Trust Nothing</title>'), 'Title should be V3.8.1');
   assert.equal((html.match(/<\/script>/gi) || []).length, 1, 'Exactly one closing script tag');
 });
 
@@ -1971,8 +1971,8 @@ check('Rift: desktop and touch cross all eight worlds at four depths without air
       const u=r.mirror?2940-p.x-10:p.x+10;
       const wait=g.scanners.some(s=>{
         const ahead=(s.x-p.x-10)*d;
-        if(s.kind==='lock')return (s.phase===2||s.phase===1&&s.time>=r.warning*.42)&&(s.aim-p.x-10)*d>30;
-        return s.kind!=='duck'&&s.phase!==3&&ahead>30&&ahead<115;
+        if(['mimic','jump'].includes(s.kind)&&ahead>0&&ahead<72&&p.onGround)last=f;
+        return !['mimic','jump','bridge','duck'].includes(s.kind)&&s.phase!==3&&ahead>30&&ahead<165;
       });
       if([0,2,6].includes(r.biome)&&p.onGround&&[16,20,24,28,66,70,74,78].some(c=>c*30-u>0&&c*30-u<32))last=f;
       const before=g.gravityDir;
@@ -2008,17 +2008,57 @@ check('Rift: beacon survives death, restart, migration and reload without changi
   assert.equal(T.sanitizeTrials({endless:1.2}).endless,0);
 });
 
-check('Rift: camping and jump spam wake the sentry; the beacon is safe',()=>{
-  const g=new T.GameEngine();
-  g.loadLevel(T.riftRegion(1));
-  for(let i=0;i<260;i++)g.step({});
-  assert.ok(g.player.alive && !g.sentry.warning);
-  g.player.x+=110;
-  for(let i=0;i<200&&g.player.alive;i++)g.step({});
-  assert.ok(!g.player.alive);
-  g.resetLevel();g.player.x+=110;
-  for(let i=0;i<25;i++)g.step({jumpPressed:i%10===0,jumpHeld:i%10<4});
-  assert.ok(g.sentry.warning>0);
+check('Rift: no homing beams, all eight decks differ, approach pads allow observation',()=>{
+  const kinds=new Set(),decks=new Set();
+  for(let i=0;i<8;i++){
+    const lv=T.riftRegion(2*i);
+    decks.add(lv.rift.sensors.map(s=>s.kind).sort().join());
+    for(const s of lv.rift.sensors){
+      kinds.add(s.kind);
+      assert.ok(!('aim' in s)&&s.kind!=='lock');
+      if(s.up)continue;
+      const g=new T.GameEngine();g.loadLevel(T.riftRegion(2*i));
+      Object.assign(g.player,{x:s.x-165*s.dir-10,y:s.y-26});
+      for(let f=0;f<360;f++)g.step({});
+      assert.ok(g.player.alive && g.levelDeathCount===0,i+' '+s.kind);
+    }
+  }
+  assert.equal(kinds.size,11);
+  assert.equal(decks.size,8);
+});
+
+check('Rift: former spring beam clears with no jump at five run-ups on desktop and touch',()=>{
+  for(const touch of [false,true])for(const gap of [70,100,130,170,210]){
+    const g=new T.GameEngine({isTouchDevice:touch});
+    g.loadLevel(T.riftRegion(1));
+    const s=g.scanners[3];
+    assert.equal(s.kind,'bridge');
+    Object.assign(g.player,{x:s.x-gap-10,y:s.y-26});
+    for(let f=0;f<180&&g.level.rift.n===0;f++){
+      g.step({right:true,autoSprint:touch});
+      assert.ok(g.player.alive);
+    }
+    assert.equal(g.level.rift.n,1);
+  }
+});
+
+check('Rift: bridges collapse, purple doors return to the beacon and echo has two impacts',()=>{
+  const g=new T.GameEngine();g.loadLevel(T.riftRegion(1));
+  const bridge=g.scanners[3];
+  Object.assign(g.player,{x:bridge.x-10,y:bridge.y-26});
+  for(let i=0;i<65;i++)g.step({});
+  assert.ok(g.player.y>bridge.y||!g.player.alive);
+  g.loadLevel(T.riftRegion(13));
+  const fake=g.scanners.find(s=>s.kind==='mimic');
+  Object.assign(g.player,{x:fake.x-10,y:fake.y-26});
+  g.step({});
+  assert.equal(g.player.x,g.level.spawn.x);
+  assert.ok(g.player.alive&&fake.phase===3);
+  const echo=T.riftRegion(14).rift.sensors.find(s=>s.kind==='echo');
+  for(const [time,lethal] of [[.26,true],[.55,false],[1.02,true]]){
+    const hit=T.riftHit({...echo,phase:2,time});
+    assert.equal(!!hit&&hit.y+hit.h===echo.y,lethal);
+  }
 });
 
 check('Editor: templates, gap-free brush, undo/redo, placement and zoom mapping',()=>{

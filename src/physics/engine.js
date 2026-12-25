@@ -144,7 +144,6 @@ class GameEngine {
     if(this.level?.rift){
       copy.level={...this.level,rift:{...this.level.rift}};
       copy.scanners=this.scanners.map(s=>({...s}));
-      copy.sentry={...this.sentry};
     }
     copy.cameraZoom = this.cameraZoom;
     copy.viewW = this.viewW;
@@ -734,7 +733,7 @@ class GameEngine {
 
     this.elapsed += dt;
     stepEcho(this);
-    if(this.level.rift)stepRift(this,dt,rawInput);
+    if(this.level.rift)stepRift(this,dt);
     if (this.boss) tickBoss(this);
     if (!this.player.alive) return;
     if (this.player.emotionTimer > 0) {
