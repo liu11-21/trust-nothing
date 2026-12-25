@@ -274,6 +274,14 @@ class MultiplayerClient {
             bubbleTimer: 0
           });
         }
+        const rp = this.players.find((p) => p.id === msg.id);
+        if (rp) {
+          const prevProg = rp.progress || 0;
+          rp.progress = prog;
+          if ((prog === 0 && prevProg > 0) || (prog === 100 && prevProg < 100) || Math.abs(prog - prevProg) >= 5) {
+            this.onRoster(this);
+          }
+        }
         break;
       }
       case 'sync_level': {
@@ -313,8 +321,14 @@ class MultiplayerClient {
         const rs = this.remoteStates.get(msg.id);
         if (rs) {
           rs.alive = false;
+          rs.progress = 0;
           rs.bubble = '💀';
           rs.bubbleTimer = 1.6;
+        }
+        const rp = this.players.find((p) => p.id === msg.id);
+        if (rp) {
+          rp.progress = 0;
+          this.onRoster(this);
         }
         this.onRemoteDeath(msg);
         break;
@@ -415,9 +429,18 @@ class MultiplayerClient {
     };
     const key = `${payload.levelId}|${payload.x}|${payload.y}|${payload.facing}|${payload.gravDir}|${payload.anim}|${payload.alive}|${Math.floor(progress / 2)}`;
     if (!mustForce && key === this.lastPosPayload && now - this.lastPosSentAt < 800) return;
+    const prevLocalProg = this.you?.progress || 0;
     this.lastPosPayload = key;
     this.lastPosSentAt = now;
     this._lastSentProgress = progress;
+    if (this.you) {
+      this.you.progress = progress;
+      const self = this.players.find((pl) => pl.id === this.you.id);
+      if (self) self.progress = progress;
+      if (resetDrop || (progress === 0 && prevLocalProg > 0)) {
+        this.onRoster(this);
+      }
+    }
     this._send(payload);
   }
 

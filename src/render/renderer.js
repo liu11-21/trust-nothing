@@ -320,6 +320,9 @@ class GameRenderer {
     // Multiplayer Live Colored Friend Ghosts (lower alpha + staggered nameplates so local Pipo stands out)
     if (engine.remotePeers && engine.remotePeers.length) {
       const placedLabels = [];
+      if (engine.player.alive) {
+        placedLabels.push({ x: engine.player.x + 10, y: engine.player.y - 11 });
+      }
       for (const peer of engine.remotePeers) {
         ctx.save();
         ctx.globalAlpha = peer.alive === false ? 0.26 : 0.56;
@@ -333,8 +336,8 @@ class GameRenderer {
         const label = peer.name || 'Friend';
         const lw = ctx.measureText(label).width + 8;
         let slot = 0;
-        let ly = peer.y - 16;
-        while (slot < 4 && placedLabels.some((p) => Math.abs(p.x - (peer.x + 10)) < 40 && Math.abs(p.y - ly) < 18)) {
+        let ly = peer.y - 17;
+        while (slot < 4 && placedLabels.some((p) => Math.abs(p.x - (peer.x + 10)) < 42 && Math.abs(p.y - ly) < 16)) {
           slot++;
           ly -= 14;
         }
@@ -770,17 +773,27 @@ class GameRenderer {
       }
       ctx.fillStyle = '#6ee7b7';
       ctx.fillRect(0, baseH - 40, vw, Math.max(0, vh - baseH + 80));
-      // Pixel trees in mid layer (trunks anchored down into hills)
+      // Pixel trees in mid layer (trunks rooted into foreground meadow hills)
       const treeCount = Math.ceil(vw / 140) + 2;
       for (let i = -1; i < treeCount; i++) {
         const tx = i * 140 - ((camX * 0.28) % 140);
         ctx.fillStyle = '#78350f';
-        ctx.fillRect(tx + 18, baseH - 120, 12, 92);
+        ctx.fillRect(tx + 18, baseH - 120, 12, 98);
         ctx.fillStyle = '#10b981';
         ctx.fillRect(tx, baseH - 160, 48, 44);
         ctx.fillStyle = '#34d399';
         ctx.fillRect(tx + 6, baseH - 170, 36, 18);
       }
+      // Rolling mid-ground meadow layer anchoring all oak tree bases down to bedrock
+      ctx.fillStyle = '#52dca8';
+      const meadowCount = Math.ceil(vw / 190) + 2;
+      for (let i = -1; i < meadowCount; i++) {
+        const mx = i * 190 - ((camX * 0.22) % 190);
+        ctx.beginPath();
+        ctx.arc(mx + 95, baseH - 28, 96, Math.PI, 0);
+        ctx.fill();
+      }
+      ctx.fillRect(0, baseH - 28, vw, Math.max(0, vh - baseH + 60));
     } else if (ch === 2) {
       // Moonlit pine forest with pointed canopies & mist
       const moonX = Math.min(vw - 80, 790);

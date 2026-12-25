@@ -752,6 +752,14 @@ check('MultiplayerClient roster updates all mp.you fields and sendPosition flush
   eng.player.x = lv.spawn.x;
   mp.sendPosition(eng, false);
   assert.equal(lastMsg.progress, 0, 'Reset back to 0% progress must bypass throttle');
+
+  // Verify incoming pos(0%) and death reset remote players[].progress
+  mp.players = [{ id: 'p2', name: 'Beta', progress: 42, levelId: '1-2', color: '#f43f5e' }];
+  mp._handleMessage(JSON.stringify({ t: 'pos', id: 'p2', name: 'Beta', color: '#f43f5e', levelId: '1-2', x: 64, y: 450, progress: 0, alive: true }));
+  assert.equal(mp.players[0].progress, 0, 'Incoming pos with progress 0 must clear players[].progress');
+  mp.players[0].progress = 36;
+  mp._handleMessage(JSON.stringify({ t: 'death', id: 'p2', name: 'Beta', color: '#f43f5e', levelId: '1-2', cause: 'pit' }));
+  assert.equal(mp.players[0].progress, 0, 'Incoming death must clear players[].progress');
 });
 
 check('Cloudflare Worker excludes closing socket on host migration and resets tournament deaths', () => {
@@ -760,6 +768,8 @@ check('Cloudflare Worker excludes closing socket on host migration and resets to
   assert.ok(worker.includes('_getActiveSockets(excludeWs = null)'), 'Worker must filter closing sockets');
   assert.ok(worker.includes('this._broadcastRoster(ws)'), 'webSocketClose/Error must exclude closing socket');
   assert.ok(worker.includes('m.deaths = 0;'), 'tournament_start must reset player deaths');
+  assert.ok(worker.includes('meta.progress = 0;'), 'death must reset meta.progress');
+  assert.ok(worker.includes('m.progress = 0;'), 'shared_fate team wipe must reset socket progress');
 });
 
 console.log(`\nALL ${passed} VERIFICATION CHECKS PASSED!`);

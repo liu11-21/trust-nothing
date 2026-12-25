@@ -367,6 +367,7 @@ export class TrustRoom extends DurableObject {
       case 'death': {
         const cause = String(msg.cause || 'generic').slice(0, 20);
         meta.deaths = (meta.deaths || 0) + 1;
+        meta.progress = 0;
         const mode = this._getMeta('mode', 'chaos');
         const now = Date.now();
         let shouldWipe = false;
@@ -387,6 +388,15 @@ export class TrustRoom extends DurableObject {
           y: Math.round(Number(msg.y) || 0)
         });
         if (shouldWipe) {
+          for (const s of this._getActiveSockets()) {
+            try {
+              const m = s.deserializeAttachment();
+              if (m) {
+                m.progress = 0;
+                s.serializeAttachment(m);
+              }
+            } catch {}
+          }
           this._broadcast({
             t: 'team_wipe',
             byId: meta.id,
