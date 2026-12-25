@@ -102,7 +102,11 @@ function triggerTrap(trap, engine) {
     if (trap.type === 'chain_spike' || trap.type === 'hidden_spike' || trap.type === 'jump_triggered_spike') {
       trap.visible = true;
       trap.lethal = true;
+      trap.timer = trap.props.retract || 0;
       engine.emitSfx('spike');
+    } else if (trap.type === 'offscreen_missile' && trap.props.reload) {
+      trap.timer = trap.props.telegraph ?? 0.24;
+      engine.emitSfx('laser');
     } else if (trap.type === 'crumble_floor') {
       engine.emitSfx('crumble');
     } else if (trap.type === 'rising_hazard') {
@@ -163,6 +167,13 @@ function updateTraps(engine, dt, rawInput = {}) {
   }
 
   for (const t of engine.traps) {
+    // Rearm the original instance, never append traps or use wall-clock timers.
+    if (t.props._reload > 0) {
+      t.props._reload = Math.max(0,t.props._reload-dt);
+      if (t.props._reload > 0) continue;
+      Object.assign(t,{active:true,triggered:false,x:t.ox,y:t.oy,vx:0,vy:0,timer:0,phase:0});
+      delete t.props._vy;
+    }
     if (!t.active) continue;
     const p = t.props;
     const px = pBox.x + pBox.w * 0.5;
@@ -528,6 +539,10 @@ function updateTraps(engine, dt, rawInput = {}) {
       }
 
       case 'jump_triggered_spike': {
+        if (t.triggered && p.retract && (t.timer-=dt)<=0) {
+          t.triggered=false;
+          t.lethal=false;
+        }
         // V2: Completely harmless while walking; snaps lethal when player presses Jump nearby!
         const range = p.range ?? 130;
         if (!t.triggered) {
@@ -535,6 +550,7 @@ function updateTraps(engine, dt, rawInput = {}) {
           t.visible = true;
           if (rawInput.jumpPressed && Math.abs(dx) < range && Math.abs(dy) < 120) {
             t.triggered = true;
+            t.timer = p.retract || 0;
             t.lethal = true;
             engine.emitSfx('spike');
             fireChain(t, engine);
@@ -546,7 +562,12 @@ function updateTraps(engine, dt, rawInput = {}) {
       case 'weaponized_trap': {
         // V2: Hazard orb that chases horizontally when baited and smashes target barrier ID!
         const range = p.range ?? 140;
-        if (!t.triggered && Math.abs(dx) < range && Math.abs(dy) < 90) {
+        if (p.bait && !t.triggered && !t.phase && Math.abs(dx)<range && Math.abs(dy)<90) {
+          t.phase=1;
+          engine.emitSfx('angry');
+          engine.showBanner(engine.lang==='zh-TW'?'它在等你退後…':'It waits for you to back off…');
+        }
+        if (!t.triggered && (p.bait ? t.phase===1 && dx < -range-12 : Math.abs(dx) < range && Math.abs(dy) < 90)) {
           t.triggered = true;
           engine.emitSfx('angry');
         }
@@ -862,7 +883,10 @@ function updateTraps(engine, dt, rawInput = {}) {
             t.vy = p.vy ?? 0;
             t.x += t.vx * dt;
             t.y += t.vy * dt;
-            if (t.x < -120 || t.x > engine.level.width * TILE_SIZE + 120) t.active = false;
+            if (t.x < -120 || t.x > engine.level.width * TILE_SIZE + 120) {
+              t.active = false;
+              if (p.reload) p._reload=p.reload;
+            }
           }
         }
         break;
@@ -938,6 +962,7 @@ function updateTraps(engine, dt, rawInput = {}) {
           } else if (t.y > engine.level.height * TILE_SIZE + 60) {
             t.active = false;
           }
+          if (!t.active && p.reload) p._reload=p.reload;
         }
         break;
       }
@@ -1016,6 +1041,27 @@ function updateTraps(engine, dt, rawInput = {}) {
 
       case 'laser_beam': {
         const prevPhase = t.phase;
+        if (p.trip) {
+          // Trigger on approach, then repeat: warning, shot, generous safe gap.
+          if (!t.triggered && Math.abs(dx)<p.trip) {
+            t.triggered=true;
+            t.timer=0;
+          }
+          if (!t.triggered) { t.lethal=false; break; }
+          t.timer=(t.timer+dt)%(p.period||2.65);
+          t.phase=t.timer<0.42?1:t.timer<1.22?2:0;
+          t.lethal=t.phase===2;
+          if (prevPhase!==t.phase && t.phase===1) engine.emitSfx('laser');
+          break;
+        }
+        if (p.highWire) {
+          // Grounded players pass underneath. A new approach arms it again.
+          t.triggered=px>t.x-165 && px<t.x+t.w+90;
+          t.phase=t.triggered?2:1;
+          t.lethal=t.triggered;
+          if (prevPhase!==2 && t.triggered) engine.emitSfx('laser');
+          break;
+        }
         t.timer += dt;
         const period = p.period ?? 2.4;
         const phase = t.timer % period;
@@ -1162,6 +1208,10 @@ function updateTraps(engine, dt, rawInput = {}) {
       }
 
       case 'bait_switch': {
+        if (p.hold && !t.triggered) {
+          t.timer=player.onGround && rectsOverlap(pBox,t) ? t.timer+dt : 0;
+          if (t.timer<p.hold) break;
+        }
         if (!t.triggered && rectsOverlap(pBox, t)) {
           t.triggered = true;
           engine.emitSfx('switch');
@@ -1612,6 +1662,11 @@ function updateTraps(engine, dt, rawInput = {}) {
       }
 
       case 'fake_victory': {
+        if (p.revisit && t.triggered && !engine.fakeVictoryTimer && Math.abs(dx)>t.w/2+90 &&
+            (!t.chainTo || engine.traps.some(s=>s.id===t.chainTo && s.active && !s.triggered))) {
+          t.triggered=false;
+          t.chained=false;
+        }
         if (!t.triggered && rectsOverlap(pBox, t)) {
           t.triggered = true;
           engine.fakeVictoryTotal = 2.6;
@@ -1635,6 +1690,7 @@ function updateTraps(engine, dt, rawInput = {}) {
       }
 
       case 'fake_death_screen': {
+        if (p.revisit && t.triggered && !engine.fakeDeathTimer && Math.abs(dx)>t.w/2+90) t.triggered=false;
         if (!t.triggered && rectsOverlap(pBox, t)) {
           t.triggered = true;
           engine.fakeDeathTotal = 2.6;
@@ -1735,7 +1791,10 @@ function updateTraps(engine, dt, rawInput = {}) {
       }
     }
 
-    if (!wasTriggeredBeforeStep && t.triggered && !engine._applyingRemoteTrap && engine.onTrapTrigger) {
+    // Repeat cycles are local. Never amplify prank traffic or sync lane timing.
+    if (!wasTriggeredBeforeStep && t.triggered && !t.sentThisLife && !p.highWire && !p.trip &&
+        !engine._applyingRemoteTrap && engine.onTrapTrigger) {
+      t.sentThisLife=true;
       engine.onTrapTrigger(t.id, t.type);
     }
   }

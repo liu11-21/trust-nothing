@@ -1636,6 +1636,11 @@ class GameRenderer {
           break;
         }
         case 'weaponized_trap': {
+          if(t.props.bait && t.phase===1 && !t.triggered){
+            ctx.fillStyle='#fde047';
+            ctx.font='bold 22px monospace';
+            ctx.fillText('←',t.x+6,t.y-8);
+          }
           ctx.beginPath();
           ctx.arc(t.x + t.w / 2, t.y + t.h / 2, t.w / 2, 0, Math.PI * 2);
           ctx.fillStyle = '#f97316';
@@ -1880,6 +1885,17 @@ class GameRenderer {
           break;
         }
         case 'laser_beam': {
+          if(t.props.highWire){
+            ctx.fillStyle='#334155';
+            for(const x of [t.x-6,t.x+t.w]) ctx.fillRect(x,t.y-5,6,t.h+10);
+            ctx.fillStyle=t.lethal?'#ef4444':'#fbbf24';
+            ctx.fillRect(t.x,t.y+(t.lethal?0:3),t.w,t.lethal?t.h:2);
+            if(t.lethal){
+              ctx.fillStyle='#fff1f2';
+              ctx.fillRect(t.x,t.y+3,t.w,2);
+            }
+            break;
+          }
           ctx.fillStyle = '#334155';
           ctx.fillRect(t.x, t.y - 10, t.w, 12);
           if (t.phase === 1) {
@@ -1966,6 +1982,12 @@ class GameRenderer {
           ctx.fillRect(t.x, t.y + 8, t.w, 10);
           ctx.fillStyle = t.triggered ? '#22c55e' : '#ef4444';
           ctx.fillRect(t.x + 4, t.triggered ? t.y + 6 : t.y, t.w - 8, 8);
+          if (t.props.hold && !t.triggered) {
+            ctx.fillStyle='#334155';
+            ctx.fillRect(t.x,t.y-10,t.w,4);
+            ctx.fillStyle='#facc15';
+            ctx.fillRect(t.x,t.y-10,t.w*Math.min(1,t.timer/t.props.hold),4);
+          }
           break;
         }
         case 'fake_checkpoint': {

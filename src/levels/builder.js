@@ -28,6 +28,13 @@ function carvePit(g, x, w, fromY = 14) {
   fillRect(g, x, fromY, w, g.length - fromY, 0);
   return g;
 }
+// Horizontal tripwire above a walkable lane; use the same clearance upside down.
+function jumpWire(x, floor, w, inverted=false) {
+  return {id:'wire'+x,type:'laser_beam',x,y:floor+(inverted?34:-42),w,h:8,props:{highWire:true}};
+}
+function pulseGate(x, floor) {
+  return {id:'pulse'+x,type:'laser_beam',x,y:floor-300,w:30,h:300,props:{trip:165}};
+}
 function makeLevel(cfg) {
   const w = cfg.width || 32;
   const h = cfg.height || 18;

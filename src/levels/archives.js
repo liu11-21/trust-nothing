@@ -2,13 +2,13 @@
 // Palette/music are reused; IDs are independent from story progress.
 const ARCHIVES = [
   ['零秒實驗室','Zero Hour',5,'時緩區會改變落地時機。先看鋸片，再決定何時起跳。','Watch the saw before jumping in slow time.',
-    ['t-p^','hts-p','tjPhs','ptchf','ht~pjs','tfsh-p','ctPhts','tjP^tsh','stchptf','tshpjtPs']],
+    ['t-p^','hts-!-p','tjPhs','ptchf-!-','ht~pjs','tfsh-p','ctPhts','tjP^tsh','stchptf','tshpjtPs']],
   ['不存在的街道','Vanishing Streets',2,'灰牆可能是假象，地板也未必可靠。','Try walking through walls. Do not trust the bridges.',
-    ['wphd','dwh^p','fwpch','whdwp','hwp~df','cwfhwp','dw^wpd','fwphcwf','hwdp~wf','wphdcwpf']],
+    ['w--=phd','dwh^p','fwpch','whd-!-wp','hwp~df','cwfhwp','dw^wpd','fwphcwf','hwdp~wf','wphdcwpf']],
   ['遺忘資料庫','Lost Records',3,'影子沿舊路追來。離開原位，別被金幣引回去。','Your shadow remembers the route. Ignore the bait and keep moving.',
     ['mpoh','omc^p','hmpsf','m^odh','oPhmcs','hmdo^p','mpcohs','omphsdo','mshoPcf','hmco^psf']],
   ['系統核心','System Core',6,'真正的鑰匙才會開門。紅色假門與地面尖刺都要避開。','Find the real key and avoid the red decoy doors.',
-    ['khpe','pkh^e','ehpkc','skphf','hdk^ep','pjehsk','ekphsd','dhepkos','sfkcehp','ephskd^f']],
+    ['k-!-hpe','pkh^e','ehpkc','skphf','hdk^ep','pjehsk-=-','ekphsd','dhepkos','sfkcehp','ephskd^f']],
   ['封存試煉','Sealed Trials',4,'混合規則：冰面保留慣性，藍色區域提高跳躍。','Ice preserves speed. Use blue jump fields to cross broad gaps.',
     ['ijp^sh','ct~pfh','dwmhsp','ojPfst','hiskce','phdowsf','mjPstco','wdfkeshp','toP^hisd','mhsdkwpef']]
 ];
@@ -29,7 +29,9 @@ function archiveStage(index) {
       case 'j': put('jump_mod',150,120,300,{jumpScale:1.28});break;
       case 'i': put('ice_friction',420,120,30);break;
       case 's': put('sawblade_track',414,36,36,{moveX:80,speed:100+4*n}); break;
-      case 'f': put('falling_spike',90,26,34,{range:52});break;
+      case '!': traps.push(pulseGate(x+45,450));break;
+      case '=': traps.push(jumpWire(x-45,450,165));break;
+      case 'f': put('falling_spike',90,26,34,{range:52,reload:1.45});break;
       case 'w': fillRect(tiles,col,1,2,11); put('secret_wall',360,60,90);break;
       case 'd': case 'c':
         carvePit(tiles,col,3,15);

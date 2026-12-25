@@ -23,7 +23,7 @@ function buildChapter2() {
         { id: 'fp1', type: 'flee_platform', x: 9 * 30, y: 13 * 30, w: 90, h: 24, props: { range: 90, moveX: 75, speed: 235 } },
         { id: 'fp2', type: 'flee_platform', x: 22 * 30, y: 13 * 30, w: 90, h: 24, props: { range: 90, moveX: 70, speed: 225 } },
         { id: 'ew1', type: 'extend_wall', x: 32 * 30, y: 15 * 30, w: 30, h: 60, props: { range: 70, moveY: -50, speed: 250 } },
-        { id: 'fs_21', type: 'falling_spike', x: 18 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 52 } },
+        { id: 'fs_21', type: 'falling_spike', x: 18 * 30, y: 2 * 30, w: 26, h: 34, props: { reload: 1.45, range: 52 } },
         { id: 'mc_21', type: 'mimic_cloud', x: 18 * 30, y: 7 * 30, w: 52, h: 30, props: { range: 92, dropDist: 165, speed: 450 } }
       ]
     }));
@@ -50,7 +50,7 @@ function buildChapter2() {
         { id: 'hs1', type: 'homing_spike', x: 15 * 30, y: 16 * 30, w: 24, h: 24, props: { range: 180, telegraph: 0.28, speed: 200, duration: 1.9 } },
         { id: 'sw1', type: 'secret_wall', x: 17 * 30, y: 14 * 30, w: 60, h: 90 },
         { id: 'hs2', type: 'homing_spike', x: 25 * 30, y: 8 * 30, w: 24, h: 24, props: { range: 165, speed: 155, duration: 1.8 } }
-        ,{ id: 'jt_22', type: 'jump_triggered_spike', x: 21 * 30, y: 16 * 30, w: 30, h: 30, props: { range: 75 } }
+        ,{ id: 'jt_22', type: 'jump_triggered_spike', x: 21 * 30, y: 16 * 30, w: 30, h: 30, props: { retract: 0.55, range: 75 } }
       ]
     }));
   }
@@ -102,7 +102,7 @@ function buildChapter2() {
         { id: 'ba1', type: 'bomb_apple', x: 10 * 30, y: 13 * 30, w: 24, h: 24 },
         { id: 'cc1', type: 'cursed_coin', x: 19 * 30, y: 13 * 30, w: 24, h: 24, props: { jumpScale: 0.65 } },
         { id: 'mc1', type: 'magnet_coin', x: 26 * 30, y: 11 * 30, w: 26, h: 26, props: { range: 105, pull: 230 } },
-        { id: 'fs_24', type: 'falling_spike', x: 20 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 50 } },
+        { id: 'fs_24', type: 'falling_spike', x: 20 * 30, y: 2 * 30, w: 26, h: 34, props: { reload: 1.45, range: 50 } },
         { id: 'hs_24', type: 'hidden_spike', x: 32 * 30, y: 14 * 30, w: 30, h: 30, props: { range: 50 } }
       ]
     }));
@@ -139,10 +139,10 @@ function buildChapter2() {
   // 2-6: The upper canopy has continuous treads and open headroom.
   // The lower branch is accessed by dropping off the left of the stump.
   {
-    const g = buildArena(44, 22, 19);
+    const g = buildArena(51, 22, 19);
     fillRect(g, 4, 17, 4, 1, 1);
     for (let i = 0; i < 8; i++) {
-      fillRect(g, 8 + i * 4, 16 - i, i === 7 ? 7 : 4, 1, 1);
+      fillRect(g, 8 + i * 4, 16 - i, i === 7 ? 14 : 4, 1, 1);
     }
     fillRect(g, 22, 17, 6, 1, 1);
     // The "rest stop" drops onto the false door if the player actually rests.
@@ -150,14 +150,16 @@ function buildChapter2() {
     levels.push(makeLevel({
       id: '2-6', chapter: 2, index: 6,
       nameZh: '三層樹塔之門', nameEn: 'Tower of Three Doors',
-      hintZh: '從左側樹樁向右跳上樹冠，每階只需單跳。掉下去就回左邊重爬，只有最上面的門是真的！',
-      hintEn: 'Jump right from the stump, then use one jump per step. If you fall, return left. Only the top door is real!',
+      hintZh: '樹冠每階只需單跳。到了最高處，別再相信「繼續跳」的指示。',
+      hintEn: 'One jump per step. At the top, ignore the sign and walk under the wire.',
       intentZh: '保留三道門的選擇，讓上層路線不用反跳或精準二段跳。',
-      width: 44, height: 22,
+      width: 51, height: 22,
       tiles: g,
       spawn: { x: 5 * 30, y: 15 * 30 },
-      exit: { x: 39 * 30, y: 7 * 30 + 12 },
+      exit: { x: 48 * 30, y: 7 * 30 + 12 },
       traps: [
+        jumpWire(41*30,270,180),
+        {id:'last_sign',type:'lying_sign',x:1150,y:234,w:34,h:36,props:{textZh:'繼續跳！',textEn:'KEEP JUMPING!'}},
         { id: 'rest', type: 'crumble_floor', x: 720, y: 360, w: 120, h: 30, props: { fallDelay: 1.15, restore: true } },
         { id: 'rest_sign', type: 'lying_sign', x: 752, y: 324, w: 34, h: 36, props: { textZh: '在此休息', textEn: 'REST HERE' } },
         { id: 'te1', type: 'trap_exit', x: 33 * 30, y: 17 * 30 + 12, w: 36, h: 48 },
@@ -187,9 +189,9 @@ function buildChapter2() {
       exit: { x: 39 * 30, y: 13 * 30 + 12 },
       traps: [
         { id: 'fcd1', type: 'fake_countdown', x: 6 * 30, y: 11 * 30, w: 36, h: 36, props: { triggerX: 130, seconds: 5 } },
-        { id: 'om1', type: 'offscreen_missile', x: 43 * 30, y: 14 * 30 + 6, w: 32, h: 16, props: { triggerX: 250, telegraph: 0.45, vx: -390 } },
-        { id: 'fs1', type: 'falling_spike', x: 19 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 44 } },
-        { id: 'fs2', type: 'falling_spike', x: 29 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 44 } },
+        { id: 'om1', type: 'offscreen_missile', x: 43 * 30, y: 14 * 30 + 6, w: 32, h: 16, props: { reload: 1.1, triggerX: 250, telegraph: 0.45, vx: -390 } },
+        { id: 'fs1', type: 'falling_spike', x: 19 * 30, y: 2 * 30, w: 26, h: 34, props: { reload: 1.45, range: 44 } },
+        { id: 'fs2', type: 'falling_spike', x: 29 * 30, y: 2 * 30, w: 26, h: 34, props: { reload: 1.45, range: 44 } },
         { id: 'ps_27', type: 'proximity_seeker', x: 24 * 30, y: 7 * 30, w: 26, h: 26, props: { range: 155, speed: 160, duration: 2.8 } }
       ]
     }));
@@ -216,7 +218,7 @@ function buildChapter2() {
       traps: [
         { id: 'fi1', type: 'flee_item', x: 12 * 30, y: 13 * 30 + 18, w: 26, h: 26, props: { maxHops: 2, hopX: 160 } },
         { id: 'sb1', type: 'sawblade_track', x: 12 * 30, y: 16 * 30 - 6, w: 36, h: 36, props: { moveX: 420, speed: 125 } }
-        ,{ id: 'fs_28', type: 'falling_spike', x: 23 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 52 } },
+        ,{ id: 'fs_28', type: 'falling_spike', x: 23 * 30, y: 2 * 30, w: 26, h: 34, props: { reload: 1.45, range: 52 } },
         { id: 'hs_28', type: 'hidden_spike', x: 34 * 30, y: 14 * 30, w: 30, h: 30, props: { range: 50 } }
       ]
     }));
