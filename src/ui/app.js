@@ -378,7 +378,7 @@ class TrustNothingApp {
         <section id="screen-menu" class="tn-screen tn-center tn-menu-screen">
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
-            <div class="tn-badge">V3.5 • 50 STAGES • 80 TRAPS • PC &amp; MOBILE</div>
+            <div class="tn-badge">V3.5.1 • 50 STAGES • 80 TRAPS • PC &amp; MOBILE</div>
             <h1 id="menu-title" class="tn-title"></h1>
             <div id="menu-subtitle" class="tn-subtitle"></div>
             <p id="menu-tagline" class="tn-tagline"></p>

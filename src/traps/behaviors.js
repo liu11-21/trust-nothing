@@ -1118,8 +1118,12 @@ function updateTraps(engine, dt, rawInput = {}) {
       }
 
       case 'patience_gate': {
+        if (t.triggered) break;
         const stillReq = p.waitSec ?? 1.8;
-        if (Math.abs(player.vx) < 8 && Math.abs(player.vy) < 8 && player.onGround) {
+        const near = pBox.x + pBox.w >= t.x - 60 && pBox.x <= t.x + t.w + 60 &&
+          pBox.y < t.y + t.h && pBox.y + pBox.h > t.y;
+        if (near && !rawInput.left && !rawInput.right && !rawInput.jumpPressed &&
+            Math.abs(player.vx) < 8 && Math.abs(player.vy) < 8 && player.onGround) {
           t.timer += dt;
           if (t.timer >= stillReq) {
             t.solid = false;
@@ -1129,8 +1133,8 @@ function updateTraps(engine, dt, rawInput = {}) {
             if (engine.onPatienceGate) engine.onPatienceGate();
             fireChain(t, engine);
           }
-        } else if (!t.triggered) {
-          t.timer = Math.max(0, t.timer - dt * 1.5);
+        } else {
+          t.timer = 0;
         }
         break;
       }

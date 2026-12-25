@@ -683,7 +683,11 @@ class GameEngine {
 
     // Record compact bitmask input for deterministic ghost replay
     if (!this._isGhost && this.ghostFrames.length < MAX_GHOST_FRAMES) {
-      const mask = (rawInput.left ? 1 : 0) | (rawInput.right ? 2 : 0) | (rawInput.jumpHeld ? 4 : 0);
+      // Bit 7 marks v2 frames. Keep explicit edges for short taps between ticks.
+      const mask = 128 | (rawInput.left ? 1 : 0) | (rawInput.right ? 2 : 0) |
+        (rawInput.jumpHeld ? 4 : 0) | (this.isTouchDevice ? 8 : 0) |
+        (rawInput.autoSprint ? 16 : 0) | (rawInput.jumpPressed ? 32 : 0) |
+        (rawInput.jumpReleased ? 64 : 0);
       this.ghostFrames.push(mask);
     }
 
@@ -693,12 +697,18 @@ class GameEngine {
       const prevMask = this.ghostFrameIdx > 0 ? this.ghostReplayInputs[this.ghostFrameIdx - 1] : 0;
       const gJump = !!(gMask & 4);
       const prevGJump = !!(prevMask & 4);
+      const v2 = !!(gMask & 128);
+      // Recordings omit hitstop ticks. Drain the ghost's own freeze without
+      // consuming the next input, even if the viewer took a different route.
+      while (dt > 0 && this.ghostEngine.hitstopTimer > 0) this.ghostEngine.step({}, dt);
+      this.ghostEngine.isTouchDevice = v2 && !!(gMask & 8);
       this.ghostEngine.step({
+        autoSprint: v2 && !!(gMask & 16),
         left: !!(gMask & 1),
         right: !!(gMask & 2),
         jumpHeld: gJump,
-        jumpPressed: gJump && !prevGJump,
-        jumpReleased: !gJump && prevGJump
+        jumpPressed: v2 ? !!(gMask & 32) : gJump && !prevGJump,
+        jumpReleased: v2 ? !!(gMask & 64) : !gJump && prevGJump
       }, dt);
       this.ghostFrameIdx++;
       if (this.ghostEngine.player.alive && !this.ghostEngine.cleared) {

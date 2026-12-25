@@ -84,7 +84,7 @@ console.log('Running Trust Nothing V3 verification suite...\n');
 // 1. HTML build & syntax integrity
 check('Single-file HTML contains script & zero unclosed inline </script>', () => {
   const html = fs.readFileSync(path.join(ROOT, 'v2_trust_nothing.html'), 'utf8');
-  assert.ok(html.includes('<title>別相信任何東西 V3.5 | Trust Nothing</title>'), 'Title should be V3.5');
+  assert.ok(html.includes('<title>別相信任何東西 V3.5.1 | Trust Nothing</title>'), 'Title should be V3.5.1');
   assert.equal((html.match(/<\/script>/gi) || []).length, 1, 'Exactly one closing script tag');
 });
 
@@ -1336,6 +1336,94 @@ check('V3.5 snappy trap responsiveness: gravity acceleration, ceiling range, vel
       }
     }
     assert.equal(t.phase, 3, 'launch_floor should reach apex');
+  }
+});
+
+check('Patience gates require nearby neutral input, open once and rearm on reset', () => {
+  for (const id of ['1-6', '6-8']) {
+    let events = 0;
+    const g = new T.GameEngine({ onPatienceGate: () => events++ });
+    g.loadLevel(T.ALL_LEVELS.find(l => l.id === id));
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const gate = g.traps.find(t => t.type === 'patience_gate');
+      for (let i = 0; i < 600; i++) g.step({});
+      assert.equal(gate.triggered, false, id + ' remote activation');
+      for (let i = 0; i < 600; i++) g.step({ right: true });
+      assert.ok(g.player.alive && !g.cleared && gate.solid && !gate.triggered, id);
+      for (let i = 0; i < 60; i++) g.step({});
+      g.step({ right: true });
+      for (let i = 0; i < 60; i++) g.step({});
+      assert.equal(events, attempt, id + ' interrupted wait');
+      for (let i = 0; i < 600; i++) g.step({});
+      assert.ok(gate.triggered && !gate.solid && !gate.visible, id);
+      assert.equal(events, attempt + 1, id + ' repeat event');
+      g.resetLevel();
+    }
+  }
+});
+
+check('2-2 low route activates the first thorn and cannot be cleared by holding right', () => {
+  for (const touch of [false, true]) {
+    const g = new T.GameEngine({ isTouchDevice: touch });
+    g.loadLevel(T.ALL_LEVELS.find(l => l.id === '2-2'));
+    for (let i = 0; i < 600 && g.player.alive && !g.cleared; i++) g.step({ right: true, autoSprint: touch });
+    assert.ok(g.traps.find(t => t.id === 'hs1').triggered);
+    assert.ok(!g.cleared && !g.player.alive);
+  }
+});
+
+check('Ghost v2 reproduces sprint, reversal and jump edges on the opposite device', () => {
+  for (const touch of [true, false]) {
+    const lv = T.ALL_LEVELS[0];
+    const g = new T.GameEngine({ isTouchDevice: touch });
+    g.loadLevel(lv);
+    const states = [];
+    for (let i = 0; i < 85; i++) {
+      g.step({ right: i < 45, left: i >= 45, autoSprint: touch && i < 55,
+        jumpPressed: i === 47 || i === 66, jumpHeld: i >= 47 && i < 58,
+        jumpReleased: i === 58 || i === 66 });
+      states.push({ ...g.player });
+    }
+    const viewer = new T.GameEngine({ isTouchDevice: !touch });
+    viewer.loadLevel(lv, false, T.decodeRLEInputs(T.encodeRLEInputs(g.ghostFrames)));
+    for (const state of states) {
+      viewer.step({});
+      for (const key of ['x','y','vx','vy','alive']) assert.equal(viewer.ghostEngine.player[key], state[key], key);
+    }
+  }
+});
+
+check('All 50 campaign routes clear without death and match legacy ghost playback', () => {
+  const routes = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts/campaign-routes.json'), 'utf8'));
+  assert.equal(Object.keys(routes).length, 50);
+  for (const lv of T.ALL_LEVELS) {
+    const frames = T.decodeRLEInputs(routes[lv.id]);
+    const g = new T.GameEngine();
+    g.loadLevel(lv);
+    const positions = [];
+    let prev = 0;
+    for (const m of frames) {
+      const before = g.ghostFrames.length;
+      g.step({ left: !!(m & 1), right: !!(m & 2), jumpHeld: !!(m & 4),
+        jumpPressed: !!(m & 4) && !(prev & 4), jumpReleased: !(m & 4) && !!(prev & 4) });
+      assert.ok(g.player.alive, lv.id + ' died');
+      if (g.ghostFrames.length > before) positions.push([g.player.x, g.player.y]);
+      prev = m;
+    }
+    assert.ok(g.cleared, lv.id + ' did not clear');
+    // Fixtures include wall-clock inputs; saved ghosts only include active ticks.
+    for (const masks of [g.ghostFrames, g.ghostFrames.map(m => m & 7)]) {
+      const viewer = new T.GameEngine();
+      viewer.loadLevel(lv, false, T.decodeRLEInputs(T.encodeRLEInputs(masks)));
+      const ghost = viewer.ghostEngine;
+      assert.ok(ghost, lv.id + ' recording missing');
+      for (const [x, y] of positions) {
+        viewer.step({});
+        assert.equal(ghost.player.x, x, lv.id);
+        assert.equal(ghost.player.y, y, lv.id);
+      }
+      assert.ok(ghost.cleared, lv.id + ' ghost did not clear');
+    }
   }
 });
 

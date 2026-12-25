@@ -47,7 +47,7 @@ function buildChapter2() {
       spawn: { x: 64, y: 15 * 30 },
       exit: { x: 31 * 30, y: 15 * 30 + 12 },
       traps: [
-        { id: 'hs1', type: 'homing_spike', x: 13 * 30, y: 9 * 30, w: 24, h: 24, props: { range: 170, speed: 160, duration: 1.9 } },
+        { id: 'hs1', type: 'homing_spike', x: 15 * 30, y: 16 * 30, w: 24, h: 24, props: { range: 180, telegraph: 0.28, speed: 200, duration: 1.9 } },
         { id: 'sw1', type: 'secret_wall', x: 17 * 30, y: 14 * 30, w: 60, h: 90 },
         { id: 'hs2', type: 'homing_spike', x: 25 * 30, y: 8 * 30, w: 24, h: 24, props: { range: 165, speed: 155, duration: 1.8 } }
         ,{ id: 'jt_22', type: 'jump_triggered_spike', x: 21 * 30, y: 16 * 30, w: 30, h: 30, props: { range: 75 } }

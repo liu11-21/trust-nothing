@@ -92,6 +92,10 @@ function quickSolvabilityCheck(level, maxNodes = 520) {
     for (let i = 0; i < 6; i++) start.step({});
     if (!start.player.alive) return false;
     const acts = [
+      ...[true, false].flatMap(right => [10, 19, 29].map(frames => ({
+        frames, inp: f => ({ right, left: !right, jumpHeld: f < frames - 1,
+          jumpPressed: f === 0, jumpReleased: f === frames - 1 })
+      }))),
       { frames: 16, inp: () => ({ right: true }) },
       { frames: 22, inp: (f) => ({ right: true, jumpPressed: f === 0, jumpHeld: f < 14, jumpReleased: f === 14 }) },
       { frames: 32, inp: (f) => ({ right: true, jumpPressed: f === 0 || f === 16, jumpHeld: f < 13 || (f >= 16 && f < 28), jumpReleased: f === 13 || f === 28 }) },
@@ -119,7 +123,11 @@ function quickSolvabilityCheck(level, maxNodes = 520) {
         const k = `${Math.round(next.player.x / 20)},${Math.round(next.player.y / 20)},${next.exitLocked ? 1 : 0},${next.gravityDir > 0 ? 1 : 0},${trigCount}`;
         if (!visited.has(k)) {
           visited.add(k);
-          q.push({ eng: next, d: Math.hypot(next.player.x - next.exitPos.x, next.player.y - next.exitPos.y) });
+          const key = next.exitLocked && next.traps.find(t => t.active && (t.type === 'true_key' || t.type === 'flee_item'));
+          const goal = key || next.exitPos;
+          const pendingMove = next.traps.some(t => !t.triggered && (t.type === 'flee_exit' || t.type === 'exit_to_start'));
+          const d = Math.hypot(next.player.x - goal.x, next.player.y - goal.y);
+          q.push({ eng: next, d: d + (next.exitLocked ? 3000 : 0) + (pendingMove ? 3000 : 0) });
         }
       }
     }

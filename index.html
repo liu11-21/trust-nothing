@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>別相信任何東西 V3.5 | Trust Nothing</title>
+  <title>別相信任何東西 V3.5.1 | Trust Nothing</title>
   <style>
     :root {
       --bg: #0b0f19;
@@ -2095,7 +2095,7 @@ const ACHIEVEMENTS = [
 const STORAGE_KEY = 'trust_nothing_save_v3';
 const LEGACY_KEY_V2 = 'trust_nothing_save_v2';
 const LEGACY_KEY_V1 = 'trust_nothing_save_v1';
-const MAX_GHOST_BYTES = 1600;
+const MAX_GHOST_BYTES = 4800; // v2 stores three-digit masks and explicit edge frames
 
 function createDefaultNarratorMemory() {
   return {
@@ -2174,10 +2174,10 @@ function clamp(v, min, max, fallback) {
 function encodeRLEInputs(frames) {
   if (!Array.isArray(frames) || !frames.length) return '';
   const runs = [];
-  let cur = frames[0] & 7;
+  let cur = frames[0] & 255;
   let len = 1;
   for (let i = 1; i < frames.length; i++) {
-    const mask = frames[i] & 7;
+    const mask = frames[i] & 255;
     if (mask === cur && len < 999) {
       len++;
     } else {
@@ -5045,8 +5045,12 @@ function updateTraps(engine, dt, rawInput = {}) {
       }
 
       case 'patience_gate': {
+        if (t.triggered) break;
         const stillReq = p.waitSec ?? 1.8;
-        if (Math.abs(player.vx) < 8 && Math.abs(player.vy) < 8 && player.onGround) {
+        const near = pBox.x + pBox.w >= t.x - 60 && pBox.x <= t.x + t.w + 60 &&
+          pBox.y < t.y + t.h && pBox.y + pBox.h > t.y;
+        if (near && !rawInput.left && !rawInput.right && !rawInput.jumpPressed &&
+            Math.abs(player.vx) < 8 && Math.abs(player.vy) < 8 && player.onGround) {
           t.timer += dt;
           if (t.timer >= stillReq) {
             t.solid = false;
@@ -5056,8 +5060,8 @@ function updateTraps(engine, dt, rawInput = {}) {
             if (engine.onPatienceGate) engine.onPatienceGate();
             fireChain(t, engine);
           }
-        } else if (!t.triggered) {
-          t.timer = Math.max(0, t.timer - dt * 1.5);
+        } else {
+          t.timer = 0;
         }
         break;
       }
@@ -6884,7 +6888,11 @@ class GameEngine {
 
     // Record compact bitmask input for deterministic ghost replay
     if (!this._isGhost && this.ghostFrames.length < MAX_GHOST_FRAMES) {
-      const mask = (rawInput.left ? 1 : 0) | (rawInput.right ? 2 : 0) | (rawInput.jumpHeld ? 4 : 0);
+      // Bit 7 marks v2 frames. Keep explicit edges for short taps between ticks.
+      const mask = 128 | (rawInput.left ? 1 : 0) | (rawInput.right ? 2 : 0) |
+        (rawInput.jumpHeld ? 4 : 0) | (this.isTouchDevice ? 8 : 0) |
+        (rawInput.autoSprint ? 16 : 0) | (rawInput.jumpPressed ? 32 : 0) |
+        (rawInput.jumpReleased ? 64 : 0);
       this.ghostFrames.push(mask);
     }
 
@@ -6894,12 +6902,18 @@ class GameEngine {
       const prevMask = this.ghostFrameIdx > 0 ? this.ghostReplayInputs[this.ghostFrameIdx - 1] : 0;
       const gJump = !!(gMask & 4);
       const prevGJump = !!(prevMask & 4);
+      const v2 = !!(gMask & 128);
+      // Recordings omit hitstop ticks. Drain the ghost's own freeze without
+      // consuming the next input, even if the viewer took a different route.
+      while (dt > 0 && this.ghostEngine.hitstopTimer > 0) this.ghostEngine.step({}, dt);
+      this.ghostEngine.isTouchDevice = v2 && !!(gMask & 8);
       this.ghostEngine.step({
+        autoSprint: v2 && !!(gMask & 16),
         left: !!(gMask & 1),
         right: !!(gMask & 2),
         jumpHeld: gJump,
-        jumpPressed: gJump && !prevGJump,
-        jumpReleased: !gJump && prevGJump
+        jumpPressed: v2 ? !!(gMask & 32) : gJump && !prevGJump,
+        jumpReleased: v2 ? !!(gMask & 64) : !gJump && prevGJump
       }, dt);
       this.ghostFrameIdx++;
       if (this.ghostEngine.player.alive && !this.ghostEngine.cleared) {
@@ -7599,7 +7613,7 @@ function buildChapter2() {
       spawn: { x: 64, y: 15 * 30 },
       exit: { x: 31 * 30, y: 15 * 30 + 12 },
       traps: [
-        { id: 'hs1', type: 'homing_spike', x: 13 * 30, y: 9 * 30, w: 24, h: 24, props: { range: 170, speed: 160, duration: 1.9 } },
+        { id: 'hs1', type: 'homing_spike', x: 15 * 30, y: 16 * 30, w: 24, h: 24, props: { range: 180, telegraph: 0.28, speed: 200, duration: 1.9 } },
         { id: 'sw1', type: 'secret_wall', x: 17 * 30, y: 14 * 30, w: 60, h: 90 },
         { id: 'hs2', type: 'homing_spike', x: 25 * 30, y: 8 * 30, w: 24, h: 24, props: { range: 165, speed: 155, duration: 1.8 } }
         ,{ id: 'jt_22', type: 'jump_triggered_spike', x: 21 * 30, y: 16 * 30, w: 30, h: 30, props: { range: 75 } }
@@ -11303,6 +11317,10 @@ function quickSolvabilityCheck(level, maxNodes = 520) {
     for (let i = 0; i < 6; i++) start.step({});
     if (!start.player.alive) return false;
     const acts = [
+      ...[true, false].flatMap(right => [10, 19, 29].map(frames => ({
+        frames, inp: f => ({ right, left: !right, jumpHeld: f < frames - 1,
+          jumpPressed: f === 0, jumpReleased: f === frames - 1 })
+      }))),
       { frames: 16, inp: () => ({ right: true }) },
       { frames: 22, inp: (f) => ({ right: true, jumpPressed: f === 0, jumpHeld: f < 14, jumpReleased: f === 14 }) },
       { frames: 32, inp: (f) => ({ right: true, jumpPressed: f === 0 || f === 16, jumpHeld: f < 13 || (f >= 16 && f < 28), jumpReleased: f === 13 || f === 28 }) },
@@ -11330,7 +11348,11 @@ function quickSolvabilityCheck(level, maxNodes = 520) {
         const k = `${Math.round(next.player.x / 20)},${Math.round(next.player.y / 20)},${next.exitLocked ? 1 : 0},${next.gravityDir > 0 ? 1 : 0},${trigCount}`;
         if (!visited.has(k)) {
           visited.add(k);
-          q.push({ eng: next, d: Math.hypot(next.player.x - next.exitPos.x, next.player.y - next.exitPos.y) });
+          const key = next.exitLocked && next.traps.find(t => t.active && (t.type === 'true_key' || t.type === 'flee_item'));
+          const goal = key || next.exitPos;
+          const pendingMove = next.traps.some(t => !t.triggered && (t.type === 'flee_exit' || t.type === 'exit_to_start'));
+          const d = Math.hypot(next.player.x - goal.x, next.player.y - goal.y);
+          q.push({ eng: next, d: d + (next.exitLocked ? 3000 : 0) + (pendingMove ? 3000 : 0) });
         }
       }
     }
@@ -12273,7 +12295,7 @@ class TrustNothingApp {
         <section id="screen-menu" class="tn-screen tn-center tn-menu-screen">
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
-            <div class="tn-badge">V3.5 • 50 STAGES • 80 TRAPS • PC &amp; MOBILE</div>
+            <div class="tn-badge">V3.5.1 • 50 STAGES • 80 TRAPS • PC &amp; MOBILE</div>
             <h1 id="menu-title" class="tn-title"></h1>
             <div id="menu-subtitle" class="tn-subtitle"></div>
             <p id="menu-tagline" class="tn-tagline"></p>
