@@ -85,7 +85,7 @@ console.log('Running Trust Nothing V3 verification suite...\n');
 // 1. HTML build & syntax integrity
 check('Single-file HTML contains script & zero unclosed inline </script>', () => {
   const html = fs.readFileSync(path.join(ROOT, 'v2_trust_nothing.html'), 'utf8');
-  assert.ok(html.includes('<title>別相信任何東西 V3.6.2 | Trust Nothing</title>'), 'Title should be V3.6.2');
+  assert.ok(html.includes('<title>別相信任何東西 V3.6.3 | Trust Nothing</title>'), 'Title should be V3.6.3');
   assert.equal((html.match(/<\/script>/gi) || []).length, 1, 'Exactly one closing script tag');
 });
 
@@ -1746,6 +1746,45 @@ check('1-8: one normal held jump from the new right step reaches the returned ex
       }
       assert.ok(g.cleared,'step x='+x+' touch='+isTouchDevice);
     }
+  }
+});
+
+check('2-6 canopy: eight grounded jumps, no reversal or double jump, desktop and touch',()=>{
+  const lv=T.ALL_LEVELS.find(l=>l.id==='2-6');
+  for(const isTouchDevice of [false,true]){
+    for(const hold of [3,5,10,15,24]){
+      for(const margin of [0,10,30,50,70]){
+        const g=new T.GameEngine({isTouchDevice});
+        g.loadLevel(lv);
+        let jumps=0,last=-100;
+        for(let f=0;f<600&&!g.cleared;f++){
+          const p=g.player;
+          if (p.onGround && jumps<8 && p.x+p.w>=(8+4*jumps)*30-margin-0.5){
+            last=f;
+            jumps++;
+          }
+          g.step({right:f>=12,autoSprint:isTouchDevice,jumpPressed:f===last,
+            jumpHeld:f-last<hold,jumpReleased:f-last===hold});
+          assert.ok(g.player.alive && g.player.airJumpsLeft===1);
+        }
+        assert.ok(g.cleared,'touch='+isTouchDevice+' hold='+hold+' margin='+margin);
+        assert.equal(jumps,8);
+      }
+    }
+  }
+});
+
+check('2-6 lower fork: fake door returns to stump and ground door still bites',()=>{
+  const lv=T.ALL_LEVELS.find(l=>l.id==='2-6');
+  for (const type of ['fake_exit','trap_exit']) {
+    const g=new T.GameEngine();
+    g.loadLevel(lv);
+    const door=g.traps.find(t=>t.type===type);
+    Object.assign(g.player,{x:door.x+6,y:door.y+16});
+    g.step({});
+    assert.ok(!g.cleared);
+    if(type==='fake_exit')assert.equal(g.player.x,lv.spawn.x);
+    else assert.equal(g.player.deathCause,'trap_exit');
   }
 });
 

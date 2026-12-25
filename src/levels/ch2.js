@@ -135,29 +135,30 @@ function buildChapter2() {
     }));
   }
 
-  // 2-6: Three-Tier Forest Tower (36x22) — Vertical 3-story climb choosing between 3 doors!
+  // 2-6: The upper canopy has continuous treads and open headroom.
+  // The lower branch is accessed by dropping off the left of the stump.
   {
-    const g = buildArena(36, 22, 19);
-    fillRect(g, 7, 17, 5, 1, 1);
-    fillRect(g, 14, 15, 6, 1, 1);
-    fillRect(g, 22, 13, 6, 1, 1);
-    fillRect(g, 14, 11, 6, 1, 1);
-    fillRect(g, 22, 9, 8, 1, 1);
+    const g = buildArena(44, 22, 19);
+    fillRect(g, 4, 17, 4, 1, 1);
+    for (let i = 0; i < 8; i++) {
+      fillRect(g, 8 + i * 4, 16 - i, i === 7 ? 7 : 4, 1, 1);
+    }
+    fillRect(g, 22, 17, 6, 1, 1);
     levels.push(makeLevel({
       id: '2-6', chapter: 2, index: 6,
       nameZh: '三層樹塔之門', nameEn: 'Tower of Three Doors',
-      hintZh: '底層出口是咬人陷阱，中層會送回起點，真正出口在樹塔最高層！',
-      hintEn: 'Ground door bites, middle door warps you back—climb all the way to the top door!',
-      intentZh: '垂直三層樹塔探索，透過外觀相近的三道門考驗觀察與攀爬。',
-      width: 36, height: 22,
+      hintZh: '從左側樹樁向右跳上樹冠，每階只需單跳。掉下去就回左邊重爬，只有最上面的門是真的！',
+      hintEn: 'Jump right from the stump, then use one jump per step. If you fall, return left. Only the top door is real!',
+      intentZh: '保留三道門的選擇，讓上層路線不用反跳或精準二段跳。',
+      width: 44, height: 22,
       tiles: g,
-      spawn: { x: 64, y: 17 * 30 },
-      exit: { x: 26 * 30, y: 7 * 30 + 12 },
+      spawn: { x: 5 * 30, y: 15 * 30 },
+      exit: { x: 39 * 30, y: 7 * 30 + 12 },
       traps: [
-        { id: 'te1', type: 'trap_exit', x: 29 * 30, y: 17 * 30 + 12, w: 36, h: 48 },
-        { id: 'fe1', type: 'fake_exit', x: 16 * 30, y: 13 * 30 + 12, w: 36, h: 48 }
-        ,{ id: 'hs_26', type: 'hidden_spike', x: 24 * 30, y: 12 * 30, w: 30, h: 30, props: { range: 48 } },
-        { id: 'ac_26', type: 'attack_coin', x: 11 * 30, y: 13 * 30, w: 24, h: 24, props: { range: 95, speed: 155, duration: 1.3 } }
+        { id: 'te1', type: 'trap_exit', x: 33 * 30, y: 17 * 30 + 12, w: 36, h: 48 },
+        { id: 'fe1', type: 'fake_exit', x: 25 * 30, y: 15 * 30 + 12, w: 36, h: 48 },
+        { id: 'hs_26', type: 'hidden_spike', x: 29 * 30, y: 18 * 30, w: 30, h: 30, props: { range: 48 } },
+        { id: 'ac_26', type: 'attack_coin', x: 20 * 30, y: 17 * 30, w: 24, h: 24, props: { range: 75, speed: 155, duration: 1.3 } }
       ]
     }));
   }

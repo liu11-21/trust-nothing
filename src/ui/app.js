@@ -405,7 +405,7 @@ class TrustNothingApp {
         <section id="screen-menu" class="tn-screen tn-center tn-menu-screen">
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
-            <div class="tn-badge">V3.6.2 • 50 + 50 STAGES • 6 BOSSES</div>
+            <div class="tn-badge">V3.6.3 • 50 + 50 STAGES • 6 BOSSES</div>
             <h1 id="menu-title" class="tn-title"></h1>
             <div id="menu-subtitle" class="tn-subtitle"></div>
             <p id="menu-tagline" class="tn-tagline"></p>
@@ -1984,9 +1984,13 @@ class TrustNothingApp {
     const lv = mode === 'boss' ? bossStage(idx) : mode === 'archive' ? archiveStage(idx) : ALL_LEVELS[idx];
     this.engine.lang = this.lang();
     this.engine.cameraZoom = this.save.data.settings.cameraZoom ?? 1.55;
-    const ghostInputs = !this.engine.echoMode && !this.engine.bossMode && mode !== 'extra' && this.save.data.settings.ghostReplay !== false
+    let ghostInputs = !this.engine.echoMode && !this.engine.bossMode && mode !== 'extra' && this.save.data.settings.ghostReplay !== false
       ? decodeRLEInputs(this.save.data.bestReplays[lv.id] || '')
       : [];
+    // Old tower inputs can lead players toward a door that no longer exists.
+    if (lv.id === '2-6' && ghostInputs.length && !verifyAuthorRun(lv,this.save.data.bestReplays[lv.id])) {
+      ghostInputs = [];
+    }
     this.engine.loadLevel(lv, mode === 'extra', ghostInputs);
     if (mode === 'echo') this.narrator.sayCustom('我只瞄準過去的你。別站在眼睛裡。','I aim at your past. Step out of the eye.');
     if (mode === 'boss') this.narrator.sayCustom('紅區會傷人，白線縮完前快離開！','Get out of red zones before the white timer runs out!');
