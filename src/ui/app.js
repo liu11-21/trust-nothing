@@ -420,7 +420,7 @@ class TrustNothingApp {
         <section id="screen-menu" class="tn-screen tn-center tn-menu-screen">
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
-            <div class="tn-badge">V3.8.0 • 50 + 50 STAGES • 6 BOSSES • ∞</div>
+            <div class="tn-badge">V3.8.1 • 50 + 50 STAGES • 6 BOSSES • ∞</div>
             <h1 id="menu-title" class="tn-title"></h1>
             <div id="menu-subtitle" class="tn-subtitle"></div>
             <p id="menu-tagline" class="tn-tagline"></p>
@@ -1525,7 +1525,7 @@ class TrustNothingApp {
     const modes = [
       {id:'endless',title:zh?'無盡裂旅':'Endless Rift',icon:'∞',locked:solo,
         desc:solo?(zh?'請先離開聯機房間':'Leave the room first'):
-        (zh?'四季、天穹、地底與異維度。看黃框預判紅區，別輕信路牌。青色信標自動存檔。':'Cross seasons and dimensions. Amber outlines predict strikes. Trust beacons, not signs.')},
+        (zh?'八個世界，十一種機關。看地上黃線，站在線外觀察。裂橋要跑過，青色信標自動存檔。':'Eight worlds, eleven hazards. Watch from outside the amber marks. Run over cracks. Teal beacons save.')},
       { id:'archive', title:zh?'外傳檔案庫':'Archives', icon:'X', locked:solo,
         desc: solo ? (zh?'請先離開聯機房間':'Leave the room first') :
           (open ? (zh?'封存試煉已開放':'Sealed trials unlocked') :
@@ -2125,7 +2125,7 @@ class TrustNothingApp {
       ghostInputs = [];
     }
     this.engine.loadLevel(lv, mode === 'extra', ghostInputs);
-    if(mode==='endless')this.engine.showBanner(this.lang()==='zh-TW'?'黃框預警，紅區致命。青色信標存檔。':'Amber warns. Red kills. Teal saves.');
+    if(mode==='endless')this.engine.showBanner(this.lang()==='zh-TW'?'黃線外可等，裂橋別停。青色信標存檔。':'Wait outside the marks. Run over cracks. Teal saves.');
     if (mode === 'echo') this.narrator.sayCustom('我只瞄準過去的你。別站在眼睛裡。','I aim at your past. Step out of the eye.');
     if (mode === 'boss') this.narrator.sayCustom('紅區會傷人，白線縮完前快離開！','Get out of red zones before the white timer runs out!');
     if (mode === 'archive') this.narrator.sayCustom(lv.hintZh,lv.hintEn);

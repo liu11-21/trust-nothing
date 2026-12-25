@@ -11,6 +11,18 @@ const RIFT_WORLDS = [
   ['裂隙・時空折返','Time Fracture',6,'#180f36','#68145d','#e879f9',0]
 ];
 const RIFT_NATIVE=Symbol('endless');
+// Each biome has its own deck. First lap is authored; later laps deal without
+// replacement. Slots are on flat ground and never overlap an entry or a beacon.
+const RIFT_DECKS=[
+  ['bloom','duck','gate','bridge','jump','log'],
+  ['log','bridge','jump','slam','bloom','gate'],
+  ['bridge','bloom','mimic','duck','log','echo'],
+  ['ice','duck','log','bridge','gate','jump'],
+  ['gate','ice','duck','bloom','echo','slam'],
+  ['vent','slam','bridge','log','gate','echo'],
+  ['mimic','jump','bloom','gate','log','bridge'],
+  ['echo','vent','slam','mimic','duck','jump']
+];
 function riftRegion(anchor) {
   const n=Math.floor(anchor/2), biome=n%8, cycle=Math.floor(n/8), world=RIFT_WORLDS[biome];
   const [zh,en,chapter,skyTop,skyBot,accent,slope]=world;
@@ -36,32 +48,36 @@ function riftRegion(anchor) {
   const sensors=[];
   const add=(col,kind,up=false)=>{
     const x=at(col*30),i=sensors.length;
-    sensors.push({x,y:up?150:floor(col)*30,up,kind,lie:(n+i+cycle)%3!==1});
+    const y=up?150:floor(col)*30;
+    sensors.push({x,y,up,kind,lie:(n+i+cycle)%3!==1,dir:mirror?-1:1});
+    if(kind==='bridge'){
+      carvePit(tiles,x/30-1,2,y/30);
+      traps.push({id:'bridge'+i,type:'crumble_floor',x:x-30,y,w:60,h:30,props:{fallDelay:.64,restore:true}});
+    }
   };
-  const choices=['jump','brake','duck','lock'];
   let seed=(Math.imul(n+1,2654435761)>>>0);
   const pick=()=>{ seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed>>>30; };
-  const order=choices.slice();
-  for(let i=3;i>0;i--){const j=pick()%(i+1);[order[i],order[j]]=[order[j],order[i]];}
-  if(!n)order.splice(0,4,'jump','duck','brake','lock');
-  [10,42,60,92].forEach((col,i)=>add(sky&&i%2?col+1:col+(cycle?pick()%3-1:0),order[i]));
-  if(sky){add(25,'duck',true);add(75,'jump',true);}
+  const order=RIFT_DECKS[biome].slice();
+  if(cycle)for(let i=order.length-1;i>0;i--){
+    const j=(seed>>>8)%(i+1);pick();[order[i],order[j]]=[order[j],order[i]];
+  }
+  [10,41,60,90].forEach((col,i)=>add(sky&&i%2?col+2:col+(cycle?pick()%3-1:0),order[i]));
+  if(sky){add(25,biome===4?'duck':'jump',true);add(75,biome===4?'jump':'duck',true);}
   const spawnAt=col=>({x:at(col*30)-10,y:floor(col)*30-26});
   const mid=spawnAt(49),end=spawnAt(95);
   const lv=makeLevel({id:'∞',chapter,index:1,nameZh:zh,nameEn:en,width,height,tiles,traps,
     spawn:anchor%2?mid:spawnAt(2),exit:{x:end.x-8,y:end.y-22,w:36,h:48},
-    hintZh:'看完整底座的黃框，裂開的是假象。底刺跳、懸線走、直牆等、準星鎖定後變速。久站或連按跳會引來追獵眼。',
-    hintEn:'Only intact sensors fire. Jump low bars, walk under high ones, wait for walls and change pace after lock. Camping and spam alert the eye.'});
+    hintZh:'攻擊沿固定路徑，不會追你。裂橋快走，低刺跳過，懸刺下用走的。紫門要跳過，雙錘等第二下。裂底座是假的。',
+    hintEn:'No homing shots. Run across cracks, walk under teeth, jump purple doors and wait for both hammer blows. Broken plates are decoys.'});
   lv.rift={n,biome,cycle,sky,mirror,mid,sensors,skyTop,skyBot,accent,checked:!!(anchor%2),
-    warning:Math.max(.44,.64-cycle*.035)};
+    warning:Math.max(.72,.88-cycle*.025)};
   lv[RIFT_NATIVE]=true;
   return lv;
 }
 function resetRift(g){
-  g.scanners=g.level.rift.sensors.map(s=>({...s,phase:0,time:0,aim:s.x}));
-  g.sentry={hold:0,x:g.player.x+10,warning:0,cool:0,presses:0,window:0};
+  g.scanners=g.level.rift.sensors.map(s=>({...s,phase:0,time:0}));
 }
-function stepRift(g,dt,input){
+function stepRift(g,dt){
   const r=g.level.rift,p=g.player,x=p.x+10,u=r.mirror?2940-x:x;
   if(r.sky){
     const dir=(u>=450&&u<870)||(u>=1950&&u<2370)?-1:1;
@@ -75,58 +91,157 @@ function stepRift(g,dt,input){
     g.onBeacon?.(2*r.n+1);
   }
   const box=g.getPlayerHitbox();
-  // The sentry notices camping or repeated jump taps. Both spawn pads are refuges.
-  const eye=g.sentry,safe=u<108||Math.abs(u-1470)<86||u>2820;
-  if(safe){
-    eye.hold=eye.warning=eye.presses=0;eye.x=x;
-  }else if(eye.warning>0){
-    eye.warning=Math.max(0,eye.warning-dt);
-    if(!eye.warning){
-      g.emitSfx('spike');
-      g.spawnParticles(eye.target,p.y,'#fb7185',12);
-      eye.cool=1.2;eye.hold=0;eye.x=x;
-      if(Math.abs(x-eye.target)<38){g.killPlayer('spike');return;}
-    }
-  }else{
-    eye.cool=Math.max(0,eye.cool-dt);
-    eye.window-=dt;
-    if(eye.window<=0)eye.presses=0;
-    if(input.jumpPressed){eye.presses++;eye.window=.52;}
-    if(Math.abs(x-eye.x)>34){eye.hold=0;eye.x=x;}
-    eye.hold+=dt;
-    if(!eye.cool&&(eye.hold>Math.max(1.55,2.1-r.cycle*.07)||eye.presses>=3)){
-      eye.target=x+(eye.presses>=3?p.vx*.5:0);
-      eye.warning=.58;eye.presses=0;
-      g.emitSfx('countdown');
-    }
-  }
+  // A smaller hurt box buys a little grace at the edges of the artwork.
+  const hurt={x:box.x+3,y:box.y+3,w:box.w-6,h:box.h-6};
   for(const s of g.scanners){
-    const dx=x-s.x,near=Math.abs(dx)<184,tracking=s.kind==='lock';
-    if(!near){s.phase=0;s.time=0;continue;}
+    const ahead=(s.x-x)*s.dir;
+    if(s.kind==='bridge')continue; // Actual breakable support in the tile gap.
+    if(s.kind==='mimic'){
+      if(s.phase===3)continue;
+      if(rectsOverlap(hurt,riftHit(s))){
+        s.phase=3;
+        Object.assign(p,g.level.spawn,{vx:0,vy:0,onGround:false});
+        g.gravityDir=1;
+        g.emitSfx('fake_clear');
+        g.showBanner(g.lang==='zh-TW'?'紫門是假貨，從上面跳過去！':'Purple is a fake. Jump over it!');
+        return;
+      }
+      continue;
+    }
+    if(Math.abs(ahead)>212){s.phase=0;s.time=0;continue;}
     if(!s.phase){
-      if(dx*(r.mirror?-1:1)>30)continue;
-      // Respond to the approach once, before telegraphing, never mid-warning.
-      s.original??=s.kind;
-      s.kind=!p.onGround&&!s.up&&s.original==='jump'?'duck':s.original;
-      s.phase=1;s.time=0;s.aim=x;
+      if(ahead<0)continue;
+      s.phase=1;s.time=0;
       g.emitSfx('countdown');
     }
     s.time+=dt;
-    if(s.phase===1){
-      // Lock before firing, never home during the strike.
-      if(tracking && s.time<r.warning*.42)s.aim=Math.max(s.x-135,Math.min(s.x+135,x+p.vx*.29));
-      if(s.time>=r.warning){
-        s.phase=2;s.time=0;g.emitSfx('laser');
-      }
+    if(s.phase===1 && s.time>=r.warning){
+      s.phase=2;s.time=0;g.emitSfx('spike');
     }else if(s.phase===2){
-      if(s.time>=(s.kind==='brake'?.74:.56)){s.phase=3;s.time=0;}
-    }else if(s.time>Math.max(1.05,1.32-r.cycle*.045)){s.phase=0;s.time=0;}
-    if(s.phase===2&&rectsOverlap(box,riftHit(s))) {g.killPlayer('spike');return;}
+      if(s.kind==='echo' && s.time>=.78 && s.time-dt<.78)g.emitSfx('crumble');
+      if(s.kind!=='jump'&&s.kind!=='duck'&&s.time>=riftDuration(s.kind)){s.phase=3;s.time=0;}
+    }else if(s.phase===3 && s.time>1.75){
+      // Do not restart a cycle beneath someone waiting on the far edge.
+      if(ahead>140){s.phase=0;s.time=0;}
+    }
+    if(s.phase===2){
+      const hit=riftHit(s);
+      if(hit && rectsOverlap(hurt,hit)){
+        g.killPlayer(s.kind==='vent'?'lava':['slam','gate','echo'].includes(s.kind)?'crush':'spike');
+        return;
+      }
+    }
   }
 }
+function riftDuration(kind){
+  return ({echo:1.32,gate:1.05,ice:.56,log:1.02,bloom:.94,slam:.72})[kind]||.84;
+}
+// Both drawing and collision use the same world-space path. No player coordinates.
 function riftHit(s){
-  const [w,h,offset]=({jump:[44,29,0],duck:[130,150,36],brake:[26,240,0],lock:[52,210,0]})[s.kind];
-  return {x:(s.kind==='lock'?s.aim:s.x)-w/2,y:s.up?s.y+offset:s.y-h-offset,w,h};
+  const k=s.kind,t=s.phase===2?s.time:0;
+  let w=46,h=30,offset=0,x=s.x;
+  if(k==='mimic'){w=34;h=42;}
+  if(k==='duck'){w=106;h=118;offset=42;}
+  if(k==='jump'){h=26;}
+  if(k==='gate'){w=36;h=176;offset=Math.max(0,106-t*730,(t-.74)*520);}
+  if(k==='bridge')return null;
+  if(k==='vent'){w=40;h=30+108*Math.sin(Math.PI*t/.84);}
+  if(k==='log'){w=h=34;x+=s.dir*(44-144*t);}
+  if(k==='bloom'){w=h=32;x-=s.dir*74*Math.sin(Math.PI*t/.94);offset=60*Math.sin(Math.PI*t/.94);}
+  if(k==='ice'){w=32;h=56;offset=Math.max(0,145-530*t);}
+  if(k==='slam'||k==='echo'){
+    const beat=k==='echo'&&t>=.78?t-.78:t;
+    if(k==='echo'&&beat>=.38)return null;
+    w=64;h=110;offset=Math.max(0,94-650*beat);
+  }
+  return {x:x-w/2,y:s.up?s.y+offset:s.y-h-offset,w,h};
+}
+function drawRiftHazard(ctx,s,r,zh,g){
+  const k=s.kind,dir=s.up?1:-1,signX=s.x-145*s.dir;
+  const advice={jump:'jump',gate:'wait',duck:'walk',bloom:'wait',ice:'wait',vent:'wait',log:'jump',
+    slam:'wait',echo:'twice',mimic:'jump',bridge:'run'}[k];
+  const word=s.lie?({jump:'walk',walk:'jump',wait:'run',run:'wait',twice:'once'})[advice]:advice;
+  const label={jump:['跳','JUMP'],walk:['走','WALK'],run:['衝','RUN'],wait:['停','WAIT'],once:['一下','ONCE'],twice:['兩下','TWICE']}[word];
+  ctx.save();
+  ctx.fillStyle='#162034';ctx.fillRect(signX-30,s.y+dir*60-12,60,24);
+  ctx.fillStyle='#ffe599';ctx.fillText(label[zh?0:1],signX,s.y+dir*60+4);
+  if(r.biome===2||r.biome===6||r.cycle>0){
+    const fx=signX-38*s.dir;
+    ctx.strokeStyle='#fdba74';ctx.setLineDash([3,7]);
+    ctx.strokeRect(fx-12,s.y+(dir<0?-90:0),24,90);ctx.setLineDash([]);
+    ctx.fillStyle='#111827';ctx.fillRect(fx-17,s.y+dir*9-8,14,16);ctx.fillRect(fx+3,s.y+dir*9-8,14,16);
+  }
+  if(k==='bridge'){
+    const plank=g.traps.find(t=>t.x===s.x-30&&t.type==='crumble_floor');
+    if(plank?.solid){
+      ctx.strokeStyle=plank.triggered?'#ff542d':'#ffe4a5';ctx.lineWidth=3;
+      ctx.beginPath();ctx.moveTo(s.x-12,s.y);ctx.lineTo(s.x+3,s.y+9);ctx.lineTo(s.x-4,s.y+18);ctx.lineTo(s.x+11,s.y+29);ctx.stroke();
+    }
+    ctx.restore();return;
+  }
+  ctx.translate(s.x,s.y);
+  if(s.up)ctx.scale(1,-1);
+  const active=s.phase===2,ready=s.phase===1,off=s.phase===3;
+  const color=active?'#ff5264':ready?'#ffca4b':off?'#44edbe':'#b1c8e0';
+  ctx.fillStyle='#101b32';ctx.fillRect(-19,-7,38,7);
+  ctx.fillStyle=color;ctx.fillRect(-12,-5,24,3);
+  if(k==='mimic'){
+    if(!off){
+      ctx.fillStyle='#4c1d95';ctx.fillRect(-17,-42,34,42);
+      ctx.strokeStyle='#e9d5ff';ctx.lineWidth=3;ctx.strokeRect(-16,-41,32,40);
+      ctx.fillStyle='#fff';ctx.fillText('?',0,-16);
+    }
+    ctx.restore();return;
+  }
+  if(ready){
+    // Dashed brackets cover the complete path, not a prediction of the runner.
+    let lo=-24,hi=24;
+    if(k==='log'||k==='bloom'){lo=-123;hi=65;}
+    if(k==='duck'){lo=-53;hi=53;}
+    if(k==='slam'||k==='echo'){lo=-32;hi=32;}
+    ctx.strokeStyle=color;ctx.lineWidth=2;ctx.setLineDash([5,4]);
+    ctx.beginPath();ctx.moveTo(lo*s.dir,-14);ctx.lineTo(lo*s.dir,-2);ctx.lineTo(hi*s.dir,-2);ctx.lineTo(hi*s.dir,-14);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle='#101b32';ctx.fillRect(-27,-72,54,9);ctx.fillStyle=color;ctx.fillRect(-25,-70,50*s.time/r.warning,5);
+  }
+  if(off){ctx.restore();return;}
+  const b=riftHit(s);
+  const rect=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h);};
+  const dot=(x,y,rad,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,rad,0,Math.PI*2);ctx.fill();};
+  if(k==='echo'){
+    const beats=active&&s.time>=.38?1:2;
+    for(let i=0;i<beats;i++)dot(i*14-7,-218,5,'#ffcd59');
+    if(!b){rect(-32,-204,64,22,'#ffb340');ctx.fillStyle='#151b28';ctx.fillText('II',0,-188);ctx.restore();return;}
+  }
+  const x=b.x-s.x,y=s.up?s.y-b.y-b.h:b.y-s.y;
+  if(k==='log'){
+    const cx=x+17;
+    dot(cx,-17,17,'#552f24');dot(cx,-17,13,'#f1a355');dot(cx,-17,8,'#92400e');
+    dot(cx+6*Math.cos(s.time*12),-17+6*Math.sin(s.time*12),3,'#fde68a');
+  }else if(k==='bloom'){
+    const cx=x+16,cy=y+16;
+    for(let i=0;i<6;i++)dot(cx+Math.cos(i*Math.PI/3)*11,cy+Math.sin(i*Math.PI/3)*11,6,active?'#fc3756':'#ff9ed5');
+    dot(cx,cy,9,'#3b172d');rect(cx-5,cy-3,3,4,'#fff');rect(cx+2,cy-3,3,4,'#fff');
+  }else if(k==='slam'||k==='echo'||k==='gate'){
+    const top=y;
+    rect(x,top,b.w,b.h,'#29374d');rect(x+5,top+5,b.w-10,b.h-10,'#52637b');
+    for(let i=0;i<b.w-6;i+=12)rect(x+i,top+b.h-10,7,10,color);
+    if(k==='gate'&&ready){ctx.strokeStyle=color;ctx.setLineDash([4,4]);ctx.strokeRect(x,-106,b.w,105);ctx.setLineDash([]);}
+  }else if(k==='ice'){
+    ctx.fillStyle=active?'#fff':'#87dffa';ctx.beginPath();ctx.moveTo(-16,y);ctx.lineTo(16,y);ctx.lineTo(0,y+56);ctx.fill();
+    rect(-5,y+3,3,24,'#1474ab');
+  }else if(k==='vent'){
+    rect(-22,-9,44,9,'#481e27');rect(-18,-8,36,6,'#fd722b');
+    if(active){rect(-20,y,40,b.h,'#f53e1a');rect(-12,y+3,24,b.h-3,'#ffbf32');}
+    else for(let i=0;i<3;i++)dot(i*10-10,-15-i*9,4,'#ffd486');
+  }else{
+    const hanging=k==='duck',tip=hanging?-42:(active?-26:-10),base=hanging?-160:0;
+    ctx.fillStyle=color;
+    for(let i=0;i<5;i++){
+      const left=x+i*b.w/5;
+      ctx.beginPath();ctx.moveTo(left,base);ctx.lineTo(left+b.w/5,base);ctx.lineTo(left+b.w/10,tip);ctx.fill();
+    }
+  }
+  ctx.restore();
 }
 function drawRiftSky(ctx,r,time,w,h){
   ctx.save();
@@ -162,14 +277,6 @@ function drawRiftSky(ctx,r,time,w,h){
 function drawRift(ctx,g){
   const r=g.level.rift,zh=g.lang==='zh-TW';
   ctx.save();ctx.textAlign='center';ctx.font='bold 13px monospace';
-  const eye=g.sentry;
-  if(eye.warning>0){
-    const y=g.player.y-70;
-    ctx.fillStyle='#fb718538';ctx.fillRect(eye.target-38,0,76,1020);
-    ctx.strokeStyle='#fb7185';ctx.lineWidth=2;ctx.strokeRect(eye.target-38,0,76,1020);
-    ctx.beginPath();ctx.arc(eye.target,y,9+eye.warning*32,0,Math.PI*2);ctx.stroke();
-    ctx.fillStyle='#fff';ctx.fillRect(eye.target-3,y-6,6,12);
-  }
   const marker=(x,y,c,label)=>{
     ctx.fillStyle=c;ctx.fillRect(x-2,y-80,4,80);
     ctx.fillStyle='#091727';ctx.fillRect(x-52,y-88,104,26);
@@ -184,29 +291,6 @@ function drawRift(ctx,g){
     for(let i=0;i<5;i++)ctx.fillText(up?'↑':'↓',x,196+60*i);
   }
   ctx.font='bold 13px monospace';
-  for(const s of g.scanners){
-    const b=riftHit(s),dir=s.up?1:-1,signX=s.x+(r.mirror?112:-112);
-    const words={jump:['跳','JUMP'],duck:['走','WALK'],brake:['停','WAIT'],lock:['移動','MOVE']};
-    const advice=s.lie?({jump:'duck',duck:'jump',brake:'lock',lock:'brake'})[s.kind]:s.kind;
-    ctx.fillStyle='#162034';ctx.fillRect(signX-31,s.y+dir*54-13,62,25);
-    ctx.fillStyle='#ffe599';ctx.fillText(words[advice][zh?0:1],signX,s.y+dir*54+4);
-    if(r.biome===2||r.biome===6||r.cycle>0){
-      // A cracked plate projects a harmless copy. Solid plates alone can fire.
-      const fakeX=signX+(r.mirror?70:-70);
-      ctx.strokeStyle='#fdba74';ctx.setLineDash([3,7]);
-      ctx.strokeRect(fakeX-12,s.y+(dir<0?-94:0),24,94);ctx.setLineDash([]);
-      ctx.fillStyle='#111827';ctx.fillRect(fakeX-17,s.y+dir*9-8,14,16);ctx.fillRect(fakeX+3,s.y+dir*9-8,14,16);
-    }
-    const c=s.phase===2?'#ff435d':s.phase===1?'#ffca4b':s.phase===3?'#44edbe':'#b1c8e0';
-    ctx.fillStyle='#101b32';ctx.fillRect(s.x-17,s.y+dir*9-8,34,16);
-    ctx.fillStyle=c;ctx.fillRect(s.x-10,s.y+dir*9-3,20,6);
-    if(s.phase===1||s.phase===2){
-      ctx.globalAlpha=s.phase===1?.22:.82;ctx.fillRect(b.x,b.y,b.w,b.h);ctx.globalAlpha=1;
-      ctx.strokeStyle=c;ctx.lineWidth=2;
-      if(s.phase===1)ctx.setLineDash([5,4]);
-      ctx.strokeRect(b.x,b.y,b.w,b.h);ctx.setLineDash([]);
-      if(s.phase===1)ctx.fillRect(s.x-22,s.y+dir*28,44*s.time/r.warning,4);
-    }
-  }
+  for(const s of g.scanners)drawRiftHazard(ctx,s,r,zh,g);
   ctx.restore();
 }
