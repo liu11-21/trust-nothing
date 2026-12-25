@@ -85,7 +85,7 @@ console.log('Running Trust Nothing V3 verification suite...\n');
 // 1. HTML build & syntax integrity
 check('Single-file HTML contains script & zero unclosed inline </script>', () => {
   const html = fs.readFileSync(path.join(ROOT, 'v2_trust_nothing.html'), 'utf8');
-  assert.ok(html.includes('<title>別相信任何東西 V3.6.1 | Trust Nothing</title>'), 'Title should be V3.6.1');
+  assert.ok(html.includes('<title>別相信任何東西 V3.6.2 | Trust Nothing</title>'), 'Title should be V3.6.2');
   assert.equal((html.match(/<\/script>/gi) || []).length, 1, 'Exactly one closing script tag');
 });
 
@@ -1660,6 +1660,92 @@ check('Heartbeats suppressed while active, idle and background disconnect withou
     if(background) mp.hiddenSince=1000;
     mp.maintain(background?121000:901000);
     assert.equal(mp.status,'idle');assert.ok(mp.manualClose);
+  }
+});
+
+check('100 stages: death and manual restart preserve authored terrain, collision and exit',()=>{
+  const snapshot=g=>JSON.stringify([g.level.tiles,g.exitPos,g.exitLocked,g.traps.map(t=>[
+    t.id,t.x,t.y,t.w,t.h,t.active,t.solid,t.visible,t.lethal
+  ])]);
+  const levels=[...T.ALL_LEVELS,...Array.from({length:50},(_,i)=>T.archiveStage(i))];
+  for(const lv of levels){
+    const g=new T.GameEngine();
+    g.loadLevel(lv);
+    const settle=()=>{ for(let i=0;i<4;i++)g.step({});return snapshot(g); };
+    const initial=settle();
+    for(const dx of [0,125,310]){
+      g.player.x=lv.spawn.x+dx;
+      g.killPlayer('pit');
+      for(let i=0;i<45&&!g.player.alive;i++)g.step({});
+      assert.ok(g.player.alive,lv.id);
+      assert.equal(settle(),initial,lv.id+' respawn');
+      g.resetLevel();
+      assert.equal(settle(),initial,lv.id+' restart');
+    }
+  }
+});
+
+check('Stepped routes still clear after a team wipe with touch and desktop input',()=>{
+  const routes=JSON.parse(fs.readFileSync(path.join(ROOT,'scripts/campaign-routes.json'),'utf8'));
+  const touchRoutes={
+    '1-8':'0:6,6:13,2:3,6:12,2:4,6:13,2:3,6:12,2:4,6:13,2:3,6:12,2:4,6:13,2:3,6:12,2:4,6:13,2:3,6:12,2:4,6:13,2:3,6:12,2:4,6:13,2:3,6:12,2:4,6:9,2:1,5:9,1:1,6:13,2:3,6:12,2:20,5:28,1:1,5:28,1:1,5:9,1:1,5:28,1:1,5:28,1:1,5:28,1:1,5:9,1:1,5:9,1:1,5:18,1:1,6:28,2:1,6:2',
+    '2-8':'0:6,6:13,2:3,6:12,2:4,6:28,2:1,6:13,2:3,6:12,2:4,5:9,1:1,6:9,2:1,5:18,1:1,6:9,2:1,5:9,1:1,6:9,2:1,6:26,2:1,6:13,2:3,6:12,2:4,6:13,2:3,6:12,2:4,6:13,2:3,6:12,2:4,6:28,2:1,6:13,2:3,6:12,2:4,6:28,2:1,6:1'
+  };
+  for(const id of ['1-4','1-7','1-8','2-7','2-8','5-5']){
+    for(const isTouchDevice of [true,false]){
+      const g=new T.GameEngine({isTouchDevice});
+      g.loadLevel(T.ALL_LEVELS.find(l=>l.id===id));
+      g.triggerTeamWipe('P1');
+      for(let i=0;i<45&&!g.player.alive;i++)g.step({});
+      let prev=0;
+      for(const m of T.decodeRLEInputs((isTouchDevice && touchRoutes[id]) || routes[id])){
+        g.step({left:!!(m&1),right:!!(m&2),jumpHeld:!!(m&4),jumpPressed:!!(m&4)&&!(prev&4),jumpReleased:!(m&4)&&!!(prev&4)});
+        assert.ok(g.player.alive,id);
+        prev=m;
+      }
+      assert.ok(g.cleared,id+' touch='+isTouchDevice);
+    }
+  }
+});
+
+check('Four clients: stale positions, director promotion and respawn snaps',()=>{
+  let promotions=0;
+  const mp=new T.MultiplayerClient({onDirectorPromotion:()=>promotions++});
+  const send=o=>mp._handleMessage(JSON.stringify(o));
+  const players=['a','b','c','d'].map(id=>({id,isHost:id==='a',levelId:'1-4'}));
+  send({t:'welcome',you:players[1],players,mode:'coop_ghost'});
+  const position=(id,x,levelId='1-4')=>send({t:'pos',id,levelId,x,y:200,alive:true});
+  for(const p of players)position(p.id,500);
+  assert.equal(mp.getSameLevelPeers('1-4').length,3);
+  send({t:'death',id:'c',levelId:'1-4'});position('c',54);
+  assert.equal(mp.remoteStates.get('c').x,54);
+  for(const p of players)p.levelId='1-8';
+  send({t:'roster',players,mode:'director'});
+  assert.equal(mp.getSameLevelPeers('1-8').length,0);
+  for(const p of players)position(p.id,60,'1-8');
+  assert.equal(mp.getSameLevelPeers('1-8').length,2);
+  players.shift();players[0].isHost=true;
+  send({t:'roster',players,mode:'director'});
+  send({t:'roster',players,mode:'director'});
+  assert.equal(promotions,1);
+});
+
+check('1-8: one normal held jump from the new right step reaches the returned exit',()=>{
+  for(const isTouchDevice of [false,true]){
+    for(const x of [604,620,636]){
+      const g=new T.GameEngine({isTouchDevice});
+      g.loadLevel(T.ALL_LEVELS.find(l=>l.id==='1-8'));
+      g.fireRemoteTrap('fe1');
+      g.player.x=x;
+      g.player.y=420-g.player.h;
+      for(let i=0;i<4;i++)g.step({});
+      assert.ok(g.player.onGround);
+      for(let i=0;i<60&&!g.cleared;i++){
+        g.step({left:true,autoSprint:isTouchDevice,jumpPressed:i===0,jumpHeld:i<15,jumpReleased:i===15});
+        assert.ok(g.player.alive);
+      }
+      assert.ok(g.cleared,'step x='+x+' touch='+isTouchDevice);
+    }
   }
 });
 

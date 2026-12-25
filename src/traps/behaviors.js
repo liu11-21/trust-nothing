@@ -1108,6 +1108,9 @@ function updateTraps(engine, dt, rawInput = {}) {
       }
 
       case 'memory_corpse_trap': {
+        // A campaign bridge must not follow a different death on each client.
+        // Editor maps retain the original adaptive behavior unless opted out.
+        if (p.fixed) break;
         // V2: Adapts based on player's previous death coordinates in this level!
         if (!t.triggered && engine.lastDeathPos) {
           t.triggered = true;

@@ -43,6 +43,16 @@ class TrustNothingApp {
         if (this.screen === 'multiplayer') this._renderMultiplayer();
         this._updateMpInGameBar();
       },
+      onDirectorPromotion: () => {
+        this.directorStage = this.mp.roomLevelId;
+        if (this.screen === 'play') {
+          this.input.clearAll();
+          this.sound.stopMusic();
+          this.paused = false;
+          this.showScreen('multiplayer');
+        }
+        this.showToast(this.lang()==='en'?'You are now the trap director.':'房主已離線，你接任陷阱管理員。');
+      },
       onSyncLevel: (lvId, byName) => {
         const idx = ALL_LEVELS.findIndex((l) => l.id === lvId);
         if (idx >= 0) {
@@ -395,7 +405,7 @@ class TrustNothingApp {
         <section id="screen-menu" class="tn-screen tn-center tn-menu-screen">
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
-            <div class="tn-badge">V3.6.1 • 50 + 50 STAGES • 6 BOSSES</div>
+            <div class="tn-badge">V3.6.2 • 50 + 50 STAGES • 6 BOSSES</div>
             <h1 id="menu-title" class="tn-title"></h1>
             <div id="menu-subtitle" class="tn-subtitle"></div>
             <p id="menu-tagline" class="tn-tagline"></p>

@@ -100,6 +100,7 @@ function buildChapter5() {
   {
     const g = buildArena(44, 20, 17);
     fillRect(g, 12, 15, 4, 2, 1);
+    fillRect(g, 19, 16, 1, 1, 1);
     fillRect(g, 20, 14, 4, 3, 1);
     fillRect(g, 28, 15, 4, 2, 1);
     levels.push(makeLevel({
