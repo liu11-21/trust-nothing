@@ -35,7 +35,7 @@ function createDefaultSettings() {
     cameraZoom: 1.55,
     touchSize: 1.0,
     touchOpacity: 0.85,
-    mpServerUrl: '',
+    mpServerUrl: 'https://trust-nothing-mp.liuzhongxuan1121.workers.dev',
     mpName: 'Pipo',
     mpColor: '#38bdf8',
     keybinds: {
@@ -191,7 +191,7 @@ function validateAndMigrateSave(raw) {
     cameraZoom: clamp(sRaw.cameraZoom, 1.0, 2.0, 1.55),
     touchSize: clamp(sRaw.touchSize, 0.7, 1.4, 1.0),
     touchOpacity: clamp(sRaw.touchOpacity, 0.2, 1.0, 0.85),
-    mpServerUrl: typeof sRaw.mpServerUrl === 'string' ? sRaw.mpServerUrl.trim().slice(0, 200) : '',
+    mpServerUrl: typeof sRaw.mpServerUrl === 'string' && sRaw.mpServerUrl.trim() ? sRaw.mpServerUrl.trim().slice(0, 200) : def.settings.mpServerUrl,
     mpName: typeof sRaw.mpName === 'string' && sRaw.mpName.trim() ? sRaw.mpName.trim().slice(0, 16) : 'Pipo',
     mpColor: typeof sRaw.mpColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(sRaw.mpColor) ? sRaw.mpColor : '#38bdf8',
     keybinds: {
