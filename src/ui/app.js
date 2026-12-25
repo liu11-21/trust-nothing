@@ -1987,8 +1987,9 @@ class TrustNothingApp {
     let ghostInputs = !this.engine.echoMode && !this.engine.bossMode && mode !== 'extra' && this.save.data.settings.ghostReplay !== false
       ? decodeRLEInputs(this.save.data.bestReplays[lv.id] || '')
       : [];
-    // Old tower inputs can lead players toward a door that no longer exists.
-    if (lv.id === '2-6' && ghostInputs.length && !verifyAuthorRun(lv,this.save.data.bestReplays[lv.id])) {
+    // Don't guide players along obsolete terrain. Keep their saved records.
+    if (ghostInputs.length && ['1-5','2-2','2-4','2-5','2-6','3-3','3-4','3-6','4-4','4-6','6-4','6-9'].includes(lv.id)
+        && !verifyAuthorRun(lv,this.save.data.bestReplays[lv.id])) {
       ghostInputs = [];
     }
     this.engine.loadLevel(lv, mode === 'extra', ghostInputs);

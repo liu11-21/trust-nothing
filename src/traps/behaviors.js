@@ -242,7 +242,13 @@ function updateTraps(engine, dt, rawInput = {}) {
             t.vy = p._vy;
             t.y += t.vy * dt;
             t.solid = false;
-            if (t.y > engine.level.height * TILE_SIZE + 100) t.active = false;
+            if (t.y > engine.level.height * TILE_SIZE + 100) {
+              if (p.restore) {
+                Object.assign(t,{y:t.oy,vy:0,solid:true,triggered:false,timer:0});
+                delete p._vy;
+                delete p._dropped;
+              } else t.active = false;
+            }
           }
         }
         break;
@@ -553,6 +559,7 @@ function updateTraps(engine, dt, rawInput = {}) {
               wall.active = false;
               wall.solid = false;
               wall.visible = false;
+              if (p.unlockExit) engine.exitLocked = false;
               t.active = false;
               t.visible = false;
               engine.triggerHitstop(0.05);

@@ -76,9 +76,10 @@ function buildChapter6() {
   // 6-4: Double Cross (42x20) — Two-story arena: low road scares exit left, upper rafters return safely!
   {
     const g = buildArena(42, 20, 17);
-    fillRect(g, 11, 14, 5, 1, 1);
-    fillRect(g, 19, 13, 6, 1, 1);
+    fillRect(g, 11, 14, 6, 1, 1);
+    fillRect(g, 19, 13, 7, 1, 1);
     fillRect(g, 28, 14, 5, 1, 1);
+    fillRect(g, 33, 15, 3, 1, 1);
     levels.push(makeLevel({
       id: '6-4', chapter: 6, index: 4,
       nameZh: '上下背叛道', nameEn: 'Double Cross',
@@ -203,7 +204,7 @@ function buildChapter6() {
     carvePit(g, 22, 3, 17);
     carvePit(g, 34, 3, 17);
     fillRect(g, 16, 14, 4, 1, 1);
-    fillRect(g, 28, 14, 4, 1, 1);
+    fillRect(g, 28, 12, 4, 1, 1);
     levels.push(makeLevel({
       id: '6-9', chapter: 6, index: 9,
       nameZh: '五十格大騙局', nameEn: 'The Grand Con',

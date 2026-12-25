@@ -1788,6 +1788,74 @@ check('2-6 lower fork: fake door returns to stump and ground door still bites',(
   }
 });
 
+check('100 stages clear with grounded jump presses and no air charges spent',()=>{
+  const routes=JSON.parse(fs.readFileSync(path.join(ROOT,'scripts/grounded-routes.json'),'utf8'));
+  const levels=[...T.ALL_LEVELS,...Array.from({length:50},(_,i)=>T.archiveStage(i))];
+  assert.equal(Object.keys(routes).length,100);
+  for(const lv of levels){
+    const g=new T.GameEngine();
+    g.loadLevel(lv);
+    let prev=false;
+    for(const m of T.decodeRLEInputs(routes[lv.id])){
+      const down=!!(m&4), charge=g.player.airJumpsLeft;
+      if(down&&!prev) assert.ok(g.player.onGround,lv.id);
+      g.step({left:!!(m&1),right:!!(m&2),jumpHeld:down,jumpPressed:down&&!prev,jumpReleased:!down&&prev});
+      assert.ok(g.player.alive && g.player.airJumpsLeft>=charge,lv.id);
+      prev=down;
+    }
+    assert.ok(g.cleared,lv.id);
+  }
+});
+
+check('3-4 and 4-4: 120 takeoff combinations including touch sprint',()=>{
+  for(const [id,edges] of [['3-4',[150,330,450,570,870]],['4-4',[180,300,420,540,660,780]]]){
+    for(const touch of [false,true]) for(const hold of [5,10,12,15,17,20]) for(const margin of [0,10,20,30,40]){
+      const g=new T.GameEngine({isTouchDevice:touch});
+      g.loadLevel(T.ALL_LEVELS.find(l=>l.id===id));
+      let k=0,last=-99;
+      for(let i=0;i<600&&!g.cleared;i++){
+        const p=g.player;
+        if(p.onGround&&k<edges.length&&p.x+p.w>=edges[k]-margin-.5){last=i;k++}
+        g.step({autoSprint:touch,right:i>15,jumpPressed:i===last,jumpHeld:i-last<hold,jumpReleased:i-last===hold});
+        assert.ok(p.alive && p.airJumpsLeft===1,id);
+      }
+      assert.ok(g.cleared,[id,touch,hold,margin].join('/'));
+    }
+  }
+});
+
+check('3-4 walking into the decoy vault still springs the chain spike',()=>{
+  const g=new T.GameEngine();
+  g.loadLevel(T.ALL_LEVELS.find(l=>l.id==='3-4'));
+  for(let i=0;i<180&&g.player.alive;i++)g.step({right:true});
+  assert.ok(g.exitLocked && !g.player.alive && g.traps.find(t=>t.id==='cs1').triggered);
+});
+
+check('2-6 rest sign drops the player through the fake door; both 3-6 solutions unlock',()=>{
+  const g=new T.GameEngine();
+  g.loadLevel(T.ALL_LEVELS.find(l=>l.id==='2-6'));
+  Object.assign(g.player,{x:755,y:334});
+  for(let i=0;i<140;i++)g.step({});
+  assert.ok(g.player.alive && g.traps.find(t=>t.id==='rest').solid);
+  assert.equal(g.player.x,g.level.spawn.x);
+  let jumps=0,last=-100;
+  for(let i=0;i<500&&!g.cleared;i++){
+    if(g.player.onGround && jumps<8 && g.player.x+g.player.w>=(8+4*jumps)*30-30){last=i;jumps++}
+    g.step({right:true,jumpPressed:i===last,jumpHeld:i-last<10,jumpReleased:i-last===10});
+    assert.ok(g.player.alive && g.player.airJumpsLeft===1);
+  }
+  assert.ok(g.cleared);
+  for(const button of [false,true]){
+    const a=new T.GameEngine();
+    a.loadLevel(T.ALL_LEVELS.find(l=>l.id==='3-6'));
+    assert.ok(a.exitLocked);
+    if(button)Object.assign(a.player,{x:543,y:364});
+    for(let i=0;i<350&&!a.cleared;i++)a.step({right:true});
+    assert.equal(a.traps.find(t=>t.id==='bs1').triggered,button);
+    assert.ok(!a.traps.find(t=>t.id==='gate1').active && !a.exitLocked && a.cleared);
+  }
+});
+
 // Diagnostic, not a difficulty metric. Passive zones need not set triggered.
 if (process.argv.includes('--traps')) {
   const routes = JSON.parse(fs.readFileSync(path.join(ROOT,'scripts/campaign-routes.json'),'utf8'));
