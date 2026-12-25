@@ -82,29 +82,24 @@ function buildChapter4() {
   // 4-4: Tall Volcano Chimney (34x24) — 24-tile VERTICAL climb racing rising magma + fake countdown + secret ledge!
   {
     const g = buildArena(34, 24, 21);
-    fillRect(g, 7, 19, 6, 1, 1);
-    fillRect(g, 15, 17, 6, 1, 1);
-    fillRect(g, 23, 15, 6, 1, 1);
-    fillRect(g, 15, 13, 6, 1, 1);
-    fillRect(g, 7, 11, 6, 1, 1);
-    fillRect(g, 15, 9, 6, 1, 1);
-    fillRect(g, 23, 7, 9, 1, 1);
-    // Secret ledge high left
-    fillRect(g, 2, 7, 5, 1, 1);
+    for (let i=0;i<6;i++) fillRect(g, 6+4*i, 20-i, i===5?7:4, 1, 1);
+    // Give the collapsing lip its own collision, with solid rock beyond it.
+    fillRect(g, 18, 17, 2, 1, 0);
+    fillRect(g, 1, 18, 3, 1, 1);
     levels.push(makeLevel({
       id: '4-4', chapter: 4, index: 4,
       nameZh: '火山煙囪急攀', nameEn: 'Volcano Chimney',
-      hintZh: '熔岩正從底部上漲！沿著之字形岩台一路往上衝向頂端出口（倒數只是嚇人的）。',
-      hintEn: 'Race the rising magma up the zig-zag volcanic chimney to the summit exit!',
-      intentZh: '24 格高垂直火山攀登關卡，結合上漲熔岩、之字形岩台與左上隱藏彩蛋。',
+      hintZh: '看岩漿，不要看秒數。鬆動的岩台右半邊仍然穩固。',
+      hintEn: 'Watch the lava, not the clock. The right half of the loose step holds.',
+      intentZh: '假倒數催玩家犯錯，搭配真岩漿、碎裂岩台與左側隱藏彩蛋。',
       width: 34, height: 24,
       tiles: g,
       spawn: { x: 64, y: 19 * 30 },
-      exit: { x: 28 * 30, y: 5 * 30 + 12 },
-      secretRoom: { x: 66, y: 5 * 30, w: 68, h: 60, reward: 'ch4_secret' },
+      exit: { x: 28 * 30, y: 13 * 30 + 12 },
+      secretRoom: { x: 36, y: 16 * 30, w: 68, h: 60, reward: 'ch4_secret' },
       traps: [
         { id: 'rh1', type: 'rising_hazard', x: 30, y: 23 * 30, w: 960, h: 120, props: { triggerX: 160, minY: 260, speed: 30 } },
-        { id: 'cr1', type: 'crumble_floor', x: 15 * 30, y: 17 * 30, w: 60, h: 30, props: { fallDelay: 0.48 } },
+        { id: 'cr1', type: 'crumble_floor', x: 18 * 30, y: 17 * 30, w: 60, h: 30, props: { fallDelay: 0.85 } },
         { id: 'fcd4', type: 'fake_countdown', x: 4 * 30, y: 17 * 30, w: 36, h: 36, props: { triggerX: 140, seconds: 6 } }
       ]
     }));
@@ -138,8 +133,9 @@ function buildChapter4() {
   // 4-6: Twin-Realm Sanctum (40x20) — World shift gem flips gravity & unlocks exit for icy ceiling sprint
   {
     const g = buildArena(40, 20, 17);
+    fillRect(g, 8, 16, 3, 1, 1);
     fillRect(g, 11, 15, 5, 1, 1);
-    fillRect(g, 19, 5, 11, 1, 1);
+    fillRect(g, 11, 5, 21, 1, 1);
     levels.push(makeLevel({
       id: '4-6', chapter: 4, index: 6,
       nameZh: '霜炎聖殿', nameEn: 'Twin-Realm Sanctum',
@@ -151,7 +147,7 @@ function buildChapter4() {
       spawn: { x: 64, y: 15 * 30 },
       exit: { x: 35 * 30, y: 15 * 30 + 12 },
       traps: [
-        { id: 'ws1', type: 'world_shift_item', x: 13 * 30, y: 13 * 30, w: 26, h: 26, props: { flipGravity: true, unlockExit: true } },
+        { id: 'ws1', type: 'world_shift_item', x: 13 * 30, y: 14 * 30, w: 26, h: 30, props: { flipGravity: true, unlockExit: true } },
         { id: 'gf1', type: 'gravity_flip', x: 29 * 30, y: 6 * 30, w: 60, h: 30 },
         { id: 'ic1', type: 'ice_friction', x: 19 * 30, y: 5 * 30, w: 300, h: 30 }
       ]

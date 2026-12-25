@@ -59,8 +59,8 @@ function buildChapter3() {
   {
     const g = buildArena(42, 18, 15);
     carvePit(g, 8, 25, 15);
-    fillRect(g, 17, 13, 4, 1, 1);
-    fillRect(g, 27, 13, 4, 1, 1);
+    fillRect(g, 15, 13, 6, 1, 1);
+    fillRect(g, 26, 13, 6, 1, 1);
     levels.push(makeLevel({
       id: '3-3', chapter: 3, index: 3,
       nameZh: '雷射鐘樓', nameEn: 'Laser Clocktower',
@@ -83,10 +83,13 @@ function buildChapter3() {
   // 3-4: Twin Vaults (38x22) — Lower decoy vault vs upper battlement true key!
   {
     const g = buildArena(38, 22, 19);
-    fillRect(g, 8, 17, 5, 1, 1);
-    fillRect(g, 16, 15, 6, 1, 1);
-    fillRect(g, 24, 13, 6, 1, 1);
-    fillRect(g, 15, 11, 6, 1, 1);
+    // No overhanging ceiling on the key route. The tempting ground key still bites.
+    fillRect(g, 1, 18, 4, 1, 1); // Walk off to take the bait; jump to reach the battlements.
+    fillRect(g, 7, 17, 4, 1, 1);
+    fillRect(g, 11, 16, 4, 1, 1);
+    fillRect(g, 15, 15, 4, 1, 1);
+    fillRect(g, 19, 14, 5, 1, 1);
+    fillRect(g, 24, 16, 5, 1, 1); // Bait the overhead spike before the final drop.
     levels.push(makeLevel({
       id: '3-4', chapter: 3, index: 4,
       nameZh: '雙層寶庫', nameEn: 'Twin Vaults',
@@ -96,13 +99,13 @@ function buildChapter3() {
       width: 38, height: 22,
       tiles: g,
       spawn: { x: 64, y: 17 * 30 },
-      exit: { x: 33 * 30, y: 17 * 30 + 12 },
+      exit: { x: 35 * 30, y: 17 * 30 + 12 },
       traps: [
         { id: 'fk1', type: 'fake_key', x: 12 * 30, y: 17 * 30 + 20, w: 26, h: 26, chainTo: 'cs1' },
         { id: 'cs1', type: 'chain_spike', x: 16 * 30, y: 18 * 30, w: 30, h: 30 },
-        { id: 'tk1', type: 'true_key', x: 17 * 30, y: 9 * 30 + 15, w: 26, h: 26 }
-        ,{ id: 'fs_34', type: 'falling_spike', x: 26 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 50 } },
-        { id: 'hs_34', type: 'hidden_spike', x: 29 * 30, y: 18 * 30, w: 30, h: 30, props: { range: 50 } }
+        { id: 'tk1', type: 'true_key', x: 23 * 30, y: 13 * 30 + 4, w: 26, h: 26 }
+        ,{ id: 'fs_34', type: 'falling_spike', x: 26 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 110 } },
+        { id: 'hs_34', type: 'hidden_spike', x: 31 * 30, y: 18 * 30, w: 30, h: 30, props: { range: 50 } }
       ]
     }));
   }
@@ -154,7 +157,7 @@ function buildChapter3() {
         { id: 's1', type: 'lying_sign', x: 13 * 30, y: 15 * 30 + 24, w: 34, h: 36, props: { textZh: '絕對別碰按鈕！', textEn: 'DON\'T PRESS!' } },
         { id: 'bs1', type: 'bait_switch', x: 18 * 30, y: 12 * 30 + 12, w: 30, h: 18, props: { removeId: 'gate1', unlockExit: true } },
         { id: 'gate1', type: 'extend_wall', x: 24 * 30, y: 14 * 30, w: 30, h: 90, props: { range: 0, moveY: 0 } },
-        { id: 'wt1', type: 'weaponized_trap', x: 17 * 30, y: 15 * 30, w: 28, h: 28, props: { range: 115, vx: 215, breakId: 'gate1' } }
+        { id: 'wt1', type: 'weaponized_trap', x: 17 * 30, y: 15 * 30, w: 28, h: 28, props: { range: 115, vx: 215, breakId: 'gate1', unlockExit: true } }
       ]
     }));
   }

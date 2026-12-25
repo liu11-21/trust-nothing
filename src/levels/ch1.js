@@ -116,15 +116,16 @@ function buildChapter1() {
   {
     const g = buildArena(38, 20, 17);
     carvePit(g, 7, 23, 17);
+    fillRect(g, 14, 15, 2, 1, 1);
     fillRect(g, 16, 14, 4, 1, 1);
-    fillRect(g, 24, 11, 5, 1, 1);
+    fillRect(g, 24, 13, 5, 1, 1);
     fillRect(g, 30, 14, 7, 3, 1);
     levels.push(makeLevel({
       id: '1-5', chapter: 1, index: 5,
       nameZh: '峽谷飛躍', nameEn: 'Canyon Leap',
       hintZh: '快速通過翻轉板，利用彈簧躍上高台並提防落刺。',
       hintEn: 'Cross the flip board quickly, spring up to the high ledge, and dodge the falling spike.',
-      intentZh: '深谷高低落差地形，訓練翻轉板與彈簧二段跳銜接。',
+      intentZh: '翻轉板與彈簧負責意外，錯過彈簧仍可從下方踏板回到主路。',
       width: 38, height: 20,
       tiles: g,
       spawn: { x: 64, y: 15 * 30 },
@@ -133,7 +134,7 @@ function buildChapter1() {
         { id: 'fp1', type: 'flip_platform', x: 9 * 30, y: 16 * 30, w: 90, h: 18, props: { flipDelay: 0.35 } },
         { id: 'sp1', type: 'spring_launch_trap', x: 18 * 30, y: 13 * 30 + 12, w: 30, h: 18, props: { launchVy: -490, launchVx: 85 } },
         { id: 'fsp1', type: 'falling_spike', x: 26 * 30, y: 3 * 30, w: 26, h: 34, props: { range: 46 } },
-        { id: 'fp2', type: 'flip_platform', x: 21 * 30, y: 15 * 30, w: 90, h: 18, props: { flipDelay: 0.38 } }
+        { id: 'fp2', type: 'flip_platform', x: 21 * 30, y: 14 * 30, w: 90, h: 18, props: { flipDelay: 0.55 } }
         ,{ id: 'hs_15', type: 'hidden_spike', x: 31 * 30, y: 13 * 30, w: 30, h: 30, props: { range: 50 } }
       ]
     }));

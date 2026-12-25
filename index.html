@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>別相信任何東西 V3.6.2 | Trust Nothing</title>
+  <title>別相信任何東西 V3.6.3 | Trust Nothing</title>
   <style>
     :root {
       --bg: #0b0f19;
@@ -1516,7 +1516,7 @@
 
 // === MODULE: src/trials.js ===
 // Baseline input lengths from scripts/campaign-routes.json, not speedrun records.
-const PAR_FRAMES = {"1-1":437,"1-2":285,"1-3":358,"1-4":306,"1-5":278,"1-6":325,"1-7":257,"1-8":471,"2-1":384,"2-2":240,"2-3":218,"2-4":293,"2-5":312,"2-6":549,"2-7":313,"2-8":384,"3-1":310,"3-2":465,"3-3":490,"3-4":405,"3-5":301,"3-6":490,"3-7":377,"3-8":313,"4-1":443,"4-2":262,"4-3":380,"4-4":517,"4-5":256,"4-6":354,"4-7":282,"4-8":782,"5-1":390,"5-2":456,"5-3":736,"5-4":253,"5-5":322,"5-6":464,"5-7":289,"5-8":454,"6-1":278,"6-2":242,"6-3":273,"6-4":869,"6-5":478,"6-6":377,"6-7":310,"6-8":477,"6-9":441,"6-10":475};
+const PAR_FRAMES = {"1-1":437,"1-2":285,"1-3":358,"1-4":306,"1-5":389,"1-6":325,"1-7":257,"1-8":471,"2-1":384,"2-2":257,"2-3":218,"2-4":365,"2-5":367,"2-6":277,"2-7":313,"2-8":384,"3-1":310,"3-2":465,"3-3":382,"3-4":294,"3-5":301,"3-6":255,"3-7":377,"3-8":313,"4-1":443,"4-2":262,"4-3":380,"4-4":268,"4-5":256,"4-6":346,"4-7":282,"4-8":782,"5-1":390,"5-2":456,"5-3":736,"5-4":253,"5-5":322,"5-6":464,"5-7":289,"5-8":454,"6-1":278,"6-2":242,"6-3":273,"6-4":618,"6-5":478,"6-6":377,"6-7":310,"6-8":477,"6-9":414,"6-10":475};
 function stageGoals(id) {
   const seconds = (PAR_FRAMES[id] || 480) / 60;
   const s = Math.ceil(seconds * 1.45 + 2);
@@ -1748,7 +1748,7 @@ function drawWarden(ctx,g,reduced) {
 const TRANSLATIONS = {
   'zh-TW': {
     title: '別相信任何東西',
-    subtitle: 'TRUST NOTHING · V3.6.2',
+    subtitle: 'TRUST NOTHING · V3.6.3',
     tagline: '每一塊地板都在說謊，連旁白也在等你犯錯',
     play: '開始遊戲',
     continue: '繼續遊戲',
@@ -2032,7 +2032,7 @@ const TRANSLATIONS = {
   },
   en: {
     title: 'Trust Nothing',
-    subtitle: '別相信任何東西 · V3.6.2',
+    subtitle: '別相信任何東西 · V3.6.3',
     tagline: 'Every floor lies — and the narrator is rooting against you.',
     play: 'Play Game',
     continue: 'Continue',
@@ -4433,7 +4433,13 @@ function updateTraps(engine, dt, rawInput = {}) {
             t.vy = p._vy;
             t.y += t.vy * dt;
             t.solid = false;
-            if (t.y > engine.level.height * TILE_SIZE + 100) t.active = false;
+            if (t.y > engine.level.height * TILE_SIZE + 100) {
+              if (p.restore) {
+                Object.assign(t,{y:t.oy,vy:0,solid:true,triggered:false,timer:0});
+                delete p._vy;
+                delete p._dropped;
+              } else t.active = false;
+            }
           }
         }
         break;
@@ -4744,6 +4750,7 @@ function updateTraps(engine, dt, rawInput = {}) {
               wall.active = false;
               wall.solid = false;
               wall.visible = false;
+              if (p.unlockExit) engine.exitLocked = false;
               t.active = false;
               t.visible = false;
               engine.triggerHitstop(0.05);
@@ -7800,15 +7807,16 @@ function buildChapter1() {
   {
     const g = buildArena(38, 20, 17);
     carvePit(g, 7, 23, 17);
+    fillRect(g, 14, 15, 2, 1, 1);
     fillRect(g, 16, 14, 4, 1, 1);
-    fillRect(g, 24, 11, 5, 1, 1);
+    fillRect(g, 24, 13, 5, 1, 1);
     fillRect(g, 30, 14, 7, 3, 1);
     levels.push(makeLevel({
       id: '1-5', chapter: 1, index: 5,
       nameZh: '峽谷飛躍', nameEn: 'Canyon Leap',
       hintZh: '快速通過翻轉板，利用彈簧躍上高台並提防落刺。',
       hintEn: 'Cross the flip board quickly, spring up to the high ledge, and dodge the falling spike.',
-      intentZh: '深谷高低落差地形，訓練翻轉板與彈簧二段跳銜接。',
+      intentZh: '翻轉板與彈簧負責意外，錯過彈簧仍可從下方踏板回到主路。',
       width: 38, height: 20,
       tiles: g,
       spawn: { x: 64, y: 15 * 30 },
@@ -7817,7 +7825,7 @@ function buildChapter1() {
         { id: 'fp1', type: 'flip_platform', x: 9 * 30, y: 16 * 30, w: 90, h: 18, props: { flipDelay: 0.35 } },
         { id: 'sp1', type: 'spring_launch_trap', x: 18 * 30, y: 13 * 30 + 12, w: 30, h: 18, props: { launchVy: -490, launchVx: 85 } },
         { id: 'fsp1', type: 'falling_spike', x: 26 * 30, y: 3 * 30, w: 26, h: 34, props: { range: 46 } },
-        { id: 'fp2', type: 'flip_platform', x: 21 * 30, y: 15 * 30, w: 90, h: 18, props: { flipDelay: 0.38 } }
+        { id: 'fp2', type: 'flip_platform', x: 21 * 30, y: 14 * 30, w: 90, h: 18, props: { flipDelay: 0.55 } }
         ,{ id: 'hs_15', type: 'hidden_spike', x: 31 * 30, y: 13 * 30, w: 30, h: 30, props: { range: 50 } }
       ]
     }));
@@ -7945,8 +7953,8 @@ function buildChapter2() {
   {
     const g = buildArena(36, 20, 17);
     fillRect(g, 17, 1, 2, 13, 1); // giant tree trunk divider
-    fillRect(g, 10, 14, 4, 1, 1);
-    fillRect(g, 22, 14, 4, 1, 1);
+    fillRect(g, 9, 12, 4, 1, 1);
+    fillRect(g, 22, 12, 4, 1, 1);
     fillRect(g, 27, 12, 4, 1, 1);
     levels.push(makeLevel({
       id: '2-2', chapter: 2, index: 2,
@@ -7995,9 +8003,10 @@ function buildChapter2() {
     const g = buildArena(40, 18, 15);
     carvePit(g, 13, 3, 15);
     carvePit(g, 25, 3, 15);
-    fillRect(g, 9, 12, 4, 1, 1);
-    fillRect(g, 17, 11, 5, 1, 1);
-    fillRect(g, 28, 12, 4, 1, 1);
+    fillRect(g, 6, 13, 3, 1, 1);
+    fillRect(g, 9, 12, 5, 1, 1);
+    fillRect(g, 16, 11, 8, 1, 1);
+    fillRect(g, 26, 12, 7, 1, 1);
     levels.push(makeLevel({
       id: '2-4', chapter: 2, index: 4,
       nameZh: '詛咒林道', nameEn: 'Cursed Grove',
@@ -8023,17 +8032,17 @@ function buildChapter2() {
   {
     const g = buildArena(42, 20, 17);
     carvePit(g, 7, 26, 17);
-    fillRect(g, 9, 15, 3, 1, 1);
-    fillRect(g, 15, 14, 3, 1, 1);
-    fillRect(g, 21, 13, 3, 1, 1);
+    fillRect(g, 8, 16, 5, 1, 1);
+    fillRect(g, 15, 15, 4, 1, 1);
+    fillRect(g, 21, 14, 5, 1, 1);
     // Top-left secret nest
     fillRect(g, 2, 10, 4, 1, 1);
     fillRect(g, 6, 12, 2, 1, 1);
     levels.push(makeLevel({
       id: '2-5', chapter: 2, index: 5,
       nameZh: '四拍斷崖', nameEn: 'Four-Beat Ravine',
-      hintZh: '前三座樹樁都穩固，第四座會打破規律消失——用二段跳直接跨過去或踩右側隱形板！',
-      hintEn: 'Pillars 1-3 hold, pillar 4 vanishes! Double-jump over it onto the hidden ledge!',
+      hintZh: '前三座樹樁是真的，第四座會消失。繼續往右落到稍低的隱形板！',
+      hintEn: 'The fourth stump vanishes. Keep moving right to land on the hidden step below it!',
       intentZh: '長峽谷節奏破律關，第四次重複打破肌肉記憶，附帶左上隱藏鳥巢。',
       width: 42, height: 20,
       tiles: g,
@@ -8041,35 +8050,40 @@ function buildChapter2() {
       exit: { x: 37 * 30, y: 15 * 30 + 12 },
       secretRoom: { x: 66, y: 8 * 30, w: 66, h: 60, reward: 'ch2_secret' },
       traps: [
-        { id: 'pb1', type: 'pattern_breaker', x: 27 * 30, y: 13 * 30, w: 60, h: 30, props: { breakMode: 'vanish' } },
-        { id: 'inv1', type: 'invisible_platform', x: 30 * 30, y: 15 * 30, w: 70, h: 24 }
+        { id: 'pb1', type: 'pattern_breaker', x: 28 * 30, y: 13 * 30, w: 90, h: 30, props: { breakMode: 'vanish' } },
+        { id: 'inv1', type: 'invisible_platform', x: 28 * 30, y: 15 * 30, w: 135, h: 24 }
       ]
     }));
   }
 
-  // 2-6: Three-Tier Forest Tower (36x22) — Vertical 3-story climb choosing between 3 doors!
+  // 2-6: The upper canopy has continuous treads and open headroom.
+  // The lower branch is accessed by dropping off the left of the stump.
   {
-    const g = buildArena(36, 22, 19);
-    fillRect(g, 7, 17, 5, 1, 1);
-    fillRect(g, 14, 15, 6, 1, 1);
-    fillRect(g, 22, 13, 6, 1, 1);
-    fillRect(g, 14, 11, 6, 1, 1);
-    fillRect(g, 22, 9, 8, 1, 1);
+    const g = buildArena(44, 22, 19);
+    fillRect(g, 4, 17, 4, 1, 1);
+    for (let i = 0; i < 8; i++) {
+      fillRect(g, 8 + i * 4, 16 - i, i === 7 ? 7 : 4, 1, 1);
+    }
+    fillRect(g, 22, 17, 6, 1, 1);
+    // The "rest stop" drops onto the false door if the player actually rests.
+    fillRect(g, 24, 12, 4, 1, 0);
     levels.push(makeLevel({
       id: '2-6', chapter: 2, index: 6,
       nameZh: '三層樹塔之門', nameEn: 'Tower of Three Doors',
-      hintZh: '底層出口是咬人陷阱，中層會送回起點，真正出口在樹塔最高層！',
-      hintEn: 'Ground door bites, middle door warps you back—climb all the way to the top door!',
-      intentZh: '垂直三層樹塔探索，透過外觀相近的三道門考驗觀察與攀爬。',
-      width: 36, height: 22,
+      hintZh: '從左側樹樁向右跳上樹冠，每階只需單跳。掉下去就回左邊重爬，只有最上面的門是真的！',
+      hintEn: 'Jump right from the stump, then use one jump per step. If you fall, return left. Only the top door is real!',
+      intentZh: '保留三道門的選擇，讓上層路線不用反跳或精準二段跳。',
+      width: 44, height: 22,
       tiles: g,
-      spawn: { x: 64, y: 17 * 30 },
-      exit: { x: 26 * 30, y: 7 * 30 + 12 },
+      spawn: { x: 5 * 30, y: 15 * 30 },
+      exit: { x: 39 * 30, y: 7 * 30 + 12 },
       traps: [
-        { id: 'te1', type: 'trap_exit', x: 29 * 30, y: 17 * 30 + 12, w: 36, h: 48 },
-        { id: 'fe1', type: 'fake_exit', x: 16 * 30, y: 13 * 30 + 12, w: 36, h: 48 }
-        ,{ id: 'hs_26', type: 'hidden_spike', x: 24 * 30, y: 12 * 30, w: 30, h: 30, props: { range: 48 } },
-        { id: 'ac_26', type: 'attack_coin', x: 11 * 30, y: 13 * 30, w: 24, h: 24, props: { range: 95, speed: 155, duration: 1.3 } }
+        { id: 'rest', type: 'crumble_floor', x: 720, y: 360, w: 120, h: 30, props: { fallDelay: 1.15, restore: true } },
+        { id: 'rest_sign', type: 'lying_sign', x: 752, y: 324, w: 34, h: 36, props: { textZh: '在此休息', textEn: 'REST HERE' } },
+        { id: 'te1', type: 'trap_exit', x: 33 * 30, y: 17 * 30 + 12, w: 36, h: 48 },
+        { id: 'fe1', type: 'fake_exit', x: 25 * 30, y: 15 * 30 + 12, w: 36, h: 48 },
+        { id: 'hs_26', type: 'hidden_spike', x: 29 * 30, y: 18 * 30, w: 30, h: 30, props: { range: 48 } },
+        { id: 'ac_26', type: 'attack_coin', x: 20 * 30, y: 17 * 30, w: 24, h: 24, props: { range: 75, speed: 155, duration: 1.3 } }
       ]
     }));
   }
@@ -8193,8 +8207,8 @@ function buildChapter3() {
   {
     const g = buildArena(42, 18, 15);
     carvePit(g, 8, 25, 15);
-    fillRect(g, 17, 13, 4, 1, 1);
-    fillRect(g, 27, 13, 4, 1, 1);
+    fillRect(g, 15, 13, 6, 1, 1);
+    fillRect(g, 26, 13, 6, 1, 1);
     levels.push(makeLevel({
       id: '3-3', chapter: 3, index: 3,
       nameZh: '雷射鐘樓', nameEn: 'Laser Clocktower',
@@ -8217,10 +8231,13 @@ function buildChapter3() {
   // 3-4: Twin Vaults (38x22) — Lower decoy vault vs upper battlement true key!
   {
     const g = buildArena(38, 22, 19);
-    fillRect(g, 8, 17, 5, 1, 1);
-    fillRect(g, 16, 15, 6, 1, 1);
-    fillRect(g, 24, 13, 6, 1, 1);
-    fillRect(g, 15, 11, 6, 1, 1);
+    // No overhanging ceiling on the key route. The tempting ground key still bites.
+    fillRect(g, 1, 18, 4, 1, 1); // Walk off to take the bait; jump to reach the battlements.
+    fillRect(g, 7, 17, 4, 1, 1);
+    fillRect(g, 11, 16, 4, 1, 1);
+    fillRect(g, 15, 15, 4, 1, 1);
+    fillRect(g, 19, 14, 5, 1, 1);
+    fillRect(g, 24, 16, 5, 1, 1); // Bait the overhead spike before the final drop.
     levels.push(makeLevel({
       id: '3-4', chapter: 3, index: 4,
       nameZh: '雙層寶庫', nameEn: 'Twin Vaults',
@@ -8230,13 +8247,13 @@ function buildChapter3() {
       width: 38, height: 22,
       tiles: g,
       spawn: { x: 64, y: 17 * 30 },
-      exit: { x: 33 * 30, y: 17 * 30 + 12 },
+      exit: { x: 35 * 30, y: 17 * 30 + 12 },
       traps: [
         { id: 'fk1', type: 'fake_key', x: 12 * 30, y: 17 * 30 + 20, w: 26, h: 26, chainTo: 'cs1' },
         { id: 'cs1', type: 'chain_spike', x: 16 * 30, y: 18 * 30, w: 30, h: 30 },
-        { id: 'tk1', type: 'true_key', x: 17 * 30, y: 9 * 30 + 15, w: 26, h: 26 }
-        ,{ id: 'fs_34', type: 'falling_spike', x: 26 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 50 } },
-        { id: 'hs_34', type: 'hidden_spike', x: 29 * 30, y: 18 * 30, w: 30, h: 30, props: { range: 50 } }
+        { id: 'tk1', type: 'true_key', x: 23 * 30, y: 13 * 30 + 4, w: 26, h: 26 }
+        ,{ id: 'fs_34', type: 'falling_spike', x: 26 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 110 } },
+        { id: 'hs_34', type: 'hidden_spike', x: 31 * 30, y: 18 * 30, w: 30, h: 30, props: { range: 50 } }
       ]
     }));
   }
@@ -8288,7 +8305,7 @@ function buildChapter3() {
         { id: 's1', type: 'lying_sign', x: 13 * 30, y: 15 * 30 + 24, w: 34, h: 36, props: { textZh: '絕對別碰按鈕！', textEn: 'DON\'T PRESS!' } },
         { id: 'bs1', type: 'bait_switch', x: 18 * 30, y: 12 * 30 + 12, w: 30, h: 18, props: { removeId: 'gate1', unlockExit: true } },
         { id: 'gate1', type: 'extend_wall', x: 24 * 30, y: 14 * 30, w: 30, h: 90, props: { range: 0, moveY: 0 } },
-        { id: 'wt1', type: 'weaponized_trap', x: 17 * 30, y: 15 * 30, w: 28, h: 28, props: { range: 115, vx: 215, breakId: 'gate1' } }
+        { id: 'wt1', type: 'weaponized_trap', x: 17 * 30, y: 15 * 30, w: 28, h: 28, props: { range: 115, vx: 215, breakId: 'gate1', unlockExit: true } }
       ]
     }));
   }
@@ -8437,29 +8454,24 @@ function buildChapter4() {
   // 4-4: Tall Volcano Chimney (34x24) — 24-tile VERTICAL climb racing rising magma + fake countdown + secret ledge!
   {
     const g = buildArena(34, 24, 21);
-    fillRect(g, 7, 19, 6, 1, 1);
-    fillRect(g, 15, 17, 6, 1, 1);
-    fillRect(g, 23, 15, 6, 1, 1);
-    fillRect(g, 15, 13, 6, 1, 1);
-    fillRect(g, 7, 11, 6, 1, 1);
-    fillRect(g, 15, 9, 6, 1, 1);
-    fillRect(g, 23, 7, 9, 1, 1);
-    // Secret ledge high left
-    fillRect(g, 2, 7, 5, 1, 1);
+    for (let i=0;i<6;i++) fillRect(g, 6+4*i, 20-i, i===5?7:4, 1, 1);
+    // Give the collapsing lip its own collision, with solid rock beyond it.
+    fillRect(g, 18, 17, 2, 1, 0);
+    fillRect(g, 1, 18, 3, 1, 1);
     levels.push(makeLevel({
       id: '4-4', chapter: 4, index: 4,
       nameZh: '火山煙囪急攀', nameEn: 'Volcano Chimney',
-      hintZh: '熔岩正從底部上漲！沿著之字形岩台一路往上衝向頂端出口（倒數只是嚇人的）。',
-      hintEn: 'Race the rising magma up the zig-zag volcanic chimney to the summit exit!',
-      intentZh: '24 格高垂直火山攀登關卡，結合上漲熔岩、之字形岩台與左上隱藏彩蛋。',
+      hintZh: '看岩漿，不要看秒數。鬆動的岩台右半邊仍然穩固。',
+      hintEn: 'Watch the lava, not the clock. The right half of the loose step holds.',
+      intentZh: '假倒數催玩家犯錯，搭配真岩漿、碎裂岩台與左側隱藏彩蛋。',
       width: 34, height: 24,
       tiles: g,
       spawn: { x: 64, y: 19 * 30 },
-      exit: { x: 28 * 30, y: 5 * 30 + 12 },
-      secretRoom: { x: 66, y: 5 * 30, w: 68, h: 60, reward: 'ch4_secret' },
+      exit: { x: 28 * 30, y: 13 * 30 + 12 },
+      secretRoom: { x: 36, y: 16 * 30, w: 68, h: 60, reward: 'ch4_secret' },
       traps: [
         { id: 'rh1', type: 'rising_hazard', x: 30, y: 23 * 30, w: 960, h: 120, props: { triggerX: 160, minY: 260, speed: 30 } },
-        { id: 'cr1', type: 'crumble_floor', x: 15 * 30, y: 17 * 30, w: 60, h: 30, props: { fallDelay: 0.48 } },
+        { id: 'cr1', type: 'crumble_floor', x: 18 * 30, y: 17 * 30, w: 60, h: 30, props: { fallDelay: 0.85 } },
         { id: 'fcd4', type: 'fake_countdown', x: 4 * 30, y: 17 * 30, w: 36, h: 36, props: { triggerX: 140, seconds: 6 } }
       ]
     }));
@@ -8493,8 +8505,9 @@ function buildChapter4() {
   // 4-6: Twin-Realm Sanctum (40x20) — World shift gem flips gravity & unlocks exit for icy ceiling sprint
   {
     const g = buildArena(40, 20, 17);
+    fillRect(g, 8, 16, 3, 1, 1);
     fillRect(g, 11, 15, 5, 1, 1);
-    fillRect(g, 19, 5, 11, 1, 1);
+    fillRect(g, 11, 5, 21, 1, 1);
     levels.push(makeLevel({
       id: '4-6', chapter: 4, index: 6,
       nameZh: '霜炎聖殿', nameEn: 'Twin-Realm Sanctum',
@@ -8506,7 +8519,7 @@ function buildChapter4() {
       spawn: { x: 64, y: 15 * 30 },
       exit: { x: 35 * 30, y: 15 * 30 + 12 },
       traps: [
-        { id: 'ws1', type: 'world_shift_item', x: 13 * 30, y: 13 * 30, w: 26, h: 26, props: { flipGravity: true, unlockExit: true } },
+        { id: 'ws1', type: 'world_shift_item', x: 13 * 30, y: 14 * 30, w: 26, h: 30, props: { flipGravity: true, unlockExit: true } },
         { id: 'gf1', type: 'gravity_flip', x: 29 * 30, y: 6 * 30, w: 60, h: 30 },
         { id: 'ic1', type: 'ice_friction', x: 19 * 30, y: 5 * 30, w: 300, h: 30 }
       ]
@@ -8840,9 +8853,10 @@ function buildChapter6() {
   // 6-4: Double Cross (42x20) — Two-story arena: low road scares exit left, upper rafters return safely!
   {
     const g = buildArena(42, 20, 17);
-    fillRect(g, 11, 14, 5, 1, 1);
-    fillRect(g, 19, 13, 6, 1, 1);
+    fillRect(g, 11, 14, 6, 1, 1);
+    fillRect(g, 19, 13, 7, 1, 1);
     fillRect(g, 28, 14, 5, 1, 1);
+    fillRect(g, 33, 15, 3, 1, 1);
     levels.push(makeLevel({
       id: '6-4', chapter: 6, index: 4,
       nameZh: '上下背叛道', nameEn: 'Double Cross',
@@ -8967,7 +8981,7 @@ function buildChapter6() {
     carvePit(g, 22, 3, 17);
     carvePit(g, 34, 3, 17);
     fillRect(g, 16, 14, 4, 1, 1);
-    fillRect(g, 28, 14, 4, 1, 1);
+    fillRect(g, 28, 12, 4, 1, 1);
     levels.push(makeLevel({
       id: '6-9', chapter: 6, index: 9,
       nameZh: '五十格大騙局', nameEn: 'The Grand Con',
@@ -12774,7 +12788,7 @@ class TrustNothingApp {
         <section id="screen-menu" class="tn-screen tn-center tn-menu-screen">
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
-            <div class="tn-badge">V3.6.2 • 50 + 50 STAGES • 6 BOSSES</div>
+            <div class="tn-badge">V3.6.3 • 50 + 50 STAGES • 6 BOSSES</div>
             <h1 id="menu-title" class="tn-title"></h1>
             <div id="menu-subtitle" class="tn-subtitle"></div>
             <p id="menu-tagline" class="tn-tagline"></p>
@@ -14353,9 +14367,14 @@ class TrustNothingApp {
     const lv = mode === 'boss' ? bossStage(idx) : mode === 'archive' ? archiveStage(idx) : ALL_LEVELS[idx];
     this.engine.lang = this.lang();
     this.engine.cameraZoom = this.save.data.settings.cameraZoom ?? 1.55;
-    const ghostInputs = !this.engine.echoMode && !this.engine.bossMode && mode !== 'extra' && this.save.data.settings.ghostReplay !== false
+    let ghostInputs = !this.engine.echoMode && !this.engine.bossMode && mode !== 'extra' && this.save.data.settings.ghostReplay !== false
       ? decodeRLEInputs(this.save.data.bestReplays[lv.id] || '')
       : [];
+    // Don't guide players along obsolete terrain. Keep their saved records.
+    if (ghostInputs.length && ['1-5','2-2','2-4','2-5','2-6','3-3','3-4','3-6','4-4','4-6','6-4','6-9'].includes(lv.id)
+        && !verifyAuthorRun(lv,this.save.data.bestReplays[lv.id])) {
+      ghostInputs = [];
+    }
     this.engine.loadLevel(lv, mode === 'extra', ghostInputs);
     if (mode === 'echo') this.narrator.sayCustom('我只瞄準過去的你。別站在眼睛裡。','I aim at your past. Step out of the eye.');
     if (mode === 'boss') this.narrator.sayCustom('紅區會傷人，白線縮完前快離開！','Get out of red zones before the white timer runs out!');

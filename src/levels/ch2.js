@@ -33,8 +33,8 @@ function buildChapter2() {
   {
     const g = buildArena(36, 20, 17);
     fillRect(g, 17, 1, 2, 13, 1); // giant tree trunk divider
-    fillRect(g, 10, 14, 4, 1, 1);
-    fillRect(g, 22, 14, 4, 1, 1);
+    fillRect(g, 9, 12, 4, 1, 1);
+    fillRect(g, 22, 12, 4, 1, 1);
     fillRect(g, 27, 12, 4, 1, 1);
     levels.push(makeLevel({
       id: '2-2', chapter: 2, index: 2,
@@ -83,9 +83,10 @@ function buildChapter2() {
     const g = buildArena(40, 18, 15);
     carvePit(g, 13, 3, 15);
     carvePit(g, 25, 3, 15);
-    fillRect(g, 9, 12, 4, 1, 1);
-    fillRect(g, 17, 11, 5, 1, 1);
-    fillRect(g, 28, 12, 4, 1, 1);
+    fillRect(g, 6, 13, 3, 1, 1);
+    fillRect(g, 9, 12, 5, 1, 1);
+    fillRect(g, 16, 11, 8, 1, 1);
+    fillRect(g, 26, 12, 7, 1, 1);
     levels.push(makeLevel({
       id: '2-4', chapter: 2, index: 4,
       nameZh: '詛咒林道', nameEn: 'Cursed Grove',
@@ -111,17 +112,17 @@ function buildChapter2() {
   {
     const g = buildArena(42, 20, 17);
     carvePit(g, 7, 26, 17);
-    fillRect(g, 9, 15, 3, 1, 1);
-    fillRect(g, 15, 14, 3, 1, 1);
-    fillRect(g, 21, 13, 3, 1, 1);
+    fillRect(g, 8, 16, 5, 1, 1);
+    fillRect(g, 15, 15, 4, 1, 1);
+    fillRect(g, 21, 14, 5, 1, 1);
     // Top-left secret nest
     fillRect(g, 2, 10, 4, 1, 1);
     fillRect(g, 6, 12, 2, 1, 1);
     levels.push(makeLevel({
       id: '2-5', chapter: 2, index: 5,
       nameZh: '四拍斷崖', nameEn: 'Four-Beat Ravine',
-      hintZh: '前三座樹樁都穩固，第四座會打破規律消失——用二段跳直接跨過去或踩右側隱形板！',
-      hintEn: 'Pillars 1-3 hold, pillar 4 vanishes! Double-jump over it onto the hidden ledge!',
+      hintZh: '前三座樹樁是真的，第四座會消失。繼續往右落到稍低的隱形板！',
+      hintEn: 'The fourth stump vanishes. Keep moving right to land on the hidden step below it!',
       intentZh: '長峽谷節奏破律關，第四次重複打破肌肉記憶，附帶左上隱藏鳥巢。',
       width: 42, height: 20,
       tiles: g,
@@ -129,35 +130,40 @@ function buildChapter2() {
       exit: { x: 37 * 30, y: 15 * 30 + 12 },
       secretRoom: { x: 66, y: 8 * 30, w: 66, h: 60, reward: 'ch2_secret' },
       traps: [
-        { id: 'pb1', type: 'pattern_breaker', x: 27 * 30, y: 13 * 30, w: 60, h: 30, props: { breakMode: 'vanish' } },
-        { id: 'inv1', type: 'invisible_platform', x: 30 * 30, y: 15 * 30, w: 70, h: 24 }
+        { id: 'pb1', type: 'pattern_breaker', x: 28 * 30, y: 13 * 30, w: 90, h: 30, props: { breakMode: 'vanish' } },
+        { id: 'inv1', type: 'invisible_platform', x: 28 * 30, y: 15 * 30, w: 135, h: 24 }
       ]
     }));
   }
 
-  // 2-6: Three-Tier Forest Tower (36x22) — Vertical 3-story climb choosing between 3 doors!
+  // 2-6: The upper canopy has continuous treads and open headroom.
+  // The lower branch is accessed by dropping off the left of the stump.
   {
-    const g = buildArena(36, 22, 19);
-    fillRect(g, 7, 17, 5, 1, 1);
-    fillRect(g, 14, 15, 6, 1, 1);
-    fillRect(g, 22, 13, 6, 1, 1);
-    fillRect(g, 14, 11, 6, 1, 1);
-    fillRect(g, 22, 9, 8, 1, 1);
+    const g = buildArena(44, 22, 19);
+    fillRect(g, 4, 17, 4, 1, 1);
+    for (let i = 0; i < 8; i++) {
+      fillRect(g, 8 + i * 4, 16 - i, i === 7 ? 7 : 4, 1, 1);
+    }
+    fillRect(g, 22, 17, 6, 1, 1);
+    // The "rest stop" drops onto the false door if the player actually rests.
+    fillRect(g, 24, 12, 4, 1, 0);
     levels.push(makeLevel({
       id: '2-6', chapter: 2, index: 6,
       nameZh: '三層樹塔之門', nameEn: 'Tower of Three Doors',
-      hintZh: '底層出口是咬人陷阱，中層會送回起點，真正出口在樹塔最高層！',
-      hintEn: 'Ground door bites, middle door warps you back—climb all the way to the top door!',
-      intentZh: '垂直三層樹塔探索，透過外觀相近的三道門考驗觀察與攀爬。',
-      width: 36, height: 22,
+      hintZh: '從左側樹樁向右跳上樹冠，每階只需單跳。掉下去就回左邊重爬，只有最上面的門是真的！',
+      hintEn: 'Jump right from the stump, then use one jump per step. If you fall, return left. Only the top door is real!',
+      intentZh: '保留三道門的選擇，讓上層路線不用反跳或精準二段跳。',
+      width: 44, height: 22,
       tiles: g,
-      spawn: { x: 64, y: 17 * 30 },
-      exit: { x: 26 * 30, y: 7 * 30 + 12 },
+      spawn: { x: 5 * 30, y: 15 * 30 },
+      exit: { x: 39 * 30, y: 7 * 30 + 12 },
       traps: [
-        { id: 'te1', type: 'trap_exit', x: 29 * 30, y: 17 * 30 + 12, w: 36, h: 48 },
-        { id: 'fe1', type: 'fake_exit', x: 16 * 30, y: 13 * 30 + 12, w: 36, h: 48 }
-        ,{ id: 'hs_26', type: 'hidden_spike', x: 24 * 30, y: 12 * 30, w: 30, h: 30, props: { range: 48 } },
-        { id: 'ac_26', type: 'attack_coin', x: 11 * 30, y: 13 * 30, w: 24, h: 24, props: { range: 95, speed: 155, duration: 1.3 } }
+        { id: 'rest', type: 'crumble_floor', x: 720, y: 360, w: 120, h: 30, props: { fallDelay: 1.15, restore: true } },
+        { id: 'rest_sign', type: 'lying_sign', x: 752, y: 324, w: 34, h: 36, props: { textZh: '在此休息', textEn: 'REST HERE' } },
+        { id: 'te1', type: 'trap_exit', x: 33 * 30, y: 17 * 30 + 12, w: 36, h: 48 },
+        { id: 'fe1', type: 'fake_exit', x: 25 * 30, y: 15 * 30 + 12, w: 36, h: 48 },
+        { id: 'hs_26', type: 'hidden_spike', x: 29 * 30, y: 18 * 30, w: 30, h: 30, props: { range: 48 } },
+        { id: 'ac_26', type: 'attack_coin', x: 20 * 30, y: 17 * 30, w: 24, h: 24, props: { range: 75, speed: 155, duration: 1.3 } }
       ]
     }));
   }
