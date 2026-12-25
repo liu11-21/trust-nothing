@@ -14,7 +14,28 @@ import {
 } from './security.js';
 
 const MAX_ROOM_PLAYERS = 10;
-const VALID_MODES = new Set(['coop_ghost', 'chaos', 'shared_fate', 'tournament']);
+// One internal ledger per deployment, not one allowance per room. Credits are
+// conservative planning units, not a Cloudflare Analytics counter.
+const DAY_MS = 86400000;
+const DAILY_UNITS = 70000;
+const LEDGER_ID = 'internal:daily-v1';
+function allocate(previous, day, initial) {
+  const spent = previous?.day === day ? previous.spent : 0;
+  // Prepay 25 requests on join, then 100 per refill. Include per-IP lookup,
+  // room admission, ledger call and a storage allowance. Never refund disconnects.
+  const units = initial ? 25 : 100;
+  const next = spent + units + (initial ? 10 : 4);
+  if (next > DAILY_UNITS) return null;
+  return { day, spent: next, limit: DAILY_UNITS, credits: units * 20, slow: next >= DAILY_UNITS * 0.8 };
+}
+
+function messageCost(type) {
+  if (type === 'tournament_start' || type === 'tournament_next') return 240;
+  if (['clear','race_start','mode'].includes(type)) return 140;
+  if (['direct','level'].includes(type)) return 60;
+  return 1;
+}
+const VALID_MODES = new Set(['coop_ghost', 'chaos', 'shared_fate', 'tournament','director']);
 const VALID_PRANKS = new Set(['fake_countdown', 'fake_death', 'hud_scramble', 'missile', 'reverse_brief', 'ice_feet']);
 const STAGE_ID_RE = /^[1-6]-([1-9]|10)$/;
 const PLAYER_COLORS = [
@@ -105,7 +126,7 @@ export class TrustRoom extends DurableObject {
 
   _setMeta(key, val) {
     this.sql.exec(
-      'INSERT INTO room_meta (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v',
+      'INSERT INTO room_meta (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v WHERE room_meta.v <> excluded.v',
       key,
       String(val)
     );
@@ -188,8 +209,29 @@ export class TrustRoom extends DurableObject {
     this._broadcast({ t: 'roster', mode, levelId, tourney, players }, excludeWs);
   }
 
+  async _reserve(initial) {
+    try {
+      const ledger = this.env.ROOMS.get(this.env.ROOMS.idFromName(LEDGER_ID));
+      const res = await ledger.fetch('https://quota.internal/' + (initial ? 'join' : 'renew'));
+      if (!res.ok) return null;
+      const grant = await res.json();
+      return grant?.day === Math.floor(Date.now()/DAY_MS) && grant.credits > 0 ? grant : null;
+    } catch {
+      return null;
+    }
+  }
+
   async fetch(request) {
     const url = new URL(request.url);
+    if (url.hostname === 'quota.internal' && (url.pathname === '/join' || url.pathname === '/renew')) {
+      this._initRoomDb();
+      // Synchronous SQLite calls, no await between the read and the reservation.
+      const prior = JSON.parse(this._getMeta('daily','null'));
+      const grant = allocate(prior, Math.floor(Date.now()/DAY_MS), url.pathname === '/join');
+      if (!grant) return new Response(null,{status:429});
+      this._setMeta('daily',JSON.stringify({day:grant.day,spent:grant.spent}));
+      return Response.json(grant);
+    }
     if (url.hostname === 'rl.internal' && url.pathname === '/__rl') {
       const rawBucket = url.searchParams.get('bucket');
       const bucket = rawBucket === 'room' ? 'room' : 'http';
@@ -244,8 +286,20 @@ export class TrustRoom extends DurableObject {
       }
     }
 
+    const grant = await this._reserve(true);
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
+    if (!grant) {
+      server.accept();
+      server.close(4008,'Multiplayer budget unavailable');
+      return new Response(null,{status:101, webSocket:client});
+    }
+    // Admission can overlap while awaiting the ledger.
+    const current = this._getActiveSockets();
+    if (current.length >= MAX_ROOM_PLAYERS || (clientIp && clientIp !== 'unknown' &&
+        current.filter(s=>s.deserializeAttachment()?.ip===clientIp).length >= MAX_CONNS_PER_IP)) {
+      return new Response('Room capacity reached',{status:429,headers:corsHeaders});
+    }
 
     const reqName = sanitizeName(url.searchParams.get('name'));
     const reqColor = url.searchParams.get('color');
@@ -253,8 +307,9 @@ export class TrustRoom extends DurableObject {
     const reqLevel = url.searchParams.get('level') || '1-1';
     const roomCode = sanitizeCode(url.searchParams.get('code') || 'ROOM');
 
-    const isFirst = existing.length === 0;
+    const isFirst = current.length === 0;
     if (isFirst) {
+      this._setMeta('directorReady','0');
       if (VALID_MODES.has(reqMode)) this._setMeta('mode', reqMode);
       this._setMeta('levelId', STAGE_ID_RE.test(reqLevel) ? reqLevel : '1-1');
     }
@@ -262,7 +317,7 @@ export class TrustRoom extends DurableObject {
     const playerId = 'p_' + Math.random().toString(36).slice(2, 9);
     const color = /^#[0-9a-fA-F]{6}$/.test(reqColor || '')
       ? reqColor
-      : PLAYER_COLORS[existing.length % PLAYER_COLORS.length];
+      : PLAYER_COLORS[current.length % PLAYER_COLORS.length];
 
     const meta = {
       id: playerId,
@@ -281,7 +336,7 @@ export class TrustRoom extends DurableObject {
     };
 
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment(meta);
+    server.serializeAttachment({...meta,grant});
 
     const topRecords = this.sql
       .exec('SELECT player_name, level_id, best_time, deaths FROM room_clears ORDER BY updated_at DESC LIMIT 20')
@@ -297,6 +352,7 @@ export class TrustRoom extends DurableObject {
         levelId: this._getMeta('levelId', '1-1'),
         tourney: this._getTourney(),
         players: this._getPlayersSnapshot(),
+        budget: {spent:grant.spent,limit:grant.limit,slow:grant.slow,day:grant.day},
         records: topRecords
       })
     );
@@ -308,14 +364,37 @@ export class TrustRoom extends DurableObject {
 
   webSocketMessage(ws, message) {
     this._initRoomDb();
-    if (typeof message !== 'string' || message.length > 4096) return;
-    let msg;
-    try {
-      msg = JSON.parse(message);
-    } catch {
-      return;
-    }
     const meta = ws.deserializeAttachment();
+    if (!meta || ws.readyState !== 1) return;
+    let msg;
+    if (typeof message === 'string' && message.length <= 4096) {
+      try { msg = JSON.parse(message); } catch {}
+    }
+    const type = msg?.t;
+    const cost = messageCost(type);
+    const apply = grant => {
+      if (ws.readyState !== 1) return;
+      if (!grant) { ws.close(4008,'Multiplayer budget unavailable'); return; }
+      grant.credits -= cost;
+      meta.grant = grant;
+      ws.serializeAttachment(meta);
+      if (typeof type === 'string') this._dispatch(ws,msg,meta);
+    };
+    if (meta.grant?.day === Math.floor(Date.now()/DAY_MS) && meta.grant.credits >= cost) {
+      return apply(meta.grant);
+    }
+    // Serialize only the infrequent refill, not ordinary gameplay messages.
+    return this.ctx.blockConcurrencyWhile(async () => {
+      const grant = await this._reserve(false);
+      if (grant && ws.readyState === 1) {
+        const {spent,limit,slow,day} = grant;
+        try { ws.send(JSON.stringify({t:'budget',budget:{spent,limit,slow,day}})); } catch { return; }
+      }
+      apply(grant);
+    });
+  }
+
+  _dispatch(ws, msg, meta) {
     if (!meta || !meta.id) return;
 
     let rateState = this.msgRates.get(ws);
@@ -387,6 +466,7 @@ export class TrustRoom extends DurableObject {
       }
       case 'mode': {
         if (!meta.isHost || !VALID_MODES.has(msg.mode)) return;
+        this._setMeta('directorReady','0');
         this._setMeta('mode', msg.mode);
         this._broadcast({ t: 'mode', mode: msg.mode, by: meta.name });
         this._broadcastRoster();
@@ -394,6 +474,8 @@ export class TrustRoom extends DurableObject {
       }
       case 'race_start': {
         if (!meta.isHost) return;
+        const directing = this._getMeta('mode', 'chaos') === 'director';
+        if (directing) this._setMeta('directorReady',String(Date.now()+4000));
         const lvId = STAGE_ID_RE.test(msg.levelId || '') ? msg.levelId : this._getMeta('levelId', '1-1');
         this._setMeta('levelId', lvId);
         this._setMeta('round_finishers', JSON.stringify({ levelId: lvId, ids: [] }));
@@ -406,7 +488,7 @@ export class TrustRoom extends DurableObject {
             s.serializeAttachment(m);
           }
         }
-        this._broadcast({ t: 'race_start', levelId: lvId, countdownMs: 3000, by: meta.name });
+        this._broadcast({ t: 'race_start', levelId: lvId, countdownMs: 3000, by: meta.name }, directing ? ws : undefined);
         this._broadcastRoster();
         break;
       }
@@ -515,6 +597,8 @@ export class TrustRoom extends DurableObject {
         break;
       }
       case 'clear': {
+        const roomMode = this._getMeta('mode','chaos');
+        if (roomMode === 'director' && meta.isHost) return;
         meta.clears = (meta.clears || 0) + 1;
         meta.progress = 100;
         const lvId = String(msg.levelId || meta.levelId).slice(0, 24);
@@ -526,6 +610,7 @@ export class TrustRoom extends DurableObject {
           const parsed = JSON.parse(this._getMeta('round_finishers', '{}'));
           if (parsed && parsed.levelId === lvId && Array.isArray(parsed.ids)) round = parsed;
         } catch {}
+        if (roomMode === 'tournament' && (round.ids.includes(meta.id) || lvId !== this._getMeta('levelId',''))) return;
         if (!round.ids.includes(meta.id)) {
           round.ids.push(meta.id);
           this._setMeta('round_finishers', JSON.stringify(round));
@@ -544,7 +629,8 @@ export class TrustRoom extends DurableObject {
            ON CONFLICT(player_name, level_id) DO UPDATE SET
              best_time = MIN(room_clears.best_time, excluded.best_time),
              deaths = MIN(room_clears.deaths, excluded.deaths),
-             updated_at = excluded.updated_at`,
+             updated_at = excluded.updated_at
+           WHERE excluded.best_time < room_clears.best_time OR excluded.deaths < room_clears.deaths`,
           meta.name,
           lvId,
           timeSec,
@@ -572,6 +658,24 @@ export class TrustRoom extends DurableObject {
         const lvId = String(msg.levelId || meta.levelId).slice(0, 24);
         if (!trapId) return;
         this._broadcast({ t: 'trap', byId: meta.id, byName: meta.name, levelId: lvId, trapId }, ws);
+        break;
+      }
+      case 'direct': {
+        if (!meta.isHost || this._getMeta('mode','chaos') !== 'director') return;
+        if (!['missile','ice_feet','fake_countdown','hud_scramble'].includes(msg.kind)) return;
+        const ready = Number(this._getMeta('directorReady','0'));
+        if (!ready || Date.now() < ready) return;
+        const levelId = this._getMeta('levelId','1-1');
+        const runners = this.ctx.getWebSockets().filter(s => {
+          const peer = s.deserializeAttachment();
+          return peer && !peer.isHost && peer.levelId === levelId;
+        });
+        if (!runners.length) return;
+        this._setMeta('directorReady',String(Date.now()+5000));
+        for (const runner of runners) {
+          try { runner.send(JSON.stringify({ t:'prank',kind:msg.kind,fromName:meta.name,fromColor:meta.color,levelId })); } catch {}
+        }
+        ws.send(JSON.stringify({t:'director_ack',kind:msg.kind}));
         break;
       }
       case 'prank': {
@@ -704,7 +808,7 @@ export default {
         JSON.stringify({
           ok: true,
           service: 'trust-nothing-mp',
-          version: '3.4.2',
+          version: '3.6.1',
           freeTier: 'SQLite-DO-Hibernation',
           originWhitelist: true,
           rateLimit: true

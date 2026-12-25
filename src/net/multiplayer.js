@@ -1,11 +1,11 @@
 // V3.2 Lightweight WebSocket Multiplayer Client for Cloudflare Durable Objects
-// 10 Hz throttled position + progress relay, smooth interpolation, 4 modes, race countdown, tournament & emotes
+// Adaptive 2/5/8 Hz relay with idle suppression and daily budget feedback
 const MP_COLORS = [
   '#38bdf8', '#f43f5e', '#22c55e', '#facc15', '#c084fc',
   '#fb923c', '#2dd4bf', '#f472b6', '#a3e635', '#60a5fa'
 ];
 
-const MP_MODES = ['coop_ghost', 'chaos', 'shared_fate', 'tournament'];
+const MP_MODES = ['coop_ghost', 'chaos', 'shared_fate', 'tournament','director'];
 
 const MP_EMOTES = ['😂 笑死', '💀 救命', '👀 陷阱!', '🔥 衝啊', '😈 接招', '👏 太神'];
 
@@ -51,13 +51,17 @@ class MultiplayerClient {
     this.remoteStates = new Map(); // id -> { x, y, targetX, targetY, facing, gravDir, anim, alive, levelId, name, color, progress, bubble, bubbleTimer }
     this.prankCharges = 1;
     this.latencyMs = null;
+    this.budget = null;
+    this.lastActivity = Date.now();
+    this.lastTraffic = 0;
+    this.hiddenSince = 0;
 
     this.lastPosSentAt = 0;
     this.lastPosPayload = '';
     this._lastSentProgress = 0;
     this.manualClose = false;
     this.reconnectAttempts = 0;
-    this.maxReconnectAttempts = 5;
+    this.maxReconnectAttempts = 3;
     this.reconnectTimer = null;
     this.pingTimer = null;
 
@@ -100,6 +104,10 @@ class MultiplayerClient {
 
   connect({ serverUrl, roomCode, name, color, mode, levelId }) {
     this.disconnect(true);
+    this.lastActivity = Date.now();
+    this.hiddenSince = 0;
+    this.lastPosPayload = '';
+    this.budget = null;
     this.manualClose = false;
     this.reconnectAttempts = 0;
     this.serverUrl = normalizeServerHttpUrl(serverUrl);
@@ -134,26 +142,31 @@ class MultiplayerClient {
       const ws = new WebSocket(url);
       this.ws = ws;
       ws.onopen = () => {
-        this.reconnectAttempts = 0;
+        if (ws !== this.ws) return;
+        this.lastTraffic = Date.now();
         this._startPing();
       };
-      ws.onmessage = (ev) => this._handleMessage(ev.data);
+      ws.onmessage = (ev) => { if (ws === this.ws) this._handleMessage(ev.data); };
       ws.onerror = () => {
+        if (ws !== this.ws) return;
         if (this.status !== 'connected') this._setStatus('error');
       };
-      ws.onclose = () => {
+      ws.onclose = (event) => {
+        if (ws !== this.ws) return;
         this._stopPing();
         this.ws = null;
-        if (this.manualClose) {
-          this._setStatus('disconnected');
+        if (this.manualClose || event.code === 4008 || event.code === 1008 || document.hidden) {
+          this.disconnect();
+          if (event.code === 4008) this._setStatus('budget');
         } else if (this.reconnectAttempts >= this.maxReconnectAttempts) {
           this._setStatus('error');
         } else {
           this._setStatus('connecting');
-          const delay = Math.min(8000, 900 * Math.pow(1.6, this.reconnectAttempts++));
+          const delay = 2000 * Math.pow(2, this.reconnectAttempts++) + Math.random()*1000;
           clearTimeout(this.reconnectTimer);
           this.reconnectTimer = setTimeout(() => {
-            if (!this.manualClose && this._connectParams) this._openSocket();
+            if (document.hidden) this.disconnect();
+            else if (!this.manualClose && this._connectParams) this._openSocket();
           }, delay);
         }
       };
@@ -186,9 +199,26 @@ class MultiplayerClient {
 
   _startPing() {
     this._stopPing();
-    this.pingTimer = setInterval(() => {
-      this._send({ t: 'ping', ts: Date.now() });
-    }, 20000);
+    this.pingTimer = setInterval(() => this.maintain(), 15000);
+  }
+
+  maintain(now = Date.now()) {
+    if (!this.isConnected()) return;
+    if (now-this.lastActivity >= 900000 || (this.hiddenSince && now-this.hiddenSince>=120000)) {
+      this.disconnect();
+      this._setStatus('idle');
+      return;
+    }
+    if (!document.hidden && now-this.lastTraffic >= 60000) this._send({t:'ping',ts:now});
+  }
+
+  visibility(hidden) {
+    if (hidden) this.hiddenSince = Date.now();
+    else {
+      this.maintain();
+      this.hiddenSince = 0;
+      this.lastPosPayload = '';
+    }
   }
 
   _stopPing() {
@@ -202,6 +232,8 @@ class MultiplayerClient {
     if (!this.ws || this.ws.readyState !== 1) return false;
     try {
       this.ws.send(JSON.stringify(obj));
+      this.lastTraffic = Date.now();
+      if (obj.t !== 'pos' && obj.t !== 'ping') this.lastActivity = this.lastTraffic;
       return true;
     } catch {
       return false;
@@ -213,11 +245,17 @@ class MultiplayerClient {
     try { msg = JSON.parse(raw); } catch { return; }
 
     switch (msg.t) {
+      case 'budget':
+        this.budget = msg.budget;
+        this.onRoster(this);
+        break;
       case 'pong': {
         if (msg.ts) this.latencyMs = Math.max(1, Date.now() - Number(msg.ts));
         break;
       }
       case 'welcome': {
+        this.lastPosPayload = '';
+        this.budget = msg.budget || null;
         this.reconnectAttempts = 0;
         this.you = msg.you;
         this.roomCode = msg.roomCode || this.roomCode;
@@ -304,6 +342,10 @@ class MultiplayerClient {
         this.onRaceStart(msg);
         break;
       }
+      case 'director_ack':
+        this.directorReadyAt = Date.now()+5000;
+        this.onRoster(this);
+        break;
       case 'tournament_start': {
         this.mode = 'tournament';
         this.tournament = { active: true, stages: msg.stages || [], idx: msg.idx || 0 };
@@ -404,7 +446,7 @@ class MultiplayerClient {
 
   // Smooth client-side interpolation called every animation frame
   stepInterpolation(dt) {
-    const k = Math.min(1, dt * 16);
+    const k = 1 - Math.exp(-dt * (this.budget?.slow ? 8 : 13));
     for (const rs of this.remoteStates.values()) {
       rs.x += (rs.targetX - rs.x) * k;
       rs.y += (rs.targetY - rs.y) * k;
@@ -416,7 +458,7 @@ class MultiplayerClient {
   }
 
   sendPosition(engine, force = false) {
-    if (!this.isConnected() || !engine?.level) return;
+    if (!this.isConnected() || !engine?.level || document.hidden || engine.cleared) return;
     const now = performance.now();
     const p = engine.player;
     const lv = engine.level;
@@ -424,7 +466,10 @@ class MultiplayerClient {
     const progress = Math.max(0, Math.min(100, Math.round((1 - Math.abs(lv.exit.x - p.x) / span) * 100)));
     const resetDrop = progress === 0 && this._lastSentProgress > 0;
     const mustForce = force || resetDrop;
-    if (!mustForce && now - this.lastPosSentAt < 95) return; // ~10 Hz throttle
+    const elapsed = now - this.lastPosSentAt;
+    const burst = Math.abs(p.vx || 0)>235 || Math.abs(p.vy || 0)>30 || p.facing !== this.lastFacing;
+    const interval = this.budget?.slow ? 500 : burst ? 125 : 200;
+    if (!mustForce && (elapsed < interval || !p.alive)) return;
     const payload = {
       t: 'pos',
       levelId: lv.id,
@@ -437,7 +482,10 @@ class MultiplayerClient {
       progress
     };
     const key = `${payload.levelId}|${payload.x}|${payload.y}|${payload.facing}|${payload.gravDir}|${payload.anim}|${payload.alive}|${Math.floor(progress / 2)}`;
-    if (!mustForce && key === this.lastPosPayload && now - this.lastPosSentAt < 800) return;
+    if (!mustForce && key === this.lastPosPayload && elapsed < (this.budget?.slow ? 10000 : 5000)) return;
+    if (mustForce && key === this.lastPosPayload && elapsed < 50 && !resetDrop) return;
+    if (key !== this.lastPosPayload) this.lastActivity = Date.now();
+    this.lastFacing = p.facing;
     const prevLocalProg = this.you?.progress || 0;
     this.lastPosPayload = key;
     this.lastPosSentAt = now;
@@ -472,6 +520,12 @@ class MultiplayerClient {
   sendRaceStart(levelId) {
     if (!this.isConnected()) return false;
     return this._send({ t: 'race_start', levelId });
+  }
+
+  direct(kind) {
+    if (!this.isConnected() || this.mode !== 'director' || !this.you?.isHost ||
+        Date.now() < (this.directorReadyAt || 0)) return false;
+    return this._send({t:'direct',kind});
   }
 
   sendTournamentStart(stages = ['1-2', '2-5', '3-7']) {

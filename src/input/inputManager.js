@@ -25,6 +25,7 @@ class InputManager {
     this.pendingJumpPress = false;
     this.prevRestart = false;
     this.prevPause = false;
+    this.pendingPause = this.pendingRestart = false;
     this.rebindingAction = null;
     this.onRebindComplete = null;
     this.onPausePressed = null;
@@ -37,6 +38,7 @@ class InputManager {
   }
 
   clearAll() {
+    this.pendingPause = this.pendingRestart = false;
     this.keysDown.clear();
     this.touchState.left = false;
     this.touchState.right = false;
@@ -467,6 +469,10 @@ class InputManager {
     if (!this.keysDown.has(e.code) && this._isActionKey(e.code, 'jump')) {
       this.pendingJumpPress = true;
     }
+    if (!e.repeat && !this.keysDown.has(e.code)) {
+      if (this._isActionKey(e.code,'pause')) this.pendingPause = true;
+      if (this._isActionKey(e.code,'restart')) this.pendingRestart = true;
+    }
     this.keysDown.add(e.code);
   }
 
@@ -520,8 +526,9 @@ class InputManager {
     const jumpPressed = (jumpHeld && !this.prevJump) || this.pendingJumpPress;
     this.pendingJumpPress = false;
     const jumpReleased = !jumpHeld && this.prevJump;
-    const restartPressed = restartHeld && !this.prevRestart;
-    const pausePressed = pauseHeld && !this.prevPause;
+    const restartPressed = this.pendingRestart || (restartHeld && !this.prevRestart);
+    const pausePressed = this.pendingPause || (pauseHeld && !this.prevPause);
+    this.pendingPause = this.pendingRestart = false;
 
     this.prevJump = jumpHeld;
     this.prevRestart = restartHeld;

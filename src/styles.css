@@ -142,8 +142,30 @@
     .tn-modes-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; max-width: 900px; margin: 0 auto; width: 100%; }
     .tn-mode-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 10px; }
     .tn-mode-card.locked { opacity: 0.55; }
+    #run-map { display:block; width:100%; max-height:22dvh; object-fit:contain; border-radius:8px; }
+    #run-scrub { width:92%; accent-color:#67e8f9; min-height:32px; }
+    #run-result { color:#67e8f9; font-variant-numeric:tabular-nums; }
+    #run-result:empty { display:none }
+    .tn-rank-badge[class*="tn-rank-S+"] { color:#fef3c7; background:#92400e; border:1px solid #fbbf24; }
+    .tn-mode-card:first-child { border-color:#2dd4bf; background:linear-gradient(135deg,#103239,var(--surface)); }
+    .tn-mode-card:nth-child(2) { border-color:#fb923c; background:linear-gradient(135deg,#382025,var(--surface)); }
+    .tn-mode-card:nth-child(-n+2) .tn-mode-icon { font:800 30px monospace; color:#f8fafc; }
     .tn-mode-icon { font-size: 32px; }
     .tn-mode-card p { font-size: 0.98rem; color: var(--muted); flex: 1; }
+    #modes-grid { max-width:1160px; grid-template-columns:repeat(auto-fit,minmax(min(100%,236px),1fr)); align-content:start; }
+    #modes-grid .tn-mode-card { min-width:0; }
+    #archive-pick { max-width:100%; }
+    @media (orientation:landscape) and (max-height:540px) {
+      #screen-modes .tn-topbar { margin:0 0 6px; }
+      #screen-modes .tn-topbar h2 { display:none; }
+      #modes-scope { margin:-50px 0 6px auto; min-height:44px; }
+      #modes-grid { gap:9px; padding-bottom:64px; }
+      #modes-grid .tn-mode-card { padding:10px; gap:5px; }
+      #modes-grid .tn-mode-icon { display:none; }
+      #modes-grid h3 { font-size:1rem; }
+      #modes-grid p { font-size:.86rem; line-height:1.3; }
+      #modes-grid .tn-btn, #modes-grid .tn-select { min-block-size:44px; padding:6px 10px; }
+    }
     .tn-ach-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; margin-top: 12px; }
     .tn-ach-card { display: flex; gap: 12px; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; opacity: 0.55; }
     .tn-ach-card.unlocked { opacity: 1; border-color: var(--warn); background: rgba(245,158,11,0.1); }

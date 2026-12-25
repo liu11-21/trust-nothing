@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 export const MODULE_ORDER = [
+  'src/trials.js',
+  'src/bosses.js',
   'src/i18n/translations.js',
   'src/save/saveManager.js',
   'src/input/inputManager.js',
@@ -22,6 +24,7 @@ export const MODULE_ORDER = [
   'src/levels/ch5.js',
   'src/levels/ch6.js',
   'src/levels/index.js',
+  'src/levels/archives.js',
   'src/render/viewport2d.js',
   'src/render/renderer.js',
   'src/editor/editor.js',

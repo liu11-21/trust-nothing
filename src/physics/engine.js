@@ -52,6 +52,8 @@ class GameEngine {
   }
 
   resetInternalState() {
+    this.eye = null;
+    this.nextEye = 0.65;
     this.player = {
       x: 60, y: 360, w: 20, h: 26,
       vx: 0, vy: 0,
@@ -199,10 +201,8 @@ class GameEngine {
     return copy;
   }
 
-  static computeRank(levelElapsed, deaths, noHint = true) {
-    if (deaths === 0 && noHint && levelElapsed <= 14) return 'S';
-    if (deaths <= 2 && levelElapsed <= 35) return 'A';
-    return 'B';
+  static computeRank(levelElapsed, deaths, noHint = true, id = '') {
+    return stageRank(id, levelElapsed, deaths, noHint);
   }
 
   getEffectiveZoom() {
@@ -311,6 +311,8 @@ class GameEngine {
       (t) => t.type === 'true_key' || t.type === 'flee_item' || t.props?.unlockExit
     );
     const cam = this._computeDesiredCamera(false);
+    this.boss = this.bossMode ? {round:0,zones:[],fire:0,next:1.25} : null;
+    if (this.boss) this.exitLocked = true;
     this.cameraX = cam.cx;
     this.cameraY = cam.cy;
     this._initGhostRunner();
@@ -724,6 +726,9 @@ class GameEngine {
     }
 
     this.elapsed += dt;
+    stepEcho(this);
+    if (this.boss) tickBoss(this);
+    if (!this.player.alive) return;
     if (this.player.emotionTimer > 0) {
       this.player.emotionTimer = Math.max(0, this.player.emotionTimer - dt);
       if (this.player.emotionTimer === 0) this.player.emotion = 'normal';
