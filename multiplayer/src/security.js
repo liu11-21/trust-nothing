@@ -63,18 +63,51 @@ export function getClientIp(request) {
 
 export function createSlidingWindowLimiter({ maxKeys = 2000 } = {}) {
   const buckets = new Map();
+  const blockedMap = new Map();
 
-  function pruneStale(cutoff) {
+  function pruneStale(cutoff, now) {
     for (const [key, timestamps] of buckets) {
       while (timestamps.length > 0 && timestamps[0] <= cutoff) {
         timestamps.shift();
       }
       if (timestamps.length === 0) buckets.delete(key);
     }
+    for (const [key, until] of blockedMap) {
+      if (until <= now) blockedMap.delete(key);
+    }
   }
 
   return {
+    setBlockedUntil(key, blockedUntilMs, now = Date.now()) {
+      if (typeof blockedUntilMs !== 'number' || blockedUntilMs <= now) {
+        blockedMap.delete(key);
+        return;
+      }
+      if (blockedMap.size >= maxKeys) {
+        for (const [k, until] of blockedMap) {
+          if (until <= now) blockedMap.delete(k);
+        }
+        while (blockedMap.size >= maxKeys) {
+          const oldestKey = blockedMap.keys().next().value;
+          if (oldestKey === undefined) break;
+          blockedMap.delete(oldestKey);
+        }
+      }
+      blockedMap.set(key, blockedUntilMs);
+    },
     check(key, limit, windowMs, now = Date.now()) {
+      const blockedUntil = blockedMap.get(key);
+      if (blockedUntil !== undefined) {
+        if (blockedUntil > now) {
+          return {
+            allowed: false,
+            remaining: 0,
+            retryAfterSec: Math.max(1, Math.ceil((blockedUntil - now) / 1000))
+          };
+        }
+        blockedMap.delete(key);
+      }
+
       const cutoff = now - windowMs;
       let timestamps = buckets.get(key);
       if (timestamps) {
@@ -83,7 +116,7 @@ export function createSlidingWindowLimiter({ maxKeys = 2000 } = {}) {
         }
       } else {
         if (buckets.size >= maxKeys) {
-          pruneStale(cutoff);
+          pruneStale(cutoff, now);
           while (buckets.size >= maxKeys) {
             const oldestKey = buckets.keys().next().value;
             if (oldestKey === undefined) break;

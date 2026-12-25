@@ -24,7 +24,8 @@ const PLAYER_COLORS = [
 
 const isolateLimiter = createSlidingWindowLimiter();
 
-async function enforceRateLimit(binding, bucketKey, limit, windowMs) {
+async function enforceRateLimit(env, binding, clientIp, bucket, limit, windowMs) {
+  const bucketKey = `${bucket}:${clientIp}`;
   const mem = isolateLimiter.check(bucketKey, limit, windowMs);
   if (!mem.allowed) {
     return { allowed: false, retryAfterSec: mem.retryAfterSec };
@@ -32,7 +33,27 @@ async function enforceRateLimit(binding, bucketKey, limit, windowMs) {
   if (binding && typeof binding.limit === 'function') {
     const { success } = await binding.limit({ key: bucketKey });
     if (!success) {
-      return { allowed: false, retryAfterSec: Math.max(1, Math.ceil(windowMs / 1000)) };
+      const retryAfterSec = Math.max(1, Math.ceil(windowMs / 1000));
+      isolateLimiter.setBlockedUntil(bucketKey, Date.now() + retryAfterSec * 1000);
+      return { allowed: false, retryAfterSec };
+    }
+  }
+  if (env?.ROOMS?.idFromName && clientIp && clientIp !== 'unknown') {
+    try {
+      const rlId = env.ROOMS.idFromName(`rl:${clientIp}`);
+      const rlStub = env.ROOMS.get(rlId);
+      const rlUrl = `https://rl.internal/__rl?bucket=${encodeURIComponent(bucket)}&limit=${limit}&windowMs=${windowMs}`;
+      const rlRes = await rlStub.fetch(rlUrl);
+      if (rlRes.ok) {
+        const data = await rlRes.json();
+        if (data && data.allowed === false) {
+          const retryAfterSec = Math.max(1, Number(data.retryAfterSec) || Math.ceil(windowMs / 1000));
+          isolateLimiter.setBlockedUntil(bucketKey, Date.now() + retryAfterSec * 1000);
+          return { allowed: false, retryAfterSec };
+        }
+      }
+    } catch {
+      // Fail open on transient DO RPC hiccup; isolate + native bindings remain active
     }
   }
   return { allowed: true, retryAfterSec: 0 };
@@ -54,6 +75,13 @@ export class TrustRoom extends DurableObject {
     this.sql = ctx.storage.sql;
     this.lastWipeAt = 0;
     this.msgRates = new WeakMap();
+    this.ipLimiter = createSlidingWindowLimiter({ maxKeys: 16 });
+    this._dbReady = false;
+  }
+
+  _initRoomDb() {
+    if (this._dbReady) return;
+    this._dbReady = true;
     this.sql.exec(`
       CREATE TABLE IF NOT EXISTS room_clears (
         player_name TEXT NOT NULL,
@@ -162,6 +190,18 @@ export class TrustRoom extends DurableObject {
 
   async fetch(request) {
     const url = new URL(request.url);
+    if (url.hostname === 'rl.internal' && url.pathname === '/__rl') {
+      const rawBucket = url.searchParams.get('bucket');
+      const bucket = rawBucket === 'room' ? 'room' : 'http';
+      const limit = Math.max(1, Math.min(1000, Math.floor(Number(url.searchParams.get('limit')) || HTTP_LIMIT)));
+      const windowMs = Math.max(1000, Math.min(3600_000, Math.floor(Number(url.searchParams.get('windowMs')) || HTTP_WINDOW_MS)));
+      const res = this.ipLimiter.check(bucket, limit, windowMs);
+      return new Response(JSON.stringify(res), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      });
+    }
+    this._initRoomDb();
     const allowedOrigins = parseAllowedOrigins(this.env?.ALLOWED_ORIGINS);
     const origin = request.headers.get('Origin') || '';
     const corsHeaders = buildCorsHeaders(origin, allowedOrigins);
@@ -267,6 +307,7 @@ export class TrustRoom extends DurableObject {
   }
 
   webSocketMessage(ws, message) {
+    this._initRoomDb();
     if (typeof message !== 'string' || message.length > 4096) return;
     let msg;
     try {
@@ -593,6 +634,7 @@ export class TrustRoom extends DurableObject {
   }
 
   webSocketClose(ws) {
+    this._initRoomDb();
     try {
       const att = ws.deserializeAttachment();
       if (att) {
@@ -607,6 +649,7 @@ export class TrustRoom extends DurableObject {
   }
 
   webSocketError(ws) {
+    this._initRoomDb();
     try {
       const att = ws.deserializeAttachment();
       if (att) {
@@ -646,7 +689,7 @@ export default {
           headers: { 'Content-Type': 'application/json', ...corsHeaders }
         });
       }
-      const rl = await enforceRateLimit(env?.HTTP_RATE_LIMITER, `http:${clientIp}`, HTTP_LIMIT, HTTP_WINDOW_MS);
+      const rl = await enforceRateLimit(env, env?.HTTP_RATE_LIMITER, clientIp, 'http', HTTP_LIMIT, HTTP_WINDOW_MS);
       if (!rl.allowed) {
         return new Response(JSON.stringify({ error: 'Too many requests', retryAfterSec: rl.retryAfterSec }), {
           status: 429,
@@ -678,7 +721,7 @@ export default {
           headers: { 'Content-Type': 'application/json', ...corsHeaders }
         });
       }
-      const rl = await enforceRateLimit(env?.ROOM_RATE_LIMITER, `room:${clientIp}`, ROOM_LIMIT, ROOM_WINDOW_MS);
+      const rl = await enforceRateLimit(env, env?.ROOM_RATE_LIMITER, clientIp, 'room', ROOM_LIMIT, ROOM_WINDOW_MS);
       if (!rl.allowed) {
         return new Response(JSON.stringify({ error: 'Too many requests', retryAfterSec: rl.retryAfterSec }), {
           status: 429,
@@ -697,7 +740,7 @@ export default {
       return stub.fetch(new Request(nextUrl.toString(), request));
     }
 
-    const rl = await enforceRateLimit(env?.HTTP_RATE_LIMITER, `http:${clientIp}`, HTTP_LIMIT, HTTP_WINDOW_MS);
+    const rl = await enforceRateLimit(env, env?.HTTP_RATE_LIMITER, clientIp, 'http', HTTP_LIMIT, HTTP_WINDOW_MS);
     if (!rl.allowed) {
       return new Response(JSON.stringify({ error: 'Too many requests', retryAfterSec: rl.retryAfterSec }), {
         status: 429,

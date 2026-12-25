@@ -828,6 +828,11 @@ check('Worker Origin whitelist, dynamic CORS, sliding-window & WebSocket rate li
   assert.equal(blocked.allowed, false);
   assert.ok(blocked.retryAfterSec >= 1);
   assert.equal(lim.check('ip:1', 3, 1000, 2001).allowed, true, 'Limiter must recover after window expires');
+  lim.setBlockedUntil('ip:block', 10000, 5000);
+  const cachedBlock = lim.check('ip:block', 30, 60000, 5000);
+  assert.equal(cachedBlock.allowed, false);
+  assert.equal(cachedBlock.retryAfterSec, 5);
+  assert.equal(lim.check('ip:block', 30, 60000, 10001).allowed, true, 'Blocked key must recover after expiry');
 
   const wsState = { winStart: 0, count: 0, lastChatAt: 0, lastEmoteAt: 0, lastClearAt: 0 };
   assert.equal(MpSec.checkSocketMessageRate(wsState, 'chat', 1000), 'ok');
@@ -852,6 +857,9 @@ check('Worker Origin whitelist, dynamic CORS, sliding-window & WebSocket rate li
   const worker = fs.readFileSync(path.join(ROOT, 'multiplayer/src/index.js'), 'utf8');
   assert.ok(!worker.includes("'Access-Control-Allow-Origin': '*'"), 'Worker must never return wildcard CORS');
   assert.ok(worker.includes('const { ip: _omitIp, ...publicYou } = meta;'), 'Worker must strip ip from welcome.you');
+  assert.ok(worker.includes('idFromName(`rl:${clientIp}`)'), 'Worker must use strict per-IP DO rate limiter key');
+  assert.ok(worker.includes('_initRoomDb()'), 'TrustRoom must lazily initialize SQLite DB');
+  assert.ok(worker.includes("url.hostname === 'rl.internal' && url.pathname === '/__rl'"), 'TrustRoom must guard internal /__rl endpoint');
 });
 
 console.log(`\nALL ${passed} VERIFICATION CHECKS PASSED!`);

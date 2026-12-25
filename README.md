@@ -192,7 +192,7 @@ trust-nothing/
   - 移除原本 `Access-Control-Allow-Origin: *`，改由 `ALLOWED_ORIGINS`（預設 `https://liu11-21.github.io`）動態核發 CORS 標頭並附加 `Vary: Origin`。
   - `/room/:code` WebSocket 連線於喚醒 Durable Object 前嚴格驗證 `Origin`（缺失或不符即回 `403`）；`OPTIONS` 與帶非授權 `Origin` 的 `/health` 亦直接拒絕。
 - **多層速率限制與防灌爆保護**：
-  - 結合 Worker Isolate 滑動視窗限制器與 Cloudflare Workers 原生 `[[ratelimits]]` 綁定（`HTTP_RATE_LIMITER`: `30/60s`、`ROOM_RATE_LIMITER`: `20/60s`），超額直接回 `429` 與 `Retry-After` 標頭且零 DO 喚醒。
+  - 結合 Isolate 滑動視窗快取（含 `setBlockedUntil` 短路阻擋）、Cloudflare Workers 原生 `[[ratelimits]]` 綁定（`HTTP_RATE_LIMITER`: `30/60s`、`ROOM_RATE_LIMITER`: `20/60s`）與跨 Isolate **嚴格 per-IP Durable Object 記憶體計數器**（重用既有 `TrustRoom` 綁定 `rl:${ip}`，採延遲 SQLite 初始化達成零讀寫開銷），超額直接回 `429` 與 `Retry-After` 標頭且阻擋非授權 Origin 零 DO 喚醒。
   - 單一 IP 同房最多 `4` 條 WebSocket 連線（`ip` 僅存於 Durable Object attachment，並從 `welcome.you` 與名單廣播完全移除）；WebSocket 訊息層新增每秒軟限 `28`（丟棄）／硬限 `80`（關閉 `1008`），以及 `chat` / `emote`（`800ms`）、`clear`（`1000ms`）冷卻。
 - **前端保護與驗證（[src/net/multiplayer.js](src/net/multiplayer.js)、[src/ui/app.js](src/ui/app.js)、[src/i18n/translations.js](src/i18n/translations.js)、[sw.js](sw.js)、[scripts/verify.mjs](scripts/verify.mjs)）**：
   - `testHealth()` 附帶 HTTP 狀態碼以顯示 `403`／`429` 專屬雙語提示；WebSocket 自動重連上限設為 `5` 次並於 `welcome` 重置。
