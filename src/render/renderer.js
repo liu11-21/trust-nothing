@@ -218,7 +218,9 @@ class GameRenderer {
     const lv = engine.level;
     if (!lv) return;
 
-    const pal = CHAPTER_PALETTES[lv.chapter] || CHAPTER_PALETTES[1];
+    const basePal = CHAPTER_PALETTES[lv.chapter] || CHAPTER_PALETTES[1];
+    const pal = lv.rift?{...basePal,skyTop:lv.rift.skyTop,skyBot:lv.rift.skyBot,tileTop:lv.rift.accent,
+      tileMain:['#3e714f','#206856','#713928','#4c6e99','#6d67a8','#69332e','#1c3953','#43204a'][lv.rift.biome]}:basePal;
     const quality = this.budget.resolve(this.settings.quality || 'high');
     const reduceMotion = !!this.settings.reduceMotion;
     const antiFlash = !!this.settings.antiFlash;
@@ -243,6 +245,7 @@ class GameRenderer {
 
     // 1. Rich Chapter-Specific Parallax Architecture
     this._drawParallax(ctx, lv.chapter, pal, engine.cameraX, quality, vw, vh, topY);
+    if(lv.rift)drawRiftSky(ctx,lv.rift,reduceMotion?0:this.time,vw,vh);
 
     // 2. Ambient particles
     if (quality !== 'low') {
@@ -280,6 +283,7 @@ class GameRenderer {
 
     // Traps (all 80 types!)
     this._drawTraps(ctx, engine, pal, antiFlash);
+    if(lv.rift)drawRift(ctx,engine);
     if (engine.eye) drawEye(ctx, engine, reduceMotion || antiFlash);
     if (engine.boss) drawWarden(ctx, engine, reduceMotion || antiFlash);
 
@@ -624,6 +628,16 @@ class GameRenderer {
     ctx.globalAlpha = 1;
 
     ctx.restore(); // End world space
+    if(lv.rift){
+      const r=lv.rift,px=engine.player.x+10,u=r.mirror?lv.width*30-px:px;
+      const done=Math.max(0,Math.min(1,(u-60)/(2850-60)));
+      const left=16,w=vw-32,frac=r.mirror?1-done:done;
+      ctx.fillStyle='#0b1526';ctx.fillRect(left,3,w,6);
+      ctx.fillStyle='#5eead4';ctx.fillRect(left+(r.mirror?w*frac:0),4,w*done,4);
+      ctx.fillStyle=r.checked?'#5eead4':'#fff';
+      ctx.fillRect(left+w*(r.mirror?1-1410/2790:1410/2790)-4,1,8,10);
+      ctx.fillStyle='#fff';ctx.fillRect(left+w*frac-2,1,4,10);
+    }
 
     // Offscreen missile warnings
     for (const t of engine.traps) {
@@ -1459,7 +1473,9 @@ class GameRenderer {
     const endX = Math.min(lv.width - 1, Math.ceil((camX + visW) / TILE_SIZE) + 1);
     const ch = lv.chapter;
 
-    for (let y = 0; y < lv.height; y++) {
+    const firstRow=lv.rift?Math.max(0,Math.floor(engine.cameraY/TILE_SIZE)-1):0;
+    const lastRow=lv.rift?Math.min(lv.height,Math.ceil((engine.cameraY+(this.viewport?.worldHeight||VIEW_H)/engine.getEffectiveZoom())/TILE_SIZE)+1):lv.height;
+    for (let y = firstRow; y < lastRow; y++) {
       for (let x = startX; x <= endX; x++) {
         const c = lv.tiles[y]?.[x];
         if (!c) continue;

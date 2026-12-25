@@ -64,6 +64,7 @@ const testJs = js.replace(
     MultiplayerClient, MP_COLORS, normalizeServerHttpUrl, toWebSocketBaseUrl, generateRoomCode,
     Viewport2D, InputManager, GameEngine, FIXED_DT, TILE_SIZE, ALL_LEVELS,
     buildArena, makeLevel, quickSolvabilityCheck, validateLevel, updateTraps,
+    riftRegion, editorStarter, LevelEditor,
     dailyRun, stageGoals, sanitizeTrials, FrameBudget, PAR_FRAMES, TrustNothingApp, bossStage, verifyAuthorRun, archiveStage, archivesOpen
   };
 })();`
@@ -85,7 +86,7 @@ console.log('Running Trust Nothing V3 verification suite...\n');
 // 1. HTML build & syntax integrity
 check('Single-file HTML contains script & zero unclosed inline </script>', () => {
   const html = fs.readFileSync(path.join(ROOT, 'v2_trust_nothing.html'), 'utf8');
-  assert.ok(html.includes('<title>別相信任何東西 V3.7.0 | Trust Nothing</title>'), 'Title should be V3.7.0');
+  assert.ok(html.includes('<title>別相信任何東西 V3.8.0 | Trust Nothing</title>'), 'Title should be V3.8.0');
   assert.equal((html.match(/<\/script>/gi) || []).length, 1, 'Exactly one closing script tag');
 });
 
@@ -1956,6 +1957,84 @@ check('Fixed rush inputs cannot bypass the revised encounters',()=>{
     }
   }
   assert.equal(count,targets.size);
+});
+
+check('Rift: desktop and touch cross all eight worlds at four depths without air jumps',()=>{
+  for(const touch of [false,true])for(const anchor of [0,16,160,321]){
+    const g=new T.GameEngine({isTouchDevice:touch});
+    g.loadLevel(T.riftRegion(anchor));
+    const saved=[];g.onBeacon=a=>saved.push(a);
+    const start=Math.floor(anchor/2);
+    let last=-100,flips=0;
+    for(let f=0;f<14400 && g.level.rift.n<start+8;f++){
+      const p=g.player,r=g.level.rift,d=r.mirror?-1:1;
+      const u=r.mirror?2940-p.x-10:p.x+10;
+      const wait=g.scanners.some(s=>{
+        const ahead=(s.x-p.x-10)*d;
+        if(s.kind==='lock')return (s.phase===2||s.phase===1&&s.time>=r.warning*.42)&&(s.aim-p.x-10)*d>30;
+        return s.kind!=='duck'&&s.phase!==3&&ahead>30&&ahead<115;
+      });
+      if([0,2,6].includes(r.biome)&&p.onGround&&[16,20,24,28,66,70,74,78].some(c=>c*30-u>0&&c*30-u<32))last=f;
+      const before=g.gravityDir;
+      g.step({left:!wait&&d<0,right:!wait&&d>0,jumpPressed:f===last,jumpHeld:f-last<12,jumpReleased:f-last===12,autoSprint:touch});
+      if(g.gravityDir!==before)flips++;
+      assert.ok(g.player.alive&&!g.cleared&&g.player.airJumpsLeft===1,'rift '+r.n+' at '+u);
+    }
+    assert.equal(flips,8);
+    assert.deepEqual(saved,Array.from({length:16-anchor%2},(_,i)=>anchor+i+1));
+  }
+});
+
+check('Rift: beacon survives death, restart, migration and reload without changing campaign progress',()=>{
+  const g=new T.GameEngine(),store=new T.SaveManager();
+  const old=store.data.unlockedLevel;
+  g.onBeacon=a=>{store.data.trials.endless=a;store.save();};
+  g.loadLevel(T.riftRegion(0));
+  Object.assign(g.player,g.level.rift.mid);
+  g.step({});
+  assert.equal(store.data.trials.endless,1);
+  const mid={...g.level.spawn};
+  g.killPlayer('spike');
+  for(let i=0;i<90;i++)g.step({});
+  assert.ok(g.player.alive && g.player.x===mid.x);
+  g.resetLevel();
+  assert.equal(g.player.x,mid.x);
+  const data=T.validateAndMigrateSave(JSON.parse(JSON.stringify(store.data)));
+  assert.equal(data.unlockedLevel,old);
+  const restored=T.riftRegion(data.trials.endless);
+  assert.equal(restored.spawn.x,mid.x);
+  assert.equal(JSON.stringify(restored.tiles),JSON.stringify(g.level.tiles));
+  assert.equal(T.sanitizeTrials({endless:-5}).endless,0);
+  assert.equal(T.sanitizeTrials({endless:1.2}).endless,0);
+});
+
+check('Rift: camping and jump spam wake the sentry; the beacon is safe',()=>{
+  const g=new T.GameEngine();
+  g.loadLevel(T.riftRegion(1));
+  for(let i=0;i<260;i++)g.step({});
+  assert.ok(g.player.alive && !g.sentry.warning);
+  g.player.x+=110;
+  for(let i=0;i<200&&g.player.alive;i++)g.step({});
+  assert.ok(!g.player.alive);
+  g.resetLevel();g.player.x+=110;
+  for(let i=0;i<25;i++)g.step({jumpPressed:i%10===0,jumpHeld:i%10<4});
+  assert.ok(g.sentry.warning>0);
+});
+
+check('Editor: templates, gap-free brush, undo/redo, placement and zoom mapping',()=>{
+  for(const key of ['blank','bridge','vault','wire'])assert.ok(T.validateLevel(T.editorStarter(key)).valid);
+  const ed=Object.create(T.LevelEditor.prototype);
+  Object.assign(ed,{level:T.editorStarter('blank'),tool:'tile',tileVal:1,undoStack:[],redoStack:[],selectedObjs:[],
+    render(){},onChange(){},panX:0,panY:0,zoom:1});
+  ed._handleDown(90,120);ed._handleMove(450,120);
+  assert.ok(ed.level.tiles[4].slice(3,16).every(v=>v===1));
+  ed.undo();assert.ok(ed.level.tiles[4].slice(3,16).every(v=>v===0));
+  ed.redo();assert.equal(ed.level.tiles[4][10],1);
+  ed.tool='preset';ed.pendingPreset='disappear_chain';ed._handleDown(240,270);
+  assert.equal(ed.level.traps[0].x,240);assert.equal(ed.level.traps[0].chainTo,ed.level.traps[1].id);
+  ed.setZoom(2);ed.viewport={screenToWorld:(x,y)=>({x,y})};
+  assert.equal(ed._getCanvasPos({clientX:480,clientY:270}).x,480);
+  ed.setZoom(1);assert.equal(ed.panX,0);
 });
 
 // Diagnostic, not a difficulty metric. Passive zones need not set triggered.

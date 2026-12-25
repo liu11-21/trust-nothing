@@ -295,6 +295,7 @@ class SaveManager {
     try {
       if (typeof localStorage !== 'undefined') {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data));
+        return true;
       }
     } catch {
       // Safe no-op in restricted environments
