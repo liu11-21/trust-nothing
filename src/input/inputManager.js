@@ -9,10 +9,14 @@ const DEFAULT_KEYBINDS = {
 class InputManager {
   constructor(settings) {
     this.settings = settings;
+    this.isTouchDevice = typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)')?.matches;
     this.keysDown = new Set();
     this.touchState = { left: false, right: false, jump: false };
     this.touchAxis = { x: 0, y: 0 };
+    this.touchAutoSprint = false;
     this._joyPointerId = null;
+    this._joyOriginX = 0;
+    this._joyOriginY = 0;
     this._dpadPointerId = null;
     this._btnPointers = new Map(); // actionName -> Set<pointerId>
     this._touchResetters = [];
@@ -39,6 +43,7 @@ class InputManager {
     this.touchState.jump = false;
     this.touchAxis.x = 0;
     this.touchAxis.y = 0;
+    this.touchAutoSprint = false;
     this._joyPointerId = null;
     this._dpadPointerId = null;
     for (const set of this._btnPointers.values()) set.clear();
@@ -145,6 +150,129 @@ class InputManager {
     zoneEl.addEventListener('pointerup', reset);
     zoneEl.addEventListener('pointercancel', reset);
     zoneEl.addEventListener('lostpointercapture', reset);
+  }
+
+  bindFloatingJoystick(zoneEl, baseEl, knobEl, opts = {}) {
+    if (!zoneEl || !baseEl || !knobEl) return;
+    const deadzone = opts.deadzone ?? 0.14;
+    const axisThreshold = opts.axisThreshold ?? 0.18;
+    const sprintThreshold = opts.sprintThreshold ?? 0.92;
+    const clampToZone = opts.clampToZone !== false;
+    const onActivate = opts.onActivate || null;
+
+    const getBaseDim = () => {
+      if (baseEl.offsetWidth > 0) return baseEl.offsetWidth;
+      const r = baseEl.getBoundingClientRect?.();
+      return (r && r.width > 0) ? r.width : 112;
+    };
+
+    const resetVisual = () => {
+      knobEl.style.transform = 'translate(-50%, -50%)';
+      knobEl.classList.remove('dragging');
+      baseEl.classList.add('is-idle');
+      baseEl.classList.remove('is-active', 'is-sprinting', 'dir-left', 'dir-right');
+      baseEl.style.left = '';
+      baseEl.style.top = '';
+      zoneEl.classList.remove('is-active', 'is-sprinting', 'dir-left', 'dir-right');
+    };
+
+    const reset = (e) => {
+      if (e && e.pointerId !== this._joyPointerId) return;
+      this._joyPointerId = null;
+      this.touchAxis.x = 0;
+      this.touchAxis.y = 0;
+      this.touchAutoSprint = false;
+      this.setTouch('left', false);
+      this.setTouch('right', false);
+      resetVisual();
+    };
+
+    this._touchResetters.push(() => {
+      this._joyPointerId = null;
+      this.touchAxis.x = 0;
+      this.touchAxis.y = 0;
+      this.touchAutoSprint = false;
+      resetVisual();
+    });
+
+    const updateFromEvent = (e) => {
+      const baseW = getBaseDim();
+      const maxR = Math.max(24, baseW * 0.4);
+      let dx = e.clientX - this._joyOriginX;
+      let dy = e.clientY - this._joyOriginY;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) {
+        dx = (dx / dist) * maxR;
+        dy = (dy / dist) * maxR;
+      }
+
+      knobEl.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+
+      const nx = dx / maxR;
+      const ny = dy / maxR;
+      const mag = Math.hypot(nx, ny);
+      let moveX = 0;
+      let moveY = 0;
+      let sprint = false;
+      if (mag >= deadzone) {
+        const scaled = (mag - deadzone) / (1 - deadzone);
+        moveX = (nx / mag) * scaled;
+        moveY = (ny / mag) * scaled;
+        sprint = mag >= sprintThreshold;
+      }
+      this.touchAxis.x = moveX;
+      this.touchAxis.y = moveY;
+      this.touchAutoSprint = sprint;
+      const isLeft = moveX < -axisThreshold;
+      const isRight = moveX > axisThreshold;
+      this.setTouch('left', isLeft);
+      this.setTouch('right', isRight);
+      zoneEl.classList.toggle('dir-left', isLeft);
+      zoneEl.classList.toggle('dir-right', isRight);
+      zoneEl.classList.toggle('is-sprinting', sprint);
+      baseEl.classList.toggle('dir-left', isLeft);
+      baseEl.classList.toggle('dir-right', isRight);
+      baseEl.classList.toggle('is-sprinting', sprint);
+    };
+
+    zoneEl.addEventListener('pointerdown', (e) => {
+      if (this._joyPointerId !== null) return;
+      e.preventDefault();
+      this._joyPointerId = e.pointerId;
+      const rect = zoneEl.getBoundingClientRect();
+      const baseW = getBaseDim();
+      const half = baseW * 0.5;
+      let lx = e.clientX - rect.left;
+      let ly = e.clientY - rect.top;
+      if (clampToZone && rect.width > 0 && rect.height > 0) {
+        const minX = Math.min(half, rect.width * 0.5);
+        const maxX = Math.max(rect.width - half, rect.width * 0.5);
+        const minY = Math.min(half, rect.height * 0.5);
+        const maxY = Math.max(rect.height - half, rect.height * 0.5);
+        lx = Math.max(minX, Math.min(maxX, lx));
+        ly = Math.max(minY, Math.min(maxY, ly));
+      }
+      this._joyOriginX = rect.left + lx;
+      this._joyOriginY = rect.top + ly;
+      baseEl.classList.remove('is-idle');
+      baseEl.classList.add('is-active');
+      baseEl.style.left = `${lx}px`;
+      baseEl.style.top = `${ly}px`;
+      knobEl.classList.add('dragging');
+      zoneEl.classList.add('is-active');
+      try { zoneEl.setPointerCapture?.(e.pointerId); } catch {}
+      if (onActivate) onActivate();
+      updateFromEvent(e);
+    });
+    zoneEl.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== this._joyPointerId) return;
+      e.preventDefault();
+      updateFromEvent(e);
+    });
+    zoneEl.addEventListener('pointerup', reset);
+    zoneEl.addEventListener('pointercancel', reset);
+    zoneEl.addEventListener('lostpointercapture', reset);
+    resetVisual();
   }
 
   bindDpad(dpadEl, leftEl, rightEl, opts = {}) {
@@ -358,6 +486,6 @@ class InputManager {
     if (pausePressed && this.onPausePressed) this.onPausePressed();
     if (restartPressed && this.onRestartPressed) this.onRestartPressed();
 
-    return { left, right, jumpHeld, jumpPressed, jumpReleased, restartPressed, pausePressed };
+    return { left, right, jumpHeld, jumpPressed, jumpReleased, restartPressed, pausePressed, autoSprint: this.touchAutoSprint };
   }
 }

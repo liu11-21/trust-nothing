@@ -69,11 +69,20 @@ export class TrustRoom extends DurableObject {
     }
   }
 
-  _getPlayersSnapshot() {
-    const sockets = this.ctx.getWebSockets();
+  _getActiveSockets(excludeWs = null) {
+    return this.ctx.getWebSockets().filter((ws) => {
+      if (excludeWs && ws === excludeWs) return false;
+      if (typeof ws.readyState === 'number' && (ws.readyState === 2 || ws.readyState === 3)) return false;
+      return true;
+    });
+  }
+
+  _getPlayersSnapshot(excludeWs = null) {
+    const sockets = this._getActiveSockets(excludeWs);
     const list = [];
     for (const ws of sockets) {
-      const att = ws.deserializeAttachment();
+      let att = null;
+      try { att = ws.deserializeAttachment(); } catch {}
       if (att && att.id) {
         list.push({
           id: att.id,
@@ -95,8 +104,7 @@ export class TrustRoom extends DurableObject {
 
   _broadcast(payload, exceptWs = null) {
     const raw = typeof payload === 'string' ? payload : JSON.stringify(payload);
-    for (const ws of this.ctx.getWebSockets()) {
-      if (ws === exceptWs) continue;
+    for (const ws of this._getActiveSockets(exceptWs)) {
       try {
         ws.send(raw);
       } catch {
@@ -105,22 +113,26 @@ export class TrustRoom extends DurableObject {
     }
   }
 
-  _broadcastRoster() {
+  _broadcastRoster(excludeWs = null) {
     const mode = this._getMeta('mode', 'chaos');
     const levelId = this._getMeta('levelId', '1-1');
     const tourney = this._getTourney();
-    const players = this._getPlayersSnapshot();
-    // Ensure at least one connected socket is host
-    if (players.length > 0 && !players.some((p) => p.isHost)) {
-      const firstWs = this.ctx.getWebSockets()[0];
-      const att = firstWs?.deserializeAttachment();
+    const activeSockets = this._getActiveSockets(excludeWs);
+    const players = this._getPlayersSnapshot(excludeWs);
+    // Ensure at least one active connected socket is host
+    if (players.length > 0 && !players.some((p) => p.isHost) && activeSockets.length > 0) {
+      const firstWs = activeSockets[0];
+      let att = null;
+      try { att = firstWs?.deserializeAttachment(); } catch {}
       if (att) {
         att.isHost = true;
-        firstWs.serializeAttachment(att);
-        players[0].isHost = true;
+        try { firstWs.serializeAttachment(att); } catch {}
+        const match = players.find((p) => p.id === att.id);
+        if (match) match.isHost = true;
+        else players[0].isHost = true;
       }
     }
-    this._broadcast({ t: 'roster', mode, levelId, tourney, players });
+    this._broadcast({ t: 'roster', mode, levelId, tourney, players }, excludeWs);
   }
 
   async fetch(request) {
@@ -307,6 +319,7 @@ export class TrustRoom extends DurableObject {
           if (m) {
             m.ready = false;
             m.progress = 0;
+            m.deaths = 0;
             m.score = 0;
             m.blame = 0;
             m.levelId = finalStages[0];
@@ -506,16 +519,30 @@ export class TrustRoom extends DurableObject {
 
   webSocketClose(ws) {
     try {
+      const att = ws.deserializeAttachment();
+      if (att) {
+        att.isHost = false;
+        ws.serializeAttachment(att);
+      }
+    } catch {}
+    try {
       ws.close();
     } catch {}
-    this._broadcastRoster();
+    this._broadcastRoster(ws);
   }
 
   webSocketError(ws) {
     try {
+      const att = ws.deserializeAttachment();
+      if (att) {
+        att.isHost = false;
+        ws.serializeAttachment(att);
+      }
+    } catch {}
+    try {
       ws.close();
     } catch {}
-    this._broadcastRoster();
+    this._broadcastRoster(ws);
   }
 }
 
@@ -528,7 +555,7 @@ export default {
 
     if (url.pathname === '/' || url.pathname === '/health') {
       return new Response(
-        JSON.stringify({ ok: true, service: 'trust-nothing-mp', version: '3.2.0', freeTier: 'SQLite-DO-Hibernation' }),
+        JSON.stringify({ ok: true, service: 'trust-nothing-mp', version: '3.4.0', freeTier: 'SQLite-DO-Hibernation' }),
         { headers: { 'Content-Type': 'application/json', ...CORS_HEADERS } }
       );
     }

@@ -26,6 +26,8 @@ class GameEngine {
     this.onPatienceGate = options.onPatienceGate || null;
     this.onTrapTrigger = options.onTrapTrigger || null;
     this.onHaptic = options.onHaptic || null;
+    this.onReset = options.onReset || null;
+    this.isTouchDevice = !!options.isTouchDevice;
     this._applyingRemoteTrap = false;
     this.remotePeers = [];
 
@@ -137,6 +139,7 @@ class GameEngine {
     copy.viewW = this.viewW;
     copy.viewH = this.viewH;
     copy.safeBottomOffset = this.safeBottomOffset;
+    copy.isTouchDevice = this.isTouchDevice;
     copy.levelElapsed = this.levelElapsed;
     copy.lastDeathPos = this.lastDeathPos ? { ...this.lastDeathPos } : null;
     copy.levelDeathCount = this.levelDeathCount;
@@ -302,6 +305,7 @@ class GameEngine {
     this.cameraX = cam.cx;
     this.cameraY = cam.cy;
     this._initGhostRunner();
+    if (this.onReset && !this._isGhost) this.onReset();
   }
 
   triggerHitstop(dur = 0.045) {
@@ -724,8 +728,10 @@ class GameEngine {
     p.squashX += (1 - p.squashX) * Math.min(1, dt * 16);
     p.squashY += (1 - p.squashY) * Math.min(1, dt * 16);
 
-    const maxSpeed = this.frameFrictionMode === 'mud' ? 125 : 235;
-    const accel = this.frameFrictionMode === 'ice' ? 480 : p.onGround ? 2450 : 1650;
+    const autoSprint = !!(this.isTouchDevice && rawInput.autoSprint && this.frameFrictionMode !== 'mud');
+    const maxSpeed = this.frameFrictionMode === 'mud' ? 125 : (autoSprint ? 245 : 235);
+    const baseAccel = this.frameFrictionMode === 'ice' ? 480 : p.onGround ? 2450 : 1650;
+    const accel = autoSprint ? baseAccel * 1.3 : baseAccel;
     const friction = this.frameFrictionMode === 'ice' ? 120 : p.onGround ? 1650 : 280;
 
     const moveDir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
@@ -752,14 +758,14 @@ class GameEngine {
     }
 
     if (p.onGround) {
-      p.coyoteTimer = 0.12;
+      p.coyoteTimer = this.isTouchDevice ? 0.14 : 0.10;
       p.airJumpsLeft = 1;
     } else {
       p.coyoteTimer = Math.max(0, p.coyoteTimer - simDt);
     }
     if (p.doubleJumpTimer > 0) p.doubleJumpTimer = Math.max(0, p.doubleJumpTimer - simDt);
 
-    if (input.jumpPressed) p.jumpBufferTimer = 0.15;
+    if (input.jumpPressed) p.jumpBufferTimer = this.isTouchDevice ? 0.15 : 0.10;
     else p.jumpBufferTimer = Math.max(0, p.jumpBufferTimer - simDt);
 
     const totalJumpScale = this.jumpScale * this.frameJumpScale * (this.frameFrictionMode === 'mud' ? 0.78 : 1.0);

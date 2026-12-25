@@ -287,21 +287,23 @@ class GameRenderer {
       ctx.fillRect(pr.x + 3, pr.y + 3, pr.w - 6, pr.h - 6);
     }
 
-    // Death Echo Markers (last 5 death positions in current level)
+    // Death Echo Markers (last 5 death positions in current level; clamp pit deaths above bedrock)
     if (this.settings.deathMarkers !== false && engine.deathMarkers && engine.deathMarkers.length) {
+      const maxMarkerY = lv.height * TILE_SIZE - 26;
       ctx.save();
       for (let i = 0; i < engine.deathMarkers.length; i++) {
         const dm = engine.deathMarkers[i];
-        const alpha = 0.18 + (i / engine.deathMarkers.length) * 0.28;
+        const dmY = Math.min(dm.y, maxMarkerY);
+        const alpha = 0.22 + (i / engine.deathMarkers.length) * 0.28;
         ctx.globalAlpha = alpha;
         ctx.fillStyle = '#fda4af';
-        ctx.fillRect(dm.x + 5, dm.y + 8, 10, 9);
+        ctx.fillRect(dm.x + 5, dmY + 8, 10, 9);
         ctx.fillStyle = '#0f172a';
-        ctx.fillRect(dm.x + 7, dm.y + 11, 2, 2);
-        ctx.fillRect(dm.x + 11, dm.y + 11, 2, 2);
+        ctx.fillRect(dm.x + 7, dmY + 11, 2, 2);
+        ctx.fillRect(dm.x + 11, dmY + 11, 2, 2);
         ctx.fillStyle = '#fda4af';
-        ctx.fillRect(dm.x + 7, dm.y + 17, 2, 2);
-        ctx.fillRect(dm.x + 11, dm.y + 17, 2, 2);
+        ctx.fillRect(dm.x + 7, dmY + 17, 2, 2);
+        ctx.fillRect(dm.x + 11, dmY + 17, 2, 2);
       }
       ctx.restore();
     }
@@ -315,11 +317,12 @@ class GameRenderer {
       ctx.restore();
     }
 
-    // Multiplayer Live Colored Friend Ghosts
+    // Multiplayer Live Colored Friend Ghosts (lower alpha + staggered nameplates so local Pipo stands out)
     if (engine.remotePeers && engine.remotePeers.length) {
+      const placedLabels = [];
       for (const peer of engine.remotePeers) {
         ctx.save();
-        ctx.globalAlpha = peer.alive === false ? 0.32 : 0.72;
+        ctx.globalAlpha = peer.alive === false ? 0.26 : 0.56;
         const pFrame = peer.anim === 'run'
           ? (Math.floor(this.time * 10) % 2 === 0 ? 'run1' : 'run2')
           : (PIPO_FRAMES[peer.anim] ? peer.anim : 'idle');
@@ -329,16 +332,23 @@ class GameRenderer {
         ctx.textAlign = 'center';
         const label = peer.name || 'Friend';
         const lw = ctx.measureText(label).width + 8;
+        let slot = 0;
+        let ly = peer.y - 16;
+        while (slot < 4 && placedLabels.some((p) => Math.abs(p.x - (peer.x + 10)) < 40 && Math.abs(p.y - ly) < 18)) {
+          slot++;
+          ly -= 14;
+        }
+        placedLabels.push({ x: peer.x + 10, y: ly });
         ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
-        ctx.fillRect(peer.x + 10 - lw / 2, peer.y - 16, lw, 12);
+        ctx.fillRect(peer.x + 10 - lw / 2, ly, lw, 12);
         ctx.fillStyle = peer.color || '#38bdf8';
-        ctx.fillText(label, peer.x + 10, peer.y - 7);
+        ctx.fillText(label, peer.x + 10, ly + 9);
         if (peer.bubble) {
           const bw = ctx.measureText(peer.bubble).width + 10;
           ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
-          ctx.fillRect(peer.x + 10 - bw / 2, peer.y - 31, bw, 13);
+          ctx.fillRect(peer.x + 10 - bw / 2, ly - 15, bw, 13);
           ctx.fillStyle = '#0f172a';
-          ctx.fillText(peer.bubble, peer.x + 10, peer.y - 21);
+          ctx.fillText(peer.bubble, peer.x + 10, ly - 5);
         }
         ctx.restore();
       }
@@ -373,11 +383,28 @@ class GameRenderer {
         ctx, hb.x - 2, hb.y - 2, engine.player.facing, engine.gravityDir,
         frame, engine.playerScale, engine.player.squashX, engine.player.squashY, spin, false
       );
+      // Small golden marker above local Pipo in multiplayer so you never lose track at spawn
+      if (engine.remotePeers && engine.remotePeers.length) {
+        ctx.save();
+        const mx = hb.x + hb.w * 0.5;
+        const my = hb.y - 6 + Math.sin(this.time * 6) * 1.5;
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.moveTo(mx, my + 4);
+        ctx.lineTo(mx - 4, my - 2);
+        ctx.lineTo(mx + 4, my - 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.restore();
+      }
       // Surprised "!" emote pop above head
       if (engine.player.emotion === 'surprised') {
         ctx.fillStyle = '#facc15';
         ctx.font = 'bold 14px monospace';
-        ctx.fillText('!', hb.x + hb.w * 0.5 - 3, hb.y - 6);
+        ctx.fillText('!', hb.x + hb.w * 0.5 - 3, hb.y - 11);
       }
       // Local multiplayer emote speech bubble
       if (engine.localBubbleTimer > 0 && engine.localBubble) {
@@ -455,8 +482,13 @@ class GameRenderer {
       ctx.fillText(`💣 ${engine.fakeCountdownVal.toFixed(1)}s`, vw - 134, topY + 23);
     }
 
+    const hasNarrator = !!(engine.narrator && engine.narrator.timer > 0 && engine.narrator.currentText);
+    const hasPeers = !!(engine.remotePeers && engine.remotePeers.length);
+    const progressBarY = hasNarrator ? topY + 36 : topY;
+    const bannerY = hasPeers ? progressBarY + 20 : (hasNarrator ? topY + 36 : topY);
+
     // Offscreen Friend Edge Indicators
-    if (engine.remotePeers && engine.remotePeers.length) {
+    if (hasPeers) {
       for (const peer of engine.remotePeers) {
         const sx = (peer.x + 10 - engine.cameraX) * zoom;
         const sy = Math.max(topY + 42, Math.min(vh - 36, (peer.y + 12 - engine.cameraY) * zoom));
@@ -481,16 +513,16 @@ class GameRenderer {
         }
       }
 
-      // Slim Multiplayer Live Progress Bar (top-center, clears floating HUD)
+      // Slim Multiplayer Live Progress Bar (stacked cleanly beneath narrator)
       const totalSpan = Math.max(30, Math.abs(lv.exit.x - lv.spawn.x));
       const localProg = Math.max(0, Math.min(1, 1 - Math.abs(lv.exit.x - engine.player.x) / totalSpan));
       const barW = Math.min(vw - 80, 240);
       const barX = (vw - barW) * 0.5;
-      const barY = (engine.narrator && engine.narrator.timer > 0 && engine.narrator.currentText) ? topY + 34 : topY;
+      const barY = progressBarY;
       ctx.save();
-      ctx.fillStyle = 'rgba(11, 15, 25, 0.74)';
+      ctx.fillStyle = 'rgba(11, 15, 25, 0.78)';
       ctx.fillRect(barX - 8, barY, barW + 16, 14);
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.48)';
       ctx.strokeRect(barX - 8, barY, barW + 16, 14);
       ctx.fillStyle = '#334155';
       ctx.fillRect(barX, barY + 6, barW, 2);
@@ -539,7 +571,7 @@ class GameRenderer {
     }
 
     // Non-blocking V3 Narrator Strip
-    if (engine.narrator && engine.narrator.timer > 0 && engine.narrator.currentText) {
+    if (hasNarrator) {
       const msg = engine.narrator.currentText;
       ctx.font = 'bold 13.5px sans-serif';
       const mw = Math.min(vw - 28, ctx.measureText(msg).width + 44);
@@ -557,7 +589,7 @@ class GameRenderer {
     if (engine.bannerTimer > 0) {
       const bw = Math.min(vw - 24, 400);
       const bx = (vw - bw) * 0.5;
-      const by = topY + 36;
+      const by = bannerY;
       ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
       ctx.fillRect(bx, by, bw, 34);
       ctx.strokeStyle = '#facc15';
@@ -736,16 +768,14 @@ class GameRenderer {
         ctx.arc(hx + 120, baseH - 40, 150, Math.PI, 0);
         ctx.fill();
       }
-      if (baseH < vh) {
-        ctx.fillStyle = '#6ee7b7';
-        ctx.fillRect(0, baseH - 40, vw, vh - baseH + 40);
-      }
-      // Pixel trees in mid layer
+      ctx.fillStyle = '#6ee7b7';
+      ctx.fillRect(0, baseH - 40, vw, Math.max(0, vh - baseH + 80));
+      // Pixel trees in mid layer (trunks anchored down into hills)
       const treeCount = Math.ceil(vw / 140) + 2;
       for (let i = -1; i < treeCount; i++) {
         const tx = i * 140 - ((camX * 0.28) % 140);
         ctx.fillStyle = '#78350f';
-        ctx.fillRect(tx + 18, baseH - 120, 12, 60);
+        ctx.fillRect(tx + 18, baseH - 120, 12, 92);
         ctx.fillStyle = '#10b981';
         ctx.fillRect(tx, baseH - 160, 48, 44);
         ctx.fillStyle = '#34d399';

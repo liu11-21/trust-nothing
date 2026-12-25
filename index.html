@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>別相信任何東西 V3.3 | Trust Nothing</title>
+  <title>別相信任何東西 V3.4 | Trust Nothing</title>
   <style>
     :root {
       --bg: #0b0f19;
@@ -64,6 +64,12 @@
     h1, h2, h3 { text-wrap: balance; }
     p { text-wrap: pretty; }
     .hidden { display: none !important; }
+    .desktop-only { display: inline-flex; }
+    body.is-touch .desktop-only { display: none !important; }
+    @media (pointer: coarse) { .desktop-only { display: none !important; } }
+    .tn-drawer-label { display: none; }
+    .tn-field-label { font-size: 13.5px; color: var(--text); }
+    .key-hints { font-size: 11px; color: #cbd5e1; opacity: 0.85; white-space: nowrap; }
     .tn-app { width: 100%; height: 100%; display: flex; flex-direction: column; position: relative; }
     .tn-screen {
       width: 100%;
@@ -79,13 +85,27 @@
       position: relative;
       touch-action: pan-y;
     }
+    body.is-desktop .tn-screen {
+      padding-bottom: max(16px, var(--safe-bottom));
+      scroll-padding-bottom: 16px;
+    }
+    @media (pointer: fine) and (min-width: 721px) {
+      body:not(.is-touch) .tn-screen {
+        padding-bottom: max(16px, var(--safe-bottom));
+        scroll-padding-bottom: 16px;
+      }
+      body:not(.is-touch) .tn-app-tabbar {
+        display: none !important;
+      }
+    }
+    body.is-desktop .tn-app-tabbar { display: none !important; }
     .tn-screen * { touch-action: pan-y manipulation; }
     .tn-play-screen, .tn-play-screen *, .tn-editor-canvas-wrap, #game-canvas, #editor-canvas { touch-action: none; }
     .tn-center { align-items: center; justify-content: center; }
     .tn-menu-screen { overflow-y: auto; }
     .tn-menu-bg { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; opacity: 0.72; image-rendering: pixelated; pointer-events: none; }
     .tn-hero-card { position: relative; z-index: 2; width: 100%; max-width: 980px; background: rgba(13, 19, 34, 0.88); backdrop-filter: blur(8px); border: 1.5px solid rgba(56,189,248,0.28); border-radius: 20px; padding: 24px 28px; text-align: center; box-shadow: 0 24px 60px rgba(0,0,0,0.65); }
-    .tn-badge { display: inline-block; padding: 4px 14px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: 0.08em; background: rgba(244,63,94,0.2); color: #fda4af; border: 1px solid rgba(244,63,94,0.45); margin-bottom: 10px; }
+    .tn-badge { display: inline-block; max-width: 100%; padding: 4px 12px; border-radius: 999px; font-size: clamp(9.5px, 2.55vw, 11px); font-weight: 800; letter-spacing: 0.06em; line-height: 1.3; white-space: nowrap; background: rgba(244,63,94,0.2); color: #fda4af; border: 1px solid rgba(244,63,94,0.45); margin-bottom: 10px; }
     .tn-title { font-size: clamp(28px, 5vw, 48px); font-weight: 900; letter-spacing: 0.05em; background: linear-gradient(135deg, #f8fafc 0%, #38bdf8 52%, #f43f5e 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
     .tn-subtitle { font-size: 13px; letter-spacing: 0.24em; color: var(--muted); margin-top: 2px; font-weight: 800; }
     .tn-tagline { color: #cbd5e1; font-size: 14px; margin: 10px 0 16px; }
@@ -106,6 +126,11 @@
     .tn-stats-bar b { color: var(--text); }
     .tn-help-line { margin-top: 10px; font-size: 11.5px; color: #64748b; line-height: 1.45; }
     .tn-topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; flex-shrink: 0; }
+    .tn-topbar:not(.tn-editor-bar) { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
+    .tn-topbar:not(.tn-editor-bar) > * { min-width: 0; }
+    .tn-topbar:not(.tn-editor-bar) > :first-child { justify-self: start; }
+    .tn-topbar:not(.tn-editor-bar) > h2 { text-align: center; justify-self: center; }
+    .tn-topbar:not(.tn-editor-bar) > :last-child { justify-self: end; }
     .tn-topbar h2 { font-size: 19px; font-weight: 800; }
     .tn-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
     .tn-tab { background: var(--surface); color: var(--muted); border: 1.5px solid var(--border); border-left: 4px solid var(--ch-col, var(--primary)); border-radius: 10px; padding: 9px 13px; font-size: 13.5px; font-weight: 700; cursor: pointer; }
@@ -131,15 +156,15 @@
     .tn-ach-name { font-weight: 700; font-size: 14px; }
     .tn-ach-desc { font-size: 12px; color: var(--muted); }
     .tn-settings-body { max-width: 720px; width: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px; }
-    .tn-set-group { display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; }
+    .tn-set-group { display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; min-width: 0; }
     .tn-set-row { display: flex; flex-wrap: wrap; gap: 12px 16px; font-size: 13.5px; padding: 6px 0; }
     .tn-set-row label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
     .tn-keybind-grid { display: flex; flex-wrap: wrap; gap: 6px; }
     .tn-set-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
-    .tn-select, .tn-input { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 14px; user-select: text; -webkit-user-select: text; }
+    .tn-select, .tn-input { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 14px; min-width: 0; max-width: 100%; user-select: text; -webkit-user-select: text; }
     .tn-input-sm { width: 130px; }
 
-    /* NATIVE APP-LIKE BOTTOM TABBAR (hidden during gameplay & editor) */
+    /* NATIVE APP-LIKE BOTTOM TABBAR (hidden on desktop, during gameplay & editor) */
     .tn-app-tabbar {
       flex-shrink: 0;
       position: fixed;
@@ -284,12 +309,6 @@
       pointer-events: auto;
       touch-action: none;
     }
-    .tn-action-aux {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-    }
 
     /* DOCKED PORTRAIT (GameBoy-style bottom console deck — 0px overlap with #game-stage) */
     @media (pointer: coarse) and (orientation: portrait) {
@@ -304,21 +323,21 @@
       #game-root.layout-docked:not(.touch-hidden) .tn-touch-dock {
         display: flex;
         align-items: center;
-        min-height: calc(clamp(144px, 21.5dvh, 186px) * var(--tc-dock-scale, 1) + var(--safe-bottom));
+        min-height: calc(clamp(146px, 21.5dvh, 184px) * var(--tc-dock-scale, 1) + var(--safe-bottom));
         border-top: 1px solid rgba(56, 189, 248, 0.22);
         box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
       }
       #game-root.layout-docked:not(.touch-hidden) .tn-touch-dock-left {
         justify-content: flex-start;
-        padding: 10px 8px calc(14px + var(--safe-bottom)) calc(14px + var(--safe-left));
+        padding: 8px 6px calc(12px + var(--safe-bottom)) calc(12px + var(--safe-left));
       }
       #game-root.layout-docked:not(.touch-hidden) .tn-touch-dock-right {
         justify-content: flex-end;
-        padding: 10px calc(14px + var(--safe-right)) calc(14px + var(--safe-bottom)) 8px;
+        padding: 8px calc(12px + var(--safe-right)) calc(12px + var(--safe-bottom)) 6px;
       }
-      #game-root.layout-docked:not(.touch-hidden) #joystick-zone {
-        width: clamp(112px, 27vmin, 146px);
-        height: clamp(112px, 27vmin, 146px);
+      #game-root.layout-docked:not(.touch-hidden) #floating-joy-zone {
+        width: min(100%, clamp(134px, 40vw, 168px));
+        height: clamp(128px, 18.5dvh, 152px);
         transform: scale(var(--tc-ctrl-scale, 1));
         transform-origin: left center;
       }
@@ -326,9 +345,9 @@
         transform: scale(var(--tc-ctrl-scale, 1));
         transform-origin: left center;
       }
-      #game-root.layout-docked:not(.touch-hidden) #action-cluster {
-        flex-direction: row;
-        align-items: center;
+      #game-root.layout-docked:not(.touch-hidden) #thumb-arc {
+        width: 162px;
+        height: 132px;
         transform: scale(var(--tc-ctrl-scale, 1));
         transform-origin: right center;
       }
@@ -345,21 +364,21 @@
       #game-root.layout-docked.touch-forced:not(.touch-hidden) .tn-touch-dock {
         display: flex;
         align-items: center;
-        min-height: calc(clamp(144px, 21.5dvh, 186px) * var(--tc-dock-scale, 1) + var(--safe-bottom));
+        min-height: calc(clamp(146px, 21.5dvh, 184px) * var(--tc-dock-scale, 1) + var(--safe-bottom));
         border-top: 1px solid rgba(56, 189, 248, 0.22);
         box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
       }
       #game-root.layout-docked.touch-forced:not(.touch-hidden) .tn-touch-dock-left {
         justify-content: flex-start;
-        padding: 10px 8px calc(14px + var(--safe-bottom)) calc(14px + var(--safe-left));
+        padding: 8px 6px calc(12px + var(--safe-bottom)) calc(12px + var(--safe-left));
       }
       #game-root.layout-docked.touch-forced:not(.touch-hidden) .tn-touch-dock-right {
         justify-content: flex-end;
-        padding: 10px calc(14px + var(--safe-right)) calc(14px + var(--safe-bottom)) 8px;
+        padding: 8px calc(12px + var(--safe-right)) calc(12px + var(--safe-bottom)) 6px;
       }
-      #game-root.layout-docked.touch-forced:not(.touch-hidden) #joystick-zone {
-        width: clamp(112px, 27vmin, 146px);
-        height: clamp(112px, 27vmin, 146px);
+      #game-root.layout-docked.touch-forced:not(.touch-hidden) #floating-joy-zone {
+        width: min(100%, clamp(134px, 40vw, 168px));
+        height: clamp(128px, 18.5dvh, 152px);
         transform: scale(var(--tc-ctrl-scale, 1));
         transform-origin: left center;
       }
@@ -367,21 +386,21 @@
         transform: scale(var(--tc-ctrl-scale, 1));
         transform-origin: left center;
       }
-      #game-root.layout-docked.touch-forced:not(.touch-hidden) #action-cluster {
-        flex-direction: row;
-        align-items: center;
+      #game-root.layout-docked.touch-forced:not(.touch-hidden) #thumb-arc {
+        width: 162px;
+        height: 132px;
         transform: scale(var(--tc-ctrl-scale, 1));
         transform-origin: right center;
       }
     }
 
-    /* DOCKED LANDSCAPE (Switch-style left/right control wings — 0px overlap with #game-stage) */
+    /* DOCKED LANDSCAPE (Symmetric Switch-style left/right control wings — 0px overlap with #game-stage) */
     @media (pointer: coarse) and (orientation: landscape) {
       #game-root.layout-docked:not(.touch-hidden) {
         grid-template-columns:
-          calc(clamp(124px, 16.5vw, 156px) * var(--tc-dock-scale, 1) + var(--safe-left))
+          calc(clamp(124px, 15.5vw, 152px) * var(--tc-dock-scale, 1) + var(--safe-left))
           minmax(0, 1fr)
-          calc(clamp(96px, 13vw, 134px) * var(--tc-dock-scale, 1) + var(--safe-right));
+          calc(clamp(124px, 15.5vw, 152px) * var(--tc-dock-scale, 1) + var(--safe-right));
         grid-template-rows: auto minmax(0, 1fr);
         grid-template-areas:
           "hud hud hud"
@@ -392,8 +411,8 @@
         flex-direction: column;
         align-items: center;
         justify-content: flex-end;
-        padding-top: 10px;
-        padding-bottom: calc(clamp(18px, 8dvh, 64px) + var(--safe-bottom));
+        padding-top: 8px;
+        padding-bottom: calc(clamp(14px, 6dvh, 48px) + var(--safe-bottom));
       }
       #game-root.layout-docked:not(.touch-hidden) .tn-touch-dock-left {
         padding-left: max(6px, var(--safe-left));
@@ -405,11 +424,15 @@
         padding-right: max(6px, var(--safe-right));
         border-left: 1px solid rgba(56, 189, 248, 0.22);
       }
-      #game-root.layout-docked:not(.touch-hidden) #joystick-zone {
-        width: clamp(98px, 26vmin, 122px);
-        height: clamp(98px, 26vmin, 122px);
+      #game-root.layout-docked:not(.touch-hidden) #floating-joy-zone {
+        width: 100%;
+        height: clamp(132px, 50dvh, 210px);
         transform: scale(var(--tc-ctrl-scale, 1));
         transform-origin: center bottom;
+      }
+      #game-root.layout-docked:not(.touch-hidden) .joystick-base {
+        width: clamp(92px, 12.2vw, 114px);
+        height: clamp(92px, 12.2vw, 114px);
       }
       #game-root.layout-docked:not(.touch-hidden) #tc-dpad {
         gap: 6px;
@@ -417,39 +440,48 @@
         transform-origin: center bottom;
       }
       #game-root.layout-docked:not(.touch-hidden) .tn-tc-btn {
-        width: clamp(48px, 13.5vmin, 62px);
-        height: clamp(48px, 13.5vmin, 62px);
+        width: clamp(48px, 13vmin, 60px);
+        height: clamp(48px, 13vmin, 60px);
         border-radius: 14px;
         font-size: clamp(19px, 5vmin, 24px);
       }
-      #game-root.layout-docked:not(.touch-hidden) #action-cluster {
-        flex-direction: column;
+      #game-root.layout-docked:not(.touch-hidden) #thumb-arc {
+        width: 100%;
+        height: auto;
+        display: grid;
+        grid-template-columns: repeat(2, 44px);
+        justify-content: center;
+        justify-items: center;
         align-items: center;
-        gap: clamp(10px, 3vmin, 16px);
+        gap: 14px 10px;
         transform: scale(var(--tc-ctrl-scale, 1));
         transform-origin: center bottom;
       }
-      #game-root.layout-docked:not(.touch-hidden) .tn-action-aux {
-        flex-direction: column;
-        gap: 10px;
+      #game-root.layout-docked:not(.touch-hidden) #thumb-arc .btn-context-hint,
+      #game-root.layout-docked:not(.touch-hidden) #thumb-arc .btn-sub-top,
+      #game-root.layout-docked:not(.touch-hidden) #thumb-arc .btn-sub-left,
+      #game-root.layout-docked:not(.touch-hidden) #thumb-arc .btn-primary {
+        position: static;
       }
-      #game-root.layout-docked:not(.touch-hidden) .action-btn {
-        width: clamp(44px, 11vmin, 52px);
-        height: clamp(44px, 11vmin, 52px);
-        font-size: 18px;
+      #game-root.layout-docked:not(.touch-hidden) #thumb-arc .btn-sub-left {
+        grid-column: 1 / -1;
+        margin-bottom: 8px;
+        width: 48px;
+        height: 48px;
       }
-      #game-root.layout-docked:not(.touch-hidden) .action-btn.primary {
-        width: clamp(68px, 18vmin, 84px);
-        height: clamp(68px, 18vmin, 84px);
+      #game-root.layout-docked:not(.touch-hidden) #thumb-arc .btn-primary {
+        grid-column: 1 / -1;
+        width: clamp(68px, 18vmin, 82px);
+        height: clamp(68px, 18vmin, 82px);
         font-size: clamp(24px, 6.2vmin, 30px);
       }
     }
     @media (orientation: landscape) {
       #game-root.layout-docked.touch-forced:not(.touch-hidden) {
         grid-template-columns:
-          calc(clamp(124px, 16.5vw, 156px) * var(--tc-dock-scale, 1) + var(--safe-left))
+          calc(clamp(124px, 15.5vw, 152px) * var(--tc-dock-scale, 1) + var(--safe-left))
           minmax(0, 1fr)
-          calc(clamp(96px, 13vw, 134px) * var(--tc-dock-scale, 1) + var(--safe-right));
+          calc(clamp(124px, 15.5vw, 152px) * var(--tc-dock-scale, 1) + var(--safe-right));
         grid-template-rows: auto minmax(0, 1fr);
         grid-template-areas:
           "hud hud hud"
@@ -460,8 +492,8 @@
         flex-direction: column;
         align-items: center;
         justify-content: flex-end;
-        padding-top: 10px;
-        padding-bottom: calc(clamp(18px, 8dvh, 64px) + var(--safe-bottom));
+        padding-top: 8px;
+        padding-bottom: calc(clamp(14px, 6dvh, 48px) + var(--safe-bottom));
       }
       #game-root.layout-docked.touch-forced:not(.touch-hidden) .tn-touch-dock-left {
         padding-left: max(6px, var(--safe-left));
@@ -473,11 +505,15 @@
         padding-right: max(6px, var(--safe-right));
         border-left: 1px solid rgba(56, 189, 248, 0.22);
       }
-      #game-root.layout-docked.touch-forced:not(.touch-hidden) #joystick-zone {
-        width: clamp(98px, 26vmin, 122px);
-        height: clamp(98px, 26vmin, 122px);
+      #game-root.layout-docked.touch-forced:not(.touch-hidden) #floating-joy-zone {
+        width: 100%;
+        height: clamp(132px, 50dvh, 210px);
         transform: scale(var(--tc-ctrl-scale, 1));
         transform-origin: center bottom;
+      }
+      #game-root.layout-docked.touch-forced:not(.touch-hidden) .joystick-base {
+        width: clamp(92px, 12.2vw, 114px);
+        height: clamp(92px, 12.2vw, 114px);
       }
       #game-root.layout-docked.touch-forced:not(.touch-hidden) #tc-dpad {
         gap: 6px;
@@ -485,30 +521,39 @@
         transform-origin: center bottom;
       }
       #game-root.layout-docked.touch-forced:not(.touch-hidden) .tn-tc-btn {
-        width: clamp(48px, 13.5vmin, 62px);
-        height: clamp(48px, 13.5vmin, 62px);
+        width: clamp(48px, 13vmin, 60px);
+        height: clamp(48px, 13vmin, 60px);
         border-radius: 14px;
         font-size: clamp(19px, 5vmin, 24px);
       }
-      #game-root.layout-docked.touch-forced:not(.touch-hidden) #action-cluster {
-        flex-direction: column;
+      #game-root.layout-docked.touch-forced:not(.touch-hidden) #thumb-arc {
+        width: 100%;
+        height: auto;
+        display: grid;
+        grid-template-columns: repeat(2, 44px);
+        justify-content: center;
+        justify-items: center;
         align-items: center;
-        gap: clamp(10px, 3vmin, 16px);
+        gap: 14px 10px;
         transform: scale(var(--tc-ctrl-scale, 1));
         transform-origin: center bottom;
       }
-      #game-root.layout-docked.touch-forced:not(.touch-hidden) .tn-action-aux {
-        flex-direction: column;
-        gap: 10px;
+      #game-root.layout-docked.touch-forced:not(.touch-hidden) #thumb-arc .btn-context-hint,
+      #game-root.layout-docked.touch-forced:not(.touch-hidden) #thumb-arc .btn-sub-top,
+      #game-root.layout-docked.touch-forced:not(.touch-hidden) #thumb-arc .btn-sub-left,
+      #game-root.layout-docked.touch-forced:not(.touch-hidden) #thumb-arc .btn-primary {
+        position: static;
       }
-      #game-root.layout-docked.touch-forced:not(.touch-hidden) .action-btn {
-        width: clamp(44px, 11vmin, 52px);
-        height: clamp(44px, 11vmin, 52px);
-        font-size: 18px;
+      #game-root.layout-docked.touch-forced:not(.touch-hidden) #thumb-arc .btn-sub-left {
+        grid-column: 1 / -1;
+        margin-bottom: 8px;
+        width: 48px;
+        height: 48px;
       }
-      #game-root.layout-docked.touch-forced:not(.touch-hidden) .action-btn.primary {
-        width: clamp(68px, 18vmin, 84px);
-        height: clamp(68px, 18vmin, 84px);
+      #game-root.layout-docked.touch-forced:not(.touch-hidden) #thumb-arc .btn-primary {
+        grid-column: 1 / -1;
+        width: clamp(68px, 18vmin, 82px);
+        height: clamp(68px, 18vmin, 82px);
         font-size: clamp(24px, 6.2vmin, 30px);
       }
     }
@@ -518,7 +563,7 @@
       #game-root.layout-floating:not(.touch-hidden) .tn-touch-dock {
         display: flex;
         position: absolute;
-        bottom: calc(14px + var(--safe-bottom));
+        bottom: calc(12px + var(--safe-bottom));
         align-items: flex-end;
         background: transparent;
         border: none;
@@ -527,16 +572,16 @@
         z-index: 22;
       }
       #game-root.layout-floating:not(.touch-hidden) .tn-touch-dock-left {
-        left: calc(12px + var(--safe-left));
+        left: calc(10px + var(--safe-left));
       }
       #game-root.layout-floating:not(.touch-hidden) .tn-touch-dock-right {
-        right: calc(12px + var(--safe-right));
+        right: calc(10px + var(--safe-right));
       }
     }
     #game-root.layout-floating.touch-forced:not(.touch-hidden) .tn-touch-dock {
       display: flex;
       position: absolute;
-      bottom: calc(14px + var(--safe-bottom));
+      bottom: calc(12px + var(--safe-bottom));
       align-items: flex-end;
       background: transparent;
       border: none;
@@ -545,40 +590,49 @@
       z-index: 22;
     }
     #game-root.layout-floating.touch-forced:not(.touch-hidden) .tn-touch-dock-left {
-      left: calc(12px + var(--safe-left));
+      left: calc(10px + var(--safe-left));
     }
     #game-root.layout-floating.touch-forced:not(.touch-hidden) .tn-touch-dock-right {
-      right: calc(12px + var(--safe-right));
+      right: calc(10px + var(--safe-right));
     }
     #game-root.layout-floating .joystick-base { background: rgba(15, 23, 42, 0.28); }
     #game-root.layout-floating .tn-tc-btn,
     #game-root.layout-floating .action-btn { background: rgba(15, 23, 42, 0.36); }
-    #game-root.layout-floating .action-btn.primary { background: rgba(190, 18, 60, 0.52); }
+    #game-root.layout-floating .action-btn.primary { background: rgba(190, 18, 60, 0.54); }
 
-    /* VIRTUAL THUMB JOYSTICK */
-    #joystick-zone {
-      width: clamp(114px, 26vmin, 148px);
-      height: clamp(114px, 26vmin, 148px);
-      display: flex;
-      align-items: center;
-      justify-content: center;
+    /* DYNAMIC FLOATING THUMB JOYSTICK */
+    #floating-joy-zone {
+      width: clamp(134px, 38vw, 174px);
+      height: clamp(128px, 24dvh, 160px);
       position: relative;
       transform: scale(var(--tc-ctrl-scale, 1));
       transform-origin: left bottom;
+      cursor: pointer;
     }
     .joystick-base {
-      position: relative;
-      width: 100%;
-      height: 100%;
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: clamp(104px, 27vw, 122px);
+      height: clamp(104px, 27vw, 122px);
+      transform: translate(-50%, -50%);
       border-radius: 50%;
       background: rgba(15, 23, 42, 0.56);
       border: 2px solid rgba(56, 189, 248, 0.44);
       box-shadow: inset 0 4px 12px rgba(0, 0, 0, 0.45);
-      transition: border-color 0.1s, background 0.1s;
+      pointer-events: none;
+      transition: border-color 0.12s, background 0.12s, opacity 0.16s, box-shadow 0.12s;
     }
-    #joystick-zone.is-active .joystick-base {
-      background: rgba(15, 23, 42, 0.72);
-      border-color: rgba(125, 211, 252, 0.82);
+    .joystick-base.is-idle { opacity: 0.62; }
+    .joystick-base.is-active {
+      opacity: 1;
+      background: rgba(15, 23, 42, 0.74);
+      border-color: rgba(125, 211, 252, 0.85);
+    }
+    .joystick-base.is-sprinting {
+      opacity: 1;
+      border-color: #7dd3fc;
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.42), 0 0 18px rgba(56, 189, 248, 0.52), inset 0 4px 12px rgba(0, 0, 0, 0.4);
     }
     .joy-arrow-l, .joy-arrow-r {
       position: absolute;
@@ -591,8 +645,10 @@
     }
     .joy-arrow-l { left: 10%; }
     .joy-arrow-r { right: 10%; }
-    #joystick-zone.dir-left .joy-arrow-l,
-    #joystick-zone.dir-right .joy-arrow-r {
+    #floating-joy-zone.dir-left .joy-arrow-l,
+    #floating-joy-zone.dir-right .joy-arrow-r,
+    .joystick-base.dir-left .joy-arrow-l,
+    .joystick-base.dir-right .joy-arrow-r {
       color: #7dd3fc;
     }
     .joystick-knob {
@@ -610,6 +666,10 @@
       transition: transform 0.06s linear;
     }
     .joystick-knob.dragging { transition: none; background: radial-gradient(circle at 35% 35%, #bae6fd, #0ea5e9); }
+    .joystick-base.is-sprinting .joystick-knob {
+      background: radial-gradient(circle at 35% 35%, #e0f2fe, #38bdf8);
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.85);
+    }
 
     /* SLIDE D-PAD */
     #tc-dpad {
@@ -640,42 +700,80 @@
       border-color: #e0f2fe;
     }
 
-    /* RIGHT CIRCULAR ACTION CLUSTER */
-    #action-cluster {
-      display: flex;
-      gap: clamp(10px, 2.5vmin, 16px);
-      align-items: flex-end;
+    /* RIGHT ERGONOMIC THUMB-ARC ACTION CLUSTER */
+    #thumb-arc {
+      position: relative;
+      width: 162px;
+      height: 132px;
+      flex-shrink: 0;
       transform: scale(var(--tc-ctrl-scale, 1));
       transform-origin: right bottom;
     }
     .action-btn {
-      width: clamp(48px, 12vmin, 62px);
-      height: clamp(48px, 12vmin, 62px);
+      width: 44px;
+      height: 44px;
       border-radius: 50%;
       border: 2px solid rgba(255,255,255,0.34);
-      background: rgba(28, 38, 59, 0.78);
+      background: rgba(28, 38, 59, 0.82);
       color: #f8fafc;
-      font-size: clamp(18px, 4.5vmin, 22px);
+      font-size: 18px;
       font-weight: 800;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      transition: transform 0.05s, background 0.08s;
+      transition: transform 0.14s, background 0.12s, opacity 0.18s;
     }
-    .action-btn:active, .action-btn.is-pressed { transform: scale(0.92); background: rgba(14, 165, 233, 0.72); }
+    .action-btn:active, .action-btn.is-pressed { transform: scale(0.92); background: rgba(14, 165, 233, 0.78); }
+    .action-btn.btn-primary,
     .action-btn.primary {
-      width: clamp(66px, 16vmin, 84px);
-      height: clamp(66px, 16vmin, 84px);
-      background: rgba(190, 18, 60, 0.86);
-      border-color: rgba(253, 164, 175, 0.76);
-      font-size: clamp(24px, 6vmin, 30px);
-      box-shadow: 0 6px 20px rgba(225, 29, 72, 0.35);
+      position: absolute;
+      right: 2px;
+      bottom: 2px;
+      width: 78px;
+      height: 78px;
+      background: rgba(190, 18, 60, 0.88);
+      border-color: rgba(253, 164, 175, 0.78);
+      font-size: 28px;
+      box-shadow: 0 6px 20px rgba(225, 29, 72, 0.38);
     }
     .action-btn.primary.is-pressed, .action-btn.primary.active {
       transform: scale(0.92);
       background: rgba(244, 63, 94, 0.96);
       border-color: #fff;
+    }
+    .action-btn.btn-sub-left {
+      position: absolute;
+      left: 10px;
+      bottom: 10px;
+      width: 48px;
+      height: 48px;
+    }
+    .action-btn.btn-sub-top {
+      position: absolute;
+      right: 16px;
+      top: 0;
+    }
+    .action-btn.btn-context-hint {
+      position: absolute;
+      left: 32px;
+      top: 12px;
+      border-color: rgba(250, 204, 21, 0.65);
+      background: rgba(113, 63, 18, 0.72);
+    }
+    .action-btn.btn-context {
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.76);
+    }
+    .action-btn.btn-context.is-visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: scale(1);
+    }
+    .action-btn.btn-context.is-visible:active,
+    .action-btn.btn-context.is-visible.is-pressed {
+      transform: scale(0.92);
     }
 
     /* OPTIONAL LANDSCAPE ORIENTATION PROMPT */
@@ -747,34 +845,42 @@
     .tn-custom-row-main { flex: 1; display: flex; align-items: center; gap: 10px; text-align: left; background: none; border: none; color: var(--text); cursor: pointer; font-weight: 600; font-size: 13px; }
     .tn-tile-brush { display: flex; gap: 4px; align-items: center; font-size: 11px; }
 
-    /* MULTIPLAYER V3.2+ */
+    /* MULTIPLAYER V3.4 */
     .tn-btn-mp { grid-column: 1 / -1; background: linear-gradient(135deg, rgba(16,185,129,0.22), rgba(56,189,248,0.22)); border-color: #2dd4bf; }
     .tn-btn-mp:hover:not(:disabled) { background: linear-gradient(135deg, rgba(16,185,129,0.38), rgba(56,189,248,0.35)); border-color: #5eead4; }
-    .tn-mp-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 14px; max-width: 980px; width: 100%; margin: 0 auto; }
-    .tn-mp-card { background: var(--surface); border: 1.5px solid var(--border); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
-    .tn-mp-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-    .tn-mp-row .tn-input, .tn-mp-row .tn-select { flex: 1; min-width: 120px; }
+    .tn-mp-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 14px; max-width: 980px; width: 100%; margin: 0 auto; }
+    .tn-mp-card { background: var(--surface); border: 1.5px solid var(--border); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; max-width: 100%; }
+    .tn-mp-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; min-width: 0; }
+    .tn-mp-row .tn-input, .tn-mp-row .tn-select { flex: 1 1 120px; min-width: 0; max-width: 100%; }
     .tn-color-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
-    .tn-swatch { width: 28px; height: 28px; border-radius: 999px; border: 2px solid transparent; cursor: pointer; }
-    .tn-swatch.active { border-color: #fff; transform: scale(1.12); box-shadow: 0 0 0 2px rgba(56,189,248,0.6); }
-    .tn-mp-status { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 8px; font-size: 12px; font-weight: 700; background: var(--surface-2); border: 1px solid var(--border); }
+    .tn-swatch { width: 32px; height: 32px; border-radius: 999px; border: 2px solid transparent; cursor: pointer; background-clip: content-box; padding: 2px; }
+    .tn-swatch.active { border-color: #fff; transform: scale(1.1); box-shadow: 0 0 0 2px rgba(56,189,248,0.6); }
+    .tn-mp-status { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 8px; font-size: 12px; font-weight: 700; background: var(--surface-2); border: 1px solid var(--border); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .tn-mp-status.connected { border-color: #22c55e; color: #86efac; background: rgba(20,83,45,0.3); }
     .tn-mp-status.connecting { border-color: #f59e0b; color: #fde68a; }
     .tn-mp-status.error { border-color: #ef4444; color: #fca5a5; }
     .tn-mp-roster { display: flex; flex-direction: column; gap: 6px; max-height: 200px; overflow-y: auto; }
     .tn-mp-player { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px; border-radius: 8px; background: var(--surface-2); font-size: 12.5px; }
-    .tn-mp-bar { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 3px 6px; background: rgba(19, 26, 42, 0.86); backdrop-filter: blur(4px); border: 1px solid var(--border); border-radius: 8px; font-size: 11.5px; flex-wrap: wrap; flex-shrink: 0; position: relative; z-index: 20; }
+    .tn-mp-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 3px 6px; background: rgba(19, 26, 42, 0.9); backdrop-filter: blur(4px); border: 1px solid var(--border); border-radius: 8px; font-size: 11.5px; flex-wrap: nowrap; overflow: visible; flex-shrink: 0; position: relative; z-index: 35; }
+    .tn-mp-bar-left { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; overflow: hidden; }
+    .tn-mp-bar-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
     .tn-mp-bar-group { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-    .tn-mp-strip { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; padding: 4px 6px; background: rgba(11, 15, 25, 0.92); border: 1px solid rgba(56,189,248,0.28); border-radius: 8px; width: 100%; }
+    .tn-mp-room-chip { flex-shrink: 0; white-space: nowrap; }
+    .tn-mp-mode-chip { padding: 2px 6px; border-radius: 6px; background: rgba(56,189,248,0.16); color: #bae6fd; font-weight: 700; flex-shrink: 0; white-space: nowrap; font-size: 10.5px; }
+    .tn-mp-peers { display: flex; align-items: center; gap: 8px; overflow-x: auto; scrollbar-width: none; white-space: nowrap; flex: 1; min-width: 0; }
+    .tn-mp-peers::-webkit-scrollbar { display: none; }
+    .tn-mp-peer-chip { display: inline-flex; align-items: center; flex-shrink: 0; white-space: nowrap; }
+    .tn-mp-strip { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 42; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; padding: 6px; background: rgba(11, 15, 25, 0.96); border: 1px solid rgba(56,189,248,0.34); border-radius: 8px; box-shadow: 0 12px 24px rgba(0,0,0,0.55); width: 100%; }
     .tn-mp-chat-box { display: flex; gap: 6px; }
     .tn-mp-chat-log { max-height: 92px; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: #cbd5e1; background: rgba(11,15,25,0.6); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; }
     .tn-podium-list { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 14px; text-align: left; }
-    .tn-toast { position: fixed; top: calc(56px + var(--safe-top)); right: max(12px, var(--safe-right)); max-width: min(340px, calc(100vw - 24px)); pointer-events: none; background: rgba(15, 23, 42, 0.9); color: #fef08a; border: 1px solid rgba(250, 204, 21, 0.72); padding: 7px 12px; border-radius: 10px; font-size: 12px; font-weight: 700; z-index: 100; backdrop-filter: blur(4px); }
+    .tn-toast { position: fixed; top: var(--toast-top, calc(56px + var(--safe-top))); right: max(12px, var(--safe-right)); max-width: min(340px, calc(100vw - 24px)); pointer-events: none; background: rgba(15, 23, 42, 0.92); color: #fef08a; border: 1px solid rgba(250, 204, 21, 0.72); padding: 7px 12px; border-radius: 10px; font-size: 12px; font-weight: 700; z-index: 100; backdrop-filter: blur(4px); }
 
     /* TOUCH TARGETS & PREVENT iOS AUTO-ZOOM */
     @media (pointer: coarse) {
       .tn-btn, .tn-tab, .tn-tabbar-btn { min-block-size: 44px; min-inline-size: 44px; }
       .tn-btn-xs { min-block-size: 38px; padding: 6px 10px; }
+      .tn-swatch { width: 44px; height: 44px; padding: 6px; background-clip: content-box; }
       input, select, textarea, .tn-input, .tn-select, .tn-textarea { font-size: 16px; }
       .tn-ed-toggle { display: inline-flex; align-items: center; justify-content: center; }
     }
@@ -799,6 +905,7 @@
         z-index: 40;
       }
       .tn-hud-more-menu .tn-btn-xs { white-space: nowrap; text-align: left; }
+      .tn-hud-more-menu .tn-drawer-label { display: inline; margin-left: 6px; }
       .tn-hud-more-menu.open { display: flex; }
       .tn-hud-pill { padding: 4px 8px; font-size: 12px; }
       .tn-editor-bar {
@@ -818,19 +925,22 @@
     @media (max-width: 720px) {
       .tn-hero-card { padding: 18px 16px; border-radius: 16px; }
       .tn-menu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-      .tn-mp-grid { grid-template-columns: 1fr; }
+      .tn-mp-grid { grid-template-columns: minmax(0, 1fr); }
       .tn-editor-workspace { flex-direction: column; }
       .tn-editor-sidebar { width: 100%; max-height: 220px; }
       .tn-modal-actions { grid-template-columns: 1fr; }
     }
 
     @media (max-width: 480px) {
-      .tn-color-swatches { display: grid; grid-template-columns: repeat(5, 32px); gap: 8px; }
-      .tn-swatch { width: 32px; height: 32px; }
+      .tn-color-swatches { display: grid; grid-template-columns: repeat(5, 44px); gap: 8px; }
+      .tn-swatch { width: 44px; height: 44px; padding: 6px; background-clip: content-box; }
     }
 
     /* COMPACT HUD & MODALS IN SHORT LANDSCAPE VIEWPORTS */
     @media (max-height: 460px) {
+      :root { --tabbar-h: 46px; }
+      .tn-tabbar-btn { flex-direction: row; gap: 4px; font-size: 11px; min-block-size: 36px; padding: 2px 4px; }
+      .tn-tabbar-btn .ico { font-size: 15px; }
       #hud-layer.tn-hud-area {
         padding-top: max(3px, var(--safe-top));
         padding-bottom: 3px;
@@ -865,7 +975,7 @@
 const TRANSLATIONS = {
   'zh-TW': {
     title: '別相信任何東西',
-    subtitle: 'TRUST NOTHING · V3.3',
+    subtitle: 'TRUST NOTHING · V3.4',
     tagline: '每一塊地板都在說謊，連旁白也在等你犯錯',
     play: '開始遊戲',
     continue: '繼續遊戲',
@@ -1103,6 +1213,16 @@ const TRANSLATIONS = {
     touchLayoutFloating: '畫面內透明懸浮',
     switchToFloating: '🪟 切換透明懸浮',
     switchToDocked: '🕹️ 獨立按鍵區（不遮擋）',
+    hideTouchPad: '🎮 隱藏按鍵',
+    showTouchPad: '🎮 顯示按鍵',
+    mpInviteLoaded: '🔗 已帶入房號 {room}，請確認暱稱與代表色後點擊加入',
+    mpModeShortChaos: '🔥大亂鬥',
+    mpModeShortCoop: '👻競速',
+    mpModeShortShared: '🔗共同體',
+    mpModeShortTourney: '🏆錦標賽',
+    desktopKeyHints: '移動 {left}/{right} · 跳躍 {jump} · 重試 {restart} · 暫停 {pause}',
+    contextHintLabel: '線索提示',
+    colorLabel: '代表色 {color}',
     enforceLandscape: '強制橫向遊玩提示遮罩',
     rotateTitle: '請將手機旋轉為橫向',
     rotateDesc: '橫向模式可獲得最寬廣的視野與雙手操作體驗（可在設定關閉此提示）',
@@ -1118,7 +1238,7 @@ const TRANSLATIONS = {
   },
   en: {
     title: 'Trust Nothing',
-    subtitle: '別相信任何東西 · V3.3',
+    subtitle: '別相信任何東西 · V3.4',
     tagline: 'Every floor lies — and the narrator is rooting against you.',
     play: 'Play Game',
     continue: 'Continue',
@@ -1356,6 +1476,16 @@ const TRANSLATIONS = {
     touchLayoutFloating: 'Floating Overlay',
     switchToFloating: '🪟 Floating Overlay',
     switchToDocked: '🕹️ No-Overlap Pad',
+    hideTouchPad: '🎮 Hide Pad',
+    showTouchPad: '🎮 Show Pad',
+    mpInviteLoaded: '🔗 Room {room} ready — choose nickname & color, then tap Join',
+    mpModeShortChaos: '🔥Chaos',
+    mpModeShortCoop: '👻Race',
+    mpModeShortShared: '🔗Shared',
+    mpModeShortTourney: '🏆Cup',
+    desktopKeyHints: 'Move {left}/{right} · Jump {jump} · Retry {restart} · Pause {pause}',
+    contextHintLabel: 'Clue Hint',
+    colorLabel: 'Color {color}',
     enforceLandscape: 'Landscape Orientation Prompt',
     rotateTitle: 'Please Rotate to Landscape',
     rotateDesc: 'Landscape gives the widest view and dual-thumb comfort (disable in Settings)',
@@ -1881,10 +2011,14 @@ const DEFAULT_KEYBINDS = {
 class InputManager {
   constructor(settings) {
     this.settings = settings;
+    this.isTouchDevice = typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)')?.matches;
     this.keysDown = new Set();
     this.touchState = { left: false, right: false, jump: false };
     this.touchAxis = { x: 0, y: 0 };
+    this.touchAutoSprint = false;
     this._joyPointerId = null;
+    this._joyOriginX = 0;
+    this._joyOriginY = 0;
     this._dpadPointerId = null;
     this._btnPointers = new Map(); // actionName -> Set<pointerId>
     this._touchResetters = [];
@@ -1911,6 +2045,7 @@ class InputManager {
     this.touchState.jump = false;
     this.touchAxis.x = 0;
     this.touchAxis.y = 0;
+    this.touchAutoSprint = false;
     this._joyPointerId = null;
     this._dpadPointerId = null;
     for (const set of this._btnPointers.values()) set.clear();
@@ -2017,6 +2152,129 @@ class InputManager {
     zoneEl.addEventListener('pointerup', reset);
     zoneEl.addEventListener('pointercancel', reset);
     zoneEl.addEventListener('lostpointercapture', reset);
+  }
+
+  bindFloatingJoystick(zoneEl, baseEl, knobEl, opts = {}) {
+    if (!zoneEl || !baseEl || !knobEl) return;
+    const deadzone = opts.deadzone ?? 0.14;
+    const axisThreshold = opts.axisThreshold ?? 0.18;
+    const sprintThreshold = opts.sprintThreshold ?? 0.92;
+    const clampToZone = opts.clampToZone !== false;
+    const onActivate = opts.onActivate || null;
+
+    const getBaseDim = () => {
+      if (baseEl.offsetWidth > 0) return baseEl.offsetWidth;
+      const r = baseEl.getBoundingClientRect?.();
+      return (r && r.width > 0) ? r.width : 112;
+    };
+
+    const resetVisual = () => {
+      knobEl.style.transform = 'translate(-50%, -50%)';
+      knobEl.classList.remove('dragging');
+      baseEl.classList.add('is-idle');
+      baseEl.classList.remove('is-active', 'is-sprinting', 'dir-left', 'dir-right');
+      baseEl.style.left = '';
+      baseEl.style.top = '';
+      zoneEl.classList.remove('is-active', 'is-sprinting', 'dir-left', 'dir-right');
+    };
+
+    const reset = (e) => {
+      if (e && e.pointerId !== this._joyPointerId) return;
+      this._joyPointerId = null;
+      this.touchAxis.x = 0;
+      this.touchAxis.y = 0;
+      this.touchAutoSprint = false;
+      this.setTouch('left', false);
+      this.setTouch('right', false);
+      resetVisual();
+    };
+
+    this._touchResetters.push(() => {
+      this._joyPointerId = null;
+      this.touchAxis.x = 0;
+      this.touchAxis.y = 0;
+      this.touchAutoSprint = false;
+      resetVisual();
+    });
+
+    const updateFromEvent = (e) => {
+      const baseW = getBaseDim();
+      const maxR = Math.max(24, baseW * 0.4);
+      let dx = e.clientX - this._joyOriginX;
+      let dy = e.clientY - this._joyOriginY;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) {
+        dx = (dx / dist) * maxR;
+        dy = (dy / dist) * maxR;
+      }
+
+      knobEl.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+
+      const nx = dx / maxR;
+      const ny = dy / maxR;
+      const mag = Math.hypot(nx, ny);
+      let moveX = 0;
+      let moveY = 0;
+      let sprint = false;
+      if (mag >= deadzone) {
+        const scaled = (mag - deadzone) / (1 - deadzone);
+        moveX = (nx / mag) * scaled;
+        moveY = (ny / mag) * scaled;
+        sprint = mag >= sprintThreshold;
+      }
+      this.touchAxis.x = moveX;
+      this.touchAxis.y = moveY;
+      this.touchAutoSprint = sprint;
+      const isLeft = moveX < -axisThreshold;
+      const isRight = moveX > axisThreshold;
+      this.setTouch('left', isLeft);
+      this.setTouch('right', isRight);
+      zoneEl.classList.toggle('dir-left', isLeft);
+      zoneEl.classList.toggle('dir-right', isRight);
+      zoneEl.classList.toggle('is-sprinting', sprint);
+      baseEl.classList.toggle('dir-left', isLeft);
+      baseEl.classList.toggle('dir-right', isRight);
+      baseEl.classList.toggle('is-sprinting', sprint);
+    };
+
+    zoneEl.addEventListener('pointerdown', (e) => {
+      if (this._joyPointerId !== null) return;
+      e.preventDefault();
+      this._joyPointerId = e.pointerId;
+      const rect = zoneEl.getBoundingClientRect();
+      const baseW = getBaseDim();
+      const half = baseW * 0.5;
+      let lx = e.clientX - rect.left;
+      let ly = e.clientY - rect.top;
+      if (clampToZone && rect.width > 0 && rect.height > 0) {
+        const minX = Math.min(half, rect.width * 0.5);
+        const maxX = Math.max(rect.width - half, rect.width * 0.5);
+        const minY = Math.min(half, rect.height * 0.5);
+        const maxY = Math.max(rect.height - half, rect.height * 0.5);
+        lx = Math.max(minX, Math.min(maxX, lx));
+        ly = Math.max(minY, Math.min(maxY, ly));
+      }
+      this._joyOriginX = rect.left + lx;
+      this._joyOriginY = rect.top + ly;
+      baseEl.classList.remove('is-idle');
+      baseEl.classList.add('is-active');
+      baseEl.style.left = `${lx}px`;
+      baseEl.style.top = `${ly}px`;
+      knobEl.classList.add('dragging');
+      zoneEl.classList.add('is-active');
+      try { zoneEl.setPointerCapture?.(e.pointerId); } catch {}
+      if (onActivate) onActivate();
+      updateFromEvent(e);
+    });
+    zoneEl.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== this._joyPointerId) return;
+      e.preventDefault();
+      updateFromEvent(e);
+    });
+    zoneEl.addEventListener('pointerup', reset);
+    zoneEl.addEventListener('pointercancel', reset);
+    zoneEl.addEventListener('lostpointercapture', reset);
+    resetVisual();
   }
 
   bindDpad(dpadEl, leftEl, rightEl, opts = {}) {
@@ -2230,7 +2488,7 @@ class InputManager {
     if (pausePressed && this.onPausePressed) this.onPausePressed();
     if (restartPressed && this.onRestartPressed) this.onRestartPressed();
 
-    return { left, right, jumpHeld, jumpPressed, jumpReleased, restartPressed, pausePressed };
+    return { left, right, jumpHeld, jumpPressed, jumpReleased, restartPressed, pausePressed, autoSprint: this.touchAutoSprint };
   }
 }
 
@@ -4510,6 +4768,7 @@ class MultiplayerClient {
 
     this.lastPosSentAt = 0;
     this.lastPosPayload = '';
+    this._lastSentProgress = 0;
     this.manualClose = false;
     this.reconnectAttempts = 0;
     this.reconnectTimer = null;
@@ -4687,7 +4946,7 @@ class MultiplayerClient {
         if (this.you) {
           const self = this.players.find((p) => p.id === this.you.id);
           if (self) {
-            this.you.isHost = !!self.isHost;
+            Object.assign(this.you, self);
             this.ready = !!self.ready;
           }
         }
@@ -4850,11 +5109,13 @@ class MultiplayerClient {
   sendPosition(engine, force = false) {
     if (!this.isConnected() || !engine?.level) return;
     const now = performance.now();
-    if (!force && now - this.lastPosSentAt < 95) return; // ~10 Hz throttle
     const p = engine.player;
     const lv = engine.level;
     const span = Math.max(30, Math.abs(lv.exit.x - lv.spawn.x));
     const progress = Math.max(0, Math.min(100, Math.round((1 - Math.abs(lv.exit.x - p.x) / span) * 100)));
+    const resetDrop = progress === 0 && this._lastSentProgress > 0;
+    const mustForce = force || resetDrop;
+    if (!mustForce && now - this.lastPosSentAt < 95) return; // ~10 Hz throttle
     const payload = {
       t: 'pos',
       levelId: lv.id,
@@ -4867,9 +5128,10 @@ class MultiplayerClient {
       progress
     };
     const key = `${payload.levelId}|${payload.x}|${payload.y}|${payload.facing}|${payload.gravDir}|${payload.anim}|${payload.alive}|${Math.floor(progress / 2)}`;
-    if (!force && key === this.lastPosPayload && now - this.lastPosSentAt < 800) return;
+    if (!mustForce && key === this.lastPosPayload && now - this.lastPosSentAt < 800) return;
     this.lastPosPayload = key;
     this.lastPosSentAt = now;
+    this._lastSentProgress = progress;
     this._send(payload);
   }
 
@@ -4990,6 +5252,8 @@ class GameEngine {
     this.onPatienceGate = options.onPatienceGate || null;
     this.onTrapTrigger = options.onTrapTrigger || null;
     this.onHaptic = options.onHaptic || null;
+    this.onReset = options.onReset || null;
+    this.isTouchDevice = !!options.isTouchDevice;
     this._applyingRemoteTrap = false;
     this.remotePeers = [];
 
@@ -5101,6 +5365,7 @@ class GameEngine {
     copy.viewW = this.viewW;
     copy.viewH = this.viewH;
     copy.safeBottomOffset = this.safeBottomOffset;
+    copy.isTouchDevice = this.isTouchDevice;
     copy.levelElapsed = this.levelElapsed;
     copy.lastDeathPos = this.lastDeathPos ? { ...this.lastDeathPos } : null;
     copy.levelDeathCount = this.levelDeathCount;
@@ -5266,6 +5531,7 @@ class GameEngine {
     this.cameraX = cam.cx;
     this.cameraY = cam.cy;
     this._initGhostRunner();
+    if (this.onReset && !this._isGhost) this.onReset();
   }
 
   triggerHitstop(dur = 0.045) {
@@ -5688,8 +5954,10 @@ class GameEngine {
     p.squashX += (1 - p.squashX) * Math.min(1, dt * 16);
     p.squashY += (1 - p.squashY) * Math.min(1, dt * 16);
 
-    const maxSpeed = this.frameFrictionMode === 'mud' ? 125 : 235;
-    const accel = this.frameFrictionMode === 'ice' ? 480 : p.onGround ? 2450 : 1650;
+    const autoSprint = !!(this.isTouchDevice && rawInput.autoSprint && this.frameFrictionMode !== 'mud');
+    const maxSpeed = this.frameFrictionMode === 'mud' ? 125 : (autoSprint ? 245 : 235);
+    const baseAccel = this.frameFrictionMode === 'ice' ? 480 : p.onGround ? 2450 : 1650;
+    const accel = autoSprint ? baseAccel * 1.3 : baseAccel;
     const friction = this.frameFrictionMode === 'ice' ? 120 : p.onGround ? 1650 : 280;
 
     const moveDir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
@@ -5716,14 +5984,14 @@ class GameEngine {
     }
 
     if (p.onGround) {
-      p.coyoteTimer = 0.12;
+      p.coyoteTimer = this.isTouchDevice ? 0.14 : 0.10;
       p.airJumpsLeft = 1;
     } else {
       p.coyoteTimer = Math.max(0, p.coyoteTimer - simDt);
     }
     if (p.doubleJumpTimer > 0) p.doubleJumpTimer = Math.max(0, p.doubleJumpTimer - simDt);
 
-    if (input.jumpPressed) p.jumpBufferTimer = 0.15;
+    if (input.jumpPressed) p.jumpBufferTimer = this.isTouchDevice ? 0.15 : 0.10;
     else p.jumpBufferTimer = Math.max(0, p.jumpBufferTimer - simDt);
 
     const totalJumpScale = this.jumpScale * this.frameJumpScale * (this.frameFrictionMode === 'mud' ? 0.78 : 1.0);
@@ -7805,21 +8073,23 @@ class GameRenderer {
       ctx.fillRect(pr.x + 3, pr.y + 3, pr.w - 6, pr.h - 6);
     }
 
-    // Death Echo Markers (last 5 death positions in current level)
+    // Death Echo Markers (last 5 death positions in current level; clamp pit deaths above bedrock)
     if (this.settings.deathMarkers !== false && engine.deathMarkers && engine.deathMarkers.length) {
+      const maxMarkerY = lv.height * TILE_SIZE - 26;
       ctx.save();
       for (let i = 0; i < engine.deathMarkers.length; i++) {
         const dm = engine.deathMarkers[i];
-        const alpha = 0.18 + (i / engine.deathMarkers.length) * 0.28;
+        const dmY = Math.min(dm.y, maxMarkerY);
+        const alpha = 0.22 + (i / engine.deathMarkers.length) * 0.28;
         ctx.globalAlpha = alpha;
         ctx.fillStyle = '#fda4af';
-        ctx.fillRect(dm.x + 5, dm.y + 8, 10, 9);
+        ctx.fillRect(dm.x + 5, dmY + 8, 10, 9);
         ctx.fillStyle = '#0f172a';
-        ctx.fillRect(dm.x + 7, dm.y + 11, 2, 2);
-        ctx.fillRect(dm.x + 11, dm.y + 11, 2, 2);
+        ctx.fillRect(dm.x + 7, dmY + 11, 2, 2);
+        ctx.fillRect(dm.x + 11, dmY + 11, 2, 2);
         ctx.fillStyle = '#fda4af';
-        ctx.fillRect(dm.x + 7, dm.y + 17, 2, 2);
-        ctx.fillRect(dm.x + 11, dm.y + 17, 2, 2);
+        ctx.fillRect(dm.x + 7, dmY + 17, 2, 2);
+        ctx.fillRect(dm.x + 11, dmY + 17, 2, 2);
       }
       ctx.restore();
     }
@@ -7833,11 +8103,12 @@ class GameRenderer {
       ctx.restore();
     }
 
-    // Multiplayer Live Colored Friend Ghosts
+    // Multiplayer Live Colored Friend Ghosts (lower alpha + staggered nameplates so local Pipo stands out)
     if (engine.remotePeers && engine.remotePeers.length) {
+      const placedLabels = [];
       for (const peer of engine.remotePeers) {
         ctx.save();
-        ctx.globalAlpha = peer.alive === false ? 0.32 : 0.72;
+        ctx.globalAlpha = peer.alive === false ? 0.26 : 0.56;
         const pFrame = peer.anim === 'run'
           ? (Math.floor(this.time * 10) % 2 === 0 ? 'run1' : 'run2')
           : (PIPO_FRAMES[peer.anim] ? peer.anim : 'idle');
@@ -7847,16 +8118,23 @@ class GameRenderer {
         ctx.textAlign = 'center';
         const label = peer.name || 'Friend';
         const lw = ctx.measureText(label).width + 8;
+        let slot = 0;
+        let ly = peer.y - 16;
+        while (slot < 4 && placedLabels.some((p) => Math.abs(p.x - (peer.x + 10)) < 40 && Math.abs(p.y - ly) < 18)) {
+          slot++;
+          ly -= 14;
+        }
+        placedLabels.push({ x: peer.x + 10, y: ly });
         ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
-        ctx.fillRect(peer.x + 10 - lw / 2, peer.y - 16, lw, 12);
+        ctx.fillRect(peer.x + 10 - lw / 2, ly, lw, 12);
         ctx.fillStyle = peer.color || '#38bdf8';
-        ctx.fillText(label, peer.x + 10, peer.y - 7);
+        ctx.fillText(label, peer.x + 10, ly + 9);
         if (peer.bubble) {
           const bw = ctx.measureText(peer.bubble).width + 10;
           ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
-          ctx.fillRect(peer.x + 10 - bw / 2, peer.y - 31, bw, 13);
+          ctx.fillRect(peer.x + 10 - bw / 2, ly - 15, bw, 13);
           ctx.fillStyle = '#0f172a';
-          ctx.fillText(peer.bubble, peer.x + 10, peer.y - 21);
+          ctx.fillText(peer.bubble, peer.x + 10, ly - 5);
         }
         ctx.restore();
       }
@@ -7891,11 +8169,28 @@ class GameRenderer {
         ctx, hb.x - 2, hb.y - 2, engine.player.facing, engine.gravityDir,
         frame, engine.playerScale, engine.player.squashX, engine.player.squashY, spin, false
       );
+      // Small golden marker above local Pipo in multiplayer so you never lose track at spawn
+      if (engine.remotePeers && engine.remotePeers.length) {
+        ctx.save();
+        const mx = hb.x + hb.w * 0.5;
+        const my = hb.y - 6 + Math.sin(this.time * 6) * 1.5;
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.moveTo(mx, my + 4);
+        ctx.lineTo(mx - 4, my - 2);
+        ctx.lineTo(mx + 4, my - 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.restore();
+      }
       // Surprised "!" emote pop above head
       if (engine.player.emotion === 'surprised') {
         ctx.fillStyle = '#facc15';
         ctx.font = 'bold 14px monospace';
-        ctx.fillText('!', hb.x + hb.w * 0.5 - 3, hb.y - 6);
+        ctx.fillText('!', hb.x + hb.w * 0.5 - 3, hb.y - 11);
       }
       // Local multiplayer emote speech bubble
       if (engine.localBubbleTimer > 0 && engine.localBubble) {
@@ -7973,8 +8268,13 @@ class GameRenderer {
       ctx.fillText(`💣 ${engine.fakeCountdownVal.toFixed(1)}s`, vw - 134, topY + 23);
     }
 
+    const hasNarrator = !!(engine.narrator && engine.narrator.timer > 0 && engine.narrator.currentText);
+    const hasPeers = !!(engine.remotePeers && engine.remotePeers.length);
+    const progressBarY = hasNarrator ? topY + 36 : topY;
+    const bannerY = hasPeers ? progressBarY + 20 : (hasNarrator ? topY + 36 : topY);
+
     // Offscreen Friend Edge Indicators
-    if (engine.remotePeers && engine.remotePeers.length) {
+    if (hasPeers) {
       for (const peer of engine.remotePeers) {
         const sx = (peer.x + 10 - engine.cameraX) * zoom;
         const sy = Math.max(topY + 42, Math.min(vh - 36, (peer.y + 12 - engine.cameraY) * zoom));
@@ -7999,16 +8299,16 @@ class GameRenderer {
         }
       }
 
-      // Slim Multiplayer Live Progress Bar (top-center, clears floating HUD)
+      // Slim Multiplayer Live Progress Bar (stacked cleanly beneath narrator)
       const totalSpan = Math.max(30, Math.abs(lv.exit.x - lv.spawn.x));
       const localProg = Math.max(0, Math.min(1, 1 - Math.abs(lv.exit.x - engine.player.x) / totalSpan));
       const barW = Math.min(vw - 80, 240);
       const barX = (vw - barW) * 0.5;
-      const barY = (engine.narrator && engine.narrator.timer > 0 && engine.narrator.currentText) ? topY + 34 : topY;
+      const barY = progressBarY;
       ctx.save();
-      ctx.fillStyle = 'rgba(11, 15, 25, 0.74)';
+      ctx.fillStyle = 'rgba(11, 15, 25, 0.78)';
       ctx.fillRect(barX - 8, barY, barW + 16, 14);
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.48)';
       ctx.strokeRect(barX - 8, barY, barW + 16, 14);
       ctx.fillStyle = '#334155';
       ctx.fillRect(barX, barY + 6, barW, 2);
@@ -8057,7 +8357,7 @@ class GameRenderer {
     }
 
     // Non-blocking V3 Narrator Strip
-    if (engine.narrator && engine.narrator.timer > 0 && engine.narrator.currentText) {
+    if (hasNarrator) {
       const msg = engine.narrator.currentText;
       ctx.font = 'bold 13.5px sans-serif';
       const mw = Math.min(vw - 28, ctx.measureText(msg).width + 44);
@@ -8075,7 +8375,7 @@ class GameRenderer {
     if (engine.bannerTimer > 0) {
       const bw = Math.min(vw - 24, 400);
       const bx = (vw - bw) * 0.5;
-      const by = topY + 36;
+      const by = bannerY;
       ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
       ctx.fillRect(bx, by, bw, 34);
       ctx.strokeStyle = '#facc15';
@@ -8254,16 +8554,14 @@ class GameRenderer {
         ctx.arc(hx + 120, baseH - 40, 150, Math.PI, 0);
         ctx.fill();
       }
-      if (baseH < vh) {
-        ctx.fillStyle = '#6ee7b7';
-        ctx.fillRect(0, baseH - 40, vw, vh - baseH + 40);
-      }
-      // Pixel trees in mid layer
+      ctx.fillStyle = '#6ee7b7';
+      ctx.fillRect(0, baseH - 40, vw, Math.max(0, vh - baseH + 80));
+      // Pixel trees in mid layer (trunks anchored down into hills)
       const treeCount = Math.ceil(vw / 140) + 2;
       for (let i = -1; i < treeCount; i++) {
         const tx = i * 140 - ((camX * 0.28) % 140);
         ctx.fillStyle = '#78350f';
-        ctx.fillRect(tx + 18, baseH - 120, 12, 60);
+        ctx.fillRect(tx + 18, baseH - 120, 12, 92);
         ctx.fillStyle = '#10b981';
         ctx.fillRect(tx, baseH - 160, 48, 44);
         ctx.fillStyle = '#34d399';
@@ -10048,7 +10346,13 @@ class TrustNothingApp {
           this.mp.sendTrapTrigger(this.engine.level.id, trapId);
         }
       },
-      onHaptic: (kind) => this._triggerHaptic(kind)
+      onHaptic: (kind) => this._triggerHaptic(kind),
+      onReset: () => {
+        if (this.mp?.isConnected() && this.engine?.level) {
+          this.mp.sendPosition(this.engine, true);
+        }
+      },
+      isTouchDevice: this.input.isTouchDevice
     });
 
     this.mp = new MultiplayerClient({
@@ -10078,12 +10382,14 @@ class TrustNothingApp {
         }
       },
       onTeamWipe: (msg) => {
+        this._suppressPeerDeathToastUntil = Date.now() + 1200;
+        this.showToast(`🔗 ${msg.byName} ${this.t('mpTeamWipeMsg')}`);
         if (this.screen === 'play' && this.engine.level?.id === msg.levelId && msg.byId !== this.mp.you?.id) {
           this.engine.triggerTeamWipe(msg.byName);
         }
       },
       onPrankFeed: (msg) => {
-        this.showToast(`😈 ${msg.fromName} → ${msg.targetName}: ${msg.kind}`);
+        this.showToast(`😈 ${msg.fromName} → ${msg.targetName}: ${this._prankLabel(msg.kind)}`);
       },
       onTournamentEnd: (standings) => {
         const medals = ['🥇', '🥈', '🥉'];
@@ -10097,7 +10403,9 @@ class TrustNothingApp {
       },
       onRemoteDeath: (msg) => {
         if (this.screen === 'play' && msg.id !== this.mp.you?.id && this.engine.level?.id === msg.levelId) {
-          this.showToast(`💀 ${msg.name} (${msg.levelId})`);
+          if (Date.now() > (this._suppressPeerDeathToastUntil || 0)) {
+            this.showToast(`💀 ${msg.name} (${msg.levelId})`);
+          }
         }
         if (this.screen === 'multiplayer') this._renderMultiplayer();
       },
@@ -10150,6 +10458,7 @@ class TrustNothingApp {
     this._editorAutoCollapsed = false;
     this._touchForced = false;
     this._rotateDismissed = false;
+    this._suppressPeerDeathToastUntil = 0;
     this._hudEls = null;
     this._hudCache = {};
     this.gameViewport = null;
@@ -10212,15 +10521,70 @@ class TrustNothingApp {
     return TRANSLATIONS[this.lang()]?.[key] ?? TRANSLATIONS['zh-TW'][key] ?? key;
   }
 
+  _syncDeviceClass() {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return false;
+    const isTouch = !!window.matchMedia?.('(pointer: coarse)')?.matches;
+    document.body?.classList?.toggle('is-touch', isTouch);
+    document.body?.classList?.toggle('is-desktop', !isTouch);
+    if (this.input) this.input.isTouchDevice = isTouch;
+    if (this.engine) this.engine.isTouchDevice = isTouch;
+    return isTouch;
+  }
+
+  _prankLabel(kind) {
+    const map = {
+      fake_countdown: this.t('mpPrankCountdown'),
+      fake_death: this.t('mpPrankDeath'),
+      hud_scramble: this.t('mpPrankHud'),
+      missile: this.t('mpPrankMissile'),
+      reverse_brief: this.t('mpPrankReverse'),
+      ice_feet: this.t('mpPrankIce')
+    };
+    return map[kind] || kind;
+  }
+
+  _syncToastOffset() {
+    const appEl = this.root?.querySelector('#tn-app');
+    if (!appEl) return;
+    if (this.screen !== 'play') {
+      appEl.style.removeProperty('--toast-top');
+      return;
+    }
+    const hudLayer = this.root?.querySelector('#hud-layer');
+    const bottom = hudLayer?.getBoundingClientRect?.().bottom || 50;
+    appEl.style.setProperty('--toast-top', `${Math.max(48, Math.ceil(bottom + 6))}px`);
+  }
+
   mount(rootEl) {
     this.root = rootEl;
+    this._syncDeviceClass();
     this.input.attach();
+    if (typeof window !== 'undefined' && window.matchMedia) {
+      try {
+        const mq = window.matchMedia('(pointer: coarse)');
+        const onMq = () => {
+          this._syncDeviceClass();
+          this._refreshTexts();
+          requestAnimationFrame(() => {
+            this.gameViewport?.resize();
+            this._syncViewportMetrics();
+          });
+        };
+        if (mq.addEventListener) mq.addEventListener('change', onMq);
+        else if (mq.addListener) mq.addListener(onMq);
+      } catch {}
+    }
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', this._onVisibilityChange);
       document.addEventListener('pointerdown', (e) => {
         if (this.hudMoreOpen && !e.target?.closest?.('.tn-hud-more-wrap')) {
           this.hudMoreOpen = false;
           this.root.querySelector('#hud-more-menu')?.classList.remove('open');
+        }
+        if ((this.mpEmoteOpen || this.mpPrankOpen) && !e.target?.closest?.('#mp-ingame-bar') && !e.target?.closest?.('#tc-mini-emote')) {
+          this.mpEmoteOpen = false;
+          this.mpPrankOpen = false;
+          this._updateMpInGameBar();
         }
       }, { passive: true });
     }
@@ -10264,13 +10628,13 @@ class TrustNothingApp {
     this.root.innerHTML = `
       <div id="tn-app" class="tn-app">
         <div id="tn-toast" class="tn-toast hidden"></div>
-        <input id="tn-file-input" type="file" accept=".json,application/json" class="hidden" />
+        <input id="tn-file-input" type="file" accept=".json,application/json" aria-label="Import JSON file" class="hidden" />
 
         <!-- MAIN MENU WITH LIVE ANIMATED PIXEL BACKGROUND -->
         <section id="screen-menu" class="tn-screen tn-center tn-menu-screen">
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
-            <div class="tn-badge">V3.3 • 50 STAGES • 74 TRAPS • MOBILE & MULTIPLAYER</div>
+            <div class="tn-badge">V3.4 • 50 STAGES • 74 TRAPS • PC &amp; MOBILE</div>
             <h1 id="menu-title" class="tn-title"></h1>
             <div id="menu-subtitle" class="tn-subtitle"></div>
             <p id="menu-tagline" class="tn-tagline"></p>
@@ -10343,7 +10707,7 @@ class TrustNothingApp {
           <div id="settings-body" class="tn-settings-body"></div>
         </section>
 
-        <!-- GAMEPLAY (CSS Grid: Slim HUD + Unobstructed Stage + Non-Overlapping Handheld Controls) -->
+        <!-- GAMEPLAY (Dual-End HUD + CSS Grid Handheld Docks + Floating Joystick + Thumb-Arc) -->
         <section id="screen-play" class="tn-screen tn-play-screen hidden">
           <div id="game-root" class="tn-stage-wrap layout-docked">
             <!-- Slim Top HUD Bar (Outside Canvas) -->
@@ -10358,6 +10722,7 @@ class TrustNothingApp {
                   <span id="hud-timer" class="tn-hud-pill">⏱ 0.0s</span>
                 </div>
                 <div class="tn-hud-right">
+                  <span id="hud-key-hints" class="tn-hud-pill desktop-only key-hints"></span>
                   <div class="tn-hud-more-wrap">
                     <button id="btn-hud-more" class="tn-btn tn-btn-xs tn-more-btn" aria-label="More">⋯</button>
                     <div id="hud-more-menu" class="tn-hud-more-menu">
@@ -10366,7 +10731,7 @@ class TrustNothingApp {
                       <button id="btn-zoom" class="tn-btn tn-btn-xs">🔍 1.6x</button>
                       <button id="btn-toggle-dock" class="tn-btn tn-btn-xs" title="Touch Dock" aria-label="Toggle Touch Controls">🎮</button>
                       <button id="btn-hint" class="tn-btn tn-btn-xs"></button>
-                      <button id="btn-quick-restart" class="tn-btn tn-btn-xs" aria-label="Restart">↻</button>
+                      <button id="btn-quick-restart" class="tn-btn tn-btn-xs" aria-label="Restart">↻<span class="tn-drawer-label" id="lbl-quick-restart"></span></button>
                     </div>
                   </div>
                   <button id="btn-stop-test" class="tn-btn tn-btn-xs tn-btn-warn hidden"></button>
@@ -10381,10 +10746,10 @@ class TrustNothingApp {
               <canvas id="game-canvas" width="${VIEW_W}" height="${VIEW_H}"></canvas>
             </div>
 
-            <!-- Left Control Dock (Joystick / D-Pad) -->
+            <!-- Left Control Dock (Dynamic Floating Joystick / Slide D-Pad) -->
             <div id="touch-left-dock" class="tn-touch-dock tn-touch-dock-left">
-              <div id="joystick-zone" class="touch-control" aria-label="Joystick">
-                <div class="joystick-base">
+              <div id="floating-joy-zone" class="touch-control" role="application" aria-roledescription="joystick" aria-label="Virtual Joystick">
+                <div id="joystick-visual" class="joystick-base is-idle">
                   <span class="joy-arrow-l" aria-hidden="true">◀</span>
                   <span class="joy-arrow-r" aria-hidden="true">▶</span>
                   <div id="tc-joystick-knob" class="joystick-knob"></div>
@@ -10396,14 +10761,13 @@ class TrustNothingApp {
               </div>
             </div>
 
-            <!-- Right Control Dock (Emote/Restart + Jump) -->
+            <!-- Right Control Dock (Thumb-Arc + Contextual Hint & Emote) -->
             <div id="touch-right-dock" class="tn-touch-dock tn-touch-dock-right">
-              <div id="action-cluster" class="touch-control">
-                <div class="tn-action-aux">
-                  <button id="tc-mini-emote" class="action-btn hidden" aria-label="Emote">😀</button>
-                  <button id="tc-mini-restart" class="action-btn" aria-label="Restart">↻</button>
-                </div>
-                <button id="tc-jump" class="action-btn primary" aria-label="Jump">▲</button>
+              <div id="thumb-arc" class="touch-control">
+                <button id="tc-context-hint" class="action-btn btn-context btn-context-hint" aria-label="Hint">💡</button>
+                <button id="tc-mini-emote" class="action-btn btn-context btn-sub-top" aria-label="Emote">😀</button>
+                <button id="tc-mini-restart" class="action-btn btn-sub-left" aria-label="Restart">↻</button>
+                <button id="tc-jump" class="action-btn btn-primary primary" aria-label="Jump">▲</button>
               </div>
             </div>
 
@@ -10440,12 +10804,12 @@ class TrustNothingApp {
           <div class="tn-topbar tn-editor-bar">
             <button data-nav="menu" class="tn-btn tn-btn-xs" id="ed-back"></button>
             <button id="ed-toggle-panel" class="tn-btn tn-btn-xs tn-ed-toggle"></button>
-            <input id="ed-name" class="tn-input tn-input-sm" type="text" value="我的惡意關卡" />
-            <select id="ed-chapter" class="tn-select">
+            <input id="ed-name" class="tn-input tn-input-sm" type="text" aria-label="Level name" value="我的惡意關卡" />
+            <select id="ed-chapter" class="tn-select" aria-label="Chapter">
               <option value="1">Ch.1</option><option value="2">Ch.2</option><option value="3">Ch.3</option>
               <option value="4">Ch.4</option><option value="5">Ch.5</option><option value="6">Ch.6</option>
             </select>
-            <select id="ed-size" class="tn-select">
+            <select id="ed-size" class="tn-select" aria-label="Map size">
               <option value="32x18">32×18</option>
               <option value="44x18">44×18</option>
               <option value="32x22">32×22</option>
@@ -10502,7 +10866,7 @@ class TrustNothingApp {
           <div class="tn-modal tn-modal-wide">
             <h3 id="mg-title"></h3>
             <p id="mg-desc" class="tn-modal-sub"></p>
-            <textarea id="mg-textarea" class="tn-textarea hidden" rows="7"></textarea>
+            <textarea id="mg-textarea" class="tn-textarea hidden" aria-labelledby="mg-title" rows="7"></textarea>
             <div id="mg-list" class="tn-list-box hidden"></div>
             <div class="tn-modal-row">
               <button id="mg-upload" class="tn-btn tn-btn-sm hidden">📂 .json</button>
@@ -10533,7 +10897,8 @@ class TrustNothingApp {
       mode: this.root.querySelector('#hud-mode'),
       deaths: this.root.querySelector('#hud-deaths'),
       timer: this.root.querySelector('#hud-timer'),
-      hint: this.root.querySelector('#btn-hint')
+      hint: this.root.querySelector('#btn-hint'),
+      contextHint: this.root.querySelector('#tc-context-hint')
     };
     this._hudCache = {};
   }
@@ -10625,9 +10990,9 @@ class TrustNothingApp {
     // Gameplay HUD
     $('#btn-pause').addEventListener('click', () => this.togglePause());
     $('#btn-zoom').addEventListener('click', () => {
-      const presets = [1.55, 1.85, 1.0];
-      const cur = this.save.data.settings.cameraZoom ?? 1.55;
-      const idx = presets.findIndex((z) => Math.abs(z - cur) < 0.12);
+      const presets = this.gameViewport?.isPortrait ? [1.15, 1.35, 1.0] : [1.55, 1.85, 1.0];
+      const cur = this.engine.getEffectiveZoom();
+      const idx = presets.findIndex((z) => Math.abs(z - cur) < 0.09);
       const next = presets[(idx + 1) % presets.length];
       this.save.data.settings.cameraZoom = next;
       this.engine.cameraZoom = next;
@@ -10653,7 +11018,7 @@ class TrustNothingApp {
     $('#btn-quick-restart').addEventListener('click', () => {
       if (!this.paused && !this.modalPaused) this._handleManualRestart();
     });
-    $('#btn-hint').addEventListener('click', () => {
+    const openHint = () => {
       const lv = this.engine.level;
       if (!lv) return;
       if (this.sessionDeaths < 3 && this.playMode !== 'playtest') {
@@ -10662,6 +11027,7 @@ class TrustNothingApp {
       }
       this.levelHintUsed = true;
       if (this.playMode !== 'playtest') this.save.recordHintUsed();
+      this._updateHUD();
       const fullHint = this.lang() === 'zh-TW' ? lv.hintZh : lv.hintEn;
       if (this.sessionDeaths < 6 && this.playMode !== 'playtest') {
         const clue = fullHint.slice(0, Math.max(8, Math.floor(fullHint.length * 0.42))) + '… ' + this.t('hintRiddleSuffix');
@@ -10669,7 +11035,8 @@ class TrustNothingApp {
       } else {
         this.openModal(this.t('hintTier2Label'), fullHint, { onlyOk: true });
       }
-    });
+    };
+    $('#btn-hint').addEventListener('click', openHint);
     $('#btn-stop-test').addEventListener('click', () => {
       this.sound.stopMusic();
       this.showScreen('editor');
@@ -10727,10 +11094,12 @@ class TrustNothingApp {
       this.showScreen('menu');
     });
 
-    // Multi-touch pointer-isolated controls delegated to InputManager
-    this.input.bindJoystick($('#joystick-zone'), $('#tc-joystick-knob'), {
-      deadzone: 0.16,
+    // Multi-touch pointer-isolated controls (dynamic floating joystick + autoSprint)
+    this.input.bindFloatingJoystick($('#floating-joy-zone'), $('#joystick-visual'), $('#tc-joystick-knob'), {
+      deadzone: 0.14,
       axisThreshold: 0.18,
+      sprintThreshold: 0.92,
+      clampToZone: true,
       onActivate: () => this.sound.unlock()
     });
     this.input.bindDpad($('#tc-dpad'), $('#tc-left'), $('#tc-right'), {
@@ -10740,6 +11109,10 @@ class TrustNothingApp {
       onPress: () => { this.sound.unlock(); this._triggerHaptic('ui'); }
     });
 
+    $('#tc-context-hint')?.addEventListener('click', () => {
+      this._triggerHaptic('ui');
+      openHint();
+    });
     $('#tc-mini-restart')?.addEventListener('click', () => {
       this._triggerHaptic('ui');
       if (!this.paused && !this.modalPaused) this._handleManualRestart();
@@ -10872,14 +11245,17 @@ class TrustNothingApp {
         this.gameViewport?.resize();
         this._syncViewportMetrics();
       });
-    } else if (name === 'chapters') this._renderChapters();
-    else if (name === 'modes') this._renderModes();
-    else if (name === 'achievements') this._renderAchievements();
-    else if (name === 'multiplayer') this._renderMultiplayer();
-    else if (name === 'settings') this._renderSettings();
-    else if (name === 'editor') {
-      this._renderEditorUI();
-      requestAnimationFrame(() => this.editor.viewport?.resize());
+    } else {
+      this._syncToastOffset();
+      if (name === 'chapters') this._renderChapters();
+      else if (name === 'modes') this._renderModes();
+      else if (name === 'achievements') this._renderAchievements();
+      else if (name === 'multiplayer') this._renderMultiplayer();
+      else if (name === 'settings') this._renderSettings();
+      else if (name === 'editor') {
+        this._renderEditorUI();
+        requestAnimationFrame(() => this.editor.viewport?.resize());
+      }
     }
   }
 
@@ -10894,6 +11270,7 @@ class TrustNothingApp {
     this.renderer.safeTopLogical = 0;
     const safeBottomLogical = (isFloating && vp.isPortrait && touchVisible) ? (152 / Math.max(0.25, vp.scale)) : 0;
     this.engine.setViewport(vp.worldWidth, vp.worldHeight, safeBottomLogical);
+    this._syncToastOffset();
   }
 
   _isStandaloneApp() {
@@ -10986,9 +11363,30 @@ class TrustNothingApp {
     $('#settings-back').textContent = '← ' + this.t('back');
     $('#settings-heading').textContent = this.t('settings');
 
-    const cz = this.save.data.settings.cameraZoom ?? 1.55;
-    $('#btn-zoom').textContent = `🔍 ${cz.toFixed(1)}x`;
+    const effZoom = this.engine.getEffectiveZoom ? this.engine.getEffectiveZoom() : (this.save.data.settings.cameraZoom ?? 1.55);
+    $('#btn-zoom').textContent = `🔍 ${effZoom.toFixed(1)}x`;
     $('#btn-hint').textContent = '💡 ' + this.t('hint');
+    const kh = $('#hud-key-hints');
+    if (kh) {
+      const kb = this.save.data.settings.keybinds || {};
+      const fmtKey = (c) => String(c || '').replace(/^Key/, '').replace('ArrowLeft', '←').replace('ArrowRight', '→').replace('ArrowUp', '↑').replace('ArrowDown', '↓').replace('Escape', 'Esc');
+      kh.textContent = this.t('desktopKeyHints')
+        .replace('{left}', fmtKey(kb.left))
+        .replace('{right}', fmtKey(kb.right))
+        .replace('{jump}', fmtKey(kb.jump))
+        .replace('{restart}', fmtKey(kb.restart))
+        .replace('{pause}', fmtKey(kb.pause));
+    }
+    const togBtn = $('#btn-toggle-dock');
+    if (togBtn) {
+      const isCoarseNow = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)')?.matches;
+      const dockVisible = isCoarseNow ? this.save.data.settings.showTouchDock !== false : !!this._touchForced;
+      togBtn.textContent = dockVisible ? this.t('hideTouchPad') : this.t('showTouchPad');
+    }
+    const lblRest = $('#lbl-quick-restart');
+    if (lblRest) lblRest.textContent = ' ' + this.t('restart');
+    const ctxHintBtn = $('#tc-context-hint');
+    if (ctxHintBtn) ctxHintBtn.setAttribute('aria-label', this.t('contextHintLabel'));
     $('#btn-stop-test').textContent = this.t('stopTest');
     $('#pause-title').textContent = this.t('paused');
     $('#btn-resume').textContent = this.t('resume');
@@ -11049,8 +11447,8 @@ class TrustNothingApp {
       gameRoot.style.setProperty('--tc-ctrl-scale', String(Math.max(0.75, Math.min(1.18, rawScale))));
       gameRoot.style.setProperty('--tc-opacity', String(this.save.data.settings.touchOpacity ?? 0.9));
       $('#tc-dpad')?.classList.toggle('hidden', mode === 'joystick');
-      $('#joystick-zone')?.classList.toggle('hidden', mode !== 'joystick');
-      $('#tc-mini-emote')?.classList.toggle('hidden', !this.mp.isConnected());
+      $('#floating-joy-zone')?.classList.toggle('hidden', mode !== 'joystick');
+      $('#tc-mini-emote')?.classList.toggle('is-visible', this.mp.isConnected());
     }
     const rotOv = $('#rotate-overlay');
     if (rotOv) {
@@ -11119,7 +11517,7 @@ class TrustNothingApp {
     const scopeEl = this.root.querySelector('#modes-scope');
     if (scopeEl) {
       scopeEl.innerHTML = `
-        <label>${this.t('challengeScope')}:</label>
+        <label for="mode-scope-sel">${this.t('challengeScope')}:</label>
         <select id="mode-scope-sel" class="tn-select">
           <option value="0" ${this.challengeScope === 0 ? 'selected' : ''}>${this.t('allChapters')}</option>
           ${[1, 2, 3, 4, 5, 6].map((c) => `<option value="${c}" ${this.challengeScope === c ? 'selected' : ''}>${this.t('chapterOption').replace('{n}', c)}</option>`).join('')}
@@ -11190,53 +11588,53 @@ class TrustNothingApp {
     const body = this.root.querySelector('#settings-body');
     body.innerHTML = `
       <div class="tn-set-group">
-        <label>${this.t('language')}</label>
+        <label for="set-lang">${this.t('language')}</label>
         <select id="set-lang" class="tn-select">
           <option value="zh-TW" ${s.lang === 'zh-TW' ? 'selected' : ''}>繁體中文</option>
           <option value="en" ${s.lang === 'en' ? 'selected' : ''}>English</option>
         </select>
       </div>
       <div class="tn-set-group">
-        <label>${this.t('masterVol')} (${Math.round(s.masterVol * 100)}%)</label>
+        <label for="set-mvol">${this.t('masterVol')} (${Math.round(s.masterVol * 100)}%)</label>
         <input id="set-mvol" type="range" min="0" max="1" step="0.05" value="${s.masterVol}" />
       </div>
       <div class="tn-set-group">
-        <label>${this.t('musicVol')} (${Math.round(s.musicVol * 100)}%)</label>
+        <label for="set-bgmvol">${this.t('musicVol')} (${Math.round(s.musicVol * 100)}%)</label>
         <input id="set-bgmvol" type="range" min="0" max="1" step="0.05" value="${s.musicVol}" />
       </div>
       <div class="tn-set-group">
-        <label>${this.t('sfxVol')} (${Math.round(s.sfxVol * 100)}%)</label>
+        <label for="set-sfxvol">${this.t('sfxVol')} (${Math.round(s.sfxVol * 100)}%)</label>
         <input id="set-sfxvol" type="range" min="0" max="1" step="0.05" value="${s.sfxVol}" />
       </div>
       <div class="tn-set-row">
-        <label><input id="set-mute" type="checkbox" ${s.muted ? 'checked' : ''} /> ${this.t('mute')}</label>
-        <label><input id="set-narrator" type="checkbox" ${s.narratorOn !== false ? 'checked' : ''} /> ${this.t('narratorOn')}</label>
-        <label><input id="set-shake" type="checkbox" ${s.screenShake ? 'checked' : ''} /> ${this.t('screenShake')}</label>
-        <label><input id="set-motion" type="checkbox" ${s.reduceMotion ? 'checked' : ''} /> ${this.t('reduceMotion')}</label>
-        <label><input id="set-flash" type="checkbox" ${s.antiFlash ? 'checked' : ''} /> ${this.t('antiFlash')}</label>
-        <label><input id="set-dock" type="checkbox" ${s.showTouchDock !== false ? 'checked' : ''} /> ${this.t('showTouchDock')}</label>
-        <label><input id="set-dmarkers" type="checkbox" ${s.deathMarkers !== false ? 'checked' : ''} /> ${this.t('deathMarkers')}</label>
-        <label><input id="set-ghost" type="checkbox" ${s.ghostReplay !== false ? 'checked' : ''} /> ${this.t('ghostReplay')}</label>
-        <label><input id="set-haptics" type="checkbox" ${s.haptics !== false ? 'checked' : ''} /> ${this.t('haptics')}</label>
-        <label><input id="set-wakelock" type="checkbox" ${s.wakeLock !== false ? 'checked' : ''} /> ${this.t('wakeLock')}</label>
-        <label><input id="set-landscape" type="checkbox" ${s.enforceLandscape ? 'checked' : ''} /> ${this.t('enforceLandscape')}</label>
+        <label for="set-mute"><input id="set-mute" type="checkbox" ${s.muted ? 'checked' : ''} /> ${this.t('mute')}</label>
+        <label for="set-narrator"><input id="set-narrator" type="checkbox" ${s.narratorOn !== false ? 'checked' : ''} /> ${this.t('narratorOn')}</label>
+        <label for="set-shake"><input id="set-shake" type="checkbox" ${s.screenShake ? 'checked' : ''} /> ${this.t('screenShake')}</label>
+        <label for="set-motion"><input id="set-motion" type="checkbox" ${s.reduceMotion ? 'checked' : ''} /> ${this.t('reduceMotion')}</label>
+        <label for="set-flash"><input id="set-flash" type="checkbox" ${s.antiFlash ? 'checked' : ''} /> ${this.t('antiFlash')}</label>
+        <label for="set-dock"><input id="set-dock" type="checkbox" ${s.showTouchDock !== false ? 'checked' : ''} /> ${this.t('showTouchDock')}</label>
+        <label for="set-dmarkers"><input id="set-dmarkers" type="checkbox" ${s.deathMarkers !== false ? 'checked' : ''} /> ${this.t('deathMarkers')}</label>
+        <label for="set-ghost"><input id="set-ghost" type="checkbox" ${s.ghostReplay !== false ? 'checked' : ''} /> ${this.t('ghostReplay')}</label>
+        <label for="set-haptics"><input id="set-haptics" type="checkbox" ${s.haptics !== false ? 'checked' : ''} /> ${this.t('haptics')}</label>
+        <label for="set-wakelock"><input id="set-wakelock" type="checkbox" ${s.wakeLock !== false ? 'checked' : ''} /> ${this.t('wakeLock')}</label>
+        <label for="set-landscape"><input id="set-landscape" type="checkbox" ${s.enforceLandscape ? 'checked' : ''} /> ${this.t('enforceLandscape')}</label>
       </div>
       <div class="tn-set-group">
-        <label>${this.t('touchControlMode')}</label>
+        <label for="set-tcmode">${this.t('touchControlMode')}</label>
         <select id="set-tcmode" class="tn-select">
           <option value="joystick" ${s.touchControlMode !== 'dpad' ? 'selected' : ''}>${this.t('touchJoystick')}</option>
           <option value="dpad" ${s.touchControlMode === 'dpad' ? 'selected' : ''}>${this.t('touchDpad')}</option>
         </select>
       </div>
       <div class="tn-set-group">
-        <label>${this.t('touchLayout')}</label>
+        <label for="set-tclayout">${this.t('touchLayout')}</label>
         <select id="set-tclayout" class="tn-select">
           <option value="docked" ${s.touchLayout !== 'floating' ? 'selected' : ''}>${this.t('touchLayoutDocked')}</option>
           <option value="floating" ${s.touchLayout === 'floating' ? 'selected' : ''}>${this.t('touchLayoutFloating')}</option>
         </select>
       </div>
       <div class="tn-set-group">
-        <label>${this.t('quality')}</label>
+        <label for="set-qual">${this.t('quality')}</label>
         <select id="set-qual" class="tn-select">
           <option value="high" ${s.quality === 'high' ? 'selected' : ''}>${this.t('qHigh')}</option>
           <option value="medium" ${s.quality === 'medium' ? 'selected' : ''}>${this.t('qMed')}</option>
@@ -11244,19 +11642,19 @@ class TrustNothingApp {
         </select>
       </div>
       <div class="tn-set-group">
-        <label>${this.t('cameraZoom')} (${(s.cameraZoom ?? 1.55).toFixed(2)}x)</label>
+        <label for="set-zoom">${this.t('cameraZoom')} (${(s.cameraZoom ?? 1.55).toFixed(2)}x)</label>
         <input id="set-zoom" type="range" min="1.0" max="2.0" step="0.05" value="${s.cameraZoom ?? 1.55}" />
       </div>
       <div class="tn-set-group">
-        <label>${this.t('touchSize')} (${Math.round(s.touchSize * 100)}%)</label>
+        <label for="set-tsize">${this.t('touchSize')} (${Math.round(s.touchSize * 100)}%)</label>
         <input id="set-tsize" type="range" min="0.7" max="1.4" step="0.05" value="${s.touchSize}" />
       </div>
       <div class="tn-set-group">
-        <label>${this.t('touchOpacity')} (${Math.round(s.touchOpacity * 100)}%)</label>
+        <label for="set-topac">${this.t('touchOpacity')} (${Math.round(s.touchOpacity * 100)}%)</label>
         <input id="set-topac" type="range" min="0.2" max="1.0" step="0.05" value="${s.touchOpacity}" />
       </div>
       <div class="tn-set-group">
-        <label>${this.t('keybinds')}</label>
+        <span class="tn-field-label">${this.t('keybinds')}</span>
         <div class="tn-keybind-grid">
           ${['left', 'right', 'jump', 'restart', 'pause'].map((act) => `
             <button class="tn-btn tn-btn-xs" data-rebind="${act}">${this.t('key' + act[0].toUpperCase() + act.slice(1))}: <b>${s.keybinds[act]}</b></button>
@@ -11366,10 +11764,10 @@ class TrustNothingApp {
       insp.innerHTML = `
         <div class="tn-insp-title">${this.t('triggerInspector')}: <b>${trig.id}</b></div>
         <div class="tn-insp-grid">
-          <label>w <input type="number" data-tprop="w" value="${trig.w}" /></label>
-          <label>h <input type="number" data-tprop="h" value="${trig.h}" /></label>
-          <label style="grid-column:span 2">targetId <select data-tprop="targetId">${targetOpts}</select></label>
-          <label class="tn-insp-check"><input type="checkbox" data-tprop="once" ${trig.once !== false ? 'checked' : ''} /> once</label>
+          <label for="ed-tp-w">w <input id="ed-tp-w" type="number" data-tprop="w" value="${trig.w}" /></label>
+          <label for="ed-tp-h">h <input id="ed-tp-h" type="number" data-tprop="h" value="${trig.h}" /></label>
+          <label for="ed-tp-target" style="grid-column:span 2">targetId <select id="ed-tp-target" data-tprop="targetId">${targetOpts}</select></label>
+          <label for="ed-tp-once" class="tn-insp-check"><input id="ed-tp-once" type="checkbox" data-tprop="once" ${trig.once !== false ? 'checked' : ''} /> once</label>
         </div>
       `;
       insp.querySelectorAll('[data-tprop]').forEach((inp) => {
@@ -11387,52 +11785,52 @@ class TrustNothingApp {
       .map((id) => `<option value="${id}" ${obj.chainTo === id ? 'selected' : ''}>${id || '(none)'}</option>`).join('');
     const extras = [];
     if (obj.type === 'lying_sign') {
-      extras.push(`<label>textZh <input type="text" data-prop="textZh" value="${p.textZh ?? '安全 →'}" /></label>`);
-      extras.push(`<label>textEn <input type="text" data-prop="textEn" value="${p.textEn ?? 'SAFE →'}" /></label>`);
+      extras.push(`<label for="ed-p-textZh">textZh <input id="ed-p-textZh" type="text" data-prop="textZh" value="${p.textZh ?? '安全 →'}" /></label>`);
+      extras.push(`<label for="ed-p-textEn">textEn <input id="ed-p-textEn" type="text" data-prop="textEn" value="${p.textEn ?? 'SAFE →'}" /></label>`);
     }
-    if (obj.type === 'patience_gate') extras.push(`<label>waitSec <input type="number" step="0.1" data-prop="waitSec" value="${p.waitSec ?? 1.8}" /></label>`);
-    if (obj.type === 'fake_countdown') extras.push(`<label>seconds <input type="number" step="0.5" data-prop="seconds" value="${p.seconds ?? 5}" /></label>`);
-    if (obj.type === 'time_warp') extras.push(`<label>timeScale <input type="number" step="0.1" data-prop="timeScale" value="${p.timeScale ?? 0.5}" /></label>`);
-    if (obj.type === 'jump_mod' || obj.type === 'cursed_coin') extras.push(`<label>jumpScale <input type="number" step="0.05" data-prop="jumpScale" value="${p.jumpScale ?? 1.45}" /></label>`);
-    if (obj.type === 'size_shift') extras.push(`<label>scale <input type="number" step="0.1" data-prop="scale" value="${p.scale ?? 0.6}" /></label>`);
+    if (obj.type === 'patience_gate') extras.push(`<label for="ed-p-waitSec">waitSec <input id="ed-p-waitSec" type="number" step="0.1" data-prop="waitSec" value="${p.waitSec ?? 1.8}" /></label>`);
+    if (obj.type === 'fake_countdown') extras.push(`<label for="ed-p-seconds">seconds <input id="ed-p-seconds" type="number" step="0.5" data-prop="seconds" value="${p.seconds ?? 5}" /></label>`);
+    if (obj.type === 'time_warp') extras.push(`<label for="ed-p-timeScale">timeScale <input id="ed-p-timeScale" type="number" step="0.1" data-prop="timeScale" value="${p.timeScale ?? 0.5}" /></label>`);
+    if (obj.type === 'jump_mod' || obj.type === 'cursed_coin') extras.push(`<label for="ed-p-jumpScale">jumpScale <input id="ed-p-jumpScale" type="number" step="0.05" data-prop="jumpScale" value="${p.jumpScale ?? 1.45}" /></label>`);
+    if (obj.type === 'size_shift') extras.push(`<label for="ed-p-scale">scale <input id="ed-p-scale" type="number" step="0.1" data-prop="scale" value="${p.scale ?? 0.6}" /></label>`);
     if (obj.type === 'flee_exit' || obj.type === 'reverse_progress') {
-      extras.push(`<label>destX <input type="number" data-prop="destX" value="${p.destX ?? 120}" /></label>`);
-      extras.push(`<label>destY <input type="number" data-prop="destY" value="${p.destY ?? 360}" /></label>`);
+      extras.push(`<label for="ed-p-destX">destX <input id="ed-p-destX" type="number" data-prop="destX" value="${p.destX ?? 120}" /></label>`);
+      extras.push(`<label for="ed-p-destY">destY <input id="ed-p-destY" type="number" data-prop="destY" value="${p.destY ?? 360}" /></label>`);
     }
-    if (obj.type === 'weaponized_trap') extras.push(`<label>breakId <input type="text" data-prop="breakId" value="${p.breakId ?? ''}" /></label>`);
+    if (obj.type === 'weaponized_trap') extras.push(`<label for="ed-p-breakId">breakId <input id="ed-p-breakId" type="text" data-prop="breakId" value="${p.breakId ?? ''}" /></label>`);
     if (obj.type === 'bait_switch' || obj.type === 'world_shift_item') {
-      extras.push(`<label class="tn-insp-check"><input type="checkbox" data-prop="unlockExit" ${p.unlockExit ? 'checked' : ''} /> unlockExit</label>`);
+      extras.push(`<label for="ed-p-unlockExit" class="tn-insp-check"><input id="ed-p-unlockExit" type="checkbox" data-prop="unlockExit" ${p.unlockExit ? 'checked' : ''} /> unlockExit</label>`);
     }
     if (obj.type === 'tracking_laser') {
-      extras.push(`<label>chargeTime <input type="number" step="0.05" data-prop="chargeTime" value="${p.chargeTime ?? 0.85}" /></label>`);
-      extras.push(`<label>cooldown <input type="number" step="0.1" data-prop="cooldown" value="${p.cooldown ?? 1.1}" /></label>`);
-      extras.push(`<label>turnSpeed <input type="number" step="0.2" data-prop="turnSpeed" value="${p.turnSpeed ?? 2.8}" /></label>`);
+      extras.push(`<label for="ed-p-chargeTime">chargeTime <input id="ed-p-chargeTime" type="number" step="0.05" data-prop="chargeTime" value="${p.chargeTime ?? 0.85}" /></label>`);
+      extras.push(`<label for="ed-p-cooldown">cooldown <input id="ed-p-cooldown" type="number" step="0.1" data-prop="cooldown" value="${p.cooldown ?? 1.1}" /></label>`);
+      extras.push(`<label for="ed-p-turnSpeed">turnSpeed <input id="ed-p-turnSpeed" type="number" step="0.2" data-prop="turnSpeed" value="${p.turnSpeed ?? 2.8}" /></label>`);
     }
     if (obj.type === 'radar_spike_zone') {
-      extras.push(`<label>lockTime <input type="number" step="0.05" data-prop="lockTime" value="${p.lockTime ?? 0.58}" /></label>`);
-      extras.push(`<label>cooldown <input type="number" step="0.1" data-prop="cooldown" value="${p.cooldown ?? 0.7}" /></label>`);
+      extras.push(`<label for="ed-p-lockTime">lockTime <input id="ed-p-lockTime" type="number" step="0.05" data-prop="lockTime" value="${p.lockTime ?? 0.58}" /></label>`);
+      extras.push(`<label for="ed-p-cooldown">cooldown <input id="ed-p-cooldown" type="number" step="0.1" data-prop="cooldown" value="${p.cooldown ?? 0.7}" /></label>`);
     }
     if (obj.type === 'proximity_seeker') {
-      extras.push(`<label>lockTime <input type="number" step="0.05" data-prop="lockTime" value="${p.lockTime ?? 0.32}" /></label>`);
-      extras.push(`<label>duration <input type="number" step="0.2" data-prop="duration" value="${p.duration ?? 3.4}" /></label>`);
-      extras.push(`<label>turnSpeed <input type="number" step="0.5" data-prop="turnSpeed" value="${p.turnSpeed ?? 5.5}" /></label>`);
-      extras.push(`<label>leashRange <input type="number" data-prop="leashRange" value="${p.leashRange ?? Math.round((p.range ?? 160) * 1.85)}" /></label>`);
+      extras.push(`<label for="ed-p-lockTime">lockTime <input id="ed-p-lockTime" type="number" step="0.05" data-prop="lockTime" value="${p.lockTime ?? 0.32}" /></label>`);
+      extras.push(`<label for="ed-p-duration">duration <input id="ed-p-duration" type="number" step="0.2" data-prop="duration" value="${p.duration ?? 3.4}" /></label>`);
+      extras.push(`<label for="ed-p-turnSpeed">turnSpeed <input id="ed-p-turnSpeed" type="number" step="0.5" data-prop="turnSpeed" value="${p.turnSpeed ?? 5.5}" /></label>`);
+      extras.push(`<label for="ed-p-leashRange">leashRange <input id="ed-p-leashRange" type="number" data-prop="leashRange" value="${p.leashRange ?? Math.round((p.range ?? 160) * 1.85)}" /></label>`);
     }
     if (obj.type === 'vortex_tracker') {
-      extras.push(`<label>pull <input type="number" data-prop="pull" value="${p.pull ?? 220}" /></label>`);
+      extras.push(`<label for="ed-p-pull">pull <input id="ed-p-pull" type="number" data-prop="pull" value="${p.pull ?? 220}" /></label>`);
     }
 
     insp.innerHTML = `
       <div class="tn-insp-title">${this.t('inspector')}: <b>${obj.type}</b> (${obj.id})</div>
       <div class="tn-insp-grid">
-        <label>w <input type="number" data-prop="w" value="${obj.w}" /></label>
-        <label>h <input type="number" data-prop="h" value="${obj.h}" /></label>
-        <label>range <input type="number" data-prop="range" value="${p.range ?? 80}" /></label>
-        <label>speed <input type="number" data-prop="speed" value="${p.speed ?? 180}" /></label>
-        <label>delay <input type="number" step="0.05" data-prop="delay" value="${obj.delay ?? 0}" /></label>
-        <label>moveX <input type="number" data-prop="moveX" value="${p.moveX ?? 0}" /></label>
-        <label>moveY <input type="number" data-prop="moveY" value="${p.moveY ?? 0}" /></label>
-        <label>chainTo <select data-prop="chainTo">${chainOpts}</select></label>
+        <label for="ed-p-w">w <input id="ed-p-w" type="number" data-prop="w" value="${obj.w}" /></label>
+        <label for="ed-p-h">h <input id="ed-p-h" type="number" data-prop="h" value="${obj.h}" /></label>
+        <label for="ed-p-range">range <input id="ed-p-range" type="number" data-prop="range" value="${p.range ?? 80}" /></label>
+        <label for="ed-p-speed">speed <input id="ed-p-speed" type="number" data-prop="speed" value="${p.speed ?? 180}" /></label>
+        <label for="ed-p-delay">delay <input id="ed-p-delay" type="number" step="0.05" data-prop="delay" value="${obj.delay ?? 0}" /></label>
+        <label for="ed-p-moveX">moveX <input id="ed-p-moveX" type="number" data-prop="moveX" value="${p.moveX ?? 0}" /></label>
+        <label for="ed-p-moveY">moveY <input id="ed-p-moveY" type="number" data-prop="moveY" value="${p.moveY ?? 0}" /></label>
+        <label for="ed-p-chainTo">chainTo <select id="ed-p-chainTo" data-prop="chainTo">${chainOpts}</select></label>
         ${extras.join('')}
       </div>
     `;
@@ -11498,7 +11896,7 @@ class TrustNothingApp {
     };
     const layersEl = this.root.querySelector('#ed-layers');
     layersEl.innerHTML = ['tiles', 'traps', 'triggers', 'chains']
-      .map((ly) => `<label class="tn-layer-chip"><input type="checkbox" data-ly="${ly}" ${this.editor.layers[ly] ? 'checked' : ''}/>${layerLabelMap[ly]}</label>`)
+      .map((ly) => `<label for="ed-ly-${ly}" class="tn-layer-chip"><input id="ed-ly-${ly}" type="checkbox" data-ly="${ly}" ${this.editor.layers[ly] ? 'checked' : ''}/>${layerLabelMap[ly]}</label>`)
       .join('');
     layersEl.querySelectorAll('[data-ly]').forEach((cb) => {
       cb.addEventListener('change', () => {
@@ -11738,6 +12136,13 @@ class TrustNothingApp {
       if (showMode && c.modeTxt !== modeTxt) {
         this._hudEls.mode.textContent = modeTxt;
         c.modeTxt = modeTxt;
+      }
+    }
+    if (this._hudEls.contextHint) {
+      const showCtxHint = this.sessionDeaths >= 3 && !this.levelHintUsed;
+      if (c.showCtxHint !== showCtxHint) {
+        this._hudEls.contextHint.classList.toggle('is-visible', showCtxHint);
+        c.showCtxHint = showCtxHint;
       }
     }
   }
@@ -12011,31 +12416,31 @@ class TrustNothingApp {
       <div class="tn-mp-grid">
         <div class="tn-mp-card">
           <div class="tn-set-group">
-            <label>${this.t('mpServerUrl')}</label>
+            <label for="mp-server-url">${this.t('mpServerUrl')}</label>
             <div class="tn-mp-row">
               <input id="mp-server-url" class="tn-input" type="text" placeholder="${this.t('mpServerPlaceholder')}" value="${s.mpServerUrl || ''}" ${connected ? 'disabled' : ''} />
               <button id="mp-test-btn" class="tn-btn tn-btn-xs">${this.t('mpTestConn')}</button>
             </div>
           </div>
           <div class="tn-set-group">
-            <label>${this.t('mpNickname')}</label>
+            <label for="mp-name">${this.t('mpNickname')}</label>
             <input id="mp-name" class="tn-input" type="text" maxlength="16" value="${s.mpName || 'Pipo'}" ${connected ? 'disabled' : ''} />
           </div>
           <div class="tn-set-group">
-            <label>${this.t('mpColor')}</label>
-            <div class="tn-color-swatches">
-              ${MP_COLORS.map((c) => `<button class="tn-swatch ${s.mpColor === c ? 'active' : ''}" data-mpcol="${c}" style="background:${c}" ${connected ? 'disabled' : ''}></button>`).join('')}
+            <span id="mp-color-label" class="tn-field-label">${this.t('mpColor')}</span>
+            <div class="tn-color-swatches" role="group" aria-labelledby="mp-color-label">
+              ${MP_COLORS.map((c) => `<button type="button" class="tn-swatch ${s.mpColor === c ? 'active' : ''}" data-mpcol="${c}" style="background:${c}" aria-label="${this.t('colorLabel').replace('{color}', c)}" aria-pressed="${s.mpColor === c}" ${connected ? 'disabled' : ''}></button>`).join('')}
             </div>
           </div>
           <div class="tn-set-group">
-            <label>${this.t('mpRoomCode')}</label>
+            <label for="mp-room-code">${this.t('mpRoomCode')}</label>
             <div class="tn-mp-row">
               <input id="mp-room-code" class="tn-input" type="text" maxlength="12" value="${curRoom}" ${connected ? 'disabled' : ''} />
               <button id="mp-rand-code" class="tn-btn tn-btn-xs" ${connected ? 'disabled' : ''}>${this.t('mpRandomCode')}</button>
             </div>
           </div>
           <div class="tn-set-group">
-            <label>${this.t('mpMode')}</label>
+            <label for="mp-mode">${this.t('mpMode')}</label>
             <select id="mp-mode" class="tn-select" ${connected && !isHost ? 'disabled' : ''}>
               <option value="chaos" ${curMode === 'chaos' ? 'selected' : ''}>${this.t('mpModeChaos')}</option>
               <option value="coop_ghost" ${curMode === 'coop_ghost' ? 'selected' : ''}>${this.t('mpModeCoop')}</option>
@@ -12068,7 +12473,7 @@ class TrustNothingApp {
               ${MP_EMOTES.map((em) => `<button class="tn-btn tn-btn-xs" data-lobby-em="${em}">${em}</button>`).join('')}
             </div>
             <div class="tn-mp-chat-box">
-              <input id="mp-chat-inp" class="tn-input" type="text" maxlength="48" placeholder="${this.t('mpChatPlaceholder')}" style="flex:1" />
+              <input id="mp-chat-inp" class="tn-input" type="text" maxlength="48" placeholder="${this.t('mpChatPlaceholder')}" aria-label="${this.t('mpChatPlaceholder')}" style="flex:1" />
               <button id="mp-chat-send" class="tn-btn tn-btn-xs tn-btn-primary">${this.t('mpSend')}</button>
             </div>` : ''}
           <h3 style="margin-top:4px">🏆 ${this.t('mpRecordsHeading')}</h3>
@@ -12177,16 +12582,26 @@ class TrustNothingApp {
   _updateMpInGameBar() {
     const bar = this.root.querySelector('#mp-ingame-bar');
     const miniEm = this.root.querySelector('#tc-mini-emote');
-    if (miniEm) miniEm.classList.toggle('hidden', !this.mp.isConnected());
+    if (miniEm) miniEm.classList.toggle('is-visible', this.mp.isConnected());
     if (!bar) return;
     if (!this.mp.isConnected()) {
       bar.classList.add('hidden');
+      this._syncToastOffset();
       return;
     }
     bar.classList.remove('hidden');
-    const peersHtml = this.mp.players.slice(0, 5).map((p) =>
-      `<span title="${p.levelId}"><span class="tn-dot" style="display:inline-block;margin-right:3px;background:${p.color}"></span>${p.name}${p.progress ? ` ${p.progress}%` : ''}</span>`
-    ).join('');
+    const modeShortMap = {
+      chaos: this.t('mpModeShortChaos'),
+      coop_ghost: this.t('mpModeShortCoop'),
+      shared_fate: this.t('mpModeShortShared'),
+      tournament: this.t('mpModeShortTourney')
+    };
+    const modeChip = `<span class="tn-mp-mode-chip">${modeShortMap[this.mp.mode] || this.mp.mode}</span>`;
+    const isSharedFate = this.mp.mode === 'shared_fate';
+    const peersHtml = this.mp.players.slice(0, 6).map((p) => {
+      const blame = isSharedFate && p.blame ? ` 💥${p.blame}` : '';
+      return `<span class="tn-mp-peer-chip" title="${p.levelId}"><span class="tn-dot" style="display:inline-block;margin-right:3px;background:${p.color}"></span>${p.name}${p.progress ? ` ${p.progress}%` : ''}${blame}</span>`;
+    }).join('');
 
     const isHost = !!this.mp.you?.isHost;
     const tour = this.mp.tournament;
@@ -12200,16 +12615,16 @@ class TrustNothingApp {
 
     const canPrank = this.mp.canPrankMode();
     const prankToggle = canPrank
-      ? `<button id="mp-bar-prank-tog" class="tn-btn tn-btn-xs tn-btn-danger">${this.t('mpPrankBtn')} (${this.mp.prankCharges}/3)</button>`
+      ? `<button id="mp-bar-prank-tog" class="tn-btn tn-btn-xs tn-btn-danger" aria-expanded="${this.mpPrankOpen}">${this.t('mpPrankBtn')} (${this.mp.prankCharges}/3)</button>`
       : '';
 
     const emoteStrip = this.mpEmoteOpen ? `
-      <div class="tn-mp-strip">
+      <div class="tn-mp-strip" role="group" aria-label="${this.t('mpEmoteBtn')}">
         ${MP_EMOTES.map((em) => `<button class="tn-btn tn-btn-xs" data-em="${em}">${em}</button>`).join('')}
       </div>` : '';
 
     const prankStrip = canPrank && this.mpPrankOpen ? `
-      <div class="tn-mp-strip">
+      <div class="tn-mp-strip" role="group" aria-label="${this.t('mpPrankBtn')}">
         <button id="mp-target-tog" class="tn-btn tn-btn-xs">${this.mp.prankTarget === 'leader' ? this.t('mpTargetLeader') : this.t('mpTargetAll')}</button>
         <button class="tn-btn tn-btn-xs tn-btn-warn" data-prank="fake_countdown" ${this.mp.prankCharges <= 0 ? 'disabled' : ''}>${this.t('mpPrankCountdown')}</button>
         <button class="tn-btn tn-btn-xs tn-btn-danger" data-prank="fake_death" ${this.mp.prankCharges <= 0 ? 'disabled' : ''}>${this.t('mpPrankDeath')}</button>
@@ -12220,14 +12635,15 @@ class TrustNothingApp {
       </div>` : '';
 
     bar.innerHTML = `
-      <div class="tn-mp-bar-group">
-        <span>🌐 <b>${this.mp.roomCode}</b></span>
+      <div class="tn-mp-bar-left">
+        <span class="tn-mp-room-chip">🌐 <b>${this.mp.roomCode}</b></span>
+        ${modeChip}
         ${tourChip}
-        ${peersHtml}
+        <div class="tn-mp-peers">${peersHtml}</div>
       </div>
-      <div class="tn-mp-bar-group">
+      <div class="tn-mp-bar-actions">
         ${hostBtns}
-        <button id="mp-bar-emote-tog" class="tn-btn tn-btn-xs">${this.t('mpEmoteBtn')}</button>
+        <button id="mp-bar-emote-tog" class="tn-btn tn-btn-xs" aria-expanded="${this.mpEmoteOpen}">${this.t('mpEmoteBtn')}</button>
         ${prankToggle}
       </div>
       ${emoteStrip}
@@ -12272,12 +12688,13 @@ class TrustNothingApp {
       b.addEventListener('click', () => {
         const kind = b.getAttribute('data-prank');
         if (this.mp.sendPrank(kind, this.mp.prankTarget)) {
-          this.showToast(this.t('mpPrankSent') + kind);
+          this.showToast(`${this.t('mpPrankSent')}${this._prankLabel(kind)}`);
           this.mpPrankOpen = false;
           this._updateMpInGameBar();
         }
       });
     });
+    requestAnimationFrame(() => this._syncToastOffset());
   }
 
   _checkUrlHashLevel() {
@@ -12304,16 +12721,10 @@ class TrustNothingApp {
         if (room) {
           this.mpDraftRoom = room.toUpperCase();
           this.showScreen('multiplayer');
-          if (this.save.data.settings.mpServerUrl) {
-            this.mp.connect({
-              serverUrl: this.save.data.settings.mpServerUrl,
-              roomCode: this.mpDraftRoom,
-              name: this.save.data.settings.mpName || 'Pipo',
-              color: this.save.data.settings.mpColor || '#38bdf8',
-              mode: 'chaos',
-              levelId: '1-1'
-            });
-          }
+          this.showToast(this.t('mpInviteLoaded').replace('{room}', this.mpDraftRoom));
+          requestAnimationFrame(() => {
+            this.root.querySelector('#mp-name')?.focus();
+          });
         }
       }
     } catch { /* ignore invalid hash */ }

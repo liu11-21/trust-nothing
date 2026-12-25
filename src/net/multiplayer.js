@@ -54,6 +54,7 @@ class MultiplayerClient {
 
     this.lastPosSentAt = 0;
     this.lastPosPayload = '';
+    this._lastSentProgress = 0;
     this.manualClose = false;
     this.reconnectAttempts = 0;
     this.reconnectTimer = null;
@@ -231,7 +232,7 @@ class MultiplayerClient {
         if (this.you) {
           const self = this.players.find((p) => p.id === this.you.id);
           if (self) {
-            this.you.isHost = !!self.isHost;
+            Object.assign(this.you, self);
             this.ready = !!self.ready;
           }
         }
@@ -394,11 +395,13 @@ class MultiplayerClient {
   sendPosition(engine, force = false) {
     if (!this.isConnected() || !engine?.level) return;
     const now = performance.now();
-    if (!force && now - this.lastPosSentAt < 95) return; // ~10 Hz throttle
     const p = engine.player;
     const lv = engine.level;
     const span = Math.max(30, Math.abs(lv.exit.x - lv.spawn.x));
     const progress = Math.max(0, Math.min(100, Math.round((1 - Math.abs(lv.exit.x - p.x) / span) * 100)));
+    const resetDrop = progress === 0 && this._lastSentProgress > 0;
+    const mustForce = force || resetDrop;
+    if (!mustForce && now - this.lastPosSentAt < 95) return; // ~10 Hz throttle
     const payload = {
       t: 'pos',
       levelId: lv.id,
@@ -411,9 +414,10 @@ class MultiplayerClient {
       progress
     };
     const key = `${payload.levelId}|${payload.x}|${payload.y}|${payload.facing}|${payload.gravDir}|${payload.anim}|${payload.alive}|${Math.floor(progress / 2)}`;
-    if (!force && key === this.lastPosPayload && now - this.lastPosSentAt < 800) return;
+    if (!mustForce && key === this.lastPosPayload && now - this.lastPosSentAt < 800) return;
     this.lastPosPayload = key;
     this.lastPosSentAt = now;
+    this._lastSentProgress = progress;
     this._send(payload);
   }
 

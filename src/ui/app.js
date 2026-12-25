@@ -19,7 +19,13 @@ class TrustNothingApp {
           this.mp.sendTrapTrigger(this.engine.level.id, trapId);
         }
       },
-      onHaptic: (kind) => this._triggerHaptic(kind)
+      onHaptic: (kind) => this._triggerHaptic(kind),
+      onReset: () => {
+        if (this.mp?.isConnected() && this.engine?.level) {
+          this.mp.sendPosition(this.engine, true);
+        }
+      },
+      isTouchDevice: this.input.isTouchDevice
     });
 
     this.mp = new MultiplayerClient({
@@ -49,12 +55,14 @@ class TrustNothingApp {
         }
       },
       onTeamWipe: (msg) => {
+        this._suppressPeerDeathToastUntil = Date.now() + 1200;
+        this.showToast(`🔗 ${msg.byName} ${this.t('mpTeamWipeMsg')}`);
         if (this.screen === 'play' && this.engine.level?.id === msg.levelId && msg.byId !== this.mp.you?.id) {
           this.engine.triggerTeamWipe(msg.byName);
         }
       },
       onPrankFeed: (msg) => {
-        this.showToast(`😈 ${msg.fromName} → ${msg.targetName}: ${msg.kind}`);
+        this.showToast(`😈 ${msg.fromName} → ${msg.targetName}: ${this._prankLabel(msg.kind)}`);
       },
       onTournamentEnd: (standings) => {
         const medals = ['🥇', '🥈', '🥉'];
@@ -68,7 +76,9 @@ class TrustNothingApp {
       },
       onRemoteDeath: (msg) => {
         if (this.screen === 'play' && msg.id !== this.mp.you?.id && this.engine.level?.id === msg.levelId) {
-          this.showToast(`💀 ${msg.name} (${msg.levelId})`);
+          if (Date.now() > (this._suppressPeerDeathToastUntil || 0)) {
+            this.showToast(`💀 ${msg.name} (${msg.levelId})`);
+          }
         }
         if (this.screen === 'multiplayer') this._renderMultiplayer();
       },
@@ -121,6 +131,7 @@ class TrustNothingApp {
     this._editorAutoCollapsed = false;
     this._touchForced = false;
     this._rotateDismissed = false;
+    this._suppressPeerDeathToastUntil = 0;
     this._hudEls = null;
     this._hudCache = {};
     this.gameViewport = null;
@@ -183,15 +194,70 @@ class TrustNothingApp {
     return TRANSLATIONS[this.lang()]?.[key] ?? TRANSLATIONS['zh-TW'][key] ?? key;
   }
 
+  _syncDeviceClass() {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return false;
+    const isTouch = !!window.matchMedia?.('(pointer: coarse)')?.matches;
+    document.body?.classList?.toggle('is-touch', isTouch);
+    document.body?.classList?.toggle('is-desktop', !isTouch);
+    if (this.input) this.input.isTouchDevice = isTouch;
+    if (this.engine) this.engine.isTouchDevice = isTouch;
+    return isTouch;
+  }
+
+  _prankLabel(kind) {
+    const map = {
+      fake_countdown: this.t('mpPrankCountdown'),
+      fake_death: this.t('mpPrankDeath'),
+      hud_scramble: this.t('mpPrankHud'),
+      missile: this.t('mpPrankMissile'),
+      reverse_brief: this.t('mpPrankReverse'),
+      ice_feet: this.t('mpPrankIce')
+    };
+    return map[kind] || kind;
+  }
+
+  _syncToastOffset() {
+    const appEl = this.root?.querySelector('#tn-app');
+    if (!appEl) return;
+    if (this.screen !== 'play') {
+      appEl.style.removeProperty('--toast-top');
+      return;
+    }
+    const hudLayer = this.root?.querySelector('#hud-layer');
+    const bottom = hudLayer?.getBoundingClientRect?.().bottom || 50;
+    appEl.style.setProperty('--toast-top', `${Math.max(48, Math.ceil(bottom + 6))}px`);
+  }
+
   mount(rootEl) {
     this.root = rootEl;
+    this._syncDeviceClass();
     this.input.attach();
+    if (typeof window !== 'undefined' && window.matchMedia) {
+      try {
+        const mq = window.matchMedia('(pointer: coarse)');
+        const onMq = () => {
+          this._syncDeviceClass();
+          this._refreshTexts();
+          requestAnimationFrame(() => {
+            this.gameViewport?.resize();
+            this._syncViewportMetrics();
+          });
+        };
+        if (mq.addEventListener) mq.addEventListener('change', onMq);
+        else if (mq.addListener) mq.addListener(onMq);
+      } catch {}
+    }
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', this._onVisibilityChange);
       document.addEventListener('pointerdown', (e) => {
         if (this.hudMoreOpen && !e.target?.closest?.('.tn-hud-more-wrap')) {
           this.hudMoreOpen = false;
           this.root.querySelector('#hud-more-menu')?.classList.remove('open');
+        }
+        if ((this.mpEmoteOpen || this.mpPrankOpen) && !e.target?.closest?.('#mp-ingame-bar') && !e.target?.closest?.('#tc-mini-emote')) {
+          this.mpEmoteOpen = false;
+          this.mpPrankOpen = false;
+          this._updateMpInGameBar();
         }
       }, { passive: true });
     }
@@ -235,13 +301,13 @@ class TrustNothingApp {
     this.root.innerHTML = `
       <div id="tn-app" class="tn-app">
         <div id="tn-toast" class="tn-toast hidden"></div>
-        <input id="tn-file-input" type="file" accept=".json,application/json" class="hidden" />
+        <input id="tn-file-input" type="file" accept=".json,application/json" aria-label="Import JSON file" class="hidden" />
 
         <!-- MAIN MENU WITH LIVE ANIMATED PIXEL BACKGROUND -->
         <section id="screen-menu" class="tn-screen tn-center tn-menu-screen">
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
-            <div class="tn-badge">V3.3 • 50 STAGES • 74 TRAPS • MOBILE & MULTIPLAYER</div>
+            <div class="tn-badge">V3.4 • 50 STAGES • 74 TRAPS • PC &amp; MOBILE</div>
             <h1 id="menu-title" class="tn-title"></h1>
             <div id="menu-subtitle" class="tn-subtitle"></div>
             <p id="menu-tagline" class="tn-tagline"></p>
@@ -314,7 +380,7 @@ class TrustNothingApp {
           <div id="settings-body" class="tn-settings-body"></div>
         </section>
 
-        <!-- GAMEPLAY (CSS Grid: Slim HUD + Unobstructed Stage + Non-Overlapping Handheld Controls) -->
+        <!-- GAMEPLAY (Dual-End HUD + CSS Grid Handheld Docks + Floating Joystick + Thumb-Arc) -->
         <section id="screen-play" class="tn-screen tn-play-screen hidden">
           <div id="game-root" class="tn-stage-wrap layout-docked">
             <!-- Slim Top HUD Bar (Outside Canvas) -->
@@ -329,6 +395,7 @@ class TrustNothingApp {
                   <span id="hud-timer" class="tn-hud-pill">⏱ 0.0s</span>
                 </div>
                 <div class="tn-hud-right">
+                  <span id="hud-key-hints" class="tn-hud-pill desktop-only key-hints"></span>
                   <div class="tn-hud-more-wrap">
                     <button id="btn-hud-more" class="tn-btn tn-btn-xs tn-more-btn" aria-label="More">⋯</button>
                     <div id="hud-more-menu" class="tn-hud-more-menu">
@@ -337,7 +404,7 @@ class TrustNothingApp {
                       <button id="btn-zoom" class="tn-btn tn-btn-xs">🔍 1.6x</button>
                       <button id="btn-toggle-dock" class="tn-btn tn-btn-xs" title="Touch Dock" aria-label="Toggle Touch Controls">🎮</button>
                       <button id="btn-hint" class="tn-btn tn-btn-xs"></button>
-                      <button id="btn-quick-restart" class="tn-btn tn-btn-xs" aria-label="Restart">↻</button>
+                      <button id="btn-quick-restart" class="tn-btn tn-btn-xs" aria-label="Restart">↻<span class="tn-drawer-label" id="lbl-quick-restart"></span></button>
                     </div>
                   </div>
                   <button id="btn-stop-test" class="tn-btn tn-btn-xs tn-btn-warn hidden"></button>
@@ -352,10 +419,10 @@ class TrustNothingApp {
               <canvas id="game-canvas" width="${VIEW_W}" height="${VIEW_H}"></canvas>
             </div>
 
-            <!-- Left Control Dock (Joystick / D-Pad) -->
+            <!-- Left Control Dock (Dynamic Floating Joystick / Slide D-Pad) -->
             <div id="touch-left-dock" class="tn-touch-dock tn-touch-dock-left">
-              <div id="joystick-zone" class="touch-control" aria-label="Joystick">
-                <div class="joystick-base">
+              <div id="floating-joy-zone" class="touch-control" role="application" aria-roledescription="joystick" aria-label="Virtual Joystick">
+                <div id="joystick-visual" class="joystick-base is-idle">
                   <span class="joy-arrow-l" aria-hidden="true">◀</span>
                   <span class="joy-arrow-r" aria-hidden="true">▶</span>
                   <div id="tc-joystick-knob" class="joystick-knob"></div>
@@ -367,14 +434,13 @@ class TrustNothingApp {
               </div>
             </div>
 
-            <!-- Right Control Dock (Emote/Restart + Jump) -->
+            <!-- Right Control Dock (Thumb-Arc + Contextual Hint & Emote) -->
             <div id="touch-right-dock" class="tn-touch-dock tn-touch-dock-right">
-              <div id="action-cluster" class="touch-control">
-                <div class="tn-action-aux">
-                  <button id="tc-mini-emote" class="action-btn hidden" aria-label="Emote">😀</button>
-                  <button id="tc-mini-restart" class="action-btn" aria-label="Restart">↻</button>
-                </div>
-                <button id="tc-jump" class="action-btn primary" aria-label="Jump">▲</button>
+              <div id="thumb-arc" class="touch-control">
+                <button id="tc-context-hint" class="action-btn btn-context btn-context-hint" aria-label="Hint">💡</button>
+                <button id="tc-mini-emote" class="action-btn btn-context btn-sub-top" aria-label="Emote">😀</button>
+                <button id="tc-mini-restart" class="action-btn btn-sub-left" aria-label="Restart">↻</button>
+                <button id="tc-jump" class="action-btn btn-primary primary" aria-label="Jump">▲</button>
               </div>
             </div>
 
@@ -411,12 +477,12 @@ class TrustNothingApp {
           <div class="tn-topbar tn-editor-bar">
             <button data-nav="menu" class="tn-btn tn-btn-xs" id="ed-back"></button>
             <button id="ed-toggle-panel" class="tn-btn tn-btn-xs tn-ed-toggle"></button>
-            <input id="ed-name" class="tn-input tn-input-sm" type="text" value="我的惡意關卡" />
-            <select id="ed-chapter" class="tn-select">
+            <input id="ed-name" class="tn-input tn-input-sm" type="text" aria-label="Level name" value="我的惡意關卡" />
+            <select id="ed-chapter" class="tn-select" aria-label="Chapter">
               <option value="1">Ch.1</option><option value="2">Ch.2</option><option value="3">Ch.3</option>
               <option value="4">Ch.4</option><option value="5">Ch.5</option><option value="6">Ch.6</option>
             </select>
-            <select id="ed-size" class="tn-select">
+            <select id="ed-size" class="tn-select" aria-label="Map size">
               <option value="32x18">32×18</option>
               <option value="44x18">44×18</option>
               <option value="32x22">32×22</option>
@@ -473,7 +539,7 @@ class TrustNothingApp {
           <div class="tn-modal tn-modal-wide">
             <h3 id="mg-title"></h3>
             <p id="mg-desc" class="tn-modal-sub"></p>
-            <textarea id="mg-textarea" class="tn-textarea hidden" rows="7"></textarea>
+            <textarea id="mg-textarea" class="tn-textarea hidden" aria-labelledby="mg-title" rows="7"></textarea>
             <div id="mg-list" class="tn-list-box hidden"></div>
             <div class="tn-modal-row">
               <button id="mg-upload" class="tn-btn tn-btn-sm hidden">📂 .json</button>
@@ -504,7 +570,8 @@ class TrustNothingApp {
       mode: this.root.querySelector('#hud-mode'),
       deaths: this.root.querySelector('#hud-deaths'),
       timer: this.root.querySelector('#hud-timer'),
-      hint: this.root.querySelector('#btn-hint')
+      hint: this.root.querySelector('#btn-hint'),
+      contextHint: this.root.querySelector('#tc-context-hint')
     };
     this._hudCache = {};
   }
@@ -596,9 +663,9 @@ class TrustNothingApp {
     // Gameplay HUD
     $('#btn-pause').addEventListener('click', () => this.togglePause());
     $('#btn-zoom').addEventListener('click', () => {
-      const presets = [1.55, 1.85, 1.0];
-      const cur = this.save.data.settings.cameraZoom ?? 1.55;
-      const idx = presets.findIndex((z) => Math.abs(z - cur) < 0.12);
+      const presets = this.gameViewport?.isPortrait ? [1.15, 1.35, 1.0] : [1.55, 1.85, 1.0];
+      const cur = this.engine.getEffectiveZoom();
+      const idx = presets.findIndex((z) => Math.abs(z - cur) < 0.09);
       const next = presets[(idx + 1) % presets.length];
       this.save.data.settings.cameraZoom = next;
       this.engine.cameraZoom = next;
@@ -624,7 +691,7 @@ class TrustNothingApp {
     $('#btn-quick-restart').addEventListener('click', () => {
       if (!this.paused && !this.modalPaused) this._handleManualRestart();
     });
-    $('#btn-hint').addEventListener('click', () => {
+    const openHint = () => {
       const lv = this.engine.level;
       if (!lv) return;
       if (this.sessionDeaths < 3 && this.playMode !== 'playtest') {
@@ -633,6 +700,7 @@ class TrustNothingApp {
       }
       this.levelHintUsed = true;
       if (this.playMode !== 'playtest') this.save.recordHintUsed();
+      this._updateHUD();
       const fullHint = this.lang() === 'zh-TW' ? lv.hintZh : lv.hintEn;
       if (this.sessionDeaths < 6 && this.playMode !== 'playtest') {
         const clue = fullHint.slice(0, Math.max(8, Math.floor(fullHint.length * 0.42))) + '… ' + this.t('hintRiddleSuffix');
@@ -640,7 +708,8 @@ class TrustNothingApp {
       } else {
         this.openModal(this.t('hintTier2Label'), fullHint, { onlyOk: true });
       }
-    });
+    };
+    $('#btn-hint').addEventListener('click', openHint);
     $('#btn-stop-test').addEventListener('click', () => {
       this.sound.stopMusic();
       this.showScreen('editor');
@@ -698,10 +767,12 @@ class TrustNothingApp {
       this.showScreen('menu');
     });
 
-    // Multi-touch pointer-isolated controls delegated to InputManager
-    this.input.bindJoystick($('#joystick-zone'), $('#tc-joystick-knob'), {
-      deadzone: 0.16,
+    // Multi-touch pointer-isolated controls (dynamic floating joystick + autoSprint)
+    this.input.bindFloatingJoystick($('#floating-joy-zone'), $('#joystick-visual'), $('#tc-joystick-knob'), {
+      deadzone: 0.14,
       axisThreshold: 0.18,
+      sprintThreshold: 0.92,
+      clampToZone: true,
       onActivate: () => this.sound.unlock()
     });
     this.input.bindDpad($('#tc-dpad'), $('#tc-left'), $('#tc-right'), {
@@ -711,6 +782,10 @@ class TrustNothingApp {
       onPress: () => { this.sound.unlock(); this._triggerHaptic('ui'); }
     });
 
+    $('#tc-context-hint')?.addEventListener('click', () => {
+      this._triggerHaptic('ui');
+      openHint();
+    });
     $('#tc-mini-restart')?.addEventListener('click', () => {
       this._triggerHaptic('ui');
       if (!this.paused && !this.modalPaused) this._handleManualRestart();
@@ -843,14 +918,17 @@ class TrustNothingApp {
         this.gameViewport?.resize();
         this._syncViewportMetrics();
       });
-    } else if (name === 'chapters') this._renderChapters();
-    else if (name === 'modes') this._renderModes();
-    else if (name === 'achievements') this._renderAchievements();
-    else if (name === 'multiplayer') this._renderMultiplayer();
-    else if (name === 'settings') this._renderSettings();
-    else if (name === 'editor') {
-      this._renderEditorUI();
-      requestAnimationFrame(() => this.editor.viewport?.resize());
+    } else {
+      this._syncToastOffset();
+      if (name === 'chapters') this._renderChapters();
+      else if (name === 'modes') this._renderModes();
+      else if (name === 'achievements') this._renderAchievements();
+      else if (name === 'multiplayer') this._renderMultiplayer();
+      else if (name === 'settings') this._renderSettings();
+      else if (name === 'editor') {
+        this._renderEditorUI();
+        requestAnimationFrame(() => this.editor.viewport?.resize());
+      }
     }
   }
 
@@ -865,6 +943,7 @@ class TrustNothingApp {
     this.renderer.safeTopLogical = 0;
     const safeBottomLogical = (isFloating && vp.isPortrait && touchVisible) ? (152 / Math.max(0.25, vp.scale)) : 0;
     this.engine.setViewport(vp.worldWidth, vp.worldHeight, safeBottomLogical);
+    this._syncToastOffset();
   }
 
   _isStandaloneApp() {
@@ -957,9 +1036,30 @@ class TrustNothingApp {
     $('#settings-back').textContent = '← ' + this.t('back');
     $('#settings-heading').textContent = this.t('settings');
 
-    const cz = this.save.data.settings.cameraZoom ?? 1.55;
-    $('#btn-zoom').textContent = `🔍 ${cz.toFixed(1)}x`;
+    const effZoom = this.engine.getEffectiveZoom ? this.engine.getEffectiveZoom() : (this.save.data.settings.cameraZoom ?? 1.55);
+    $('#btn-zoom').textContent = `🔍 ${effZoom.toFixed(1)}x`;
     $('#btn-hint').textContent = '💡 ' + this.t('hint');
+    const kh = $('#hud-key-hints');
+    if (kh) {
+      const kb = this.save.data.settings.keybinds || {};
+      const fmtKey = (c) => String(c || '').replace(/^Key/, '').replace('ArrowLeft', '←').replace('ArrowRight', '→').replace('ArrowUp', '↑').replace('ArrowDown', '↓').replace('Escape', 'Esc');
+      kh.textContent = this.t('desktopKeyHints')
+        .replace('{left}', fmtKey(kb.left))
+        .replace('{right}', fmtKey(kb.right))
+        .replace('{jump}', fmtKey(kb.jump))
+        .replace('{restart}', fmtKey(kb.restart))
+        .replace('{pause}', fmtKey(kb.pause));
+    }
+    const togBtn = $('#btn-toggle-dock');
+    if (togBtn) {
+      const isCoarseNow = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)')?.matches;
+      const dockVisible = isCoarseNow ? this.save.data.settings.showTouchDock !== false : !!this._touchForced;
+      togBtn.textContent = dockVisible ? this.t('hideTouchPad') : this.t('showTouchPad');
+    }
+    const lblRest = $('#lbl-quick-restart');
+    if (lblRest) lblRest.textContent = ' ' + this.t('restart');
+    const ctxHintBtn = $('#tc-context-hint');
+    if (ctxHintBtn) ctxHintBtn.setAttribute('aria-label', this.t('contextHintLabel'));
     $('#btn-stop-test').textContent = this.t('stopTest');
     $('#pause-title').textContent = this.t('paused');
     $('#btn-resume').textContent = this.t('resume');
@@ -1020,8 +1120,8 @@ class TrustNothingApp {
       gameRoot.style.setProperty('--tc-ctrl-scale', String(Math.max(0.75, Math.min(1.18, rawScale))));
       gameRoot.style.setProperty('--tc-opacity', String(this.save.data.settings.touchOpacity ?? 0.9));
       $('#tc-dpad')?.classList.toggle('hidden', mode === 'joystick');
-      $('#joystick-zone')?.classList.toggle('hidden', mode !== 'joystick');
-      $('#tc-mini-emote')?.classList.toggle('hidden', !this.mp.isConnected());
+      $('#floating-joy-zone')?.classList.toggle('hidden', mode !== 'joystick');
+      $('#tc-mini-emote')?.classList.toggle('is-visible', this.mp.isConnected());
     }
     const rotOv = $('#rotate-overlay');
     if (rotOv) {
@@ -1090,7 +1190,7 @@ class TrustNothingApp {
     const scopeEl = this.root.querySelector('#modes-scope');
     if (scopeEl) {
       scopeEl.innerHTML = `
-        <label>${this.t('challengeScope')}:</label>
+        <label for="mode-scope-sel">${this.t('challengeScope')}:</label>
         <select id="mode-scope-sel" class="tn-select">
           <option value="0" ${this.challengeScope === 0 ? 'selected' : ''}>${this.t('allChapters')}</option>
           ${[1, 2, 3, 4, 5, 6].map((c) => `<option value="${c}" ${this.challengeScope === c ? 'selected' : ''}>${this.t('chapterOption').replace('{n}', c)}</option>`).join('')}
@@ -1161,53 +1261,53 @@ class TrustNothingApp {
     const body = this.root.querySelector('#settings-body');
     body.innerHTML = `
       <div class="tn-set-group">
-        <label>${this.t('language')}</label>
+        <label for="set-lang">${this.t('language')}</label>
         <select id="set-lang" class="tn-select">
           <option value="zh-TW" ${s.lang === 'zh-TW' ? 'selected' : ''}>繁體中文</option>
           <option value="en" ${s.lang === 'en' ? 'selected' : ''}>English</option>
         </select>
       </div>
       <div class="tn-set-group">
-        <label>${this.t('masterVol')} (${Math.round(s.masterVol * 100)}%)</label>
+        <label for="set-mvol">${this.t('masterVol')} (${Math.round(s.masterVol * 100)}%)</label>
         <input id="set-mvol" type="range" min="0" max="1" step="0.05" value="${s.masterVol}" />
       </div>
       <div class="tn-set-group">
-        <label>${this.t('musicVol')} (${Math.round(s.musicVol * 100)}%)</label>
+        <label for="set-bgmvol">${this.t('musicVol')} (${Math.round(s.musicVol * 100)}%)</label>
         <input id="set-bgmvol" type="range" min="0" max="1" step="0.05" value="${s.musicVol}" />
       </div>
       <div class="tn-set-group">
-        <label>${this.t('sfxVol')} (${Math.round(s.sfxVol * 100)}%)</label>
+        <label for="set-sfxvol">${this.t('sfxVol')} (${Math.round(s.sfxVol * 100)}%)</label>
         <input id="set-sfxvol" type="range" min="0" max="1" step="0.05" value="${s.sfxVol}" />
       </div>
       <div class="tn-set-row">
-        <label><input id="set-mute" type="checkbox" ${s.muted ? 'checked' : ''} /> ${this.t('mute')}</label>
-        <label><input id="set-narrator" type="checkbox" ${s.narratorOn !== false ? 'checked' : ''} /> ${this.t('narratorOn')}</label>
-        <label><input id="set-shake" type="checkbox" ${s.screenShake ? 'checked' : ''} /> ${this.t('screenShake')}</label>
-        <label><input id="set-motion" type="checkbox" ${s.reduceMotion ? 'checked' : ''} /> ${this.t('reduceMotion')}</label>
-        <label><input id="set-flash" type="checkbox" ${s.antiFlash ? 'checked' : ''} /> ${this.t('antiFlash')}</label>
-        <label><input id="set-dock" type="checkbox" ${s.showTouchDock !== false ? 'checked' : ''} /> ${this.t('showTouchDock')}</label>
-        <label><input id="set-dmarkers" type="checkbox" ${s.deathMarkers !== false ? 'checked' : ''} /> ${this.t('deathMarkers')}</label>
-        <label><input id="set-ghost" type="checkbox" ${s.ghostReplay !== false ? 'checked' : ''} /> ${this.t('ghostReplay')}</label>
-        <label><input id="set-haptics" type="checkbox" ${s.haptics !== false ? 'checked' : ''} /> ${this.t('haptics')}</label>
-        <label><input id="set-wakelock" type="checkbox" ${s.wakeLock !== false ? 'checked' : ''} /> ${this.t('wakeLock')}</label>
-        <label><input id="set-landscape" type="checkbox" ${s.enforceLandscape ? 'checked' : ''} /> ${this.t('enforceLandscape')}</label>
+        <label for="set-mute"><input id="set-mute" type="checkbox" ${s.muted ? 'checked' : ''} /> ${this.t('mute')}</label>
+        <label for="set-narrator"><input id="set-narrator" type="checkbox" ${s.narratorOn !== false ? 'checked' : ''} /> ${this.t('narratorOn')}</label>
+        <label for="set-shake"><input id="set-shake" type="checkbox" ${s.screenShake ? 'checked' : ''} /> ${this.t('screenShake')}</label>
+        <label for="set-motion"><input id="set-motion" type="checkbox" ${s.reduceMotion ? 'checked' : ''} /> ${this.t('reduceMotion')}</label>
+        <label for="set-flash"><input id="set-flash" type="checkbox" ${s.antiFlash ? 'checked' : ''} /> ${this.t('antiFlash')}</label>
+        <label for="set-dock"><input id="set-dock" type="checkbox" ${s.showTouchDock !== false ? 'checked' : ''} /> ${this.t('showTouchDock')}</label>
+        <label for="set-dmarkers"><input id="set-dmarkers" type="checkbox" ${s.deathMarkers !== false ? 'checked' : ''} /> ${this.t('deathMarkers')}</label>
+        <label for="set-ghost"><input id="set-ghost" type="checkbox" ${s.ghostReplay !== false ? 'checked' : ''} /> ${this.t('ghostReplay')}</label>
+        <label for="set-haptics"><input id="set-haptics" type="checkbox" ${s.haptics !== false ? 'checked' : ''} /> ${this.t('haptics')}</label>
+        <label for="set-wakelock"><input id="set-wakelock" type="checkbox" ${s.wakeLock !== false ? 'checked' : ''} /> ${this.t('wakeLock')}</label>
+        <label for="set-landscape"><input id="set-landscape" type="checkbox" ${s.enforceLandscape ? 'checked' : ''} /> ${this.t('enforceLandscape')}</label>
       </div>
       <div class="tn-set-group">
-        <label>${this.t('touchControlMode')}</label>
+        <label for="set-tcmode">${this.t('touchControlMode')}</label>
         <select id="set-tcmode" class="tn-select">
           <option value="joystick" ${s.touchControlMode !== 'dpad' ? 'selected' : ''}>${this.t('touchJoystick')}</option>
           <option value="dpad" ${s.touchControlMode === 'dpad' ? 'selected' : ''}>${this.t('touchDpad')}</option>
         </select>
       </div>
       <div class="tn-set-group">
-        <label>${this.t('touchLayout')}</label>
+        <label for="set-tclayout">${this.t('touchLayout')}</label>
         <select id="set-tclayout" class="tn-select">
           <option value="docked" ${s.touchLayout !== 'floating' ? 'selected' : ''}>${this.t('touchLayoutDocked')}</option>
           <option value="floating" ${s.touchLayout === 'floating' ? 'selected' : ''}>${this.t('touchLayoutFloating')}</option>
         </select>
       </div>
       <div class="tn-set-group">
-        <label>${this.t('quality')}</label>
+        <label for="set-qual">${this.t('quality')}</label>
         <select id="set-qual" class="tn-select">
           <option value="high" ${s.quality === 'high' ? 'selected' : ''}>${this.t('qHigh')}</option>
           <option value="medium" ${s.quality === 'medium' ? 'selected' : ''}>${this.t('qMed')}</option>
@@ -1215,19 +1315,19 @@ class TrustNothingApp {
         </select>
       </div>
       <div class="tn-set-group">
-        <label>${this.t('cameraZoom')} (${(s.cameraZoom ?? 1.55).toFixed(2)}x)</label>
+        <label for="set-zoom">${this.t('cameraZoom')} (${(s.cameraZoom ?? 1.55).toFixed(2)}x)</label>
         <input id="set-zoom" type="range" min="1.0" max="2.0" step="0.05" value="${s.cameraZoom ?? 1.55}" />
       </div>
       <div class="tn-set-group">
-        <label>${this.t('touchSize')} (${Math.round(s.touchSize * 100)}%)</label>
+        <label for="set-tsize">${this.t('touchSize')} (${Math.round(s.touchSize * 100)}%)</label>
         <input id="set-tsize" type="range" min="0.7" max="1.4" step="0.05" value="${s.touchSize}" />
       </div>
       <div class="tn-set-group">
-        <label>${this.t('touchOpacity')} (${Math.round(s.touchOpacity * 100)}%)</label>
+        <label for="set-topac">${this.t('touchOpacity')} (${Math.round(s.touchOpacity * 100)}%)</label>
         <input id="set-topac" type="range" min="0.2" max="1.0" step="0.05" value="${s.touchOpacity}" />
       </div>
       <div class="tn-set-group">
-        <label>${this.t('keybinds')}</label>
+        <span class="tn-field-label">${this.t('keybinds')}</span>
         <div class="tn-keybind-grid">
           ${['left', 'right', 'jump', 'restart', 'pause'].map((act) => `
             <button class="tn-btn tn-btn-xs" data-rebind="${act}">${this.t('key' + act[0].toUpperCase() + act.slice(1))}: <b>${s.keybinds[act]}</b></button>
@@ -1337,10 +1437,10 @@ class TrustNothingApp {
       insp.innerHTML = `
         <div class="tn-insp-title">${this.t('triggerInspector')}: <b>${trig.id}</b></div>
         <div class="tn-insp-grid">
-          <label>w <input type="number" data-tprop="w" value="${trig.w}" /></label>
-          <label>h <input type="number" data-tprop="h" value="${trig.h}" /></label>
-          <label style="grid-column:span 2">targetId <select data-tprop="targetId">${targetOpts}</select></label>
-          <label class="tn-insp-check"><input type="checkbox" data-tprop="once" ${trig.once !== false ? 'checked' : ''} /> once</label>
+          <label for="ed-tp-w">w <input id="ed-tp-w" type="number" data-tprop="w" value="${trig.w}" /></label>
+          <label for="ed-tp-h">h <input id="ed-tp-h" type="number" data-tprop="h" value="${trig.h}" /></label>
+          <label for="ed-tp-target" style="grid-column:span 2">targetId <select id="ed-tp-target" data-tprop="targetId">${targetOpts}</select></label>
+          <label for="ed-tp-once" class="tn-insp-check"><input id="ed-tp-once" type="checkbox" data-tprop="once" ${trig.once !== false ? 'checked' : ''} /> once</label>
         </div>
       `;
       insp.querySelectorAll('[data-tprop]').forEach((inp) => {
@@ -1358,52 +1458,52 @@ class TrustNothingApp {
       .map((id) => `<option value="${id}" ${obj.chainTo === id ? 'selected' : ''}>${id || '(none)'}</option>`).join('');
     const extras = [];
     if (obj.type === 'lying_sign') {
-      extras.push(`<label>textZh <input type="text" data-prop="textZh" value="${p.textZh ?? '安全 →'}" /></label>`);
-      extras.push(`<label>textEn <input type="text" data-prop="textEn" value="${p.textEn ?? 'SAFE →'}" /></label>`);
+      extras.push(`<label for="ed-p-textZh">textZh <input id="ed-p-textZh" type="text" data-prop="textZh" value="${p.textZh ?? '安全 →'}" /></label>`);
+      extras.push(`<label for="ed-p-textEn">textEn <input id="ed-p-textEn" type="text" data-prop="textEn" value="${p.textEn ?? 'SAFE →'}" /></label>`);
     }
-    if (obj.type === 'patience_gate') extras.push(`<label>waitSec <input type="number" step="0.1" data-prop="waitSec" value="${p.waitSec ?? 1.8}" /></label>`);
-    if (obj.type === 'fake_countdown') extras.push(`<label>seconds <input type="number" step="0.5" data-prop="seconds" value="${p.seconds ?? 5}" /></label>`);
-    if (obj.type === 'time_warp') extras.push(`<label>timeScale <input type="number" step="0.1" data-prop="timeScale" value="${p.timeScale ?? 0.5}" /></label>`);
-    if (obj.type === 'jump_mod' || obj.type === 'cursed_coin') extras.push(`<label>jumpScale <input type="number" step="0.05" data-prop="jumpScale" value="${p.jumpScale ?? 1.45}" /></label>`);
-    if (obj.type === 'size_shift') extras.push(`<label>scale <input type="number" step="0.1" data-prop="scale" value="${p.scale ?? 0.6}" /></label>`);
+    if (obj.type === 'patience_gate') extras.push(`<label for="ed-p-waitSec">waitSec <input id="ed-p-waitSec" type="number" step="0.1" data-prop="waitSec" value="${p.waitSec ?? 1.8}" /></label>`);
+    if (obj.type === 'fake_countdown') extras.push(`<label for="ed-p-seconds">seconds <input id="ed-p-seconds" type="number" step="0.5" data-prop="seconds" value="${p.seconds ?? 5}" /></label>`);
+    if (obj.type === 'time_warp') extras.push(`<label for="ed-p-timeScale">timeScale <input id="ed-p-timeScale" type="number" step="0.1" data-prop="timeScale" value="${p.timeScale ?? 0.5}" /></label>`);
+    if (obj.type === 'jump_mod' || obj.type === 'cursed_coin') extras.push(`<label for="ed-p-jumpScale">jumpScale <input id="ed-p-jumpScale" type="number" step="0.05" data-prop="jumpScale" value="${p.jumpScale ?? 1.45}" /></label>`);
+    if (obj.type === 'size_shift') extras.push(`<label for="ed-p-scale">scale <input id="ed-p-scale" type="number" step="0.1" data-prop="scale" value="${p.scale ?? 0.6}" /></label>`);
     if (obj.type === 'flee_exit' || obj.type === 'reverse_progress') {
-      extras.push(`<label>destX <input type="number" data-prop="destX" value="${p.destX ?? 120}" /></label>`);
-      extras.push(`<label>destY <input type="number" data-prop="destY" value="${p.destY ?? 360}" /></label>`);
+      extras.push(`<label for="ed-p-destX">destX <input id="ed-p-destX" type="number" data-prop="destX" value="${p.destX ?? 120}" /></label>`);
+      extras.push(`<label for="ed-p-destY">destY <input id="ed-p-destY" type="number" data-prop="destY" value="${p.destY ?? 360}" /></label>`);
     }
-    if (obj.type === 'weaponized_trap') extras.push(`<label>breakId <input type="text" data-prop="breakId" value="${p.breakId ?? ''}" /></label>`);
+    if (obj.type === 'weaponized_trap') extras.push(`<label for="ed-p-breakId">breakId <input id="ed-p-breakId" type="text" data-prop="breakId" value="${p.breakId ?? ''}" /></label>`);
     if (obj.type === 'bait_switch' || obj.type === 'world_shift_item') {
-      extras.push(`<label class="tn-insp-check"><input type="checkbox" data-prop="unlockExit" ${p.unlockExit ? 'checked' : ''} /> unlockExit</label>`);
+      extras.push(`<label for="ed-p-unlockExit" class="tn-insp-check"><input id="ed-p-unlockExit" type="checkbox" data-prop="unlockExit" ${p.unlockExit ? 'checked' : ''} /> unlockExit</label>`);
     }
     if (obj.type === 'tracking_laser') {
-      extras.push(`<label>chargeTime <input type="number" step="0.05" data-prop="chargeTime" value="${p.chargeTime ?? 0.85}" /></label>`);
-      extras.push(`<label>cooldown <input type="number" step="0.1" data-prop="cooldown" value="${p.cooldown ?? 1.1}" /></label>`);
-      extras.push(`<label>turnSpeed <input type="number" step="0.2" data-prop="turnSpeed" value="${p.turnSpeed ?? 2.8}" /></label>`);
+      extras.push(`<label for="ed-p-chargeTime">chargeTime <input id="ed-p-chargeTime" type="number" step="0.05" data-prop="chargeTime" value="${p.chargeTime ?? 0.85}" /></label>`);
+      extras.push(`<label for="ed-p-cooldown">cooldown <input id="ed-p-cooldown" type="number" step="0.1" data-prop="cooldown" value="${p.cooldown ?? 1.1}" /></label>`);
+      extras.push(`<label for="ed-p-turnSpeed">turnSpeed <input id="ed-p-turnSpeed" type="number" step="0.2" data-prop="turnSpeed" value="${p.turnSpeed ?? 2.8}" /></label>`);
     }
     if (obj.type === 'radar_spike_zone') {
-      extras.push(`<label>lockTime <input type="number" step="0.05" data-prop="lockTime" value="${p.lockTime ?? 0.58}" /></label>`);
-      extras.push(`<label>cooldown <input type="number" step="0.1" data-prop="cooldown" value="${p.cooldown ?? 0.7}" /></label>`);
+      extras.push(`<label for="ed-p-lockTime">lockTime <input id="ed-p-lockTime" type="number" step="0.05" data-prop="lockTime" value="${p.lockTime ?? 0.58}" /></label>`);
+      extras.push(`<label for="ed-p-cooldown">cooldown <input id="ed-p-cooldown" type="number" step="0.1" data-prop="cooldown" value="${p.cooldown ?? 0.7}" /></label>`);
     }
     if (obj.type === 'proximity_seeker') {
-      extras.push(`<label>lockTime <input type="number" step="0.05" data-prop="lockTime" value="${p.lockTime ?? 0.32}" /></label>`);
-      extras.push(`<label>duration <input type="number" step="0.2" data-prop="duration" value="${p.duration ?? 3.4}" /></label>`);
-      extras.push(`<label>turnSpeed <input type="number" step="0.5" data-prop="turnSpeed" value="${p.turnSpeed ?? 5.5}" /></label>`);
-      extras.push(`<label>leashRange <input type="number" data-prop="leashRange" value="${p.leashRange ?? Math.round((p.range ?? 160) * 1.85)}" /></label>`);
+      extras.push(`<label for="ed-p-lockTime">lockTime <input id="ed-p-lockTime" type="number" step="0.05" data-prop="lockTime" value="${p.lockTime ?? 0.32}" /></label>`);
+      extras.push(`<label for="ed-p-duration">duration <input id="ed-p-duration" type="number" step="0.2" data-prop="duration" value="${p.duration ?? 3.4}" /></label>`);
+      extras.push(`<label for="ed-p-turnSpeed">turnSpeed <input id="ed-p-turnSpeed" type="number" step="0.5" data-prop="turnSpeed" value="${p.turnSpeed ?? 5.5}" /></label>`);
+      extras.push(`<label for="ed-p-leashRange">leashRange <input id="ed-p-leashRange" type="number" data-prop="leashRange" value="${p.leashRange ?? Math.round((p.range ?? 160) * 1.85)}" /></label>`);
     }
     if (obj.type === 'vortex_tracker') {
-      extras.push(`<label>pull <input type="number" data-prop="pull" value="${p.pull ?? 220}" /></label>`);
+      extras.push(`<label for="ed-p-pull">pull <input id="ed-p-pull" type="number" data-prop="pull" value="${p.pull ?? 220}" /></label>`);
     }
 
     insp.innerHTML = `
       <div class="tn-insp-title">${this.t('inspector')}: <b>${obj.type}</b> (${obj.id})</div>
       <div class="tn-insp-grid">
-        <label>w <input type="number" data-prop="w" value="${obj.w}" /></label>
-        <label>h <input type="number" data-prop="h" value="${obj.h}" /></label>
-        <label>range <input type="number" data-prop="range" value="${p.range ?? 80}" /></label>
-        <label>speed <input type="number" data-prop="speed" value="${p.speed ?? 180}" /></label>
-        <label>delay <input type="number" step="0.05" data-prop="delay" value="${obj.delay ?? 0}" /></label>
-        <label>moveX <input type="number" data-prop="moveX" value="${p.moveX ?? 0}" /></label>
-        <label>moveY <input type="number" data-prop="moveY" value="${p.moveY ?? 0}" /></label>
-        <label>chainTo <select data-prop="chainTo">${chainOpts}</select></label>
+        <label for="ed-p-w">w <input id="ed-p-w" type="number" data-prop="w" value="${obj.w}" /></label>
+        <label for="ed-p-h">h <input id="ed-p-h" type="number" data-prop="h" value="${obj.h}" /></label>
+        <label for="ed-p-range">range <input id="ed-p-range" type="number" data-prop="range" value="${p.range ?? 80}" /></label>
+        <label for="ed-p-speed">speed <input id="ed-p-speed" type="number" data-prop="speed" value="${p.speed ?? 180}" /></label>
+        <label for="ed-p-delay">delay <input id="ed-p-delay" type="number" step="0.05" data-prop="delay" value="${obj.delay ?? 0}" /></label>
+        <label for="ed-p-moveX">moveX <input id="ed-p-moveX" type="number" data-prop="moveX" value="${p.moveX ?? 0}" /></label>
+        <label for="ed-p-moveY">moveY <input id="ed-p-moveY" type="number" data-prop="moveY" value="${p.moveY ?? 0}" /></label>
+        <label for="ed-p-chainTo">chainTo <select id="ed-p-chainTo" data-prop="chainTo">${chainOpts}</select></label>
         ${extras.join('')}
       </div>
     `;
@@ -1469,7 +1569,7 @@ class TrustNothingApp {
     };
     const layersEl = this.root.querySelector('#ed-layers');
     layersEl.innerHTML = ['tiles', 'traps', 'triggers', 'chains']
-      .map((ly) => `<label class="tn-layer-chip"><input type="checkbox" data-ly="${ly}" ${this.editor.layers[ly] ? 'checked' : ''}/>${layerLabelMap[ly]}</label>`)
+      .map((ly) => `<label for="ed-ly-${ly}" class="tn-layer-chip"><input id="ed-ly-${ly}" type="checkbox" data-ly="${ly}" ${this.editor.layers[ly] ? 'checked' : ''}/>${layerLabelMap[ly]}</label>`)
       .join('');
     layersEl.querySelectorAll('[data-ly]').forEach((cb) => {
       cb.addEventListener('change', () => {
@@ -1709,6 +1809,13 @@ class TrustNothingApp {
       if (showMode && c.modeTxt !== modeTxt) {
         this._hudEls.mode.textContent = modeTxt;
         c.modeTxt = modeTxt;
+      }
+    }
+    if (this._hudEls.contextHint) {
+      const showCtxHint = this.sessionDeaths >= 3 && !this.levelHintUsed;
+      if (c.showCtxHint !== showCtxHint) {
+        this._hudEls.contextHint.classList.toggle('is-visible', showCtxHint);
+        c.showCtxHint = showCtxHint;
       }
     }
   }
@@ -1982,31 +2089,31 @@ class TrustNothingApp {
       <div class="tn-mp-grid">
         <div class="tn-mp-card">
           <div class="tn-set-group">
-            <label>${this.t('mpServerUrl')}</label>
+            <label for="mp-server-url">${this.t('mpServerUrl')}</label>
             <div class="tn-mp-row">
               <input id="mp-server-url" class="tn-input" type="text" placeholder="${this.t('mpServerPlaceholder')}" value="${s.mpServerUrl || ''}" ${connected ? 'disabled' : ''} />
               <button id="mp-test-btn" class="tn-btn tn-btn-xs">${this.t('mpTestConn')}</button>
             </div>
           </div>
           <div class="tn-set-group">
-            <label>${this.t('mpNickname')}</label>
+            <label for="mp-name">${this.t('mpNickname')}</label>
             <input id="mp-name" class="tn-input" type="text" maxlength="16" value="${s.mpName || 'Pipo'}" ${connected ? 'disabled' : ''} />
           </div>
           <div class="tn-set-group">
-            <label>${this.t('mpColor')}</label>
-            <div class="tn-color-swatches">
-              ${MP_COLORS.map((c) => `<button class="tn-swatch ${s.mpColor === c ? 'active' : ''}" data-mpcol="${c}" style="background:${c}" ${connected ? 'disabled' : ''}></button>`).join('')}
+            <span id="mp-color-label" class="tn-field-label">${this.t('mpColor')}</span>
+            <div class="tn-color-swatches" role="group" aria-labelledby="mp-color-label">
+              ${MP_COLORS.map((c) => `<button type="button" class="tn-swatch ${s.mpColor === c ? 'active' : ''}" data-mpcol="${c}" style="background:${c}" aria-label="${this.t('colorLabel').replace('{color}', c)}" aria-pressed="${s.mpColor === c}" ${connected ? 'disabled' : ''}></button>`).join('')}
             </div>
           </div>
           <div class="tn-set-group">
-            <label>${this.t('mpRoomCode')}</label>
+            <label for="mp-room-code">${this.t('mpRoomCode')}</label>
             <div class="tn-mp-row">
               <input id="mp-room-code" class="tn-input" type="text" maxlength="12" value="${curRoom}" ${connected ? 'disabled' : ''} />
               <button id="mp-rand-code" class="tn-btn tn-btn-xs" ${connected ? 'disabled' : ''}>${this.t('mpRandomCode')}</button>
             </div>
           </div>
           <div class="tn-set-group">
-            <label>${this.t('mpMode')}</label>
+            <label for="mp-mode">${this.t('mpMode')}</label>
             <select id="mp-mode" class="tn-select" ${connected && !isHost ? 'disabled' : ''}>
               <option value="chaos" ${curMode === 'chaos' ? 'selected' : ''}>${this.t('mpModeChaos')}</option>
               <option value="coop_ghost" ${curMode === 'coop_ghost' ? 'selected' : ''}>${this.t('mpModeCoop')}</option>
@@ -2039,7 +2146,7 @@ class TrustNothingApp {
               ${MP_EMOTES.map((em) => `<button class="tn-btn tn-btn-xs" data-lobby-em="${em}">${em}</button>`).join('')}
             </div>
             <div class="tn-mp-chat-box">
-              <input id="mp-chat-inp" class="tn-input" type="text" maxlength="48" placeholder="${this.t('mpChatPlaceholder')}" style="flex:1" />
+              <input id="mp-chat-inp" class="tn-input" type="text" maxlength="48" placeholder="${this.t('mpChatPlaceholder')}" aria-label="${this.t('mpChatPlaceholder')}" style="flex:1" />
               <button id="mp-chat-send" class="tn-btn tn-btn-xs tn-btn-primary">${this.t('mpSend')}</button>
             </div>` : ''}
           <h3 style="margin-top:4px">🏆 ${this.t('mpRecordsHeading')}</h3>
@@ -2148,16 +2255,26 @@ class TrustNothingApp {
   _updateMpInGameBar() {
     const bar = this.root.querySelector('#mp-ingame-bar');
     const miniEm = this.root.querySelector('#tc-mini-emote');
-    if (miniEm) miniEm.classList.toggle('hidden', !this.mp.isConnected());
+    if (miniEm) miniEm.classList.toggle('is-visible', this.mp.isConnected());
     if (!bar) return;
     if (!this.mp.isConnected()) {
       bar.classList.add('hidden');
+      this._syncToastOffset();
       return;
     }
     bar.classList.remove('hidden');
-    const peersHtml = this.mp.players.slice(0, 5).map((p) =>
-      `<span title="${p.levelId}"><span class="tn-dot" style="display:inline-block;margin-right:3px;background:${p.color}"></span>${p.name}${p.progress ? ` ${p.progress}%` : ''}</span>`
-    ).join('');
+    const modeShortMap = {
+      chaos: this.t('mpModeShortChaos'),
+      coop_ghost: this.t('mpModeShortCoop'),
+      shared_fate: this.t('mpModeShortShared'),
+      tournament: this.t('mpModeShortTourney')
+    };
+    const modeChip = `<span class="tn-mp-mode-chip">${modeShortMap[this.mp.mode] || this.mp.mode}</span>`;
+    const isSharedFate = this.mp.mode === 'shared_fate';
+    const peersHtml = this.mp.players.slice(0, 6).map((p) => {
+      const blame = isSharedFate && p.blame ? ` 💥${p.blame}` : '';
+      return `<span class="tn-mp-peer-chip" title="${p.levelId}"><span class="tn-dot" style="display:inline-block;margin-right:3px;background:${p.color}"></span>${p.name}${p.progress ? ` ${p.progress}%` : ''}${blame}</span>`;
+    }).join('');
 
     const isHost = !!this.mp.you?.isHost;
     const tour = this.mp.tournament;
@@ -2171,16 +2288,16 @@ class TrustNothingApp {
 
     const canPrank = this.mp.canPrankMode();
     const prankToggle = canPrank
-      ? `<button id="mp-bar-prank-tog" class="tn-btn tn-btn-xs tn-btn-danger">${this.t('mpPrankBtn')} (${this.mp.prankCharges}/3)</button>`
+      ? `<button id="mp-bar-prank-tog" class="tn-btn tn-btn-xs tn-btn-danger" aria-expanded="${this.mpPrankOpen}">${this.t('mpPrankBtn')} (${this.mp.prankCharges}/3)</button>`
       : '';
 
     const emoteStrip = this.mpEmoteOpen ? `
-      <div class="tn-mp-strip">
+      <div class="tn-mp-strip" role="group" aria-label="${this.t('mpEmoteBtn')}">
         ${MP_EMOTES.map((em) => `<button class="tn-btn tn-btn-xs" data-em="${em}">${em}</button>`).join('')}
       </div>` : '';
 
     const prankStrip = canPrank && this.mpPrankOpen ? `
-      <div class="tn-mp-strip">
+      <div class="tn-mp-strip" role="group" aria-label="${this.t('mpPrankBtn')}">
         <button id="mp-target-tog" class="tn-btn tn-btn-xs">${this.mp.prankTarget === 'leader' ? this.t('mpTargetLeader') : this.t('mpTargetAll')}</button>
         <button class="tn-btn tn-btn-xs tn-btn-warn" data-prank="fake_countdown" ${this.mp.prankCharges <= 0 ? 'disabled' : ''}>${this.t('mpPrankCountdown')}</button>
         <button class="tn-btn tn-btn-xs tn-btn-danger" data-prank="fake_death" ${this.mp.prankCharges <= 0 ? 'disabled' : ''}>${this.t('mpPrankDeath')}</button>
@@ -2191,14 +2308,15 @@ class TrustNothingApp {
       </div>` : '';
 
     bar.innerHTML = `
-      <div class="tn-mp-bar-group">
-        <span>🌐 <b>${this.mp.roomCode}</b></span>
+      <div class="tn-mp-bar-left">
+        <span class="tn-mp-room-chip">🌐 <b>${this.mp.roomCode}</b></span>
+        ${modeChip}
         ${tourChip}
-        ${peersHtml}
+        <div class="tn-mp-peers">${peersHtml}</div>
       </div>
-      <div class="tn-mp-bar-group">
+      <div class="tn-mp-bar-actions">
         ${hostBtns}
-        <button id="mp-bar-emote-tog" class="tn-btn tn-btn-xs">${this.t('mpEmoteBtn')}</button>
+        <button id="mp-bar-emote-tog" class="tn-btn tn-btn-xs" aria-expanded="${this.mpEmoteOpen}">${this.t('mpEmoteBtn')}</button>
         ${prankToggle}
       </div>
       ${emoteStrip}
@@ -2243,12 +2361,13 @@ class TrustNothingApp {
       b.addEventListener('click', () => {
         const kind = b.getAttribute('data-prank');
         if (this.mp.sendPrank(kind, this.mp.prankTarget)) {
-          this.showToast(this.t('mpPrankSent') + kind);
+          this.showToast(`${this.t('mpPrankSent')}${this._prankLabel(kind)}`);
           this.mpPrankOpen = false;
           this._updateMpInGameBar();
         }
       });
     });
+    requestAnimationFrame(() => this._syncToastOffset());
   }
 
   _checkUrlHashLevel() {
@@ -2275,16 +2394,10 @@ class TrustNothingApp {
         if (room) {
           this.mpDraftRoom = room.toUpperCase();
           this.showScreen('multiplayer');
-          if (this.save.data.settings.mpServerUrl) {
-            this.mp.connect({
-              serverUrl: this.save.data.settings.mpServerUrl,
-              roomCode: this.mpDraftRoom,
-              name: this.save.data.settings.mpName || 'Pipo',
-              color: this.save.data.settings.mpColor || '#38bdf8',
-              mode: 'chaos',
-              levelId: '1-1'
-            });
-          }
+          this.showToast(this.t('mpInviteLoaded').replace('{room}', this.mpDraftRoom));
+          requestAnimationFrame(() => {
+            this.root.querySelector('#mp-name')?.focus();
+          });
         }
       }
     } catch { /* ignore invalid hash */ }

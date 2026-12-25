@@ -83,7 +83,7 @@ console.log('Running Trust Nothing V3 verification suite...\n');
 // 1. HTML build & syntax integrity
 check('Single-file HTML contains script & zero unclosed inline </script>', () => {
   const html = fs.readFileSync(path.join(ROOT, 'v2_trust_nothing.html'), 'utf8');
-  assert.ok(html.includes('<title>別相信任何東西 V3.3 | Trust Nothing</title>'), 'Title should be V3.3');
+  assert.ok(html.includes('<title>別相信任何東西 V3.4 | Trust Nothing</title>'), 'Title should be V3.4');
   assert.equal((html.match(/<\/script>/gi) || []).length, 1, 'Exactly one closing script tag');
 });
 
@@ -621,6 +621,145 @@ check('touchLayout defaults to docked and validateAndMigrateSave handles floatin
     settings: {}
   });
   assert.equal(missingSave.settings.touchLayout, 'docked', 'Should migrate legacy save without touchLayout to docked');
+});
+
+// 11. V3.4 Dual-End & MP QA Fixes
+check('InputManager.bindFloatingJoystick snaps origin, triggers autoSprint at >=92%, and isolates multi-touch jump', () => {
+  function makeMockEl(rect) {
+    const listeners = {};
+    const cls = new Set();
+    return {
+      style: { transform: '', left: '', top: '' },
+      classList: {
+        add: (...a) => a.forEach((x) => cls.add(x)),
+        remove: (...a) => a.forEach((x) => cls.delete(x)),
+        toggle: (x, f) => (f ? cls.add(x) : cls.delete(x)),
+        contains: (x) => cls.has(x)
+      },
+      getBoundingClientRect: () => rect,
+      setPointerCapture: () => {},
+      addEventListener: (ev, fn) => { (listeners[ev] ||= []).push(fn); },
+      dispatch: (ev, e) => (listeners[ev] || []).forEach((fn) => fn({ preventDefault() {}, ...e }))
+    };
+  }
+  const im = new T.InputManager({
+    isTouchDevice: true,
+    keybinds: { left: 'ArrowLeft', right: 'ArrowRight', jump: 'Space', restart: 'KeyR', pause: 'Escape' }
+  });
+  const zone = makeMockEl({ left: 0, top: 680, width: 180, height: 150 });
+  const base = makeMockEl({ left: 30, top: 695, width: 120, height: 120 });
+  const knob = makeMockEl({ left: 65, top: 730, width: 50, height: 50 });
+  const jump = makeMockEl({ left: 260, top: 700, width: 80, height: 80 });
+  im.bindFloatingJoystick(zone, base, knob);
+  im.bindActionButton(jump, 'jump');
+
+  assert.equal(base.classList.contains('is-idle'), true, 'Should start idle');
+  // Touch near left side of zone to verify dynamic origin snap
+  zone.dispatch('pointerdown', { pointerId: 10, clientX: 60, clientY: 755 });
+  assert.equal(base.classList.contains('is-idle'), false);
+  assert.equal(base.classList.contains('is-active'), true);
+  assert.ok(base.style.left !== '' && base.style.top !== '', 'Dynamic origin should reposition joystick base');
+
+  // Drag far right (>=92% radius) to trigger autoSprint
+  zone.dispatch('pointermove', { pointerId: 10, clientX: 130, clientY: 755 });
+  assert.equal(im.touchState.right, true);
+  assert.equal(im.touchAutoSprint, true, 'Full tilt should enable touchAutoSprint');
+  assert.equal(base.classList.contains('is-sprinting'), true);
+
+  // Concurrent jump tap must not disturb joystick
+  jump.dispatch('pointerdown', { pointerId: 11, clientX: 300, clientY: 740 });
+  const sample = im.sample();
+  assert.equal(sample.right, true);
+  assert.equal(sample.autoSprint, true);
+  assert.equal(sample.jumpPressed, true);
+  jump.dispatch('pointerup', { pointerId: 11 });
+  assert.equal(im.touchState.right, true);
+  assert.equal(im.touchAutoSprint, true);
+
+  // Releasing joystick resets idle & autoSprint
+  zone.dispatch('pointercancel', { pointerId: 10 });
+  assert.equal(im.touchState.right, false);
+  assert.equal(im.touchAutoSprint, false);
+  assert.equal(base.classList.contains('is-idle'), true);
+  assert.equal(base.classList.contains('is-sprinting'), false);
+});
+
+check('GameEngine touch compensation boosts coyote/buffer/autoSprint only when isTouchDevice is true', () => {
+  const tiles = T.buildArena(24, 12, 10);
+  const lv = T.makeLevel({
+    id: 'test-touch-comp', chapter: 1, index: 1, nameZh: 'TC', nameEn: 'TC', hintZh: '', hintEn: '',
+    width: 24, height: 12, spawn: { x: 80, y: 274 }, exit: { x: 640, y: 274 }, tiles, traps: []
+  });
+
+  const pc = new T.GameEngine({ isTouchDevice: false });
+  pc.loadLevel(lv);
+  pc.step({}, T.FIXED_DT); // settle onto floor
+  pc.step({ right: true, autoSprint: true }, T.FIXED_DT);
+  assert.ok(Math.abs(pc.player.coyoteTimer - 0.10) < 0.001, `PC coyoteTimer expected 0.10, got ${pc.player.coyoteTimer}`);
+  const pcSpeed = pc.player.vx;
+  pc.player.onGround = false;
+  pc.player.coyoteTimer = 0;
+  pc.player.airJumpsLeft = 0;
+  pc.step({ right: true, jumpPressed: true }, T.FIXED_DT);
+  assert.ok(Math.abs(pc.player.jumpBufferTimer - 0.10) < 0.001, `PC jumpBufferTimer expected 0.10, got ${pc.player.jumpBufferTimer}`);
+
+  const touch = new T.GameEngine({ isTouchDevice: true });
+  touch.loadLevel(lv);
+  touch.step({}, T.FIXED_DT); // settle onto floor
+  touch.step({ right: true, autoSprint: true }, T.FIXED_DT);
+  assert.ok(Math.abs(touch.player.coyoteTimer - 0.14) < 0.001, `Touch coyoteTimer expected 0.14, got ${touch.player.coyoteTimer}`);
+  const touchSpeed = touch.player.vx;
+  assert.ok(touchSpeed > pcSpeed, `Touch autoSprint should accelerate faster (${touchSpeed} vs ${pcSpeed})`);
+  touch.player.onGround = false;
+  touch.player.coyoteTimer = 0;
+  touch.player.airJumpsLeft = 0;
+  touch.step({ right: true, autoSprint: true, jumpPressed: true }, T.FIXED_DT);
+  assert.ok(Math.abs(touch.player.jumpBufferTimer - 0.15) < 0.001, `Touch jumpBufferTimer expected 0.15, got ${touch.player.jumpBufferTimer}`);
+
+  // Verify cloneState preserves isTouchDevice
+  assert.equal(touch.cloneState().isTouchDevice, true);
+  assert.equal(pc.cloneState().isTouchDevice, false);
+});
+
+check('MultiplayerClient roster updates all mp.you fields and sendPosition flushes reset progress', () => {
+  const mp = new T.MultiplayerClient();
+  mp.you = { id: 'me', name: 'Alpha', isHost: false, ready: false, deaths: 0, progress: 0, blame: 0 };
+  mp._handleMessage(JSON.stringify({
+    t: 'roster',
+    room: 'V34X',
+    mode: 'shared_fate',
+    players: [
+      { id: 'me', name: 'Alpha', isHost: true, ready: true, deaths: 3, progress: 64, blame: 2, clears: 1 }
+    ]
+  }));
+  assert.equal(mp.you.isHost, true);
+  assert.equal(mp.you.ready, true);
+  assert.equal(mp.you.deaths, 3);
+  assert.equal(mp.you.progress, 64);
+  assert.equal(mp.you.blame, 2);
+  assert.equal(mp.ready, true);
+
+  let lastMsg = null;
+  mp.status = 'connected';
+  mp.ws = { readyState: 1, send: (s) => { lastMsg = JSON.parse(s); } };
+  const lv = T.ALL_LEVELS[0];
+  const eng = new T.GameEngine();
+  eng.loadLevel(lv);
+  eng.player.x = (lv.spawn.x + lv.exit.x) * 0.5;
+  mp.sendPosition(eng, true);
+  assert.ok(lastMsg.progress >= 45);
+  // Immediately simulate reset back to spawn within throttle window -> must bypass throttle!
+  eng.player.x = lv.spawn.x;
+  mp.sendPosition(eng, false);
+  assert.equal(lastMsg.progress, 0, 'Reset back to 0% progress must bypass throttle');
+});
+
+check('Cloudflare Worker excludes closing socket on host migration and resets tournament deaths', () => {
+  const worker = fs.readFileSync(path.join(ROOT, 'multiplayer/src/index.js'), 'utf8');
+  assert.ok(worker.includes("version: '3.4.0'"), 'Worker health version should be 3.4.0');
+  assert.ok(worker.includes('_getActiveSockets(excludeWs = null)'), 'Worker must filter closing sockets');
+  assert.ok(worker.includes('this._broadcastRoster(ws)'), 'webSocketClose/Error must exclude closing socket');
+  assert.ok(worker.includes('m.deaths = 0;'), 'tournament_start must reset player deaths');
 });
 
 console.log(`\nALL ${passed} VERIFICATION CHECKS PASSED!`);

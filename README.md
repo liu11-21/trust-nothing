@@ -1,8 +1,8 @@
-# 別相信任何東西 | Trust Nothing (V3.3)
+# 別相信任何東西 | Trust Nothing (V3.4)
 
 > 每一塊地板都在說謊，連旁白也在等你犯錯。
 
-《別相信任何東西（Trust Nothing）》是一款**零外部依賴、純前端單檔可離線執行**的惡意心理平台跳躍遊戲。內含 **6 大章節共 50 個手工關卡**、**74 種獨特陷阱機關（含 4 種範圍追蹤類陷阱）**、**全滿版行動端適配（`Viewport2D`＋多點觸控 Pointer Events 隔離）**、**手機網頁版 PWA App 模式**、**Cloudflare 免費版多人聯機（4 種模式＋6 種惡作劇）**、**六幕劇動態旁白系統**、**Web Audio 動態反應配樂**、**確定性幽靈重播（Ghost Replay）** 與 **完整關卡編輯器**，並支援繁體中文／英文雙語切換、鍵盤／觸控（虛擬搖桿或 D-Pad）／手把操作。
+《別相信任何東西（Trust Nothing）》是一款**零外部依賴、純前端單檔可離線執行**的惡意心理平台跳躍遊戲。內含 **6 大章節共 50 個手工關卡**、**74 種獨特陷阱機關（含 4 種範圍追蹤類陷阱）**、**PC／行動端雙端自適應架構（`body.is-desktop` / `body.is-touch`、`Viewport2D`、動態浮動搖桿＋自動衝刺與 Thumb-Arc 按鍵區）**、**手機網頁版 PWA App 模式**、**Cloudflare 免費版多人聯機（4 種模式＋6 種惡作劇，含無縫房主移交）**、**六幕劇動態旁白系統**、**Web Audio 動態反應配樂**、**確定性幽靈重播（Ghost Replay）** 與 **完整關卡編輯器**，並支援繁體中文／英文雙語切換、鍵盤／觸控（動態搖桿或 D-Pad）／手把操作。
 
 ---
 
@@ -18,7 +18,7 @@
 # 重新打包產生單檔 v2_trust_nothing.html 與 index.html
 npm run build
 
-# 執行無頭自動化驗證（50 關結構、74 陷阱覆蓋、範圍追蹤、PWA、多人 V3.2、Viewport2D、多點觸控隔離、物理與幽靈重播）
+# 執行無頭自動化驗證（30 項檢查：50 關結構、74 陷阱覆蓋、範圍追蹤、PWA、多人 V3.4、Viewport2D、動態搖桿、觸控手感補償與物理重播）
 npm run test
 
 # 一鍵建置並驗證
@@ -186,6 +186,20 @@ trust-nothing/
 ---
 
 ## 版本歷程（Changelog）
+
+### V3.4（2026-12-25）— 雙端改造（PC／行動端）＋聯機與 QA 全面修復
+- **雙端自適應架構（[src/ui/app.js](src/ui/app.js)、[src/styles.css](src/styles.css)）**：
+  - 依 `matchMedia('(pointer: coarse)')` 動態維護 `body.is-desktop` / `body.is-touch`：桌面端隱藏行動端底部 App 導覽列與觸控底座，並於頂欄顯示精簡鍵盤按鍵提示（`#hud-key-hints`）；行動端隱藏桌面提示、顯示緊湊版導覽列（橫向矮視窗自動縮為 `46px`），所有頁首 `.tn-topbar` 標題改為三欄置中對齊。
+  - **動態浮動搖桿＋自動衝刺（[src/input/inputManager.js](src/input/inputManager.js)、[src/physics/engine.js](src/physics/engine.js)）**：觸控左下區自動吸附起始圓心，半徑拉滿 `≥92%` 啟用 `autoSprint`（青色光環視覺回饋＋微幅加速）；僅於 `isTouchDevice: true` 時啟用觸控手感補償（Coyote Time `140ms`、Jump Buffer `150ms`），桌面端與無頭重播／Solver 100% 維持確定性一致。
+  - **右手 Thumb-Arc 弧形按鍵區與情境按鈕**：保留預設不遮擋掌機式 Dock 配置（直向底部底座／橫向對稱 Switch 側翼，支援一鍵切換懸浮模式），加入 `💡` 情境提示鍵（死亡 3 次且未使用提示時浮現）、聯機表情鍵 `.is-visible` 過渡與重試鍵安全間距（零溢出 `375px`）。
+- **多人聯機與後端修復（[multiplayer/src/index.js](multiplayer/src/index.js)、[src/net/multiplayer.js](src/net/multiplayer.js)）**：
+  - 修復 Cloudflare Durable Object `webSocketClose`/`webSocketError` 未排除斷線連線導致房主無法移交的問題（升級 `/health` 至 `3.4.0`），並於 `tournament_start` 重置 `deaths`。
+  - 修復邀請連結 `#room=...&ws=...` 自動以 `"Pipo"` 連線並搶奪房主的問題：改為預填網址與房號、提示玩家確認後再手動加入，並自動聚焦 `#mp-name`。
+  - 完整同步 `mp.you` 所有欄位（`deaths`/`progress`/`blame`/`isHost`/`ready`）；重生歸零 `progress === 0` 立即繞過節流送出；`#mp-ingame-bar` 改為單列可橫向捲動玩家列＋懸浮不回流（0px Canvas reflow）的表情／惡作劇 Popover，補齊短模式標籤、`shared_fate` 戰犯徽章 `💥`、本地化惡作劇提示與動態 `--toast-top` 避讓。
+- **視覺、無障礙與驗證（[src/render/renderer.js](src/render/renderer.js)、[scripts/verify.mjs](scripts/verify.mjs)）**：
+  - 修復 Ch.1 背景山丘在 `1-2` 坑洞下方斷裂與橡樹樹幹懸空問題；死亡殘影 Y 座標鉗制於岩層上方；遠端好友幽靈降透、重疊名牌垂直錯開、本機 Pipo 上方新增金色三角標記；頂端旁白／進度條／橫幅自動垂直疊排不重疊；修正直向誠實縮放倍率顯示（`[1.15, 1.35, 1.0]`）。
+  - 補齊設定、挑戰模式、編輯器檢視器與聯機大廳所有 `<label for>`、`aria-label` 與 `44×44` 代表色觸控目標；修復大廳 `375px`/`390px` 橫向溢出與主畫面徽章換行問題。
+  - `scripts/verify.mjs` 擴充至 **30/30 自動化檢查全數通過**（新增動態搖桿吸附／`autoSprint`、觸控物理補償、`roster` 全欄位同步與 Worker 房主移交檢查）。
 
 ### V3.3.1（2026-12-25）— 零遮擋掌機式觸控配置（Dock 模式＋橫向側翼）
 - **CSS Grid 獨立版面配置（[src/styles.css](src/styles.css)、[src/ui/app.js](src/ui/app.js)）**：
