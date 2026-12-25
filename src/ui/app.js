@@ -33,6 +33,21 @@ class TrustNothingApp {
       isTouchDevice: this.input.isTouchDevice
     });
 
+    this.engine.onBeacon=anchor=>{
+      if(this.playMode!=='endless')return;
+      const zh=this.lang()==='zh-TW',lv=this.engine.level;
+      if(anchor%2===0){
+        this.renderer.triggerTransition();
+        this.sound.startMusic(lv.chapter);
+        this.trail.length=0;
+      }
+      const progress=this.save.data.trials;
+      const practice=progress.endless>anchor;
+      progress.endless=Math.max(progress.endless||0,anchor);
+      const saved=this.save.save();
+      this.engine.showBanner((anchor%2?'':(zh?lv.nameZh:lv.nameEn)+' · ')+
+        (practice?(zh?'練習信標':'Practice'):saved?(zh?'已存檔':'Saved'):(zh?'僅本次有效':'Session only'))+' #'+anchor,1.45);
+    };
     this.mp = new MultiplayerClient({
       onStatus: status => {
         if (status === 'budget' || status === 'idle') this.showToast(this._mpNotice(status));
@@ -57,7 +72,7 @@ class TrustNothingApp {
         const idx = ALL_LEVELS.findIndex((l) => l.id === lvId);
         if (idx >= 0) {
           this.showToast(`🧭 ${byName} → ${lvId}`);
-          this.startLevel(idx, ['playtest','boss','daily','echo','archive'].includes(this.playMode) ? 'normal' : this.playMode);
+          this.startLevel(idx, ['playtest','boss','daily','echo','archive','endless'].includes(this.playMode) ? 'normal' : this.playMode);
         }
       },
       onRaceStart: (msg) => {
@@ -405,7 +420,7 @@ class TrustNothingApp {
         <section id="screen-menu" class="tn-screen tn-center tn-menu-screen">
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
-            <div class="tn-badge">V3.7.0 • 50 + 50 STAGES • 6 BOSSES</div>
+            <div class="tn-badge">V3.8.0 • 50 + 50 STAGES • 6 BOSSES • ∞</div>
             <h1 id="menu-title" class="tn-title"></h1>
             <div id="menu-subtitle" class="tn-subtitle"></div>
             <p id="menu-tagline" class="tn-tagline"></p>
@@ -591,6 +606,11 @@ class TrustNothingApp {
           <div class="tn-topbar tn-editor-bar">
             <button data-nav="menu" class="tn-btn tn-btn-xs" id="ed-back"></button>
             <button id="ed-toggle-panel" class="tn-btn tn-btn-xs tn-ed-toggle"></button>
+            <button id="ed-playtest" class="tn-btn tn-btn-xs tn-btn-primary"></button>
+            <button id="ed-undo" class="tn-btn tn-btn-xs"></button>
+            <button id="ed-redo" class="tn-btn tn-btn-xs"></button>
+            <button id="ed-save" class="tn-btn tn-btn-xs"></button>
+            <button id="ed-start" class="tn-btn tn-btn-xs"></button>
             <input id="ed-name" class="tn-input tn-input-sm" type="text" aria-label="Level name" value="我的惡意關卡" />
             <select id="ed-chapter" class="tn-select" aria-label="Chapter">
               <option value="1">Ch.1</option><option value="2">Ch.2</option><option value="3">Ch.3</option>
@@ -601,29 +621,37 @@ class TrustNothingApp {
               <option value="44x18">44×18</option>
               <option value="32x22">32×22</option>
             </select>
-            <button id="ed-undo" class="tn-btn tn-btn-xs"></button>
-            <button id="ed-redo" class="tn-btn tn-btn-xs"></button>
             <button id="ed-copy" class="tn-btn tn-btn-xs"></button>
             <button id="ed-paste" class="tn-btn tn-btn-xs"></button>
             <button id="ed-del" class="tn-btn tn-btn-xs"></button>
             <button id="ed-validate" class="tn-btn tn-btn-xs"></button>
-            <button id="ed-save" class="tn-btn tn-btn-xs"></button>
             <button id="ed-load" class="tn-btn tn-btn-xs"></button>
             <button id="ed-share" class="tn-btn tn-btn-xs"></button>
             <button id="ed-export" class="tn-btn tn-btn-xs"></button>
             <button id="ed-import" class="tn-btn tn-btn-xs"></button>
             <button id="ed-clear" class="tn-btn tn-btn-xs"></button>
-            <button id="ed-playtest" class="tn-btn tn-btn-xs tn-btn-primary"></button>
+          </div>
+          <div class="ed-status"><span id="ed-guide"></span><span id="ed-draft"></span>
+            <button class="tn-cat-btn" id="ed-minus" aria-label="Zoom out">−</button>
+            <button class="tn-cat-btn" id="ed-fit" aria-label="Fit">100%</button>
+            <button class="tn-cat-btn" id="ed-plus" aria-label="Zoom in">+</button>
+            <button class="tn-cat-btn" id="ed-pan"></button>
           </div>
           <div class="tn-editor-workspace">
             <div class="tn-editor-sidebar">
+              <div id="ed-tabs"></div>
+              <div id="ed-build">
               <div id="ed-tools" class="tn-tool-grid"></div>
               <div id="ed-tile-brush" class="tn-tile-brush"></div>
               <div id="ed-layers" class="tn-layer-row"></div>
+              </div>
+              <div id="ed-catalog" hidden>
+              <input id="ed-find" type="search" class="tn-input" aria-label="Search traps" />
               <div id="ed-presets" class="tn-preset-row"></div>
-              <div id="ed-inspector" class="tn-inspector hidden"></div>
               <div id="ed-trap-cats" class="tn-cat-tabs"></div>
               <div id="ed-trap-list" class="tn-trap-list"></div>
+              </div>
+              <div id="ed-inspector" class="tn-inspector hidden"></div>
             </div>
             <div class="tn-editor-canvas-wrap">
               <canvas id="editor-canvas" width="${VIEW_W}" height="${VIEW_H}"></canvas>
@@ -679,7 +707,19 @@ class TrustNothingApp {
     });
     this.renderer = new GameRenderer(this.gameCanvas, this.save.data.settings, this.gameViewport);
     this.editorCanvas = this.root.querySelector('#editor-canvas');
-    this.editor = new LevelEditor(this.editorCanvas, () => this._renderEditorInspector());
+    this.editor = new LevelEditor(this.editorCanvas, () => {
+      this._renderEditorInspector();
+      this._editorStatus(true);
+    });
+    this.editor.onToolChange=()=>{this.edCatalog=false;this._renderEditorUI();};
+    try{
+      const draft=JSON.parse(localStorage.getItem('tn-editor-draft-v1')||'null');
+      if(draft?.tiles?.length===draft?.height && draft?.spawn && draft.exit && Array.isArray(draft.traps)&&
+        draft.tiles.every(row=>Array.isArray(row)&&row.length===draft.width)){
+        this.editor.loadLevel(draft);
+        this.editor.undoStack.length=0;
+      }
+    }catch{}
     this._hudEls = {
       level: this.root.querySelector('#hud-level'),
       mode: this.root.querySelector('#hud-mode'),
@@ -1001,12 +1041,33 @@ class TrustNothingApp {
     });
 
     // Editor toolbar
+    for(const [id,step] of [['plus',.5],['minus',-.5],['fit',0]]){
+      $('#ed-'+id).onclick=()=>{this.editor.setZoom(step?this.editor.zoom+step:1);this._editorStatus();};
+    }
+    $('#ed-pan').onclick=()=>{
+      this.editor.panMode=!this.editor.panMode;
+      this._editorStatus();this.editor.render();
+    };
+    $('#ed-find').addEventListener('input',()=>this._renderEditorUI());
+    $('#ed-start').addEventListener('click',()=>{
+      const zh=this.lang()==='zh-TW';
+      this.openModal(zh?'選擇起點':'Choose a starting point',zh?'可按復原回到目前草稿。':'Undo returns to the current draft.',{
+        items:[['blank','空白地圖','Blank canvas'],['bridge','斷橋與落刺','Broken bridge'],['vault','真假寶庫','Twin keys'],['wire','別信路牌','False advice']].map(([id,cn,en])=>({
+          label:zh?cn:en,onClick:()=>{
+            this.editor.loadLevel(editorStarter(id));
+            this.editor.tool='tile';this.edCatalog=false;this._renderEditorUI();
+          }
+        }))
+      });
+    });
     $('#ed-name').addEventListener('input', (e) => {
       this.editor.level.nameZh = e.target.value;
       this.editor.level.nameEn = e.target.value;
+      this._editorStatus(true);
     });
     $('#ed-chapter').addEventListener('change', (e) => {
       this.editor.level.chapter = Number(e.target.value);
+      this._editorStatus(true);
     });
     $('#ed-size').addEventListener('change', (e) => {
       const [w, h] = e.target.value.split('x').map(Number);
@@ -1019,7 +1080,8 @@ class TrustNothingApp {
     });
     $('#ed-paste').addEventListener('click', () => this.editor.pasteSelected());
     $('#ed-del').addEventListener('click', () => this.editor.deleteSelected());
-    $('#ed-clear').addEventListener('click', () => this.editor.clearMap());
+    $('#ed-clear').addEventListener('click', () => this.openModal(this.t('clearMap'),
+      this.lang()==='zh-TW'?'清空目前地圖？仍可按復原。':'Clear this map? You can undo.',{onConfirm:()=>this.editor.clearMap()}));
     $('#ed-validate').addEventListener('click', () => {
       const res = validateLevel(this.editor.level, true);
       const msgs = [...res.errors, ...res.warnings].map((k) => this.t(k));
@@ -1459,7 +1521,11 @@ class TrustNothingApp {
     const archives = this.save.data.trials.archives;
     const open = archivesOpen(archives);
     const solo = this.mp.isConnected();
+    const checkpoint=this.save.data.trials.endless||0;
     const modes = [
+      {id:'endless',title:zh?'無盡裂旅':'Endless Rift',icon:'∞',locked:solo,
+        desc:solo?(zh?'請先離開聯機房間':'Leave the room first'):
+        (zh?'四季、天穹、地底與異維度。看黃框預判紅區，別輕信路牌。青色信標自動存檔。':'Cross seasons and dimensions. Amber outlines predict strikes. Trust beacons, not signs.')},
       { id:'archive', title:zh?'外傳檔案庫':'Archives', icon:'X', locked:solo,
         desc: solo ? (zh?'請先離開聯機房間':'Leave the room first') :
           (open ? (zh?'封存試煉已開放':'Sealed trials unlocked') :
@@ -1487,6 +1553,7 @@ class TrustNothingApp {
           <div class="tn-mode-icon">${m.icon}</div>
           <h3>${m.title}</h3>
           <p>${m.desc}</p>
+          ${m.id==='endless'&&checkpoint?'<select class="tn-select" id="rift-pick" aria-label="Checkpoint"><option value="'+checkpoint+'">'+(zh?'繼續':'Resume')+' #'+checkpoint+' · '+RIFT_WORLDS[Math.floor(checkpoint/2)%8][zh?0:1]+'</option><option value="0">'+(zh?'從頭練習（保留最遠紀錄）':'Practice from start (keep best)')+'</option></select>':''}
           ${m.id==='archive'?'<select class="tn-select" id="archive-pick" aria-label="Archives">'+
             ARCHIVES.map((pack,p)=>'<optgroup label="'+pack[zh?0:1]+'">'+pack[5].map((_,n)=>{
               const id='X'+(p+1)+'-'+(n+1);
@@ -1505,6 +1572,10 @@ class TrustNothingApp {
         }
         this.speedrunTotal = 0;
         this.splits = [];
+        if(m==='endless'){
+          if(!this.mp.isConnected())this.startLevel(Number(grid.querySelector('#rift-pick')?.value||0),m);
+          return;
+        }
         if (m==='archive') {
           const selected=Number(grid.querySelector('#archive-pick').value);
           if (selected<40 || open) this.startLevel(selected,m);
@@ -1767,6 +1838,10 @@ class TrustNothingApp {
     const chainOpts = ['', ...this.editor.level.traps.filter((t) => t.id !== obj.id).map((t) => t.id)]
       .map((id) => `<option value="${id}" ${obj.chainTo === id ? 'selected' : ''}>${id || '(none)'}</option>`).join('');
     const extras = [];
+    if(['offscreen_missile','falling_spike','jump_triggered_spike'].includes(obj.type)){
+      const key=obj.type==='jump_triggered_spike'?'retract':'reload';
+      extras.push(`<label>${this.lang()==='zh-TW'?'再觸發秒數（0 關）':'Rearm s (0 off)'}<input type="number" min="0" step="0.1" data-prop="${key}" value="${p[key]||0}"></label>`);
+    }
     if (obj.type === 'lying_sign') {
       extras.push(`<label for="ed-p-textZh">textZh <input id="ed-p-textZh" type="text" data-prop="textZh" value="${p.textZh ?? '安全 →'}" /></label>`);
       extras.push(`<label for="ed-p-textEn">textEn <input id="ed-p-textEn" type="text" data-prop="textEn" value="${p.textEn ?? 'SAFE →'}" /></label>`);
@@ -1830,7 +1905,7 @@ class TrustNothingApp {
     }
 
     insp.innerHTML = `
-      <div class="tn-insp-title">${this.t('inspector')}: <b>${obj.type}</b> (${obj.id})</div>
+      <div class="tn-insp-title">${this.t('inspector')}: <b>${TRAP_MAP[obj.type]?.[this.lang()==='zh-TW'?'nameZh':'nameEn']||obj.type}</b> (${obj.id})</div>
       <div class="tn-insp-grid">
         <label for="ed-p-w">w <input id="ed-p-w" type="number" data-prop="w" value="${obj.w}" /></label>
         <label for="ed-p-h">h <input id="ed-p-h" type="number" data-prop="h" value="${obj.h}" /></label>
@@ -1844,6 +1919,8 @@ class TrustNothingApp {
       </div>
     `;
     insp.querySelectorAll('[data-prop]').forEach((inp) => {
+      const labels={w:'寬度',h:'高度',range:'範圍',speed:'速度',delay:'延遲（秒）',moveX:'水平位移',moveY:'垂直位移',chainTo:'連鎖目標'};
+      if(this.lang()==='zh-TW'&&labels[inp.dataset.prop])inp.parentNode.firstChild.textContent=labels[inp.dataset.prop];
       inp.addEventListener('change', () => {
         const k = inp.getAttribute('data-prop');
         const v = inp.type === 'checkbox' ? inp.checked : inp.type === 'number' ? Number(inp.value) : inp.value;
@@ -1852,7 +1929,47 @@ class TrustNothingApp {
     });
   }
 
+  _editorStatus(write=false){
+    const ed=this.editor,l=ed.level,zh=this.lang()==='zh-TW',q=id=>this.root.querySelector('#ed-'+id);
+    q('name').value=l.nameZh||'';q('chapter').value=String(l.chapter);
+    q('size').value=l.width+'x'+l.height;
+    q('undo').disabled=!ed.undoStack.length;q('redo').disabled=!ed.redoStack.length;
+    const desc=TRAP_MAP[ed.selectedTrapType];
+    const help={
+      tile:['拖曳畫地形，整筆可復原','Drag to paint. Undo a whole stroke.'],
+      erase:['拖曳擦除地形與機關','Drag to erase tiles and traps.'],
+      select:['點選後拖移；Shift 多選','Drag to move. Shift selects multiple.'],
+      trap:[desc?.nameZh+'：'+desc?.descZh,desc?.nameEn+': '+desc?.descEn],
+      chain:['先點來源，再點要觸發的機關','Pick the source, then the target.'],
+      path:['選取機關後點地圖新增路徑','Select a trap, then add waypoints.'],
+      preset:['點地圖放置整組機關','Tap the map to stamp the combo.'],
+      spawn:['點選出生位置','Tap to set spawn.'],exit:['點選出口位置','Tap to set exit.'],
+      secret:['點選密室位置','Tap to place a secret.'],trigger:['先選機關，再點地圖放感應區','Select a trap, then place a sensor.']
+    };
+    q('guide').textContent=help[ed.tool]?.[zh?0:1]||'';
+    q('fit').textContent=Math.round(ed.zoom*100)+'%';
+    q('minus').disabled=q('pan').disabled=ed.zoom===1;
+    q('plus').disabled=ed.zoom===3;
+    q('pan').classList.toggle('active',!!ed.panMode);
+    q('pan').textContent=ed.panMode?(zh?'回到編輯':'Edit'):(zh?'平移':'Pan');
+    if(ed.panMode)q('guide').textContent=zh?'拖動畫布，完成後按「回到編輯」':'Drag the canvas, then press Edit.';
+    if(write){
+      try{
+        localStorage.setItem('tn-editor-draft-v1',JSON.stringify(l));
+        q('draft').textContent=zh?'草稿已存':'Draft saved';
+      }catch{q('draft').textContent=zh?'未儲存，請匯出':'Not saved. Export.';}
+    }
+  }
+
   _renderEditorUI() {
+    const zh=this.lang()==='zh-TW',q=id=>this.root.querySelector('#ed-'+id);
+    q('start').textContent=zh?'範本':'Templates';
+    q('find').placeholder=zh?'搜尋全部 80 種機關':'Search all 80 traps';
+    q('tabs').innerHTML=(zh?['地圖工具','機關庫']:['Build','Traps']).map((name,i)=>
+      '<button class="tn-cat-btn '+(!!i===!!this.edCatalog?'active':'')+'">'+name+'</button>').join('');
+    q('tabs').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{this.edCatalog=!!i;this._renderEditorUI();});
+    q('build').hidden=!!this.edCatalog;q('catalog').hidden=!this.edCatalog;
+    this._editorStatus();
     const toolsEl = this.root.querySelector('#ed-tools');
     const tools = [
       { id: 'tile', label: this.t('toolTile') },
@@ -1871,7 +1988,10 @@ class TrustNothingApp {
       .join('');
     toolsEl.querySelectorAll('[data-tool]').forEach((b) => {
       b.addEventListener('click', () => {
+        this.editor.panMode=false;
         this.editor.tool = b.getAttribute('data-tool');
+        if(this.editor.tool==='trap')this.edCatalog=true;
+        if(this.editor.tool!=='chain')this.editor.chainSource=null;
         this._renderEditorUI();
       });
     });
@@ -1890,6 +2010,7 @@ class TrustNothingApp {
       brushEl.querySelectorAll('[data-tv]').forEach((btn) => {
         btn.addEventListener('click', () => {
           this.editor.tileVal = Number(btn.getAttribute('data-tv'));
+          this.editor.panMode=false;
           this.editor.tool = 'tile';
           this._renderEditorUI();
         });
@@ -1921,8 +2042,10 @@ class TrustNothingApp {
     ).join('');
     preEl.querySelectorAll('[data-pre]').forEach((b) => {
       b.addEventListener('click', () => {
-        this.editor.placePreset(b.getAttribute('data-pre'));
-        this.showToast(this.lang() === 'zh-TW' ? '已放入陷阱組合包！' : 'Trap combo placed!');
+        this.editor.pendingPreset=b.getAttribute('data-pre');
+        this.editor.panMode=false;
+        this.editor.tool='preset';this.edCatalog=false;
+        this._renderEditorUI();
       });
     });
 
@@ -1941,12 +2064,16 @@ class TrustNothingApp {
     catEl.querySelectorAll('[data-cat]').forEach((b) => {
       b.addEventListener('click', () => {
         this.selectedTrapCat = b.getAttribute('data-cat');
+        q('find').value='';
         this._renderEditorUI();
       });
     });
 
     const listEl = this.root.querySelector('#ed-trap-list');
-    const traps = TRAP_REGISTRY.filter((tr) => tr.category === this.selectedTrapCat);
+    const term=q('find').value.trim().toLowerCase();
+    q('presets').hidden=!!term;
+    const aliases={falling_spike:'落刺 落石 掉刺 天花板',hidden_spike:'暗刺 地刺 隱藏尖刺',crumble_floor:'碎地板 崩塌 消失平台',laser_beam:'激光 光束',gravity_flip:'反重力 顛倒',fake_exit:'假門 假終點',lying_sign:'告示 路牌'};
+    const traps = TRAP_REGISTRY.filter(tr=>term?[tr.nameZh,tr.nameEn,tr.type,tr.descZh,tr.descEn,aliases[tr.type]].join(' ').toLowerCase().includes(term):tr.category===this.selectedTrapCat);
     listEl.innerHTML = traps
       .map((tr) => {
         const name = this.lang() === 'zh-TW' ? tr.nameZh : tr.nameEn;
@@ -1956,10 +2083,13 @@ class TrustNothingApp {
         </button>`;
       })
       .join('');
+    if(!traps.length)listEl.textContent=zh?'沒有符合的機關，請換個關鍵字。':'No matches. Try another term.';
     listEl.querySelectorAll('[data-tr]').forEach((b) => {
       b.addEventListener('click', () => {
         this.editor.selectedTrapType = b.getAttribute('data-tr');
+        this.editor.panMode=false;
         this.editor.tool = 'trap';
+        this.edCatalog=false;
         this._renderEditorUI();
       });
     });
@@ -1981,7 +2111,7 @@ class TrustNothingApp {
     this.levelHintUsed = false;
     this.paused = false;
     this.modalPaused = false;
-    const lv = mode === 'boss' ? bossStage(idx) : mode === 'archive' ? archiveStage(idx) : ALL_LEVELS[idx];
+    const lv = mode==='endless'?riftRegion(idx):mode === 'boss' ? bossStage(idx) : mode === 'archive' ? archiveStage(idx) : ALL_LEVELS[idx];
     this.engine.lang = this.lang();
     this.engine.cameraZoom = this.save.data.settings.cameraZoom ?? 1.55;
     let ghostInputs = !this.engine.echoMode && !this.engine.bossMode && mode !== 'extra' && this.save.data.settings.ghostReplay !== false
@@ -1995,6 +2125,7 @@ class TrustNothingApp {
       ghostInputs = [];
     }
     this.engine.loadLevel(lv, mode === 'extra', ghostInputs);
+    if(mode==='endless')this.engine.showBanner(this.lang()==='zh-TW'?'黃框預警，紅區致命。青色信標存檔。':'Amber warns. Red kills. Teal saves.');
     if (mode === 'echo') this.narrator.sayCustom('我只瞄準過去的你。別站在眼睛裡。','I aim at your past. Step out of the eye.');
     if (mode === 'boss') this.narrator.sayCustom('紅區會傷人，白線縮完前快離開！','Get out of red zones before the white timer runs out!');
     if (mode === 'archive') this.narrator.sayCustom(lv.hintZh,lv.hintEn);
@@ -2079,6 +2210,12 @@ class TrustNothingApp {
 
   _onPlayerDeath(cause) {
     this.sessionDeaths += 1;
+    if(this.playMode==='endless'){
+      this.save.recordDeath(cause);
+      this.lastCause=cause;
+      this.lastTrail=this.trail.slice(-180);
+      return;
+    }
     if (this.playMode !== 'playtest') {
       this.lastCause = cause;
       this.lastTrail = this.trail.slice(-180);
@@ -2217,7 +2354,7 @@ class TrustNothingApp {
     if (!lv || !this._hudEls) return;
     const c = this._hudCache;
     const name = this.lang() === 'zh-TW' ? lv.nameZh : lv.nameEn;
-    const lvTxt = (this.playMode==='daily' ? (this.daily.index+1)+'/3 · ' : '') + lv.id + ' · ' + name +
+    const lvTxt = (lv.rift?'∞ '+(lv.rift.n+1)+' · ':(this.playMode==='daily' ? (this.daily.index+1)+'/3 · ' : '') + lv.id + ' · ') + name +
       (this.save.data.settings.showFps && this.renderer.budget.fps ? ' · ' + this.renderer.budget.fps + ' FPS' : '');
     if (c.lvTxt !== lvTxt && this._hudEls.level) {
       this._hudEls.level.textContent = lvTxt;
@@ -2248,7 +2385,7 @@ class TrustNothingApp {
     }
     if (this._hudEls.mode) {
       const showMode = this.playMode !== 'normal';
-      const modeTxt = showMode ? this.playMode.toUpperCase() : '';
+      const modeTxt = lv.rift?'#'+(lv.rift.n*2+Number(lv.rift.checked))+(lv.rift.mirror?' ←':' →'):showMode ? this.playMode.toUpperCase() : '';
       if (c.showMode !== showMode) {
         this._hudEls.mode.classList.toggle('hidden', !showMode);
         c.showMode = showMode;

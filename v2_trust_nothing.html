@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>別相信任何東西 V3.7.0 | Trust Nothing</title>
+  <title>別相信任何東西 V3.8.0 | Trust Nothing</title>
   <style>
     :root {
       --bg: #0b0f19;
@@ -893,6 +893,28 @@
       overflow: hidden;
     }
     .tn-editor-bar { margin-bottom: 6px; justify-content: flex-start; gap: 4px; }
+    #ed-name{width:156px}
+    #ed-tabs{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+    #ed-tabs button{font-size:14px;min-height:35px}
+    .tn-editor-sidebar>[id]{flex-shrink:0}
+    #ed-build:not([hidden]),#ed-catalog:not([hidden]){display:grid;gap:10px;min-width:0}
+    #ed-find{width:100%;min-width:0;padding:8px;font-size:14px}
+    #ed-presets[hidden]{display:none}
+    #ed-tile-brush{flex-wrap:wrap}
+    #ed-trap-list{overflow:visible}
+    #ed-trap-list button{min-height:34px}
+    #ed-tools button{padding-inline:3px;font-size:13px}
+    #ed-inspector{overflow-wrap:anywhere}
+    #ed-inspector label{min-width:0}
+    .ed-status{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 2px 6px;color:#cbd5e1;font-size:13px}
+    #ed-guide{flex:1;min-width:0}
+    #ed-draft{color:#5eead4;white-space:nowrap}
+    .ed-status button{min-width:34px;min-height:31px;font-weight:700;color:#e2e8f0}
+    .ed-status button:disabled{opacity:.5}
+    @media(max-width:720px){.ed-status{gap:3px;font-size:11px}#ed-draft{display:none}}
+    #editor-canvas{cursor:crosshair}
+    .tn-editor-bar button:disabled{opacity:.4}
+    .tn-editor-canvas-wrap{min-width:0}
     .tn-ed-toggle { display: none; }
     .tn-editor-workspace { flex: 1; display: flex; gap: 8px; min-height: 0; }
     .tn-editor-sidebar { width: 256px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 7px; overflow-y: auto; flex-shrink: 0; }
@@ -1542,6 +1564,8 @@ function dailyRun(date = new Date()) {
 
 function sanitizeTrials(raw) {
   const out = { daily: {}, echo: {}, deaths: {}, bosses: {}, archives: {} };
+  const anchor=raw?.endless;
+  out.endless=Number.isSafeInteger(anchor)&&anchor>=0?anchor:0;
   const archiveIds=Array.from({length:50},(_,i)=>'X'+(Math.floor(i/10)+1)+'-'+(i%10+1));
   for (const id of archiveIds) {
     const t=raw?.archives?.[id];
@@ -1748,7 +1772,7 @@ function drawWarden(ctx,g,reduced) {
 const TRANSLATIONS = {
   'zh-TW': {
     title: '別相信任何東西',
-    subtitle: 'TRUST NOTHING · V3.7.0',
+    subtitle: 'TRUST NOTHING · V3.8.0',
     tagline: '每一塊地板都在說謊，連旁白也在等你犯錯',
     play: '開始遊戲',
     continue: '繼續遊戲',
@@ -2032,7 +2056,7 @@ const TRANSLATIONS = {
   },
   en: {
     title: 'Trust Nothing',
-    subtitle: '別相信任何東西 · V3.7.0',
+    subtitle: '別相信任何東西 · V3.8.0',
     tagline: 'Every floor lies — and the narrator is rooting against you.',
     play: 'Play Game',
     continue: 'Continue',
@@ -2639,6 +2663,7 @@ class SaveManager {
     try {
       if (typeof localStorage !== 'undefined') {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data));
+        return true;
       }
     } catch {
       // Safe no-op in restricted environments
@@ -6746,6 +6771,11 @@ class GameEngine {
   cloneState() {
     const copy = new GameEngine({ lang: this.lang, extraMode: this.extraMode });
     copy.level = this.level;
+    if(this.level?.rift){
+      copy.level={...this.level,rift:{...this.level.rift}};
+      copy.scanners=this.scanners.map(s=>({...s}));
+      copy.sentry={...this.sentry};
+    }
     copy.cameraZoom = this.cameraZoom;
     copy.viewW = this.viewW;
     copy.viewH = this.viewH;
@@ -6857,6 +6887,7 @@ class GameEngine {
   }
 
   loadLevel(levelData, extraMode = false, ghostInputs = []) {
+    if(levelData?.rift&&!levelData[RIFT_NATIVE])levelData={...levelData,rift:null};
     this.level = levelData;
     this.extraMode = extraMode;
     this.levelElapsed = 0;
@@ -6903,6 +6934,7 @@ class GameEngine {
       this.sound.setDynamicState({ timeScale: this.extraMode ? 1.12 : 1.0, gravityDir: 1, reversed: false });
     }
     this.player.x = lv.spawn.x;
+    if(lv.rift)resetRift(this);
     this.player.y = lv.spawn.y;
     this.exitPos = {
       x: lv.exit.x,
@@ -7332,6 +7364,7 @@ class GameEngine {
 
     this.elapsed += dt;
     stepEcho(this);
+    if(this.level.rift)stepRift(this,dt,rawInput);
     if (this.boss) tickBoss(this);
     if (!this.player.alive) return;
     if (this.player.emotionTimer > 0) {
@@ -7348,6 +7381,9 @@ class GameEngine {
     this.frameInputDelay = false;
 
     evaluatePassiveZones(this);
+    if(this.level.rift?.biome===3 && this.player.onGround &&
+      this.traps.some(t=>t.type==='ice_friction' && this.player.x+10>=t.x && this.player.x+10<t.x+t.w))
+      this.frameFrictionMode='ice';
     if (this.tempReverseTimer > 0) this.frameReverseControls = true;
     if (this.tempIceTimer > 0) this.frameFrictionMode = 'ice';
     if (this.sound && !this._isGhost) {
@@ -7673,6 +7709,13 @@ class GameEngine {
     }
 
     if (!this.exitLocked && rectsOverlap(hbFinal, this.exitPos)) {
+      if(this.level.rift){
+        const next=(this.level.rift.n+1)*2,elapsed=this.levelElapsed;
+        this.loadLevel(riftRegion(next));
+        this.levelElapsed=elapsed;
+        this.onBeacon?.(next);
+        return;
+      }
       this.cleared = true;
       if (this.sound) {
         this.sound.setTension(false);
@@ -9220,6 +9263,220 @@ function archiveStage(index) {
     width,height:18,tiles,traps,spawn:{x:64,y:390},exit:{x:(width-4)*30,y:402,w:36,h:48}});
 }
 
+// === MODULE: src/levels/endless.js ===
+// One journey, one resident region. Only the last beacon number is persisted.
+// A region is a pure function of its ordinal; a death never rerolls its tells.
+const RIFT_WORLDS = [
+  ['春・櫻雨坡','Petal Rise',1,'#609be6','#ffd4dd','#ffa9ce',1],
+  ['夏・雷暴海','Storm Coast',1,'#03658f','#7dd9e5','#fef08a',-1],
+  ['秋・暮葉林','Ember Grove',2,'#482844','#f59e60','#ff9d43',1],
+  ['冬・冰河谷','Glacial Drift',4,'#193c76','#c8f4ff','#dffaff',-1],
+  ['天穹・逆重力','Sky Inversion',1,'#4443aa','#a7f3ff','#e0e7ff',0],
+  ['地底・熔岩井','Magma Shaft',4,'#1d132e','#9c341b','#ff7037',-2],
+  ['鏡界・逆行','Mirror Realm',5,'#071532','#11637b','#2df6dd',1],
+  ['裂隙・時空折返','Time Fracture',6,'#180f36','#68145d','#e879f9',0]
+];
+const RIFT_NATIVE=Symbol('endless');
+function riftRegion(anchor) {
+  const n=Math.floor(anchor/2), biome=n%8, cycle=Math.floor(n/8), world=RIFT_WORLDS[biome];
+  const [zh,en,chapter,skyTop,skyBot,accent,slope]=world;
+  const mirror=biome===6, width=98, height=34, span=width*30;
+  const at=x=>mirror?span-x:x;
+  const base=slope>0?24:slope===-2?8:16;
+  const floor=col=>base-slope*[16,20,24,28,66,70,74,78].filter(x=>col>=x).length;
+  const tiles=buildArena(width,height,height-1),traps=[];
+  for(let col=1;col<width-1;col++){
+    const row=floor(col);
+    fillRect(tiles,mirror?width-1-col:col,row,1,height-row,1);
+  }
+  const sky=slope===0;
+  if(sky){
+    fillRect(tiles,1,4,width-2,1,1);
+    for(const col of [16,66])fillRect(tiles,col+3,base-1,9,1,4);
+  }
+  if(biome===3)for(const col of [15,65])for(let x=col;x<col+16;x++)
+    traps.push({id:'ice'+x,type:'ice_friction',x:x*30,y:floor(x)*30,w:30,h:8});
+  if(biome===7)for(const col of [17,67])
+    traps.push({id:'clock'+col,type:'time_warp',x:col*30,y:90,w:270,h:420,props:{timeScale:0.7}});
+  // Disjoint encounter lanes, separated from steps and both spawn pads.
+  const sensors=[];
+  const add=(col,kind,up=false)=>{
+    const x=at(col*30),i=sensors.length;
+    sensors.push({x,y:up?150:floor(col)*30,up,kind,lie:(n+i+cycle)%3!==1});
+  };
+  const choices=['jump','brake','duck','lock'];
+  let seed=(Math.imul(n+1,2654435761)>>>0);
+  const pick=()=>{ seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed>>>30; };
+  const order=choices.slice();
+  for(let i=3;i>0;i--){const j=pick()%(i+1);[order[i],order[j]]=[order[j],order[i]];}
+  if(!n)order.splice(0,4,'jump','duck','brake','lock');
+  [10,42,60,92].forEach((col,i)=>add(sky&&i%2?col+1:col+(cycle?pick()%3-1:0),order[i]));
+  if(sky){add(25,'duck',true);add(75,'jump',true);}
+  const spawnAt=col=>({x:at(col*30)-10,y:floor(col)*30-26});
+  const mid=spawnAt(49),end=spawnAt(95);
+  const lv=makeLevel({id:'∞',chapter,index:1,nameZh:zh,nameEn:en,width,height,tiles,traps,
+    spawn:anchor%2?mid:spawnAt(2),exit:{x:end.x-8,y:end.y-22,w:36,h:48},
+    hintZh:'看完整底座的黃框，裂開的是假象。底刺跳、懸線走、直牆等、準星鎖定後變速。久站或連按跳會引來追獵眼。',
+    hintEn:'Only intact sensors fire. Jump low bars, walk under high ones, wait for walls and change pace after lock. Camping and spam alert the eye.'});
+  lv.rift={n,biome,cycle,sky,mirror,mid,sensors,skyTop,skyBot,accent,checked:!!(anchor%2),
+    warning:Math.max(.44,.64-cycle*.035)};
+  lv[RIFT_NATIVE]=true;
+  return lv;
+}
+function resetRift(g){
+  g.scanners=g.level.rift.sensors.map(s=>({...s,phase:0,time:0,aim:s.x}));
+  g.sentry={hold:0,x:g.player.x+10,warning:0,cool:0,presses:0,window:0};
+}
+function stepRift(g,dt,input){
+  const r=g.level.rift,p=g.player,x=p.x+10,u=r.mirror?2940-x:x;
+  if(r.sky){
+    const dir=(u>=450&&u<870)||(u>=1950&&u<2370)?-1:1;
+    if(dir!==g.gravityDir){
+      g.gravityDir=dir;p.onGround=false;p.vy=0;g.emitSfx('gravity');
+    }
+  }
+  if(!r.checked&&u>=1470){
+    r.checked=true;g.level.spawn={...r.mid};
+    g.emitSfx('secret');
+    g.onBeacon?.(2*r.n+1);
+  }
+  const box=g.getPlayerHitbox();
+  // The sentry notices camping or repeated jump taps. Both spawn pads are refuges.
+  const eye=g.sentry,safe=u<108||Math.abs(u-1470)<86||u>2820;
+  if(safe){
+    eye.hold=eye.warning=eye.presses=0;eye.x=x;
+  }else if(eye.warning>0){
+    eye.warning=Math.max(0,eye.warning-dt);
+    if(!eye.warning){
+      g.emitSfx('spike');
+      g.spawnParticles(eye.target,p.y,'#fb7185',12);
+      eye.cool=1.2;eye.hold=0;eye.x=x;
+      if(Math.abs(x-eye.target)<38){g.killPlayer('spike');return;}
+    }
+  }else{
+    eye.cool=Math.max(0,eye.cool-dt);
+    eye.window-=dt;
+    if(eye.window<=0)eye.presses=0;
+    if(input.jumpPressed){eye.presses++;eye.window=.52;}
+    if(Math.abs(x-eye.x)>34){eye.hold=0;eye.x=x;}
+    eye.hold+=dt;
+    if(!eye.cool&&(eye.hold>Math.max(1.55,2.1-r.cycle*.07)||eye.presses>=3)){
+      eye.target=x+(eye.presses>=3?p.vx*.5:0);
+      eye.warning=.58;eye.presses=0;
+      g.emitSfx('countdown');
+    }
+  }
+  for(const s of g.scanners){
+    const dx=x-s.x,near=Math.abs(dx)<184,tracking=s.kind==='lock';
+    if(!near){s.phase=0;s.time=0;continue;}
+    if(!s.phase){
+      if(dx*(r.mirror?-1:1)>30)continue;
+      // Respond to the approach once, before telegraphing, never mid-warning.
+      s.original??=s.kind;
+      s.kind=!p.onGround&&!s.up&&s.original==='jump'?'duck':s.original;
+      s.phase=1;s.time=0;s.aim=x;
+      g.emitSfx('countdown');
+    }
+    s.time+=dt;
+    if(s.phase===1){
+      // Lock before firing, never home during the strike.
+      if(tracking && s.time<r.warning*.42)s.aim=Math.max(s.x-135,Math.min(s.x+135,x+p.vx*.29));
+      if(s.time>=r.warning){
+        s.phase=2;s.time=0;g.emitSfx('laser');
+      }
+    }else if(s.phase===2){
+      if(s.time>=(s.kind==='brake'?.74:.56)){s.phase=3;s.time=0;}
+    }else if(s.time>Math.max(1.05,1.32-r.cycle*.045)){s.phase=0;s.time=0;}
+    if(s.phase===2&&rectsOverlap(box,riftHit(s))) {g.killPlayer('spike');return;}
+  }
+}
+function riftHit(s){
+  const [w,h,offset]=({jump:[44,29,0],duck:[130,150,36],brake:[26,240,0],lock:[52,210,0]})[s.kind];
+  return {x:(s.kind==='lock'?s.aim:s.x)-w/2,y:s.up?s.y+offset:s.y-h-offset,w,h};
+}
+function drawRiftSky(ctx,r,time,w,h){
+  ctx.save();
+  // Silhouettes stay behind the playable layer and never obscure warnings.
+  if(r.biome===5||r.biome===3){
+    ctx.fillStyle=r.biome===3?'#bce6ff91':'#281329a8';
+    for(let i=0;i<w/42;i++){
+      const x=i*42,len=30+(i*83%91);
+      for(let k=0;k<5;k++)ctx.fillRect(x+k*4,0,42-k*8,len*(k+1)/5);
+    }
+  }else if(r.biome===4||r.biome>=6){
+    ctx.strokeStyle=r.accent;ctx.globalAlpha=.32;ctx.lineWidth=3;
+    for(let i=0;i<5;i++){
+      ctx.beginPath();ctx.ellipse(w*.68,h*.33,42+i*21,17+i*13,time*.08+.4,0,2*Math.PI);ctx.stroke();
+    }
+  }else{
+    for(let i=0;i<6;i++){
+      const x=(i*253+time*8)%(w+240)-120,y=42+i*67%126;
+      ctx.fillStyle=['#f9cee3','#29466f','#ee803d'][r.biome];ctx.globalAlpha=.66;
+      for(let j=0;j<4;j++)ctx.fillRect(x+j*12,y-j*10,145-j*27,18);
+    }
+  }
+  for(let i=0;i<42;i++){
+    const x=((i*137+time*(10+i%5*4))%w),y=(i*73+time*(r.biome===5?-32:24)+h*10000)%h;
+    ctx.fillStyle=r.accent;ctx.globalAlpha=.36+(i%3)*.15;
+    if(r.biome===1)ctx.fillRect(x,y,2,13);
+    else if(r.biome===3){ctx.fillRect(x-3,y,7,2);ctx.fillRect(x,y-3,2,7);}
+    else if(r.biome>=6)ctx.fillRect(x,y,i%2?22:3,2);
+    else {ctx.fillRect(x,y,5,3);ctx.fillRect(x+2,y-2,3,3);}
+  }
+  ctx.restore();
+}
+function drawRift(ctx,g){
+  const r=g.level.rift,zh=g.lang==='zh-TW';
+  ctx.save();ctx.textAlign='center';ctx.font='bold 13px monospace';
+  const eye=g.sentry;
+  if(eye.warning>0){
+    const y=g.player.y-70;
+    ctx.fillStyle='#fb718538';ctx.fillRect(eye.target-38,0,76,1020);
+    ctx.strokeStyle='#fb7185';ctx.lineWidth=2;ctx.strokeRect(eye.target-38,0,76,1020);
+    ctx.beginPath();ctx.arc(eye.target,y,9+eye.warning*32,0,Math.PI*2);ctx.stroke();
+    ctx.fillStyle='#fff';ctx.fillRect(eye.target-3,y-6,6,12);
+  }
+  const marker=(x,y,c,label)=>{
+    ctx.fillStyle=c;ctx.fillRect(x-2,y-80,4,80);
+    ctx.fillStyle='#091727';ctx.fillRect(x-52,y-88,104,26);
+    ctx.strokeStyle=c;ctx.strokeRect(x-52,y-88,104,26);
+    ctx.fillStyle=c;ctx.fillText(label,x,y-70);
+  };
+  marker(r.mid.x+10,r.mid.y+26,'#5cfbd4',r.checked?(zh?'已啟動':'ACTIVE'):(zh?'存檔點':'SAVE'));
+  if(r.sky)for(const x of [450,870,1950,2370]){
+    const up=x===450||x===1950;
+    ctx.fillStyle='#54def545';ctx.fillRect(x-18,150,36,330);
+    ctx.fillStyle='#ccfbff';ctx.font='bold 24px monospace';
+    for(let i=0;i<5;i++)ctx.fillText(up?'↑':'↓',x,196+60*i);
+  }
+  ctx.font='bold 13px monospace';
+  for(const s of g.scanners){
+    const b=riftHit(s),dir=s.up?1:-1,signX=s.x+(r.mirror?112:-112);
+    const words={jump:['跳','JUMP'],duck:['走','WALK'],brake:['停','WAIT'],lock:['移動','MOVE']};
+    const advice=s.lie?({jump:'duck',duck:'jump',brake:'lock',lock:'brake'})[s.kind]:s.kind;
+    ctx.fillStyle='#162034';ctx.fillRect(signX-31,s.y+dir*54-13,62,25);
+    ctx.fillStyle='#ffe599';ctx.fillText(words[advice][zh?0:1],signX,s.y+dir*54+4);
+    if(r.biome===2||r.biome===6||r.cycle>0){
+      // A cracked plate projects a harmless copy. Solid plates alone can fire.
+      const fakeX=signX+(r.mirror?70:-70);
+      ctx.strokeStyle='#fdba74';ctx.setLineDash([3,7]);
+      ctx.strokeRect(fakeX-12,s.y+(dir<0?-94:0),24,94);ctx.setLineDash([]);
+      ctx.fillStyle='#111827';ctx.fillRect(fakeX-17,s.y+dir*9-8,14,16);ctx.fillRect(fakeX+3,s.y+dir*9-8,14,16);
+    }
+    const c=s.phase===2?'#ff435d':s.phase===1?'#ffca4b':s.phase===3?'#44edbe':'#b1c8e0';
+    ctx.fillStyle='#101b32';ctx.fillRect(s.x-17,s.y+dir*9-8,34,16);
+    ctx.fillStyle=c;ctx.fillRect(s.x-10,s.y+dir*9-3,20,6);
+    if(s.phase===1||s.phase===2){
+      ctx.globalAlpha=s.phase===1?.22:.82;ctx.fillRect(b.x,b.y,b.w,b.h);ctx.globalAlpha=1;
+      ctx.strokeStyle=c;ctx.lineWidth=2;
+      if(s.phase===1)ctx.setLineDash([5,4]);
+      ctx.strokeRect(b.x,b.y,b.w,b.h);ctx.setLineDash([]);
+      if(s.phase===1)ctx.fillRect(s.x-22,s.y+dir*28,44*s.time/r.warning,4);
+    }
+  }
+  ctx.restore();
+}
+
 // === MODULE: src/render/viewport2d.js ===
 // V3.3 Unified 2D Canvas Viewport Manager (Letterbox & Expand, DPR cap <= 2, ResizeObserver, screenToWorld)
 class Viewport2D {
@@ -9584,7 +9841,9 @@ class GameRenderer {
     const lv = engine.level;
     if (!lv) return;
 
-    const pal = CHAPTER_PALETTES[lv.chapter] || CHAPTER_PALETTES[1];
+    const basePal = CHAPTER_PALETTES[lv.chapter] || CHAPTER_PALETTES[1];
+    const pal = lv.rift?{...basePal,skyTop:lv.rift.skyTop,skyBot:lv.rift.skyBot,tileTop:lv.rift.accent,
+      tileMain:['#3e714f','#206856','#713928','#4c6e99','#6d67a8','#69332e','#1c3953','#43204a'][lv.rift.biome]}:basePal;
     const quality = this.budget.resolve(this.settings.quality || 'high');
     const reduceMotion = !!this.settings.reduceMotion;
     const antiFlash = !!this.settings.antiFlash;
@@ -9609,6 +9868,7 @@ class GameRenderer {
 
     // 1. Rich Chapter-Specific Parallax Architecture
     this._drawParallax(ctx, lv.chapter, pal, engine.cameraX, quality, vw, vh, topY);
+    if(lv.rift)drawRiftSky(ctx,lv.rift,reduceMotion?0:this.time,vw,vh);
 
     // 2. Ambient particles
     if (quality !== 'low') {
@@ -9646,6 +9906,7 @@ class GameRenderer {
 
     // Traps (all 80 types!)
     this._drawTraps(ctx, engine, pal, antiFlash);
+    if(lv.rift)drawRift(ctx,engine);
     if (engine.eye) drawEye(ctx, engine, reduceMotion || antiFlash);
     if (engine.boss) drawWarden(ctx, engine, reduceMotion || antiFlash);
 
@@ -9990,6 +10251,16 @@ class GameRenderer {
     ctx.globalAlpha = 1;
 
     ctx.restore(); // End world space
+    if(lv.rift){
+      const r=lv.rift,px=engine.player.x+10,u=r.mirror?lv.width*30-px:px;
+      const done=Math.max(0,Math.min(1,(u-60)/(2850-60)));
+      const left=16,w=vw-32,frac=r.mirror?1-done:done;
+      ctx.fillStyle='#0b1526';ctx.fillRect(left,3,w,6);
+      ctx.fillStyle='#5eead4';ctx.fillRect(left+(r.mirror?w*frac:0),4,w*done,4);
+      ctx.fillStyle=r.checked?'#5eead4':'#fff';
+      ctx.fillRect(left+w*(r.mirror?1-1410/2790:1410/2790)-4,1,8,10);
+      ctx.fillStyle='#fff';ctx.fillRect(left+w*frac-2,1,4,10);
+    }
 
     // Offscreen missile warnings
     for (const t of engine.traps) {
@@ -10825,7 +11096,9 @@ class GameRenderer {
     const endX = Math.min(lv.width - 1, Math.ceil((camX + visW) / TILE_SIZE) + 1);
     const ch = lv.chapter;
 
-    for (let y = 0; y < lv.height; y++) {
+    const firstRow=lv.rift?Math.max(0,Math.floor(engine.cameraY/TILE_SIZE)-1):0;
+    const lastRow=lv.rift?Math.min(lv.height,Math.ceil((engine.cameraY+(this.viewport?.worldHeight||VIEW_H)/engine.getEffectiveZoom())/TILE_SIZE)+1):lv.height;
+    for (let y = firstRow; y < lastRow; y++) {
       for (let x = startX; x <= endX; x++) {
         const c = lv.tiles[y]?.[x];
         if (!c) continue;
@@ -11954,6 +12227,26 @@ function validateLevel(level, runSolvability = false) {
   }
   return { valid: errors.length === 0, solvable, errors, warnings };
 }
+function editorStarter(kind){
+  const l=createBlankCustomLevel();
+  if(kind==='bridge'){
+    l.nameZh='斷橋與落刺';l.nameEn='Broken Bridge';
+    carvePit(l.tiles,10,3,14);
+    l.traps.push({id:'bridge',type:'crumble_floor',x:300,y:420,w:90,h:30,props:{fallDelay:.38}},
+      {id:'drop',type:'falling_spike',x:570,y:60,w:26,h:34,props:{reload:1.5,range:64}});
+  }else if(kind==='vault'){
+    l.nameZh='真假寶庫';l.nameEn='Twin Keys';l.chapter=3;
+    fillRect(l.tiles,7,13,4,1,1);fillRect(l.tiles,11,12,5,2,1);
+    l.traps.push({id:'bait',type:'fake_key',x:140,y:394,w:26,h:26,chainTo:'fang',props:{}},
+      {id:'fang',type:'chain_spike',x:180,y:390,w:30,h:30,props:{}},
+      {id:'key',type:'true_key',x:405,y:334,w:26,h:26,props:{}});
+  }else if(kind==='wire'){
+    l.nameZh='別信路牌';l.nameEn='False Advice';l.chapter=5;
+    l.traps.push({id:'lie',type:'lying_sign',x:150,y:384,w:34,h:36,props:{textZh:'快跳！',textEn:'JUMP!'}},
+      jumpWire(270,420,180),pulseGate(660,420));
+  }
+  return l;
+}
 class LevelEditor {
   constructor(canvas, onChange) {
     this.canvas = canvas;
@@ -11970,6 +12263,7 @@ class LevelEditor {
       : null;
     this.ctx = this.viewport?.ctx || canvas.getContext('2d');
     this.activePointerId = null;
+    this.zoom=1;this.panX=0;this.panY=0;
     this.tool = 'tile';
     this.tileVal = 1;
     this.selectedTrapType = 'hidden_spike';
@@ -11986,6 +12280,7 @@ class LevelEditor {
   }
 
   _syncViewportSize() {
+    this.zoom=1;this.panX=0;this.panY=0;this.panMode=false;
     if (!this.viewport) return;
     this.viewport.designWidth = this.level.width * TILE_SIZE;
     this.viewport.designHeight = this.level.height * TILE_SIZE;
@@ -12006,6 +12301,8 @@ class LevelEditor {
     if (!this.undoStack.length) return;
     this.redoStack.push(JSON.stringify(this.level));
     this.level = JSON.parse(this.undoStack.pop());
+    this.selectedTrigger=this.chainSource=null;
+    if(this.viewport?.designWidth!==this.level.width*30||this.viewport?.designHeight!==this.level.height*30)this._syncViewportSize();
     this.selectedObjs = [];
     this.onChange();
     this.render();
@@ -12015,6 +12312,8 @@ class LevelEditor {
     if (!this.redoStack.length) return;
     this.undoStack.push(JSON.stringify(this.level));
     this.level = JSON.parse(this.redoStack.pop());
+    this.selectedTrigger=this.chainSource=null;
+    if(this.viewport?.designWidth!==this.level.width*30||this.viewport?.designHeight!==this.level.height*30)this._syncViewportSize();
     this.selectedObjs = [];
     this.onChange();
     this.render();
@@ -12062,11 +12361,18 @@ class LevelEditor {
     this.render();
   }
 
-  placePreset(presetId) {
+  placePreset(presetId,x=360,y=360) {
     const pr = EDITOR_PRESETS.find((x) => x.id === presetId);
     if (!pr) return;
     this._snapshot();
-    const objs = pr.build(12 * TILE_SIZE, 12 * TILE_SIZE);
+    const objs = pr.build(x,y);
+    const minX=Math.min(...objs.map(o=>o.x)),maxX=Math.max(...objs.map(o=>o.x+o.w));
+    const minY=Math.min(...objs.map(o=>o.y)),maxY=Math.max(...objs.map(o=>o.y+o.h));
+    for(const o of objs){
+      o.x+=Math.max(-minX,Math.min(0,this.level.width*30-maxX));
+      o.y+=Math.max(-minY,Math.min(0,this.level.height*30-maxY));
+    }
+    this.selectedTrigger=null;
     this.level.traps.push(...objs);
     this.selectedObjs = objs;
     this.onChange();
@@ -12145,6 +12451,7 @@ class LevelEditor {
   loadLevel(lvl) {
     this._snapshot();
     this.level = JSON.parse(JSON.stringify(lvl));
+    this.selectedTrigger=this.chainSource=null;
     this.selectedObjs = [];
     this._syncViewportSize();
     this.onChange();
@@ -12153,6 +12460,7 @@ class LevelEditor {
 
   clearMap() {
     this._snapshot();
+    this.selectedTrigger=this.chainSource=null;
     const ch = this.level.chapter;
     const nameZh = this.level.nameZh;
     this.level = createBlankCustomLevel(this.level.width, this.level.height);
@@ -12164,8 +12472,22 @@ class LevelEditor {
     this.render();
   }
 
+  setZoom(next){
+    const z=Math.max(1,Math.min(3,next));
+    this.panX+=this.level.width*15*(1/this.zoom-1/z);
+    this.panY+=this.level.height*15*(1/this.zoom-1/z);
+    this.zoom=z;if(z===1)this.panMode=false;
+    this._clampPan();this.hover=null;this.render();
+  }
+  _clampPan(){
+    this.panX=Math.min(this.level.width*30*(1-1/this.zoom),Math.max(0,this.panX));
+    this.panY=Math.min(this.level.height*30*(1-1/this.zoom),Math.max(0,this.panY));
+  }
   _getCanvasPos(e) {
-    if (this.viewport) return this.viewport.screenToWorld(e.clientX, e.clientY);
+    if (this.viewport){
+      const p=this.viewport.screenToWorld(e.clientX,e.clientY);
+      return {x:p.x/this.zoom+this.panX,y:p.y/this.zoom+this.panY};
+    }
     const rect = this.canvas.getBoundingClientRect();
     const worldW = this.level.width * TILE_SIZE;
     const worldH = this.level.height * TILE_SIZE;
@@ -12179,6 +12501,9 @@ class LevelEditor {
     const endPointer = (e) => {
       if (e && e.pointerId !== undefined && this.activePointerId !== null && e.pointerId !== this.activePointerId) return;
       this.activePointerId = null;
+      if(this.painting||this.dragging)this.onChange();
+      this.lastCell=null;
+      this.panStart=null;
       this.painting = false;
       this.dragging = false;
     };
@@ -12187,19 +12512,38 @@ class LevelEditor {
       e.preventDefault();
       this.activePointerId = e.pointerId;
       try { this.canvas.setPointerCapture?.(e.pointerId); } catch {}
+      if(this.panMode){
+        this.panStart={x:e.clientX,y:e.clientY,ox:this.panX,oy:this.panY};
+        return;
+      }
       const pos = this._getCanvasPos(e);
       const worldW = this.level.width * TILE_SIZE;
       const worldH = this.level.height * TILE_SIZE;
-      if (pos.x < 0 || pos.y < 0 || pos.x > worldW || pos.y > worldH) return;
+      if (pos.x < 0 || pos.y < 0 || pos.x >= worldW || pos.y >= worldH) return;
       this._handleDown(pos.x, pos.y, e.shiftKey);
     });
     this.canvas.addEventListener('pointermove', (e) => {
+      if(this.panMode){
+        const a=this.panStart;
+        if(a&&this.activePointerId===e.pointerId){
+          const scale=(this.viewport?.scale||1)*this.zoom;
+          this.panX=a.ox+(a.x-e.clientX)/scale;this.panY=a.oy+(a.y-e.clientY)/scale;
+          this._clampPan();this.render();
+        }
+        return;
+      }
+      if(this.activePointerId===null || e.pointerId===this.activePointerId){
+        const pt=this._getCanvasPos(e);
+        this.hover={x:Math.floor(pt.x/30)*30,y:Math.floor(pt.y/30)*30};
+        if(!this.painting&&!this.dragging)this.render();
+      }
       if (e.pointerId !== this.activePointerId || (!this.painting && !this.dragging)) return;
       e.preventDefault();
       const pos = this._getCanvasPos(e);
       this._handleMove(pos.x, pos.y);
     });
     this.canvas.addEventListener('pointerup', endPointer);
+    this.canvas.addEventListener('pointerleave',()=>{this.hover=null;this.render();});
     this.canvas.addEventListener('pointercancel', endPointer);
     this.canvas.addEventListener('lostpointercapture', endPointer);
     if (typeof window !== 'undefined') window.addEventListener('blur', () => endPointer(null));
@@ -12219,9 +12563,16 @@ class LevelEditor {
     const snapX = tx * TILE_SIZE;
     const snapY = ty * TILE_SIZE;
 
+    if(this.tool==='preset'){
+      this.tool='select';
+      this.placePreset(this.pendingPreset,snapX,snapY);
+      this.onToolChange?.();
+      return;
+    }
     if (this.tool === 'tile' || this.tool === 'erase') {
       this._snapshot();
       this.painting = true;
+      this.lastCell={tx,ty};
       this._paintAt(tx, ty);
     } else if (this.tool === 'spawn') {
       this._snapshot();
@@ -12234,12 +12585,13 @@ class LevelEditor {
       this.level.secretRoom = { x: snapX, y: snapY, w: 72, h: 60, reward: 'custom_secret' };
     } else if (this.tool === 'trap') {
       this._snapshot();
+      this.selectedTrigger=null;
       const def = TRAP_MAP[this.selectedTrapType] || TRAP_REGISTRY[0];
       const obj = {
         id: 't_' + Math.random().toString(36).slice(2, 7),
         type: def.type,
-        x: snapX,
-        y: snapY,
+        x: Math.min(snapX,this.level.width*30-def.defaultW),
+        y: Math.min(snapY,this.level.height*30-def.defaultH),
         w: def.defaultW,
         h: def.defaultH,
         props: {}
@@ -12270,7 +12622,8 @@ class LevelEditor {
         } else {
           this.selectedObjs = [hit];
         }
-        this._snapshot();
+        this.dragOrigin={tx,ty};
+        this.moved=false;
         this.dragging = true;
       } else {
         const trig = (this.level.triggers || []).find((tr) => x >= tr.x && x <= tr.x + tr.w && y >= tr.y && y <= tr.y + tr.h);
@@ -12307,17 +12660,24 @@ class LevelEditor {
   }
 
   _handleMove(x, y) {
-    const tx = Math.floor(x / TILE_SIZE);
-    const ty = Math.floor(y / TILE_SIZE);
+    const tx = Math.max(0,Math.min(this.level.width-1,Math.floor(x / TILE_SIZE)));
+    const ty = Math.max(0,Math.min(this.level.height-1,Math.floor(y / TILE_SIZE)));
     if (this.painting) {
-      this._paintAt(tx, ty);
+      const from=this.lastCell||{tx,ty},dx=tx-from.tx,dy=ty-from.ty;
+      const steps=Math.max(Math.abs(dx),Math.abs(dy));
+      for(let i=1;i<=steps;i++)this._paintAt(from.tx+Math.round(dx*i/steps),from.ty+Math.round(dy*i/steps));
+      this.lastCell={tx,ty};
       this.render();
     } else if (this.dragging && this.selectedObj) {
-      const dx = tx * TILE_SIZE - this.selectedObj.x;
-      const dy = ty * TILE_SIZE - this.selectedObj.y;
+      const dx=(tx-this.dragOrigin.tx)*30,dy=(ty-this.dragOrigin.ty)*30;
+      if(!dx&&!dy)return;
+      if(this.selectedObjs.some(o=>o.x+dx<0||o.y+dy<0||o.x+dx+o.w>this.level.width*30||o.y+dy+o.h>this.level.height*30))return;
+      if(!this.moved)this._snapshot();
+      this.moved=true;this.dragOrigin={tx,ty};
       for (const o of this.selectedObjs) {
         o.x += dx;
         o.y += dy;
+        for(const pt of o.path||[]){pt.x+=dx;pt.y+=dy;}
       }
       this.render();
     }
@@ -12332,6 +12692,9 @@ class LevelEditor {
       this.level.traps = this.level.traps.filter(
         (t) => !(px >= t.x && px <= t.x + t.w && py >= t.y && py <= t.y + t.h)
       );
+      this.selectedObjs=this.selectedObjs.filter(t=>this.level.traps.includes(t));
+      this.selectedTrigger=null;
+      this.chainSource=null;
       this.level.triggers = (this.level.triggers || []).filter(
         (tr) => !(px >= tr.x && px <= tr.x + tr.w && py >= tr.y && py <= tr.y + tr.h)
       );
@@ -12347,6 +12710,9 @@ class LevelEditor {
     const worldH = this.level.height * TILE_SIZE;
     if (this.viewport) this.viewport.beginFrame('#0b0f19');
     ctx.save();
+    ctx.beginPath();ctx.rect(0,0,worldW,worldH);ctx.clip();
+    ctx.scale(this.zoom,this.zoom);
+    ctx.translate(-this.panX,-this.panY);
     ctx.fillStyle = '#0f172a';
     ctx.fillRect(0, 0, worldW, worldH);
 
@@ -12473,6 +12839,16 @@ class LevelEditor {
         }
       }
     }
+    if(this.hover && this.tool!=='select'&&!this.panMode){
+      const {x,y}=this.hover,d=this.tool==='trap'?TRAP_MAP[this.selectedTrapType]:null;
+      const boxes=this.tool==='preset'?EDITOR_PRESETS.find(p=>p.id===this.pendingPreset).build(x,y):
+        [{x,y,w:d?.defaultW||30,h:d?.defaultH||30}];
+      for(const b of boxes){
+        ctx.fillStyle=this.tool==='erase'?'#f43f5e66':'#2dd4bf44';
+        ctx.strokeStyle='#e0f2fe';ctx.lineWidth=2;
+        ctx.fillRect(b.x,b.y,b.w,b.h);ctx.strokeRect(b.x,b.y,b.w,b.h);
+      }
+    }
     ctx.restore();
     if (this.viewport) this.viewport.endFrame();
   }
@@ -12514,6 +12890,21 @@ class TrustNothingApp {
       isTouchDevice: this.input.isTouchDevice
     });
 
+    this.engine.onBeacon=anchor=>{
+      if(this.playMode!=='endless')return;
+      const zh=this.lang()==='zh-TW',lv=this.engine.level;
+      if(anchor%2===0){
+        this.renderer.triggerTransition();
+        this.sound.startMusic(lv.chapter);
+        this.trail.length=0;
+      }
+      const progress=this.save.data.trials;
+      const practice=progress.endless>anchor;
+      progress.endless=Math.max(progress.endless||0,anchor);
+      const saved=this.save.save();
+      this.engine.showBanner((anchor%2?'':(zh?lv.nameZh:lv.nameEn)+' · ')+
+        (practice?(zh?'練習信標':'Practice'):saved?(zh?'已存檔':'Saved'):(zh?'僅本次有效':'Session only'))+' #'+anchor,1.45);
+    };
     this.mp = new MultiplayerClient({
       onStatus: status => {
         if (status === 'budget' || status === 'idle') this.showToast(this._mpNotice(status));
@@ -12538,7 +12929,7 @@ class TrustNothingApp {
         const idx = ALL_LEVELS.findIndex((l) => l.id === lvId);
         if (idx >= 0) {
           this.showToast(`🧭 ${byName} → ${lvId}`);
-          this.startLevel(idx, ['playtest','boss','daily','echo','archive'].includes(this.playMode) ? 'normal' : this.playMode);
+          this.startLevel(idx, ['playtest','boss','daily','echo','archive','endless'].includes(this.playMode) ? 'normal' : this.playMode);
         }
       },
       onRaceStart: (msg) => {
@@ -12886,7 +13277,7 @@ class TrustNothingApp {
         <section id="screen-menu" class="tn-screen tn-center tn-menu-screen">
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
-            <div class="tn-badge">V3.7.0 • 50 + 50 STAGES • 6 BOSSES</div>
+            <div class="tn-badge">V3.8.0 • 50 + 50 STAGES • 6 BOSSES • ∞</div>
             <h1 id="menu-title" class="tn-title"></h1>
             <div id="menu-subtitle" class="tn-subtitle"></div>
             <p id="menu-tagline" class="tn-tagline"></p>
@@ -13072,6 +13463,11 @@ class TrustNothingApp {
           <div class="tn-topbar tn-editor-bar">
             <button data-nav="menu" class="tn-btn tn-btn-xs" id="ed-back"></button>
             <button id="ed-toggle-panel" class="tn-btn tn-btn-xs tn-ed-toggle"></button>
+            <button id="ed-playtest" class="tn-btn tn-btn-xs tn-btn-primary"></button>
+            <button id="ed-undo" class="tn-btn tn-btn-xs"></button>
+            <button id="ed-redo" class="tn-btn tn-btn-xs"></button>
+            <button id="ed-save" class="tn-btn tn-btn-xs"></button>
+            <button id="ed-start" class="tn-btn tn-btn-xs"></button>
             <input id="ed-name" class="tn-input tn-input-sm" type="text" aria-label="Level name" value="我的惡意關卡" />
             <select id="ed-chapter" class="tn-select" aria-label="Chapter">
               <option value="1">Ch.1</option><option value="2">Ch.2</option><option value="3">Ch.3</option>
@@ -13082,29 +13478,37 @@ class TrustNothingApp {
               <option value="44x18">44×18</option>
               <option value="32x22">32×22</option>
             </select>
-            <button id="ed-undo" class="tn-btn tn-btn-xs"></button>
-            <button id="ed-redo" class="tn-btn tn-btn-xs"></button>
             <button id="ed-copy" class="tn-btn tn-btn-xs"></button>
             <button id="ed-paste" class="tn-btn tn-btn-xs"></button>
             <button id="ed-del" class="tn-btn tn-btn-xs"></button>
             <button id="ed-validate" class="tn-btn tn-btn-xs"></button>
-            <button id="ed-save" class="tn-btn tn-btn-xs"></button>
             <button id="ed-load" class="tn-btn tn-btn-xs"></button>
             <button id="ed-share" class="tn-btn tn-btn-xs"></button>
             <button id="ed-export" class="tn-btn tn-btn-xs"></button>
             <button id="ed-import" class="tn-btn tn-btn-xs"></button>
             <button id="ed-clear" class="tn-btn tn-btn-xs"></button>
-            <button id="ed-playtest" class="tn-btn tn-btn-xs tn-btn-primary"></button>
+          </div>
+          <div class="ed-status"><span id="ed-guide"></span><span id="ed-draft"></span>
+            <button class="tn-cat-btn" id="ed-minus" aria-label="Zoom out">−</button>
+            <button class="tn-cat-btn" id="ed-fit" aria-label="Fit">100%</button>
+            <button class="tn-cat-btn" id="ed-plus" aria-label="Zoom in">+</button>
+            <button class="tn-cat-btn" id="ed-pan"></button>
           </div>
           <div class="tn-editor-workspace">
             <div class="tn-editor-sidebar">
+              <div id="ed-tabs"></div>
+              <div id="ed-build">
               <div id="ed-tools" class="tn-tool-grid"></div>
               <div id="ed-tile-brush" class="tn-tile-brush"></div>
               <div id="ed-layers" class="tn-layer-row"></div>
+              </div>
+              <div id="ed-catalog" hidden>
+              <input id="ed-find" type="search" class="tn-input" aria-label="Search traps" />
               <div id="ed-presets" class="tn-preset-row"></div>
-              <div id="ed-inspector" class="tn-inspector hidden"></div>
               <div id="ed-trap-cats" class="tn-cat-tabs"></div>
               <div id="ed-trap-list" class="tn-trap-list"></div>
+              </div>
+              <div id="ed-inspector" class="tn-inspector hidden"></div>
             </div>
             <div class="tn-editor-canvas-wrap">
               <canvas id="editor-canvas" width="${VIEW_W}" height="${VIEW_H}"></canvas>
@@ -13160,7 +13564,19 @@ class TrustNothingApp {
     });
     this.renderer = new GameRenderer(this.gameCanvas, this.save.data.settings, this.gameViewport);
     this.editorCanvas = this.root.querySelector('#editor-canvas');
-    this.editor = new LevelEditor(this.editorCanvas, () => this._renderEditorInspector());
+    this.editor = new LevelEditor(this.editorCanvas, () => {
+      this._renderEditorInspector();
+      this._editorStatus(true);
+    });
+    this.editor.onToolChange=()=>{this.edCatalog=false;this._renderEditorUI();};
+    try{
+      const draft=JSON.parse(localStorage.getItem('tn-editor-draft-v1')||'null');
+      if(draft?.tiles?.length===draft?.height && draft?.spawn && draft.exit && Array.isArray(draft.traps)&&
+        draft.tiles.every(row=>Array.isArray(row)&&row.length===draft.width)){
+        this.editor.loadLevel(draft);
+        this.editor.undoStack.length=0;
+      }
+    }catch{}
     this._hudEls = {
       level: this.root.querySelector('#hud-level'),
       mode: this.root.querySelector('#hud-mode'),
@@ -13482,12 +13898,33 @@ class TrustNothingApp {
     });
 
     // Editor toolbar
+    for(const [id,step] of [['plus',.5],['minus',-.5],['fit',0]]){
+      $('#ed-'+id).onclick=()=>{this.editor.setZoom(step?this.editor.zoom+step:1);this._editorStatus();};
+    }
+    $('#ed-pan').onclick=()=>{
+      this.editor.panMode=!this.editor.panMode;
+      this._editorStatus();this.editor.render();
+    };
+    $('#ed-find').addEventListener('input',()=>this._renderEditorUI());
+    $('#ed-start').addEventListener('click',()=>{
+      const zh=this.lang()==='zh-TW';
+      this.openModal(zh?'選擇起點':'Choose a starting point',zh?'可按復原回到目前草稿。':'Undo returns to the current draft.',{
+        items:[['blank','空白地圖','Blank canvas'],['bridge','斷橋與落刺','Broken bridge'],['vault','真假寶庫','Twin keys'],['wire','別信路牌','False advice']].map(([id,cn,en])=>({
+          label:zh?cn:en,onClick:()=>{
+            this.editor.loadLevel(editorStarter(id));
+            this.editor.tool='tile';this.edCatalog=false;this._renderEditorUI();
+          }
+        }))
+      });
+    });
     $('#ed-name').addEventListener('input', (e) => {
       this.editor.level.nameZh = e.target.value;
       this.editor.level.nameEn = e.target.value;
+      this._editorStatus(true);
     });
     $('#ed-chapter').addEventListener('change', (e) => {
       this.editor.level.chapter = Number(e.target.value);
+      this._editorStatus(true);
     });
     $('#ed-size').addEventListener('change', (e) => {
       const [w, h] = e.target.value.split('x').map(Number);
@@ -13500,7 +13937,8 @@ class TrustNothingApp {
     });
     $('#ed-paste').addEventListener('click', () => this.editor.pasteSelected());
     $('#ed-del').addEventListener('click', () => this.editor.deleteSelected());
-    $('#ed-clear').addEventListener('click', () => this.editor.clearMap());
+    $('#ed-clear').addEventListener('click', () => this.openModal(this.t('clearMap'),
+      this.lang()==='zh-TW'?'清空目前地圖？仍可按復原。':'Clear this map? You can undo.',{onConfirm:()=>this.editor.clearMap()}));
     $('#ed-validate').addEventListener('click', () => {
       const res = validateLevel(this.editor.level, true);
       const msgs = [...res.errors, ...res.warnings].map((k) => this.t(k));
@@ -13940,7 +14378,11 @@ class TrustNothingApp {
     const archives = this.save.data.trials.archives;
     const open = archivesOpen(archives);
     const solo = this.mp.isConnected();
+    const checkpoint=this.save.data.trials.endless||0;
     const modes = [
+      {id:'endless',title:zh?'無盡裂旅':'Endless Rift',icon:'∞',locked:solo,
+        desc:solo?(zh?'請先離開聯機房間':'Leave the room first'):
+        (zh?'四季、天穹、地底與異維度。看黃框預判紅區，別輕信路牌。青色信標自動存檔。':'Cross seasons and dimensions. Amber outlines predict strikes. Trust beacons, not signs.')},
       { id:'archive', title:zh?'外傳檔案庫':'Archives', icon:'X', locked:solo,
         desc: solo ? (zh?'請先離開聯機房間':'Leave the room first') :
           (open ? (zh?'封存試煉已開放':'Sealed trials unlocked') :
@@ -13968,6 +14410,7 @@ class TrustNothingApp {
           <div class="tn-mode-icon">${m.icon}</div>
           <h3>${m.title}</h3>
           <p>${m.desc}</p>
+          ${m.id==='endless'&&checkpoint?'<select class="tn-select" id="rift-pick" aria-label="Checkpoint"><option value="'+checkpoint+'">'+(zh?'繼續':'Resume')+' #'+checkpoint+' · '+RIFT_WORLDS[Math.floor(checkpoint/2)%8][zh?0:1]+'</option><option value="0">'+(zh?'從頭練習（保留最遠紀錄）':'Practice from start (keep best)')+'</option></select>':''}
           ${m.id==='archive'?'<select class="tn-select" id="archive-pick" aria-label="Archives">'+
             ARCHIVES.map((pack,p)=>'<optgroup label="'+pack[zh?0:1]+'">'+pack[5].map((_,n)=>{
               const id='X'+(p+1)+'-'+(n+1);
@@ -13986,6 +14429,10 @@ class TrustNothingApp {
         }
         this.speedrunTotal = 0;
         this.splits = [];
+        if(m==='endless'){
+          if(!this.mp.isConnected())this.startLevel(Number(grid.querySelector('#rift-pick')?.value||0),m);
+          return;
+        }
         if (m==='archive') {
           const selected=Number(grid.querySelector('#archive-pick').value);
           if (selected<40 || open) this.startLevel(selected,m);
@@ -14248,6 +14695,10 @@ class TrustNothingApp {
     const chainOpts = ['', ...this.editor.level.traps.filter((t) => t.id !== obj.id).map((t) => t.id)]
       .map((id) => `<option value="${id}" ${obj.chainTo === id ? 'selected' : ''}>${id || '(none)'}</option>`).join('');
     const extras = [];
+    if(['offscreen_missile','falling_spike','jump_triggered_spike'].includes(obj.type)){
+      const key=obj.type==='jump_triggered_spike'?'retract':'reload';
+      extras.push(`<label>${this.lang()==='zh-TW'?'再觸發秒數（0 關）':'Rearm s (0 off)'}<input type="number" min="0" step="0.1" data-prop="${key}" value="${p[key]||0}"></label>`);
+    }
     if (obj.type === 'lying_sign') {
       extras.push(`<label for="ed-p-textZh">textZh <input id="ed-p-textZh" type="text" data-prop="textZh" value="${p.textZh ?? '安全 →'}" /></label>`);
       extras.push(`<label for="ed-p-textEn">textEn <input id="ed-p-textEn" type="text" data-prop="textEn" value="${p.textEn ?? 'SAFE →'}" /></label>`);
@@ -14311,7 +14762,7 @@ class TrustNothingApp {
     }
 
     insp.innerHTML = `
-      <div class="tn-insp-title">${this.t('inspector')}: <b>${obj.type}</b> (${obj.id})</div>
+      <div class="tn-insp-title">${this.t('inspector')}: <b>${TRAP_MAP[obj.type]?.[this.lang()==='zh-TW'?'nameZh':'nameEn']||obj.type}</b> (${obj.id})</div>
       <div class="tn-insp-grid">
         <label for="ed-p-w">w <input id="ed-p-w" type="number" data-prop="w" value="${obj.w}" /></label>
         <label for="ed-p-h">h <input id="ed-p-h" type="number" data-prop="h" value="${obj.h}" /></label>
@@ -14325,6 +14776,8 @@ class TrustNothingApp {
       </div>
     `;
     insp.querySelectorAll('[data-prop]').forEach((inp) => {
+      const labels={w:'寬度',h:'高度',range:'範圍',speed:'速度',delay:'延遲（秒）',moveX:'水平位移',moveY:'垂直位移',chainTo:'連鎖目標'};
+      if(this.lang()==='zh-TW'&&labels[inp.dataset.prop])inp.parentNode.firstChild.textContent=labels[inp.dataset.prop];
       inp.addEventListener('change', () => {
         const k = inp.getAttribute('data-prop');
         const v = inp.type === 'checkbox' ? inp.checked : inp.type === 'number' ? Number(inp.value) : inp.value;
@@ -14333,7 +14786,47 @@ class TrustNothingApp {
     });
   }
 
+  _editorStatus(write=false){
+    const ed=this.editor,l=ed.level,zh=this.lang()==='zh-TW',q=id=>this.root.querySelector('#ed-'+id);
+    q('name').value=l.nameZh||'';q('chapter').value=String(l.chapter);
+    q('size').value=l.width+'x'+l.height;
+    q('undo').disabled=!ed.undoStack.length;q('redo').disabled=!ed.redoStack.length;
+    const desc=TRAP_MAP[ed.selectedTrapType];
+    const help={
+      tile:['拖曳畫地形，整筆可復原','Drag to paint. Undo a whole stroke.'],
+      erase:['拖曳擦除地形與機關','Drag to erase tiles and traps.'],
+      select:['點選後拖移；Shift 多選','Drag to move. Shift selects multiple.'],
+      trap:[desc?.nameZh+'：'+desc?.descZh,desc?.nameEn+': '+desc?.descEn],
+      chain:['先點來源，再點要觸發的機關','Pick the source, then the target.'],
+      path:['選取機關後點地圖新增路徑','Select a trap, then add waypoints.'],
+      preset:['點地圖放置整組機關','Tap the map to stamp the combo.'],
+      spawn:['點選出生位置','Tap to set spawn.'],exit:['點選出口位置','Tap to set exit.'],
+      secret:['點選密室位置','Tap to place a secret.'],trigger:['先選機關，再點地圖放感應區','Select a trap, then place a sensor.']
+    };
+    q('guide').textContent=help[ed.tool]?.[zh?0:1]||'';
+    q('fit').textContent=Math.round(ed.zoom*100)+'%';
+    q('minus').disabled=q('pan').disabled=ed.zoom===1;
+    q('plus').disabled=ed.zoom===3;
+    q('pan').classList.toggle('active',!!ed.panMode);
+    q('pan').textContent=ed.panMode?(zh?'回到編輯':'Edit'):(zh?'平移':'Pan');
+    if(ed.panMode)q('guide').textContent=zh?'拖動畫布，完成後按「回到編輯」':'Drag the canvas, then press Edit.';
+    if(write){
+      try{
+        localStorage.setItem('tn-editor-draft-v1',JSON.stringify(l));
+        q('draft').textContent=zh?'草稿已存':'Draft saved';
+      }catch{q('draft').textContent=zh?'未儲存，請匯出':'Not saved. Export.';}
+    }
+  }
+
   _renderEditorUI() {
+    const zh=this.lang()==='zh-TW',q=id=>this.root.querySelector('#ed-'+id);
+    q('start').textContent=zh?'範本':'Templates';
+    q('find').placeholder=zh?'搜尋全部 80 種機關':'Search all 80 traps';
+    q('tabs').innerHTML=(zh?['地圖工具','機關庫']:['Build','Traps']).map((name,i)=>
+      '<button class="tn-cat-btn '+(!!i===!!this.edCatalog?'active':'')+'">'+name+'</button>').join('');
+    q('tabs').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{this.edCatalog=!!i;this._renderEditorUI();});
+    q('build').hidden=!!this.edCatalog;q('catalog').hidden=!this.edCatalog;
+    this._editorStatus();
     const toolsEl = this.root.querySelector('#ed-tools');
     const tools = [
       { id: 'tile', label: this.t('toolTile') },
@@ -14352,7 +14845,10 @@ class TrustNothingApp {
       .join('');
     toolsEl.querySelectorAll('[data-tool]').forEach((b) => {
       b.addEventListener('click', () => {
+        this.editor.panMode=false;
         this.editor.tool = b.getAttribute('data-tool');
+        if(this.editor.tool==='trap')this.edCatalog=true;
+        if(this.editor.tool!=='chain')this.editor.chainSource=null;
         this._renderEditorUI();
       });
     });
@@ -14371,6 +14867,7 @@ class TrustNothingApp {
       brushEl.querySelectorAll('[data-tv]').forEach((btn) => {
         btn.addEventListener('click', () => {
           this.editor.tileVal = Number(btn.getAttribute('data-tv'));
+          this.editor.panMode=false;
           this.editor.tool = 'tile';
           this._renderEditorUI();
         });
@@ -14402,8 +14899,10 @@ class TrustNothingApp {
     ).join('');
     preEl.querySelectorAll('[data-pre]').forEach((b) => {
       b.addEventListener('click', () => {
-        this.editor.placePreset(b.getAttribute('data-pre'));
-        this.showToast(this.lang() === 'zh-TW' ? '已放入陷阱組合包！' : 'Trap combo placed!');
+        this.editor.pendingPreset=b.getAttribute('data-pre');
+        this.editor.panMode=false;
+        this.editor.tool='preset';this.edCatalog=false;
+        this._renderEditorUI();
       });
     });
 
@@ -14422,12 +14921,16 @@ class TrustNothingApp {
     catEl.querySelectorAll('[data-cat]').forEach((b) => {
       b.addEventListener('click', () => {
         this.selectedTrapCat = b.getAttribute('data-cat');
+        q('find').value='';
         this._renderEditorUI();
       });
     });
 
     const listEl = this.root.querySelector('#ed-trap-list');
-    const traps = TRAP_REGISTRY.filter((tr) => tr.category === this.selectedTrapCat);
+    const term=q('find').value.trim().toLowerCase();
+    q('presets').hidden=!!term;
+    const aliases={falling_spike:'落刺 落石 掉刺 天花板',hidden_spike:'暗刺 地刺 隱藏尖刺',crumble_floor:'碎地板 崩塌 消失平台',laser_beam:'激光 光束',gravity_flip:'反重力 顛倒',fake_exit:'假門 假終點',lying_sign:'告示 路牌'};
+    const traps = TRAP_REGISTRY.filter(tr=>term?[tr.nameZh,tr.nameEn,tr.type,tr.descZh,tr.descEn,aliases[tr.type]].join(' ').toLowerCase().includes(term):tr.category===this.selectedTrapCat);
     listEl.innerHTML = traps
       .map((tr) => {
         const name = this.lang() === 'zh-TW' ? tr.nameZh : tr.nameEn;
@@ -14437,10 +14940,13 @@ class TrustNothingApp {
         </button>`;
       })
       .join('');
+    if(!traps.length)listEl.textContent=zh?'沒有符合的機關，請換個關鍵字。':'No matches. Try another term.';
     listEl.querySelectorAll('[data-tr]').forEach((b) => {
       b.addEventListener('click', () => {
         this.editor.selectedTrapType = b.getAttribute('data-tr');
+        this.editor.panMode=false;
         this.editor.tool = 'trap';
+        this.edCatalog=false;
         this._renderEditorUI();
       });
     });
@@ -14462,7 +14968,7 @@ class TrustNothingApp {
     this.levelHintUsed = false;
     this.paused = false;
     this.modalPaused = false;
-    const lv = mode === 'boss' ? bossStage(idx) : mode === 'archive' ? archiveStage(idx) : ALL_LEVELS[idx];
+    const lv = mode==='endless'?riftRegion(idx):mode === 'boss' ? bossStage(idx) : mode === 'archive' ? archiveStage(idx) : ALL_LEVELS[idx];
     this.engine.lang = this.lang();
     this.engine.cameraZoom = this.save.data.settings.cameraZoom ?? 1.55;
     let ghostInputs = !this.engine.echoMode && !this.engine.bossMode && mode !== 'extra' && this.save.data.settings.ghostReplay !== false
@@ -14476,6 +14982,7 @@ class TrustNothingApp {
       ghostInputs = [];
     }
     this.engine.loadLevel(lv, mode === 'extra', ghostInputs);
+    if(mode==='endless')this.engine.showBanner(this.lang()==='zh-TW'?'黃框預警，紅區致命。青色信標存檔。':'Amber warns. Red kills. Teal saves.');
     if (mode === 'echo') this.narrator.sayCustom('我只瞄準過去的你。別站在眼睛裡。','I aim at your past. Step out of the eye.');
     if (mode === 'boss') this.narrator.sayCustom('紅區會傷人，白線縮完前快離開！','Get out of red zones before the white timer runs out!');
     if (mode === 'archive') this.narrator.sayCustom(lv.hintZh,lv.hintEn);
@@ -14560,6 +15067,12 @@ class TrustNothingApp {
 
   _onPlayerDeath(cause) {
     this.sessionDeaths += 1;
+    if(this.playMode==='endless'){
+      this.save.recordDeath(cause);
+      this.lastCause=cause;
+      this.lastTrail=this.trail.slice(-180);
+      return;
+    }
     if (this.playMode !== 'playtest') {
       this.lastCause = cause;
       this.lastTrail = this.trail.slice(-180);
@@ -14698,7 +15211,7 @@ class TrustNothingApp {
     if (!lv || !this._hudEls) return;
     const c = this._hudCache;
     const name = this.lang() === 'zh-TW' ? lv.nameZh : lv.nameEn;
-    const lvTxt = (this.playMode==='daily' ? (this.daily.index+1)+'/3 · ' : '') + lv.id + ' · ' + name +
+    const lvTxt = (lv.rift?'∞ '+(lv.rift.n+1)+' · ':(this.playMode==='daily' ? (this.daily.index+1)+'/3 · ' : '') + lv.id + ' · ') + name +
       (this.save.data.settings.showFps && this.renderer.budget.fps ? ' · ' + this.renderer.budget.fps + ' FPS' : '');
     if (c.lvTxt !== lvTxt && this._hudEls.level) {
       this._hudEls.level.textContent = lvTxt;
@@ -14729,7 +15242,7 @@ class TrustNothingApp {
     }
     if (this._hudEls.mode) {
       const showMode = this.playMode !== 'normal';
-      const modeTxt = showMode ? this.playMode.toUpperCase() : '';
+      const modeTxt = lv.rift?'#'+(lv.rift.n*2+Number(lv.rift.checked))+(lv.rift.mirror?' ←':' →'):showMode ? this.playMode.toUpperCase() : '';
       if (c.showMode !== showMode) {
         this._hudEls.mode.classList.toggle('hidden', !showMode);
         c.showMode = showMode;

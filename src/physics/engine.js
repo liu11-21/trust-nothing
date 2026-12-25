@@ -141,6 +141,11 @@ class GameEngine {
   cloneState() {
     const copy = new GameEngine({ lang: this.lang, extraMode: this.extraMode });
     copy.level = this.level;
+    if(this.level?.rift){
+      copy.level={...this.level,rift:{...this.level.rift}};
+      copy.scanners=this.scanners.map(s=>({...s}));
+      copy.sentry={...this.sentry};
+    }
     copy.cameraZoom = this.cameraZoom;
     copy.viewW = this.viewW;
     copy.viewH = this.viewH;
@@ -252,6 +257,7 @@ class GameEngine {
   }
 
   loadLevel(levelData, extraMode = false, ghostInputs = []) {
+    if(levelData?.rift&&!levelData[RIFT_NATIVE])levelData={...levelData,rift:null};
     this.level = levelData;
     this.extraMode = extraMode;
     this.levelElapsed = 0;
@@ -298,6 +304,7 @@ class GameEngine {
       this.sound.setDynamicState({ timeScale: this.extraMode ? 1.12 : 1.0, gravityDir: 1, reversed: false });
     }
     this.player.x = lv.spawn.x;
+    if(lv.rift)resetRift(this);
     this.player.y = lv.spawn.y;
     this.exitPos = {
       x: lv.exit.x,
@@ -727,6 +734,7 @@ class GameEngine {
 
     this.elapsed += dt;
     stepEcho(this);
+    if(this.level.rift)stepRift(this,dt,rawInput);
     if (this.boss) tickBoss(this);
     if (!this.player.alive) return;
     if (this.player.emotionTimer > 0) {
@@ -743,6 +751,9 @@ class GameEngine {
     this.frameInputDelay = false;
 
     evaluatePassiveZones(this);
+    if(this.level.rift?.biome===3 && this.player.onGround &&
+      this.traps.some(t=>t.type==='ice_friction' && this.player.x+10>=t.x && this.player.x+10<t.x+t.w))
+      this.frameFrictionMode='ice';
     if (this.tempReverseTimer > 0) this.frameReverseControls = true;
     if (this.tempIceTimer > 0) this.frameFrictionMode = 'ice';
     if (this.sound && !this._isGhost) {
@@ -1068,6 +1079,13 @@ class GameEngine {
     }
 
     if (!this.exitLocked && rectsOverlap(hbFinal, this.exitPos)) {
+      if(this.level.rift){
+        const next=(this.level.rift.n+1)*2,elapsed=this.levelElapsed;
+        this.loadLevel(riftRegion(next));
+        this.levelElapsed=elapsed;
+        this.onBeacon?.(next);
+        return;
+      }
       this.cleared = true;
       if (this.sound) {
         this.sound.setTension(false);

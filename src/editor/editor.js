@@ -184,6 +184,26 @@ function validateLevel(level, runSolvability = false) {
   }
   return { valid: errors.length === 0, solvable, errors, warnings };
 }
+function editorStarter(kind){
+  const l=createBlankCustomLevel();
+  if(kind==='bridge'){
+    l.nameZh='斷橋與落刺';l.nameEn='Broken Bridge';
+    carvePit(l.tiles,10,3,14);
+    l.traps.push({id:'bridge',type:'crumble_floor',x:300,y:420,w:90,h:30,props:{fallDelay:.38}},
+      {id:'drop',type:'falling_spike',x:570,y:60,w:26,h:34,props:{reload:1.5,range:64}});
+  }else if(kind==='vault'){
+    l.nameZh='真假寶庫';l.nameEn='Twin Keys';l.chapter=3;
+    fillRect(l.tiles,7,13,4,1,1);fillRect(l.tiles,11,12,5,2,1);
+    l.traps.push({id:'bait',type:'fake_key',x:140,y:394,w:26,h:26,chainTo:'fang',props:{}},
+      {id:'fang',type:'chain_spike',x:180,y:390,w:30,h:30,props:{}},
+      {id:'key',type:'true_key',x:405,y:334,w:26,h:26,props:{}});
+  }else if(kind==='wire'){
+    l.nameZh='別信路牌';l.nameEn='False Advice';l.chapter=5;
+    l.traps.push({id:'lie',type:'lying_sign',x:150,y:384,w:34,h:36,props:{textZh:'快跳！',textEn:'JUMP!'}},
+      jumpWire(270,420,180),pulseGate(660,420));
+  }
+  return l;
+}
 class LevelEditor {
   constructor(canvas, onChange) {
     this.canvas = canvas;
@@ -200,6 +220,7 @@ class LevelEditor {
       : null;
     this.ctx = this.viewport?.ctx || canvas.getContext('2d');
     this.activePointerId = null;
+    this.zoom=1;this.panX=0;this.panY=0;
     this.tool = 'tile';
     this.tileVal = 1;
     this.selectedTrapType = 'hidden_spike';
@@ -216,6 +237,7 @@ class LevelEditor {
   }
 
   _syncViewportSize() {
+    this.zoom=1;this.panX=0;this.panY=0;this.panMode=false;
     if (!this.viewport) return;
     this.viewport.designWidth = this.level.width * TILE_SIZE;
     this.viewport.designHeight = this.level.height * TILE_SIZE;
@@ -236,6 +258,8 @@ class LevelEditor {
     if (!this.undoStack.length) return;
     this.redoStack.push(JSON.stringify(this.level));
     this.level = JSON.parse(this.undoStack.pop());
+    this.selectedTrigger=this.chainSource=null;
+    if(this.viewport?.designWidth!==this.level.width*30||this.viewport?.designHeight!==this.level.height*30)this._syncViewportSize();
     this.selectedObjs = [];
     this.onChange();
     this.render();
@@ -245,6 +269,8 @@ class LevelEditor {
     if (!this.redoStack.length) return;
     this.undoStack.push(JSON.stringify(this.level));
     this.level = JSON.parse(this.redoStack.pop());
+    this.selectedTrigger=this.chainSource=null;
+    if(this.viewport?.designWidth!==this.level.width*30||this.viewport?.designHeight!==this.level.height*30)this._syncViewportSize();
     this.selectedObjs = [];
     this.onChange();
     this.render();
@@ -292,11 +318,18 @@ class LevelEditor {
     this.render();
   }
 
-  placePreset(presetId) {
+  placePreset(presetId,x=360,y=360) {
     const pr = EDITOR_PRESETS.find((x) => x.id === presetId);
     if (!pr) return;
     this._snapshot();
-    const objs = pr.build(12 * TILE_SIZE, 12 * TILE_SIZE);
+    const objs = pr.build(x,y);
+    const minX=Math.min(...objs.map(o=>o.x)),maxX=Math.max(...objs.map(o=>o.x+o.w));
+    const minY=Math.min(...objs.map(o=>o.y)),maxY=Math.max(...objs.map(o=>o.y+o.h));
+    for(const o of objs){
+      o.x+=Math.max(-minX,Math.min(0,this.level.width*30-maxX));
+      o.y+=Math.max(-minY,Math.min(0,this.level.height*30-maxY));
+    }
+    this.selectedTrigger=null;
     this.level.traps.push(...objs);
     this.selectedObjs = objs;
     this.onChange();
@@ -375,6 +408,7 @@ class LevelEditor {
   loadLevel(lvl) {
     this._snapshot();
     this.level = JSON.parse(JSON.stringify(lvl));
+    this.selectedTrigger=this.chainSource=null;
     this.selectedObjs = [];
     this._syncViewportSize();
     this.onChange();
@@ -383,6 +417,7 @@ class LevelEditor {
 
   clearMap() {
     this._snapshot();
+    this.selectedTrigger=this.chainSource=null;
     const ch = this.level.chapter;
     const nameZh = this.level.nameZh;
     this.level = createBlankCustomLevel(this.level.width, this.level.height);
@@ -394,8 +429,22 @@ class LevelEditor {
     this.render();
   }
 
+  setZoom(next){
+    const z=Math.max(1,Math.min(3,next));
+    this.panX+=this.level.width*15*(1/this.zoom-1/z);
+    this.panY+=this.level.height*15*(1/this.zoom-1/z);
+    this.zoom=z;if(z===1)this.panMode=false;
+    this._clampPan();this.hover=null;this.render();
+  }
+  _clampPan(){
+    this.panX=Math.min(this.level.width*30*(1-1/this.zoom),Math.max(0,this.panX));
+    this.panY=Math.min(this.level.height*30*(1-1/this.zoom),Math.max(0,this.panY));
+  }
   _getCanvasPos(e) {
-    if (this.viewport) return this.viewport.screenToWorld(e.clientX, e.clientY);
+    if (this.viewport){
+      const p=this.viewport.screenToWorld(e.clientX,e.clientY);
+      return {x:p.x/this.zoom+this.panX,y:p.y/this.zoom+this.panY};
+    }
     const rect = this.canvas.getBoundingClientRect();
     const worldW = this.level.width * TILE_SIZE;
     const worldH = this.level.height * TILE_SIZE;
@@ -409,6 +458,9 @@ class LevelEditor {
     const endPointer = (e) => {
       if (e && e.pointerId !== undefined && this.activePointerId !== null && e.pointerId !== this.activePointerId) return;
       this.activePointerId = null;
+      if(this.painting||this.dragging)this.onChange();
+      this.lastCell=null;
+      this.panStart=null;
       this.painting = false;
       this.dragging = false;
     };
@@ -417,19 +469,38 @@ class LevelEditor {
       e.preventDefault();
       this.activePointerId = e.pointerId;
       try { this.canvas.setPointerCapture?.(e.pointerId); } catch {}
+      if(this.panMode){
+        this.panStart={x:e.clientX,y:e.clientY,ox:this.panX,oy:this.panY};
+        return;
+      }
       const pos = this._getCanvasPos(e);
       const worldW = this.level.width * TILE_SIZE;
       const worldH = this.level.height * TILE_SIZE;
-      if (pos.x < 0 || pos.y < 0 || pos.x > worldW || pos.y > worldH) return;
+      if (pos.x < 0 || pos.y < 0 || pos.x >= worldW || pos.y >= worldH) return;
       this._handleDown(pos.x, pos.y, e.shiftKey);
     });
     this.canvas.addEventListener('pointermove', (e) => {
+      if(this.panMode){
+        const a=this.panStart;
+        if(a&&this.activePointerId===e.pointerId){
+          const scale=(this.viewport?.scale||1)*this.zoom;
+          this.panX=a.ox+(a.x-e.clientX)/scale;this.panY=a.oy+(a.y-e.clientY)/scale;
+          this._clampPan();this.render();
+        }
+        return;
+      }
+      if(this.activePointerId===null || e.pointerId===this.activePointerId){
+        const pt=this._getCanvasPos(e);
+        this.hover={x:Math.floor(pt.x/30)*30,y:Math.floor(pt.y/30)*30};
+        if(!this.painting&&!this.dragging)this.render();
+      }
       if (e.pointerId !== this.activePointerId || (!this.painting && !this.dragging)) return;
       e.preventDefault();
       const pos = this._getCanvasPos(e);
       this._handleMove(pos.x, pos.y);
     });
     this.canvas.addEventListener('pointerup', endPointer);
+    this.canvas.addEventListener('pointerleave',()=>{this.hover=null;this.render();});
     this.canvas.addEventListener('pointercancel', endPointer);
     this.canvas.addEventListener('lostpointercapture', endPointer);
     if (typeof window !== 'undefined') window.addEventListener('blur', () => endPointer(null));
@@ -449,9 +520,16 @@ class LevelEditor {
     const snapX = tx * TILE_SIZE;
     const snapY = ty * TILE_SIZE;
 
+    if(this.tool==='preset'){
+      this.tool='select';
+      this.placePreset(this.pendingPreset,snapX,snapY);
+      this.onToolChange?.();
+      return;
+    }
     if (this.tool === 'tile' || this.tool === 'erase') {
       this._snapshot();
       this.painting = true;
+      this.lastCell={tx,ty};
       this._paintAt(tx, ty);
     } else if (this.tool === 'spawn') {
       this._snapshot();
@@ -464,12 +542,13 @@ class LevelEditor {
       this.level.secretRoom = { x: snapX, y: snapY, w: 72, h: 60, reward: 'custom_secret' };
     } else if (this.tool === 'trap') {
       this._snapshot();
+      this.selectedTrigger=null;
       const def = TRAP_MAP[this.selectedTrapType] || TRAP_REGISTRY[0];
       const obj = {
         id: 't_' + Math.random().toString(36).slice(2, 7),
         type: def.type,
-        x: snapX,
-        y: snapY,
+        x: Math.min(snapX,this.level.width*30-def.defaultW),
+        y: Math.min(snapY,this.level.height*30-def.defaultH),
         w: def.defaultW,
         h: def.defaultH,
         props: {}
@@ -500,7 +579,8 @@ class LevelEditor {
         } else {
           this.selectedObjs = [hit];
         }
-        this._snapshot();
+        this.dragOrigin={tx,ty};
+        this.moved=false;
         this.dragging = true;
       } else {
         const trig = (this.level.triggers || []).find((tr) => x >= tr.x && x <= tr.x + tr.w && y >= tr.y && y <= tr.y + tr.h);
@@ -537,17 +617,24 @@ class LevelEditor {
   }
 
   _handleMove(x, y) {
-    const tx = Math.floor(x / TILE_SIZE);
-    const ty = Math.floor(y / TILE_SIZE);
+    const tx = Math.max(0,Math.min(this.level.width-1,Math.floor(x / TILE_SIZE)));
+    const ty = Math.max(0,Math.min(this.level.height-1,Math.floor(y / TILE_SIZE)));
     if (this.painting) {
-      this._paintAt(tx, ty);
+      const from=this.lastCell||{tx,ty},dx=tx-from.tx,dy=ty-from.ty;
+      const steps=Math.max(Math.abs(dx),Math.abs(dy));
+      for(let i=1;i<=steps;i++)this._paintAt(from.tx+Math.round(dx*i/steps),from.ty+Math.round(dy*i/steps));
+      this.lastCell={tx,ty};
       this.render();
     } else if (this.dragging && this.selectedObj) {
-      const dx = tx * TILE_SIZE - this.selectedObj.x;
-      const dy = ty * TILE_SIZE - this.selectedObj.y;
+      const dx=(tx-this.dragOrigin.tx)*30,dy=(ty-this.dragOrigin.ty)*30;
+      if(!dx&&!dy)return;
+      if(this.selectedObjs.some(o=>o.x+dx<0||o.y+dy<0||o.x+dx+o.w>this.level.width*30||o.y+dy+o.h>this.level.height*30))return;
+      if(!this.moved)this._snapshot();
+      this.moved=true;this.dragOrigin={tx,ty};
       for (const o of this.selectedObjs) {
         o.x += dx;
         o.y += dy;
+        for(const pt of o.path||[]){pt.x+=dx;pt.y+=dy;}
       }
       this.render();
     }
@@ -562,6 +649,9 @@ class LevelEditor {
       this.level.traps = this.level.traps.filter(
         (t) => !(px >= t.x && px <= t.x + t.w && py >= t.y && py <= t.y + t.h)
       );
+      this.selectedObjs=this.selectedObjs.filter(t=>this.level.traps.includes(t));
+      this.selectedTrigger=null;
+      this.chainSource=null;
       this.level.triggers = (this.level.triggers || []).filter(
         (tr) => !(px >= tr.x && px <= tr.x + tr.w && py >= tr.y && py <= tr.y + tr.h)
       );
@@ -577,6 +667,9 @@ class LevelEditor {
     const worldH = this.level.height * TILE_SIZE;
     if (this.viewport) this.viewport.beginFrame('#0b0f19');
     ctx.save();
+    ctx.beginPath();ctx.rect(0,0,worldW,worldH);ctx.clip();
+    ctx.scale(this.zoom,this.zoom);
+    ctx.translate(-this.panX,-this.panY);
     ctx.fillStyle = '#0f172a';
     ctx.fillRect(0, 0, worldW, worldH);
 
@@ -701,6 +794,16 @@ class LevelEditor {
           }
           ctx.stroke();
         }
+      }
+    }
+    if(this.hover && this.tool!=='select'&&!this.panMode){
+      const {x,y}=this.hover,d=this.tool==='trap'?TRAP_MAP[this.selectedTrapType]:null;
+      const boxes=this.tool==='preset'?EDITOR_PRESETS.find(p=>p.id===this.pendingPreset).build(x,y):
+        [{x,y,w:d?.defaultW||30,h:d?.defaultH||30}];
+      for(const b of boxes){
+        ctx.fillStyle=this.tool==='erase'?'#f43f5e66':'#2dd4bf44';
+        ctx.strokeStyle='#e0f2fe';ctx.lineWidth=2;
+        ctx.fillRect(b.x,b.y,b.w,b.h);ctx.strokeRect(b.x,b.y,b.w,b.h);
       }
     }
     ctx.restore();

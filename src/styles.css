@@ -878,6 +878,28 @@
       overflow: hidden;
     }
     .tn-editor-bar { margin-bottom: 6px; justify-content: flex-start; gap: 4px; }
+    #ed-name{width:156px}
+    #ed-tabs{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+    #ed-tabs button{font-size:14px;min-height:35px}
+    .tn-editor-sidebar>[id]{flex-shrink:0}
+    #ed-build:not([hidden]),#ed-catalog:not([hidden]){display:grid;gap:10px;min-width:0}
+    #ed-find{width:100%;min-width:0;padding:8px;font-size:14px}
+    #ed-presets[hidden]{display:none}
+    #ed-tile-brush{flex-wrap:wrap}
+    #ed-trap-list{overflow:visible}
+    #ed-trap-list button{min-height:34px}
+    #ed-tools button{padding-inline:3px;font-size:13px}
+    #ed-inspector{overflow-wrap:anywhere}
+    #ed-inspector label{min-width:0}
+    .ed-status{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 2px 6px;color:#cbd5e1;font-size:13px}
+    #ed-guide{flex:1;min-width:0}
+    #ed-draft{color:#5eead4;white-space:nowrap}
+    .ed-status button{min-width:34px;min-height:31px;font-weight:700;color:#e2e8f0}
+    .ed-status button:disabled{opacity:.5}
+    @media(max-width:720px){.ed-status{gap:3px;font-size:11px}#ed-draft{display:none}}
+    #editor-canvas{cursor:crosshair}
+    .tn-editor-bar button:disabled{opacity:.4}
+    .tn-editor-canvas-wrap{min-width:0}
     .tn-ed-toggle { display: none; }
     .tn-editor-workspace { flex: 1; display: flex; gap: 8px; min-height: 0; }
     .tn-editor-sidebar { width: 256px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 7px; overflow-y: auto; flex-shrink: 0; }
