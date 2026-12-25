@@ -23,8 +23,8 @@ function buildChapter4() {
       traps: [
         { id: 'ic1', type: 'ice_friction', x: 5 * 30, y: 15 * 30, w: 270, h: 30 },
         { id: 'ic2', type: 'ice_friction', x: 17 * 30, y: 15 * 30, w: 270, h: 30 },
-        { id: 'fs1', type: 'falling_spike', x: 11 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 48 } },
-        { id: 'fs2', type: 'falling_spike', x: 23 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 48 } }
+        { id: 'fs1', type: 'falling_spike', x: 11 * 30, y: 2 * 30, w: 26, h: 34, props: { reload: 1.45, range: 48 } },
+        { id: 'fs2', type: 'falling_spike', x: 23 * 30, y: 2 * 30, w: 26, h: 34, props: { reload: 1.45, range: 48 } }
         ,{ id: 'hs_41', type: 'hidden_spike', x: 31 * 30, y: 14 * 30, w: 30, h: 30, props: { range: 52 } }
       ]
     }));
@@ -47,11 +47,12 @@ function buildChapter4() {
       spawn: { x: 64, y: 15 * 30 },
       exit: { x: 33 * 30, y: 15 * 30 + 12 },
       traps: [
+        pulseGate(255,510),
         { id: 'sm1', type: 'sticky_mud', x: 8 * 30, y: 17 * 30, w: 210, h: 30 },
         { id: 'sm2', type: 'sticky_mud', x: 19 * 30, y: 17 * 30, w: 210, h: 30 },
         { id: 'lf_42', type: 'launch_floor', x: 13 * 30, y: 14 * 30, w: 90, h: 30, props: { moveY: -140, speed: 460 } },
         { id: 'bo1', type: 'bouncing_orb', x: 18 * 30, y: 9 * 30, w: 24, h: 24, props: { vx: 135, vy: -140 } },
-        { id: 'fs_42', type: 'falling_spike', x: 22 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 52 } }
+        { id: 'fs_42', type: 'falling_spike', x: 22 * 30, y: 2 * 30, w: 26, h: 34, props: { reload: 1.45, range: 52 } }
       ]
     }));
   }
@@ -81,24 +82,25 @@ function buildChapter4() {
 
   // 4-4: Tall Volcano Chimney (34x24) — 24-tile VERTICAL climb racing rising magma + fake countdown + secret ledge!
   {
-    const g = buildArena(34, 24, 21);
-    for (let i=0;i<6;i++) fillRect(g, 6+4*i, 20-i, i===5?7:4, 1, 1);
+    const g = buildArena(42, 24, 21);
+    for (let i=0;i<6;i++) fillRect(g, 6+4*i, 20-i, i===5?15:4, 1, 1);
     // Give the collapsing lip its own collision, with solid rock beyond it.
     fillRect(g, 18, 17, 2, 1, 0);
     fillRect(g, 1, 18, 3, 1, 1);
     levels.push(makeLevel({
       id: '4-4', chapter: 4, index: 4,
       nameZh: '火山煙囪急攀', nameEn: 'Volcano Chimney',
-      hintZh: '看岩漿，不要看秒數。鬆動的岩台右半邊仍然穩固。',
-      hintEn: 'Watch the lava, not the clock. The right half of the loose step holds.',
+      hintZh: '倒數歸零也別慌。最後一階先停下，等紅光熄滅再過。',
+      hintEn: 'Ignore the countdown. Stop on the summit and cross after the beam fades.',
       intentZh: '假倒數催玩家犯錯，搭配真岩漿、碎裂岩台與左側隱藏彩蛋。',
-      width: 34, height: 24,
+      width: 42, height: 24,
       tiles: g,
       spawn: { x: 64, y: 19 * 30 },
-      exit: { x: 28 * 30, y: 13 * 30 + 12 },
+      exit: { x: 38 * 30, y: 13 * 30 + 12 },
       secretRoom: { x: 36, y: 16 * 30, w: 68, h: 60, reward: 'ch4_secret' },
       traps: [
-        { id: 'rh1', type: 'rising_hazard', x: 30, y: 23 * 30, w: 960, h: 120, props: { triggerX: 160, minY: 260, speed: 30 } },
+        pulseGate(34*30,450),
+        { id: 'rh1', type: 'rising_hazard', x: 30, y: 23 * 30, w: 1200, h: 120, props: { triggerX: 160, minY: 260, speed: 30 } },
         { id: 'cr1', type: 'crumble_floor', x: 18 * 30, y: 17 * 30, w: 60, h: 30, props: { fallDelay: 0.85 } },
         { id: 'fcd4', type: 'fake_countdown', x: 4 * 30, y: 17 * 30, w: 36, h: 36, props: { triggerX: 140, seconds: 6 } }
       ]
@@ -147,6 +149,7 @@ function buildChapter4() {
       spawn: { x: 64, y: 15 * 30 },
       exit: { x: 35 * 30, y: 15 * 30 + 12 },
       traps: [
+        jumpWire(21*30,180,180,true),
         { id: 'ws1', type: 'world_shift_item', x: 13 * 30, y: 14 * 30, w: 26, h: 30, props: { flipGravity: true, unlockExit: true } },
         { id: 'gf1', type: 'gravity_flip', x: 29 * 30, y: 6 * 30, w: 60, h: 30 },
         { id: 'ic1', type: 'ice_friction', x: 19 * 30, y: 5 * 30, w: 300, h: 30 }
@@ -171,6 +174,7 @@ function buildChapter4() {
       spawn: { x: 64, y: 13 * 30 },
       exit: { x: 37 * 30, y: 13 * 30 + 12 },
       traps: [
+        jumpWire(135,450,165),
         { id: 'jm1', type: 'jump_mod', x: 10 * 30, y: 7 * 30, w: 600, h: 240, props: { jumpScale: 1.52 } }
       ]
     }));
@@ -195,7 +199,7 @@ function buildChapter4() {
         { id: 'ic1', type: 'ice_friction', x: 15 * 30, y: 15 * 30, w: 330, h: 30 },
         { id: 'lb1', type: 'laser_beam', x: 20 * 30, y: 6 * 30, w: 30, h: 270, props: { period: 2.3 } },
         { id: 'es1', type: 'exit_to_start', x: 39 * 30, y: 13 * 30 + 12, w: 36, h: 48, props: { range: 78 } }
-        ,{ id: 'fs_48', type: 'falling_spike', x: 31 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 52 } }
+        ,{ id: 'fs_48', type: 'falling_spike', x: 31 * 30, y: 2 * 30, w: 26, h: 34, props: { reload: 1.45, range: 52 } }
       ]
     }));
   }

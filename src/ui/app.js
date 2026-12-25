@@ -405,7 +405,7 @@ class TrustNothingApp {
         <section id="screen-menu" class="tn-screen tn-center tn-menu-screen">
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
-            <div class="tn-badge">V3.6.3 • 50 + 50 STAGES • 6 BOSSES</div>
+            <div class="tn-badge">V3.7.0 • 50 + 50 STAGES • 6 BOSSES</div>
             <h1 id="menu-title" class="tn-title"></h1>
             <div id="menu-subtitle" class="tn-subtitle"></div>
             <p id="menu-tagline" class="tn-tagline"></p>
@@ -1988,7 +1988,9 @@ class TrustNothingApp {
       ? decodeRLEInputs(this.save.data.bestReplays[lv.id] || '')
       : [];
     // Don't guide players along obsolete terrain. Keep their saved records.
-    if (ghostInputs.length && ['1-5','2-2','2-4','2-5','2-6','3-3','3-4','3-6','4-4','4-6','6-4','6-9'].includes(lv.id)
+    const revised = ['1-5','2-2','2-4','2-5','2-6','3-3','3-4','3-6','4-4','4-6','6-4','6-9'].includes(lv.id)
+      || lv.traps.some(({props:p})=>p && (p.reload || p.retract || p.trip || p.highWire || p.revisit));
+    if (ghostInputs.length && revised
         && !verifyAuthorRun(lv,this.save.data.bestReplays[lv.id])) {
       ghostInputs = [];
     }

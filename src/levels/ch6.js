@@ -18,8 +18,8 @@ function buildChapter6() {
       spawn: { x: 64, y: 13 * 30 },
       exit: { x: 35 * 30, y: 13 * 30 + 12 },
       traps: [
-        { id: 'fv1', type: 'fake_victory', x: 16 * 30, y: 11 * 30, w: 48, h: 60, chainTo: 'om1' },
-        { id: 'om1', type: 'offscreen_missile', x: 39 * 30, y: 14 * 30 + 6, w: 32, h: 16, props: { triggerX: 9999, telegraph: 0.42, vx: -400 } },
+        { id: 'fv1', type: 'fake_victory', props: { revisit:true }, x: 16 * 30, y: 11 * 30, w: 48, h: 60, chainTo: 'om1' },
+        { id: 'om1', type: 'offscreen_missile', x: 39 * 30, y: 14 * 30 + 6, w: 32, h: 16, props: { reload: 1.1, triggerX: 9999, telegraph: 0.42, vx: -400 } },
         { id: 'hs1', type: 'hidden_spike', x: 31 * 30, y: 14 * 30, w: 30, h: 30, props: { range: 48 } }
       ]
     }));
@@ -34,16 +34,17 @@ function buildChapter6() {
       id: '6-2', chapter: 6, index: 2,
       nameZh: '死裡逃生幻覺', nameEn: 'Not Actually Dead',
       hintZh: '跳出紅色 YOU DIED 別停手！你其實還活著，繼續向右跨越裂磚進門。',
-      hintEn: 'Ignore the fake red YOU DIED banner—keep running and jumping right!',
+      hintEn: 'Walk under the wire. Ignore the fake death screen and jump the incoming missile!',
       intentZh: '假死亡畫面心理戰，考驗玩家對角色實際狀態的判斷。',
       width: 38, height: 18,
       tiles: g,
       spawn: { x: 64, y: 13 * 30 },
       exit: { x: 33 * 30, y: 13 * 30 + 12 },
       traps: [
-        { id: 'fd1', type: 'fake_death_screen', x: 11 * 30, y: 12 * 30, w: 60, h: 90 },
+        jumpWire(150,450,165),
+        { id: 'fd1', type: 'fake_death_screen', props: { revisit:true }, x: 11 * 30, y: 12 * 30, w: 60, h: 90 },
         { id: 'cr1', type: 'crumble_floor', x: 26 * 30, y: 15 * 30, w: 90, h: 30 }
-        ,{ id: 'om_62', type: 'offscreen_missile', x: 37 * 30, y: 14 * 30 + 6, w: 32, h: 16, props: { triggerX: 420, telegraph: 0.35, vx: -430 } }
+        ,{ id: 'om_62', type: 'offscreen_missile', x: 37 * 30, y: 14 * 30 + 6, w: 32, h: 16, props: { reload: 1.1, triggerX: 420, telegraph: 0.35, vx: -430 } }
       ]
     }));
   }
@@ -116,7 +117,7 @@ function buildChapter6() {
         { id: 'ic1', type: 'ice_friction', x: 6 * 30, y: 15 * 30, w: 330, h: 30 },
         { id: 'ic2', type: 'ice_friction', x: 20 * 30, y: 15 * 30, w: 330, h: 30 },
         { id: 'rc1', type: 'reverse_controls', x: 11 * 30, y: 7 * 30, w: 460, h: 240 }
-        ,{ id: 'fs_65', type: 'falling_spike', x: 24 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 52 } }
+        ,{ id: 'fs_65', type: 'falling_spike', x: 24 * 30, y: 2 * 30, w: 26, h: 34, props: { reload: 1.45, range: 52 } }
       ]
     }));
   }
@@ -163,7 +164,7 @@ function buildChapter6() {
       traps: [
         { id: 'ch1', type: 'crumble_floor', x: 11 * 30, y: 15 * 30, w: 90, h: 30, chainTo: 'ch2' },
         { id: 'ch2', type: 'chain_spike', x: 15 * 30, y: 14 * 30, w: 30, h: 30, delay: 0.25, chainTo: 'ch3' },
-        { id: 'ch3', type: 'falling_spike', x: 24 * 30, y: 2 * 30, w: 26, h: 34, delay: 0.45, chainTo: 'ch4', props: { range: 45 } },
+        { id: 'ch3', type: 'falling_spike', x: 24 * 30, y: 2 * 30, w: 26, h: 34, delay: 0.45, chainTo: 'ch4', props: { reload: 1.45, range: 45 } },
         { id: 'ch4', type: 'offscreen_missile', x: 43 * 30, y: 14 * 30 + 6, w: 32, h: 16, delay: 0.6, props: { triggerX: 9999, telegraph: 0.42, vx: -390 } },
         { id: 'cr2', type: 'crumble_floor', x: 22 * 30, y: 15 * 30, w: 90, h: 30 }
       ]
@@ -223,7 +224,7 @@ function buildChapter6() {
         { id: 'inv1', type: 'invisible_platform', x: 34 * 30 + 15, y: 16 * 30, w: 65, h: 24 },
         { id: 'ls1', type: 'last_second_trap', x: 44 * 30, y: 15 * 30 + 12, w: 36, h: 48, chainTo: 'amb1', props: { range: 85 } },
         { id: 'amb1', type: 'falling_spike', x: 45 * 30 + 4, y: 3 * 30, w: 26, h: 34, props: { range: 1 } }
-        ,{ id: 'om_69', type: 'offscreen_missile', x: 49 * 30, y: 16 * 30 + 6, w: 32, h: 16, props: { triggerX: 780, telegraph: 0.35, vx: -440 } },
+        ,{ id: 'om_69', type: 'offscreen_missile', x: 49 * 30, y: 16 * 30 + 6, w: 32, h: 16, props: { reload: 1.1, triggerX: 780, telegraph: 0.35, vx: -440 } },
         { id: 'ps_69', type: 'proximity_seeker', x: 22 * 30, y: 7 * 30, w: 26, h: 26, props: { range: 165, speed: 170 } },
         { id: 'rsz_69', type: 'radar_spike_zone', x: 30 * 30, y: 13 * 30, w: 180, h: 120, props: { lockTime: 0.44 } }
       ]
@@ -256,12 +257,12 @@ function buildChapter6() {
         { id: 'cs1', type: 'chain_spike', x: 20 * 30, y: 16 * 30, w: 30, h: 30 },
         { id: 'fe1', type: 'fake_error_ui', x: 22 * 30, y: 4 * 30, w: 120, h: 48, props: { range: 260, dropY: 340 } },
         { id: 'tk1', type: 'true_key', x: 31 * 30, y: 11 * 30 + 15, w: 26, h: 26 },
-        { id: 'fd1', type: 'fake_death_screen', x: 32 * 30, y: 14 * 30, w: 60, h: 90 },
+        { id: 'fd1', type: 'fake_death_screen', props: { revisit:true }, x: 32 * 30, y: 14 * 30, w: 60, h: 90 },
         { id: 'inv1', type: 'invisible_platform', x: 36 * 30, y: 16 * 30, w: 80, h: 24 },
-        { id: 'fv1', type: 'fake_victory', x: 42 * 30, y: 14 * 30, w: 48, h: 60 },
+        { id: 'fv1', type: 'fake_victory', props: { revisit:true }, x: 42 * 30, y: 14 * 30, w: 48, h: 60 },
         { id: 'mfe1', type: 'multi_fake_exit', x: 47 * 30, y: 15 * 30 + 12, w: 36, h: 48, props: { range: 72, stops: [{ x: 43 * 30, y: 15 * 30 + 12 }] } }
-        ,{ id: 'om_610', type: 'offscreen_missile', x: 51 * 30, y: 16 * 30 + 6, w: 32, h: 16, props: { triggerX: 980, telegraph: 0.35, vx: -440 } },
-        { id: 'fs_610', type: 'falling_spike', x: 40 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 52 } }
+        ,{ id: 'om_610', type: 'offscreen_missile', x: 51 * 30, y: 16 * 30 + 6, w: 32, h: 16, props: { reload: 1.1, triggerX: 980, telegraph: 0.35, vx: -440 } },
+        { id: 'fs_610', type: 'falling_spike', x: 40 * 30, y: 2 * 30, w: 26, h: 34, props: { reload: 1.45, range: 52 } }
       ]
     }));
   }

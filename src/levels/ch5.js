@@ -21,7 +21,7 @@ function buildChapter5() {
       traps: [
         { id: 'rc1', type: 'reverse_controls', x: 10 * 30, y: 6 * 30, w: 580, h: 270 },
         { id: 'hs1', type: 'hidden_spike', x: 20 * 30, y: 12 * 30, w: 30, h: 30, props: { range: 45 } }
-        ,{ id: 'fs_51', type: 'falling_spike', x: 30 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 52 } }
+        ,{ id: 'fs_51', type: 'falling_spike', x: 30 * 30, y: 2 * 30, w: 26, h: 34, props: { reload: 1.45, range: 52 } }
       ]
     }));
   }
@@ -114,6 +114,7 @@ function buildChapter5() {
       spawn: { x: 64, y: 15 * 30 },
       exit: { x: 39 * 30, y: 15 * 30 + 12 },
       traps: [
+        jumpWire(120,510,150),
         { id: 'sh1', type: 'shadow_split', x: 7 * 30, y: 15 * 30, w: 40, h: 60 },
         { id: 'cr1', type: 'crumble_floor', x: 16 * 30, y: 17 * 30, w: 90, h: 30 }
       ]

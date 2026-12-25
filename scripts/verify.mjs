@@ -63,7 +63,7 @@ const testJs = js.replace(
     NarratorSystem, EVENT_LINES, TRAP_REGISTRY, TRAP_MAP,
     MultiplayerClient, MP_COLORS, normalizeServerHttpUrl, toWebSocketBaseUrl, generateRoomCode,
     Viewport2D, InputManager, GameEngine, FIXED_DT, TILE_SIZE, ALL_LEVELS,
-    buildArena, makeLevel, quickSolvabilityCheck, validateLevel,
+    buildArena, makeLevel, quickSolvabilityCheck, validateLevel, updateTraps,
     dailyRun, stageGoals, sanitizeTrials, FrameBudget, PAR_FRAMES, TrustNothingApp, bossStage, verifyAuthorRun, archiveStage, archivesOpen
   };
 })();`
@@ -85,7 +85,7 @@ console.log('Running Trust Nothing V3 verification suite...\n');
 // 1. HTML build & syntax integrity
 check('Single-file HTML contains script & zero unclosed inline </script>', () => {
   const html = fs.readFileSync(path.join(ROOT, 'v2_trust_nothing.html'), 'utf8');
-  assert.ok(html.includes('<title>別相信任何東西 V3.6.3 | Trust Nothing</title>'), 'Title should be V3.6.3');
+  assert.ok(html.includes('<title>別相信任何東西 V3.7.0 | Trust Nothing</title>'), 'Title should be V3.7.0');
   assert.equal((html.match(/<\/script>/gi) || []).length, 1, 'Exactly one closing script tag');
 });
 
@@ -1688,7 +1688,8 @@ check('100 stages: death and manual restart preserve authored terrain, collision
 check('Stepped routes still clear after a team wipe with touch and desktop input',()=>{
   const routes=JSON.parse(fs.readFileSync(path.join(ROOT,'scripts/campaign-routes.json'),'utf8'));
   const touchRoutes={
-    '1-8':'0:6,6:13,2:3,6:12,2:4,6:13,2:3,6:12,2:4,6:13,2:3,6:12,2:4,6:13,2:3,6:12,2:4,6:13,2:3,6:12,2:4,6:13,2:3,6:12,2:4,6:13,2:3,6:12,2:4,6:9,2:1,5:9,1:1,6:13,2:3,6:12,2:20,5:28,1:1,5:28,1:1,5:9,1:1,5:28,1:1,5:28,1:1,5:28,1:1,5:9,1:1,5:9,1:1,5:18,1:1,6:28,2:1,6:2',
+    '1-8':'0:15,2:57,6:20,2:21,0:40,6:20,2:40,0:14,1:10,6:20,2:2,0:40,2:19,6:15,2:2,0:40,6:20,2:2,0:40,5:20,1:27,2:4,4:20,0:2,1:14,2:6,0:14,5:20,1:2,0:40,5:20,1:21,5:20,1:9',
+    '5-5':'0:15,2:57,6:20,2:50,6:15,2:2,0:40,1:6,6:20,2:59,6:20,2:80',
     '2-8':'0:6,6:13,2:3,6:12,2:4,6:28,2:1,6:13,2:3,6:12,2:4,5:9,1:1,6:9,2:1,5:18,1:1,6:9,2:1,5:9,1:1,6:9,2:1,6:26,2:1,6:13,2:3,6:12,2:4,6:13,2:3,6:12,2:4,6:13,2:3,6:12,2:4,6:28,2:1,6:13,2:3,6:12,2:4,6:28,2:1,6:1'
   };
   for(const id of ['1-4','1-7','1-8','2-7','2-8','5-5']){
@@ -1816,7 +1817,9 @@ check('3-4 and 4-4: 120 takeoff combinations including touch sprint',()=>{
       for(let i=0;i<600&&!g.cleared;i++){
         const p=g.player;
         if(p.onGround&&k<edges.length&&p.x+p.w>=edges[k]-margin-.5){last=i;k++}
-        g.step({autoSprint:touch,right:i>15,jumpPressed:i===last,jumpHeld:i-last<hold,jumpReleased:i-last===hold});
+        const gate=g.traps.find(t=>t.props.trip);
+        const wait=gate && p.x>910 && p.x<gate.x && gate.phase!==0;
+        g.step({autoSprint:touch,right:i>15&&!wait,jumpPressed:i===last,jumpHeld:i-last<hold,jumpReleased:i-last===hold});
         assert.ok(p.alive && p.airJumpsLeft===1,id);
       }
       assert.ok(g.cleared,[id,touch,hold,margin].join('/'));
@@ -1850,10 +1853,109 @@ check('2-6 rest sign drops the player through the fake door; both 3-6 solutions 
     a.loadLevel(T.ALL_LEVELS.find(l=>l.id==='3-6'));
     assert.ok(a.exitLocked);
     if(button)Object.assign(a.player,{x:543,y:364});
-    for(let i=0;i<350&&!a.cleared;i++)a.step({right:true});
+    for(let i=0;i<410&&!a.cleared;i++){
+      const orb=a.traps.find(t=>t.id==='wt1');
+      const retreat=!button && orb.phase===1 && !orb.triggered;
+      a.step({left:retreat,right:!retreat && (!button||i>30)});
+      assert.ok(a.player.alive);
+    }
     assert.equal(a.traps.find(t=>t.id==='bs1').triggered,button);
     assert.ok(!a.traps.find(t=>t.id==='gate1').active && !a.exitLocked && a.cleared);
   }
+});
+
+check('Rearm three times in one life; no stacked instances, no stale cooldown after restart',()=>{
+  for(const [id,type] of [['1-8','falling_spike'],['2-7','offscreen_missile'],['2-2','jump_triggered_spike']]){
+    const lv=T.ALL_LEVELS.find(l=>l.id===id);
+    const trap=lv.traps.find(t=>t.type===type);
+    let sent=0;
+    const g=new T.GameEngine({onTrapTrigger:()=>sent++});
+    g.loadLevel({...lv,traps:[trap]});
+    const t=g.traps[0];
+    Object.assign(g.player,{x:trap.x,y:trap.type==='falling_spike'?360:trap.y});
+    // Direct trap ticks isolate the reload cycle from player damage.
+    for(let i=0;i<3;i++){
+      T.updateTraps(g,1/60,{jumpPressed:true});
+      assert.ok(t.triggered && t.active,type);
+      if(type==='offscreen_missile')assert.ok(t.timer>0 && t.x===t.ox);
+      if(type==='jump_triggered_spike')assert.ok(t.lethal);
+      for(let f=0;f<450 && t.active && t.triggered;f++)T.updateTraps(g,1/60);
+      if(type==='jump_triggered_spike')assert.ok(!t.lethal && !t.triggered);
+      else {
+        assert.ok(!t.active && t.props._reload>0);
+        g.player.x=40;
+        for(let f=0;f<120;f++)T.updateTraps(g,1/60);
+        assert.ok(t.active && !t.triggered && t.y===t.oy && t.x===t.ox);
+        g.player.x=trap.x;
+      }
+      assert.equal(g.traps.length,1);
+    }
+    assert.equal(sent,1);
+    g.resetLevel();
+    assert.ok(!g.traps[0].triggered && !g.traps[0].props._reload && !g.traps[0].sentThisLife);
+  }
+});
+
+check('Fake UI requires leave and return; victory can relaunch its missile',()=>{
+  for(const [id,type,key] of [['6-2','fake_death_screen','fakeDeathTimer'],['6-1','fake_victory','fakeVictoryTimer']]){
+    const g=new T.GameEngine();
+    g.loadLevel(T.ALL_LEVELS.find(l=>l.id===id));
+    const t=g.traps.find(t=>t.type===type);
+    Object.assign(g.player,{x:t.x,y:t.y});
+    for(let i=0;i<3;i++){
+      T.updateTraps(g,1/60);
+      assert.ok(g[key]>0 && t.triggered);
+      if(t.chainTo)assert.ok(g.traps.find(s=>s.id===t.chainTo).timer>0);
+      g[key]=0;
+      for(let f=0;f<360;f++)T.updateTraps(g,1/60);
+      assert.equal(g[key],0);
+      g.player.x=40;
+      T.updateTraps(g,1/60);
+      assert.ok(!t.triggered);
+      g.player.x=t.x;
+    }
+  }
+});
+
+check('Summit beam repeats with a warning and a safe gap',()=>{
+  const g=new T.GameEngine({onTrapTrigger:(id,type)=>assert.notEqual(type,'laser_beam')});
+  g.loadLevel(T.ALL_LEVELS.find(l=>l.id==='4-4'));
+  const t=g.traps.find(t=>t.props.trip);
+  g.player.x=t.x-130;
+  const phases=[];
+  for(let f=0;f<480;f++){
+    T.updateTraps(g,1/60);
+    if(t.phase!==phases.at(-1))phases.push(t.phase);
+    assert.equal(t.lethal,t.phase===2);
+  }
+  assert.deepEqual(phases.slice(0,9),[1,2,0,1,2,0,1,2,0]);
+});
+
+check('Fixed rush inputs cannot bypass the revised encounters',()=>{
+  const targets=new Set(['2-6','3-6','4-2','4-4','4-6','4-7','5-5','6-2','X1-2','X1-4','X2-1','X2-4','X4-1','X4-6']);
+  const all=process.argv.includes('--rush');
+  let count=0;
+  for(const lv of [...T.ALL_LEVELS,...Array.from({length:50},(_,i)=>T.archiveStage(i))]){
+    if(!all&&!targets.has(lv.id))continue;
+    const wins=[];
+    for(const touch of [false,true])for(const rhythm of [0,-5,-10,-16,-24,10,15,20,24,30,36,42]){
+      const g=new T.GameEngine({isTouchDevice:touch});
+      g.loadLevel(lv);
+      let last=-100;
+      const hold=rhythm<0?-rhythm:Math.floor(rhythm/2);
+      for(let f=0;f<900&&!g.cleared&&g.player.alive;f++){
+        if(rhythm<0?g.player.onGround&&f-last>hold+1:rhythm&&f%rhythm===0)last=f;
+        g.step({right:true,autoSprint:touch,jumpHeld:f-last<hold,jumpPressed:last===f,jumpReleased:f-last===hold});
+      }
+      if(g.cleared)wins.push((touch?'t':'d')+rhythm);
+    }
+    if(all)console.log('rush',lv.id,wins.length,wins.join(','));
+    if(targets.has(lv.id)){
+      count++;
+      assert.equal(wins.length,0,lv.id+' '+wins.join(','));
+    }
+  }
+  assert.equal(count,targets.size);
 });
 
 // Diagnostic, not a difficulty metric. Passive zones need not set triggered.

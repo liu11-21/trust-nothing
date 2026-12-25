@@ -25,7 +25,7 @@ function buildChapter3() {
         { id: 'cw1', type: 'closing_walls', x: 13 * 30, y: 10 * 30, w: 30, h: 90, props: { range: 145, moveX: 60, speed: 145 } },
         { id: 'cw2', type: 'closing_walls', x: 23 * 30, y: 10 * 30, w: 30, h: 90, props: { range: 145, moveX: -60, speed: 145 } },
         { id: 'zt1', type: 'zombie_trap', x: 28 * 30, y: 14 * 30, w: 30, h: 30 },
-        { id: 'fs_31', type: 'falling_spike', x: 18 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 52 } }
+        { id: 'fs_31', type: 'falling_spike', x: 18 * 30, y: 2 * 30, w: 26, h: 34, props: { reload: 1.45, range: 52 } }
       ]
     }));
   }
@@ -50,7 +50,7 @@ function buildChapter3() {
         { id: 'dc1', type: 'drop_ceiling', x: 10 * 30, y: 6 * 30, w: 120, h: 30, props: { range: 85, dropDist: 260, speed: 320 } },
         { id: 'dc2', type: 'drop_ceiling', x: 20 * 30, y: 6 * 30, w: 120, h: 30, props: { range: 85, dropDist: 260, speed: 320 } }
         ,{ id: 'hs_32', type: 'hidden_spike', x: 30 * 30, y: 15 * 30, w: 30, h: 30, props: { range: 50 } },
-        { id: 'om_32', type: 'offscreen_missile', x: 39 * 30, y: 15 * 30 + 6, w: 32, h: 16, props: { triggerX: 380, telegraph: 0.35, vx: -420 } }
+        { id: 'om_32', type: 'offscreen_missile', x: 39 * 30, y: 15 * 30 + 6, w: 32, h: 16, props: { reload: 1.1, triggerX: 380, telegraph: 0.35, vx: -420 } }
       ]
     }));
   }
@@ -104,7 +104,7 @@ function buildChapter3() {
         { id: 'fk1', type: 'fake_key', x: 12 * 30, y: 17 * 30 + 20, w: 26, h: 26, chainTo: 'cs1' },
         { id: 'cs1', type: 'chain_spike', x: 16 * 30, y: 18 * 30, w: 30, h: 30 },
         { id: 'tk1', type: 'true_key', x: 23 * 30, y: 13 * 30 + 4, w: 26, h: 26 }
-        ,{ id: 'fs_34', type: 'falling_spike', x: 26 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 110 } },
+        ,{ id: 'fs_34', type: 'falling_spike', x: 26 * 30, y: 2 * 30, w: 26, h: 34, props: { reload: 1.45, range: 110 } },
         { id: 'hs_34', type: 'hidden_spike', x: 31 * 30, y: 18 * 30, w: 30, h: 30, props: { range: 50 } }
       ]
     }));
@@ -145,8 +145,8 @@ function buildChapter3() {
     levels.push(makeLevel({
       id: '3-6', chapter: 3, index: 6,
       nameZh: '反殺軍械庫', nameEn: 'Weaponized Armory',
-      hintZh: '引誘橘色機關球撞開鐵門（或按下高台紅色開關）即可通關！左上角藏有秘密房。',
-      hintEn: 'Bait the orange orb into smashing the gate—or press the red switch up high!',
+      hintZh: '靠近橘球，等箭頭出現再往左退，引球撞門。也可以站穩在上方的紅色開關上。',
+      hintEn: 'Approach the orb, then back away when the arrow appears. Or stand on the upper switch.',
       intentZh: '反殺機關球與誘餌開關雙解法軍械庫，把敵人陷阱變為通關工具。',
       width: 40, height: 20,
       tiles: g,
@@ -155,9 +155,9 @@ function buildChapter3() {
       secretRoom: { x: 68, y: 9 * 30, w: 68, h: 60, reward: 'ch3_secret' },
       traps: [
         { id: 's1', type: 'lying_sign', x: 13 * 30, y: 15 * 30 + 24, w: 34, h: 36, props: { textZh: '絕對別碰按鈕！', textEn: 'DON\'T PRESS!' } },
-        { id: 'bs1', type: 'bait_switch', x: 18 * 30, y: 12 * 30 + 12, w: 30, h: 18, props: { removeId: 'gate1', unlockExit: true } },
+        { id: 'bs1', type: 'bait_switch', x: 18 * 30, y: 12 * 30 + 12, w: 30, h: 18, props: { hold:0.32, removeId: 'gate1', unlockExit: true } },
         { id: 'gate1', type: 'extend_wall', x: 24 * 30, y: 14 * 30, w: 30, h: 90, props: { range: 0, moveY: 0 } },
-        { id: 'wt1', type: 'weaponized_trap', x: 17 * 30, y: 15 * 30, w: 28, h: 28, props: { range: 115, vx: 215, breakId: 'gate1', unlockExit: true } }
+        { id: 'wt1', type: 'weaponized_trap', x: 17 * 30, y: 15 * 30, w: 28, h: 28, props: { bait:true, range: 115, vx: 215, breakId: 'gate1', unlockExit: true } }
       ]
     }));
   }
@@ -181,8 +181,8 @@ function buildChapter3() {
         { id: 'fi1', type: 'fake_invincible', x: 8 * 30, y: 13 * 30, w: 26, h: 26 },
         { id: 'sb1', type: 'sawblade_track', x: 18 * 30, y: 14 * 30 - 6, w: 36, h: 36, props: { moveX: 140, speed: 115 } },
         { id: 'hs1', type: 'hidden_spike', x: 31 * 30, y: 14 * 30, w: 30, h: 30, props: { range: 48 } },
-        { id: 'jt_37', type: 'jump_triggered_spike', x: 15 * 30, y: 12 * 30, w: 30, h: 30, props: { range: 70 } },
-        { id: 'fs_37', type: 'falling_spike', x: 26 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 52 } },
+        { id: 'jt_37', type: 'jump_triggered_spike', x: 15 * 30, y: 12 * 30, w: 30, h: 30, props: { retract: 0.55, range: 70 } },
+        { id: 'fs_37', type: 'falling_spike', x: 26 * 30, y: 2 * 30, w: 26, h: 34, props: { reload: 1.45, range: 52 } },
         { id: 'rsz_37', type: 'radar_spike_zone', x: 12 * 30, y: 11 * 30, w: 240, h: 120, props: { lockTime: 0.46, spikeH: 44 } }
       ]
     }));
@@ -213,7 +213,7 @@ function buildChapter3() {
         { id: 'cr3', type: 'crumble_floor', x: 30 * 30, y: 17 * 30, w: 90, h: 30 },
         { id: 'ls1', type: 'last_second_trap', x: 40 * 30, y: 15 * 30 + 12, w: 36, h: 48, chainTo: 'amb1', props: { range: 85 } },
         { id: 'amb1', type: 'falling_spike', x: 41 * 30 + 4, y: 3 * 30, w: 26, h: 34, props: { range: 1 } }
-        ,{ id: 'om_38', type: 'offscreen_missile', x: 45 * 30, y: 16 * 30 + 6, w: 32, h: 16, props: { triggerX: 520, telegraph: 0.35, vx: -430 } }
+        ,{ id: 'om_38', type: 'offscreen_missile', x: 45 * 30, y: 16 * 30 + 6, w: 32, h: 16, props: { reload: 1.1, triggerX: 520, telegraph: 0.35, vx: -430 } }
       ]
     }));
   }
