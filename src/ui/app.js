@@ -2554,13 +2554,14 @@ class TrustNothingApp {
 
     const isTouchMode = (document.body?.classList?.contains('is-touch') || !!this._touchForced) && this.save.data.settings.showTouchDock !== false;
     const targetInfo = this._resolvePrankTargetInfo();
+    const stripLeadingIcon = (s, ico) => (s.startsWith(ico) ? s.slice(ico.length).trim() : s.trim());
     const attackCards = [
-      { kind: 'missile', icon: '🚀', label: this.t('mpPrankMissile').replace(/^[^\s]+\s*/, ''), desc: this.t('mpAttackMissileDesc'), cls: 'tn-btn-danger' },
-      { kind: 'reverse_brief', icon: '🔄', label: this.t('mpPrankReverse').replace(/^[^\s]+\s*/, ''), desc: this.t('mpAttackReverseDesc'), cls: 'tn-btn-warn' },
-      { kind: 'ice_feet', icon: '🧊', label: this.t('mpPrankIce').replace(/^[^\s]+\s*/, ''), desc: this.t('mpAttackIceDesc'), cls: 'tn-atk-ice' },
-      { kind: 'fake_countdown', icon: '💣', label: this.t('mpPrankCountdown').replace(/^[^\s]+\s*/, ''), desc: this.t('mpAttackCountdownDesc'), cls: 'tn-btn-warn' },
-      { kind: 'fake_death', icon: '💀', label: this.t('mpPrankDeath').replace(/^[^\s]+\s*/, ''), desc: this.t('mpAttackDeathDesc'), cls: 'tn-btn-danger' },
-      { kind: 'hud_scramble', icon: '🎭', label: this.t('mpPrankHud').replace(/^[^\s]+\s*/, ''), desc: this.t('mpAttackHudDesc'), cls: '' }
+      { kind: 'missile', icon: '🚀', label: stripLeadingIcon(this.t('mpPrankMissile'), '🚀'), desc: this.t('mpAttackMissileDesc'), cls: 'tn-btn-danger' },
+      { kind: 'reverse_brief', icon: '🔄', label: stripLeadingIcon(this.t('mpPrankReverse'), '🔄'), desc: this.t('mpAttackReverseDesc'), cls: 'tn-btn-warn' },
+      { kind: 'ice_feet', icon: '🧊', label: stripLeadingIcon(this.t('mpPrankIce'), '🧊'), desc: this.t('mpAttackIceDesc'), cls: 'tn-atk-ice' },
+      { kind: 'fake_countdown', icon: '💣', label: stripLeadingIcon(this.t('mpPrankCountdown'), '💣'), desc: this.t('mpAttackCountdownDesc'), cls: 'tn-btn-warn' },
+      { kind: 'fake_death', icon: '💀', label: stripLeadingIcon(this.t('mpPrankDeath'), '💀'), desc: this.t('mpAttackDeathDesc'), cls: 'tn-btn-danger' },
+      { kind: 'hud_scramble', icon: '🎭', label: stripLeadingIcon(this.t('mpPrankHud'), '🎭'), desc: this.t('mpAttackHudDesc'), cls: '' }
     ];
 
     const sendPrankWithFeedback = (kind) => {
@@ -2709,7 +2710,10 @@ class TrustNothingApp {
                  </button>`).join('')}
              </div>
              <div class="tn-drawer-em-row" role="group" aria-label="${this.t('mpEmoteBtn')}">
-               ${MP_EMOTES.map((em) => `<button type="button" class="tn-btn tn-em-mini" data-drawer-em="${em}">${em}</button>`).join('')}
+               ${MP_EMOTES.map((em) => {
+                 const [ico, ...rest] = em.split(' ');
+                 return `<button type="button" class="tn-btn tn-em-mini" data-drawer-em="${em}"><span class="tn-em-ico" aria-hidden="true">${ico}</span><span class="tn-em-txt">${rest.join(' ')}</span></button>`;
+               }).join('')}
              </div>`
           : `<div class="tn-drawer-em-grid" role="group" aria-label="${this.t('mpEmoteBtn')}">
                ${MP_EMOTES.map((em) => `<button type="button" class="tn-btn tn-em-card" data-drawer-em="${em}">${em}</button>`).join('')}
