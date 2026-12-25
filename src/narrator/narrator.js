@@ -95,6 +95,21 @@ const EVENT_LINES = {
     { id: 'dfs2', zh: '防禦力：0，信心值：100%，結果：秒殺！', en: 'Armor: 0. Confidence: 100%. Result: instant splat!' },
     { id: 'dfs3', zh: '恭喜獲得「相信光的人」榮譽頭銜！', en: 'You earned the badge of someone who believed the shiny star!' }
   ],
+  death_falling_text: [
+    { id: 'dft1', zh: '連頭頂的教學文字都背叛你了！被字砸扁的感覺如何？', en: 'Even the floating tip text betrayed you! Squashed by typography!' },
+    { id: 'dft2', zh: '「前方安全」這四個字，物理重量大約兩公噸。', en: 'Turns out "SAFE AHEAD" weighs roughly two tons.' },
+    { id: 'dft3', zh: '閱讀提示時記得戴安全帽！', en: 'Always wear a hard hat when reading floating hints!' }
+  ],
+  death_mimic_cloud: [
+    { id: 'dmc1', zh: '笑死！連天上的微笑白雲都站在我這邊！', en: 'Haha! Even the cute sky clouds work for me!' },
+    { id: 'dmc2', zh: '這叫「天氣預報沒說會砸人」。', en: 'Call that a surprise localized thunderstorm.' },
+    { id: 'dmc3', zh: '別被可愛的腮紅騙了，它脾氣超差！', en: 'Do not trust the blush cheeks—that cloud has a temper!' }
+  ],
+  death_rebel_sign: [
+    { id: 'drs1', zh: '木牌表示：我站了這麼久，也該換我追你了吧！', en: 'The signpost finally snapped and chased you down!' },
+    { id: 'drs2', zh: '連指示牌都長腳跑起來了，這關沒救囉～', en: 'When the road sign sprouts legs, it is time to jump!' },
+    { id: 'drs3', zh: '下次經過木牌記得打聲招呼，不然它會咬人。', en: 'Be polite to signposts next time—they hold grudges.' }
+  ],
   repeated_death: [
     { id: 'rd1', zh: '連續栽在這裡這麼多次……好啦，提示你：別照直覺走。', en: 'Dying here again? Fine, hint: do the opposite of your instinct.' },
     { id: 'rd2', zh: '你該不會愛上這個重生音效了吧？', en: 'Are you just farming my comedic death sound effects?' },

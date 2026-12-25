@@ -33,15 +33,15 @@ function buildChapter4() {
   // 4-2: Obsidian Tar Pit (38x20) — sticky tar basins + raised basalt islands + bouncing magma orb
   {
     const g = buildArena(38, 20, 17);
-    fillRect(g, 11, 14, 5, 1, 1);
+    fillRect(g, 11, 14, 2, 1, 1);
     fillRect(g, 20, 13, 5, 1, 1);
     fillRect(g, 28, 15, 4, 1, 1);
     levels.push(makeLevel({
       id: '4-2', chapter: 4, index: 2,
       nameZh: '黑曜泥盆', nameEn: 'Obsidian Tar Pit',
-      hintZh: '泥沼中跳躍受限，走上方玄武岩島嶼避開彈跳魔球。',
-      hintEn: 'Tar slows you down—hop across the basalt islands to avoid the ricocheting orb.',
-      intentZh: '高低玄武岩島與泥沼盆地對比，鍛鍊空中落點控制。',
+      hintZh: '泥沼中跳躍受限，善用會突然起飛的玄武岩火箭地板躍過彈跳魔球！',
+      hintEn: 'Tar slows you down—ride the rocket launch basalt island to vault past the ricocheting orb!',
+      intentZh: '高低玄武岩島與泥沼盆地對比，搭配起飛地板鍛鍊空中落點控制。',
       width: 38, height: 20,
       tiles: g,
       spawn: { x: 64, y: 15 * 30 },
@@ -49,8 +49,9 @@ function buildChapter4() {
       traps: [
         { id: 'sm1', type: 'sticky_mud', x: 8 * 30, y: 17 * 30, w: 210, h: 30 },
         { id: 'sm2', type: 'sticky_mud', x: 19 * 30, y: 17 * 30, w: 210, h: 30 },
-        { id: 'bo1', type: 'bouncing_orb', x: 18 * 30, y: 9 * 30, w: 24, h: 24, props: { vx: 135, vy: -140 } }
-        ,{ id: 'fs_42', type: 'falling_spike', x: 22 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 52 } }
+        { id: 'lf_42', type: 'launch_floor', x: 13 * 30, y: 14 * 30, w: 90, h: 30, props: { moveY: -140, speed: 360 } },
+        { id: 'bo1', type: 'bouncing_orb', x: 18 * 30, y: 9 * 30, w: 24, h: 24, props: { vx: 135, vy: -140 } },
+        { id: 'fs_42', type: 'falling_spike', x: 22 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 52 } }
       ]
     }));
   }

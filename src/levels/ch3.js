@@ -6,24 +6,26 @@ function buildChapter3() {
   {
     const g = buildArena(38, 18, 15);
     fillRect(g, 1, 13, 6, 2, 1);
+    fillRect(g, 8, 15, 4, 1, 0); // recessed pocket for disguised conveyor_betray
     fillRect(g, 14, 1, 1, 9, 1);
     fillRect(g, 24, 1, 1, 9, 1);
     fillRect(g, 31, 13, 6, 2, 1);
     levels.push(makeLevel({
       id: '3-1', chapter: 3, index: 1,
       nameZh: '鐵壁長廊', nameEn: 'Iron Corridor',
-      hintZh: '衝過合攏夾牆後別鬆懈，後方看似生鏽停擺的尖刺會在你經過時復活！',
-      hintEn: 'Sprint through the closing walls and leap over the zombie spike that wakes up!',
-      intentZh: '城堡入口下沉式石廊，以夾牆壓迫與詐死尖刺建立機關感。',
+      hintZh: '地板會翻開變成高速傳送帶推你衝進夾牆！通過後別鬆懈，後方詐死尖刺會復活。',
+      hintEn: 'The floor snaps into a speeding conveyor pushing you into the closing walls—dodge it and the zombie spike!',
+      intentZh: '城堡入口下沉式石廊，以暴走滑帶地、夾牆壓迫與詐死尖刺建立機關感。',
       width: 38, height: 18,
       tiles: g,
       spawn: { x: 60, y: 11 * 30 },
       exit: { x: 33 * 30, y: 11 * 30 + 12 },
       traps: [
+        { id: 'cb_31', type: 'conveyor_betray', x: 8 * 30, y: 15 * 30, w: 120, h: 30, props: { pushSpeed: 195 } },
         { id: 'cw1', type: 'closing_walls', x: 13 * 30, y: 10 * 30, w: 30, h: 90, props: { range: 120, moveX: 60, speed: 85 } },
         { id: 'cw2', type: 'closing_walls', x: 23 * 30, y: 10 * 30, w: 30, h: 90, props: { range: 120, moveX: -60, speed: 85 } },
-        { id: 'zt1', type: 'zombie_trap', x: 28 * 30, y: 14 * 30, w: 30, h: 30 }
-        ,{ id: 'fs_31', type: 'falling_spike', x: 18 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 52 } }
+        { id: 'zt1', type: 'zombie_trap', x: 28 * 30, y: 14 * 30, w: 30, h: 30 },
+        { id: 'fs_31', type: 'falling_spike', x: 18 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 52 } }
       ]
     }));
   }

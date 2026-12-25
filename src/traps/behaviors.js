@@ -1,4 +1,4 @@
-// V3.2 Deterministic runtime simulation for all 74 trap types, range-tracking helpers, passive zone pre-pass, and event chaining
+// V3.5 Deterministic runtime simulation for all 80 trap types, range-tracking helpers, passive zone pre-pass, and event chaining
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 }
@@ -108,6 +108,19 @@ function triggerTrap(trap, engine) {
     } else if (trap.type === 'rising_hazard') {
       engine.emitSfx('angry');
       if (engine.sound) engine.sound.setTension(true);
+    } else if (trap.type === 'falling_text') {
+      trap.timer = trap.props.rattleTime ?? 0.16;
+      engine.emitSfx('crumble');
+    } else if (trap.type === 'launch_floor') {
+      trap.timer = trap.props.igniteDelay ?? 0.16;
+      engine.emitSfx('switch');
+    } else if (trap.type === 'mimic_cloud') {
+      trap.timer = trap.props.telegraph ?? 0.18;
+      engine.emitSfx('angry');
+    } else if (trap.type === 'rebel_sign') {
+      trap.timer = 0.22;
+      trap.props._dir = (engine.player.x >= trap.x) ? 1 : -1;
+      engine.emitSfx('angry');
     }
   }
 }
@@ -175,7 +188,8 @@ function updateTraps(engine, dt, rawInput = {}) {
     const outsmartType = t.lethal || [
       'disappear_floor', 'crumble_floor', 'flip_platform', 'flee_platform',
       'decoy_danger', 'fake_checkpoint', 'fake_countdown', 'fake_victory',
-      'fake_death_screen', 'jump_triggered_spike', 'offscreen_missile', 'proximity_seeker', 'tracking_laser', 'radar_spike_zone', 'vortex_tracker'
+      'fake_death_screen', 'jump_triggered_spike', 'offscreen_missile', 'proximity_seeker', 'tracking_laser', 'radar_spike_zone', 'vortex_tracker',
+      'falling_text', 'launch_floor', 'mimic_cloud', 'conveyor_betray', 'bumper_wall', 'rebel_sign'
     ].includes(t.type);
     if (t.triggered && !t.outsmarted && outsmartPast && outsmartType) {
       t.outsmarted = true;
@@ -196,6 +210,7 @@ function updateTraps(engine, dt, rawInput = {}) {
         if (t.triggered) {
           t.timer -= dt;
           if (t.timer <= 0) {
+            engine.spawnParticles(t.x + t.w * 0.5, t.y + t.h * 0.5, '#cbd5e1', 10);
             t.solid = false;
             t.visible = false;
             t.active = false;
@@ -213,7 +228,15 @@ function updateTraps(engine, dt, rawInput = {}) {
         }
         if (t.triggered) {
           t.timer -= dt;
-          if (t.timer <= 0) {
+          if (t.timer > 0) {
+            if (Math.random() < 0.35) {
+              engine.spawnParticles(t.x + Math.random() * t.w, t.y + t.h - 2, '#a8a29e', 1);
+            }
+          } else {
+            if (!p._dropped) {
+              p._dropped = true;
+              engine.spawnParticles(t.x + t.w * 0.5, t.y + t.h * 0.5, '#d6d3d1', 10);
+            }
             t.vy = 320;
             t.y += t.vy * dt;
             t.solid = false;
@@ -242,7 +265,7 @@ function updateTraps(engine, dt, rawInput = {}) {
 
       case 'flee_platform': {
         const range = p.range ?? 85;
-        if (!t.triggered && dist < range && player.x < t.x + t.w) {
+        if (!t.triggered && Math.abs(dx) < range && Math.abs(dy) < 75) {
           t.triggered = true;
           engine.emitSfx('spring');
           fireChain(t, engine);
@@ -253,6 +276,9 @@ function updateTraps(engine, dt, rawInput = {}) {
           const nextX = moveToward(t.x, targetX, speed * dt);
           t.vx = dt > 0 ? (nextX - t.x) / dt : 0;
           t.x = nextX;
+          if (Math.abs(t.vx) > 20 && Math.random() < 0.3) {
+            engine.spawnParticles(t.vx > 0 ? t.x : t.x + t.w, t.y + t.h * 0.5, '#7dd3fc', 1);
+          }
         }
         break;
       }
@@ -280,6 +306,7 @@ function updateTraps(engine, dt, rawInput = {}) {
 
       case 'closing_walls': {
         const range = p.range ?? 130;
+        t.lethal = false;
         if (!t.triggered && Math.abs(dx) < range) {
           t.triggered = true;
           engine.emitSfx('crumble');
@@ -291,6 +318,9 @@ function updateTraps(engine, dt, rawInput = {}) {
           const nextX = moveToward(t.x, targetX, spd * dt);
           t.vx = dt > 0 ? (nextX - t.x) / dt : 0;
           t.x = nextX;
+          if (Math.abs(t.vx) > 10 && Math.random() < 0.25) {
+            engine.spawnParticles(t.vx > 0 ? t.x : t.x + t.w, t.y + t.h - 4, '#94a3b8', 1);
+          }
         }
         break;
       }
@@ -346,8 +376,18 @@ function updateTraps(engine, dt, rawInput = {}) {
         if (t.triggered) {
           const dropDist = p.dropDist ?? 130;
           if (t.y < t.oy + dropDist) {
+            t.lethal = true;
             t.vy = p.speed ?? 380;
             t.y = Math.min(t.oy + dropDist, t.y + t.vy * dt);
+          } else {
+            t.lethal = false;
+            t.vy = 0;
+            if (!p._slammed) {
+              p._slammed = true;
+              engine.addShake(0.15, 4);
+              engine.emitSfx('crumble');
+              engine.spawnParticles(t.x + t.w * 0.5, t.y + t.h, '#94a3b8', 12);
+            }
           }
         }
         break;
@@ -359,6 +399,72 @@ function updateTraps(engine, dt, rawInput = {}) {
           t.visible = false;
           engine.emitSfx('crumble');
           fireChain(t, engine);
+        }
+        break;
+      }
+
+      case 'launch_floor': {
+        if (!t.triggered && standingOn) {
+          t.triggered = true;
+          t.phase = 1;
+          t.timer = p.igniteDelay ?? 0.16;
+          engine.emitSfx('switch');
+          engine.spawnParticles(t.x + t.w * 0.5, t.y + t.h, '#f97316', 10);
+          fireChain(t, engine);
+        }
+        if (t.phase === 1) {
+          t.timer -= dt;
+          if (Math.random() < 0.7) {
+            engine.spawnParticles(t.x + 12 + Math.random() * Math.max(8, t.w - 24), t.y + t.h + 2, '#f97316', 2);
+          }
+          if (t.timer <= 0) {
+            t.phase = 2;
+            engine.emitSfx('spring');
+            engine.addShake(0.12, 3);
+          }
+        } else if (t.phase === 2) {
+          const targetY = t.oy + (p.moveY ?? -180);
+          const spd = p.speed ?? 380;
+          const nextY = moveToward(t.y, targetY, spd * dt);
+          t.vy = dt > 0 ? (nextY - t.y) / dt : 0;
+          t.y = nextY;
+          engine.spawnParticles(t.x + 14 + Math.random() * Math.max(8, t.w - 28), t.y + t.h + 4, Math.random() < 0.5 ? '#fde047' : '#fb923c', 2);
+          if (Math.abs(t.y - targetY) < 0.5) {
+            t.y = targetY;
+            t.vy = 0;
+            t.phase = 3;
+            const ejectVy = p.ejectVy ?? -160;
+            const riding = standingOn || (
+              pBox.x + pBox.w > t.x + 2 &&
+              pBox.x < t.x + t.w - 2 &&
+              Math.abs(engine.gravityDir > 0 ? pBox.y + pBox.h - t.y : pBox.y - (t.y + t.h)) <= 14
+            );
+            if (riding && ejectVy !== 0) {
+              player.vy = ejectVy * engine.gravityDir;
+              player.onGround = false;
+            }
+            engine.spawnParticles(t.x + t.w * 0.5, t.y + t.h, '#e2e8f0', 10);
+          }
+        }
+        break;
+      }
+
+      case 'conveyor_betray': {
+        if (!t.triggered && standingOn) {
+          t.triggered = true;
+          t.phase = 1;
+          engine.emitSfx('switch');
+          engine.spawnParticles(t.x + t.w * 0.5, t.y, '#facc15', 10);
+          fireChain(t, engine);
+        }
+        if (t.triggered) {
+          t.timer += dt;
+          if (standingOn) {
+            const push = (p.pushSpeed ?? -185) * dt;
+            const nextX = player.x + push;
+            const hb = engine.getPlayerHitbox();
+            if (!engine.isSolidAt(nextX, hb.y, hb.w, hb.h, t.id)) player.x = nextX;
+          }
         }
         break;
       }
@@ -809,7 +915,61 @@ function updateTraps(engine, dt, rawInput = {}) {
         if (t.triggered) {
           t.vy = Math.min(620, (t.vy || 250) + 1650 * dt);
           t.y += t.vy * dt;
-          if (t.y > engine.level.height * TILE_SIZE + 60) t.active = false;
+          if (t.y > t.oy + 24 && engine.isSolidAt(t.x + 4, t.y + t.h, Math.max(4, t.w - 8), 4, t.id)) {
+            engine.spawnParticles(t.x + t.w * 0.5, t.y + t.h, '#bae6fd', 10);
+            engine.emitSfx('crumble');
+            t.active = false;
+          } else if (t.y > engine.level.height * TILE_SIZE + 60) {
+            t.active = false;
+          }
+        }
+        break;
+      }
+
+      case 'mimic_cloud': {
+        if (t.phase === 0) {
+          t.lethal = false;
+          const range = p.range ?? 85;
+          if (!t.triggered && Math.abs(dx) < range && py > ty - 30 && py - ty < 220) {
+            t.triggered = true;
+            t.phase = 1;
+            t.timer = p.telegraph ?? 0.18;
+            engine.emitSfx('angry');
+            fireChain(t, engine);
+          }
+        } else if (t.phase === 1) {
+          t.timer -= dt;
+          if (t.timer <= 0) {
+            t.phase = 2;
+            t.lethal = true;
+            engine.emitSfx('spike');
+          }
+        } else if (t.phase === 2) {
+          const targetY = t.oy + (p.dropDist ?? 170);
+          const spd = p.speed ?? 340;
+          const nextY = moveToward(t.y, targetY, spd * dt);
+          const hitFloor = engine.isSolidAt(t.x + 8, nextY + t.h, Math.max(8, t.w - 16), 4, t.id);
+          if (hitFloor || Math.abs(nextY - targetY) < 0.5) {
+            if (!hitFloor) t.y = nextY;
+            t.phase = 3;
+            t.timer = 0.42;
+            engine.spawnParticles(t.x + t.w * 0.5, t.y + t.h, '#fde047', 10);
+          } else {
+            t.y = nextY;
+          }
+        } else if (t.phase === 3) {
+          t.timer -= dt;
+          if (t.timer <= 0) {
+            t.phase = 4;
+            t.lethal = false;
+          }
+        } else if (t.phase === 4) {
+          t.y = moveToward(t.y, t.oy, 110 * dt);
+          if (Math.abs(t.y - t.oy) < 0.5) {
+            t.y = t.oy;
+            t.phase = 0;
+            t.triggered = false;
+          }
         }
         break;
       }
@@ -1017,11 +1177,62 @@ function updateTraps(engine, dt, rawInput = {}) {
           if (p.explode) {
             t.lethal = true;
             t.timer = 0.25;
+            engine.addShake(0.16, 4);
+            engine.spawnParticles(t.x + t.w * 0.5, t.y + t.h * 0.4, '#ef4444', 12);
+            engine.spawnParticles(t.x + t.w * 0.5, t.y + t.h * 0.4, '#fde047', 8);
           }
         }
         if (t.triggered && t.timer > 0) {
           t.timer -= dt;
           if (t.timer <= 0) t.lethal = false;
+        }
+        break;
+      }
+
+      case 'rebel_sign': {
+        if (t.phase === 0) {
+          t.lethal = false;
+          const range = p.range ?? 85;
+          if (!t.triggered && Math.abs(dx) < range && Math.abs(dy) < 75) {
+            t.triggered = true;
+            t.phase = 1;
+            t.timer = 0.22;
+            p._dir = dx >= 0 ? 1 : -1;
+            engine.emitSfx('angry');
+            engine.spawnParticles(tx, t.y + t.h, '#a16207', 8);
+            fireChain(t, engine);
+          }
+        } else if (t.phase === 1) {
+          t.timer -= dt;
+          if (t.timer <= 0) {
+            t.phase = 2;
+            t.lethal = true;
+            t.timer = p.duration ?? 2.2;
+            p._vy = -190;
+            engine.emitSfx('spring');
+          }
+        } else if (t.phase === 2) {
+          t.timer -= dt;
+          if (Math.abs(dx) > 16) p._dir = dx > 0 ? 1 : -1;
+          const stepX = p._dir * (p.speed ?? 155) * dt;
+          const nextX = t.x + stepX;
+          if (engine.isSolidAt(nextX, t.y + 4, t.w, t.h - 10, t.id)) {
+            p._dir *= -1;
+          } else {
+            t.x = nextX;
+          }
+          p._vy = (p._vy ?? 0) + 980 * dt;
+          t.y += p._vy * dt;
+          if (t.y >= t.oy) {
+            t.y = t.oy;
+            p._vy = -210;
+            engine.spawnParticles(t.x + t.w * 0.5, t.y + t.h, '#d97706', 4);
+          }
+          if (t.timer <= 0) {
+            engine.spawnParticles(t.x + t.w * 0.5, t.y + t.h * 0.5, '#b45309', 12);
+            t.active = false;
+            t.visible = false;
+          }
         }
         break;
       }
@@ -1079,6 +1290,7 @@ function updateTraps(engine, dt, rawInput = {}) {
       }
 
       case 'trap_crate': {
+        if (p._bumpTimer > 0) p._bumpTimer = Math.max(0, p._bumpTimer - dt);
         const hitFromBelow =
           pBox.x + pBox.w > t.x + 2 &&
           pBox.x < t.x + t.w - 2 &&
@@ -1087,10 +1299,13 @@ function updateTraps(engine, dt, rawInput = {}) {
             : Math.abs(pBox.y + pBox.h - t.y) < 6 && player.vy > 0);
         if (!t.triggered && hitFromBelow) {
           t.triggered = true;
+          p._bumpTimer = 0.14;
           engine.emitSfx('angry');
+          engine.spawnParticles(t.x + t.w * 0.5, t.y + t.h, '#f59e0b', 8);
           engine.spawnProjectile({
-            x: t.x + 5, y: t.y - 24, w: 20, h: 20,
-            vx: 0, vy: 220, color: '#ef5350', life: 2.0
+            x: t.x + 5, y: t.y + t.h + 2, w: 20, h: 18,
+            vx: 0, vy: 225, color: '#ef5350', life: 2.2,
+            ignoreTrapId: t.id, style: 'anvil'
           });
           fireChain(t, engine);
         }
@@ -1171,6 +1386,9 @@ function updateTraps(engine, dt, rawInput = {}) {
         if (t.triggered) {
           t.timer -= dt;
           if (t.timer <= 0) {
+            engine.addShake(0.18, 5);
+            engine.spawnParticles(t.x + t.w * 0.5, t.y + t.h * 0.5, '#f97316', 16);
+            engine.spawnParticles(t.x + t.w * 0.5, t.y + t.h * 0.5, '#fde047', 10);
             if (dist < 64) engine.killPlayer('projectile');
             t.active = false;
             t.visible = false;
@@ -1274,12 +1492,35 @@ function updateTraps(engine, dt, rawInput = {}) {
         break;
       }
 
+      case 'bumper_wall': {
+        if (p._cd > 0) p._cd = Math.max(0, p._cd - dt);
+        if (t.timer > 0) t.timer = Math.max(0, t.timer - dt);
+        const padBox = { x: t.x - 4, y: t.y - 4, w: t.w + 8, h: t.h + 8 };
+        if (rectsOverlap(pBox, padBox) && (p._cd || 0) <= 0) {
+          t.triggered = true;
+          t.phase = 1;
+          t.timer = 0.28;
+          p._cd = 0.18;
+          const dir = px < tx ? -1 : 1;
+          player.vx = dir * (p.bounceVx ?? 330);
+          player.vy = (p.bounceVy ?? -250) * engine.gravityDir;
+          player.onGround = false;
+          engine.emitSfx('spring');
+          engine.addShake(0.1, 3);
+          engine.spawnParticles(px, py, '#f472b6', 12);
+          fireChain(t, engine);
+        }
+        break;
+      }
+
       // === GOAL & 4TH-WALL / UI ===
       case 'flee_exit': {
         if (!t.triggered && dist < (p.range ?? 80)) {
           t.triggered = true;
+          engine.spawnParticles(engine.exitPos.x + 18, engine.exitPos.y + 24, '#cbd5e1', 12);
           engine.exitPos.x = p.destX ?? engine.level.spawn.x + 120;
           engine.exitPos.y = p.destY ?? engine.level.exit.y;
+          engine.spawnParticles(engine.exitPos.x + 18, engine.exitPos.y + 24, '#34d399', 12);
           engine.emitSfx('spring');
           engine.showBanner(engine.lang === 'zh-TW' ? '出口長腳跑了！' : 'The Exit Ran Away!');
           fireChain(t, engine);
@@ -1291,10 +1532,12 @@ function updateTraps(engine, dt, rawInput = {}) {
         // V2: Relocates through multiple waypoints before settling!
         const stops = p.stops || [{ x: 18 * TILE_SIZE, y: engine.level.exit.y }, { x: 6 * TILE_SIZE, y: engine.level.exit.y }];
         if (t.phase < stops.length && Math.hypot(px - (engine.exitPos.x + 18), py - (engine.exitPos.y + 24)) < (p.range ?? 78)) {
+          engine.spawnParticles(engine.exitPos.x + 18, engine.exitPos.y + 24, '#cbd5e1', 12);
           const next = stops[t.phase];
           t.phase++;
           engine.exitPos.x = next.x;
           engine.exitPos.y = next.y;
+          engine.spawnParticles(engine.exitPos.x + 18, engine.exitPos.y + 24, '#34d399', 12);
           engine.emitSfx('spring');
           engine.showBanner(
             engine.lang === 'zh-TW'
@@ -1389,6 +1632,10 @@ function updateTraps(engine, dt, rawInput = {}) {
           if (t.y < targetY) {
             t.vy = 280;
             t.y = Math.min(targetY, t.y + t.vy * dt);
+          } else if (!p._landed) {
+            p._landed = true;
+            engine.addShake(0.1, 3);
+            engine.spawnParticles(t.x + t.w * 0.5, t.y + t.h, '#ec407a', 8);
           }
         }
         break;
@@ -1405,6 +1652,55 @@ function updateTraps(engine, dt, rawInput = {}) {
           if (t.y < targetY) {
             t.vy = 260;
             t.y = Math.min(targetY, t.y + t.vy * dt);
+          } else if (!p._landed) {
+            p._landed = true;
+            engine.addShake(0.1, 3);
+            engine.spawnParticles(t.x + t.w * 0.5, t.y + t.h, '#22d3ee', 8);
+          }
+        }
+        break;
+      }
+
+      case 'falling_text': {
+        if (t.phase === 0) {
+          t.solid = false;
+          t.lethal = false;
+          const range = p.range ?? 68;
+          if (!t.triggered && Math.abs(dx) < range && py > ty && py - ty < 280) {
+            t.triggered = true;
+            t.phase = 1;
+            t.timer = p.rattleTime ?? 0.16;
+            engine.emitSfx('crumble');
+            engine.spawnParticles(tx, ty, '#38bdf8', 6);
+            fireChain(t, engine);
+          }
+        } else if (t.phase === 1) {
+          t.timer -= dt;
+          if (t.timer <= 0) {
+            t.phase = 2;
+            t.lethal = true;
+            t.vy = p.speed ?? 300;
+            engine.emitSfx('spike');
+          }
+        } else if (t.phase === 2) {
+          t.vy = Math.min(620, (t.vy || 300) + 1750 * dt);
+          const nextY = t.y + t.vy * dt;
+          const hitDropY = p.dropY !== undefined && nextY >= p.dropY;
+          const hitFloor = nextY > t.oy + 12 && engine.isSolidAt(t.x + 6, nextY + t.h, Math.max(8, t.w - 12), 1, t.id);
+          if (hitDropY || hitFloor) {
+            const snapY = Math.floor((nextY + t.h + 1) / TILE_SIZE) * TILE_SIZE - t.h;
+            t.y = hitDropY ? p.dropY : snapY;
+            t.phase = 3;
+            t.lethal = false;
+            t.solid = true;
+            t.vy = 0;
+            engine.addShake(0.18, 5);
+            engine.emitSfx('crumble');
+            engine.spawnParticles(t.x + t.w * 0.5, t.y + t.h, '#e2e8f0', 14);
+          } else if (nextY > engine.level.height * TILE_SIZE + 80) {
+            t.active = false;
+          } else {
+            t.y = nextY;
           }
         }
         break;

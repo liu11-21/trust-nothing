@@ -112,9 +112,13 @@ class GameEngine {
     this.extraDeathFakeOffset = 0;
     this.extraHudPrankTimer = 0;
 
-    // V3.2 Multiplayer prank debuffs, race countdown & local emote bubble
+    // V3.5 Multiplayer prank debuffs, incoming attack callout, trap attribution, race countdown & local emote bubble
     this.tempReverseTimer = 0;
     this.tempIceTimer = 0;
+    this.tempReverseBy = '';
+    this.tempIceBy = '';
+    this.incomingAttack = null;
+    this.trapTags = [];
     this.raceCountdownTimer = 0;
     this.localBubble = '';
     this.localBubbleTimer = 0;
@@ -185,6 +189,10 @@ class GameEngine {
     copy.extraHudPrankTimer = this.extraHudPrankTimer;
     copy.tempReverseTimer = this.tempReverseTimer;
     copy.tempIceTimer = this.tempIceTimer;
+    copy.tempReverseBy = this.tempReverseBy;
+    copy.tempIceBy = this.tempIceBy;
+    copy.incomingAttack = this.incomingAttack ? { ...this.incomingAttack } : null;
+    copy.trapTags = this.trapTags.map((tg) => ({ ...tg }));
     copy.raceCountdownTimer = this.raceCountdownTimer;
     copy.localBubble = this.localBubble;
     copy.localBubbleTimer = this.localBubbleTimer;
@@ -223,8 +231,9 @@ class GameEngine {
       cx = -(visW - levelW) * 0.5;
     } else {
       const maxCamX = levelW - visW;
+      const lookAheadDist = this.isTouchDevice ? 54 : 42;
       const focusX = lookAhead
-        ? this.player.x + this.player.w * 0.5 + this.player.facing * 42 - visW * 0.48
+        ? this.player.x + this.player.w * 0.5 + this.player.facing * lookAheadDist - visW * 0.48
         : this.player.x - visW * 0.42;
       cx = Math.max(0, Math.min(maxCamX, focusX));
     }
@@ -312,6 +321,11 @@ class GameEngine {
     this.hitstopTimer = Math.max(this.hitstopTimer, dur);
   }
 
+  addShake(dur = 0.14, mag = 4) {
+    this.shakeTimer = Math.max(this.shakeTimer, dur);
+    this.shakeMag = Math.max(this.shakeMag, mag);
+  }
+
   emitSfx(name) {
     if (this.sound) this.sound.play(name);
     if (name === 'spike' || name === 'angry' || name === 'glitch' || name === 'fake_clear') {
@@ -337,15 +351,17 @@ class GameEngine {
     }
   }
 
-  fireRemoteTrap(trapId) {
+  fireRemoteTrap(trapId, byName = '', byColor = '#facc15') {
     const t = this.traps.find((x) => x.id === trapId && x.active && !x.triggered);
     if (!t) return;
     this._applyingRemoteTrap = true;
     try {
       if (t.type === 'flee_exit') {
         t.triggered = true;
+        this.spawnParticles(this.exitPos.x + 18, this.exitPos.y + 24, '#cbd5e1', 10);
         this.exitPos.x = t.props.destX ?? this.level.spawn.x + 120;
         this.exitPos.y = t.props.destY ?? this.level.exit.y;
+        this.spawnParticles(this.exitPos.x + 18, this.exitPos.y + 24, '#34d399', 10);
         this.emitSfx('spring');
       } else if (t.type === 'exit_to_start') {
         t.triggered = true;
@@ -365,17 +381,50 @@ class GameEngine {
       } else {
         triggerTrap(t, this);
       }
+      if (byName) {
+        const col = byColor || '#facc15';
+        this.trapTags.push({
+          x: t.x + t.w * 0.5,
+          y: t.y - 6,
+          text: `⚡ ${byName}`,
+          color: col,
+          timer: 1.6,
+          maxTimer: 1.6
+        });
+        if (this.trapTags.length > 8) this.trapTags.shift();
+        this.spawnParticles(t.x + t.w * 0.5, t.y + t.h * 0.5, col, 8);
+      }
     } finally {
       this._applyingRemoteTrap = false;
     }
   }
 
-  receiveRemotePrank(kind, fromName = 'Friend') {
+  receiveRemotePrank(kind, fromName = 'Friend', fromColor = '#f43f5e') {
     if (!this.level || !this.player.alive || this.cleared) return;
+    if (!this._isGhost) this.onHaptic?.('attack');
+    const col = fromColor || '#f43f5e';
+    const zh = this.lang === 'zh-TW';
+    const metaMap = {
+      fake_countdown: { icon: '💣', label: zh ? '假倒數!' : 'Fake Countdown!' },
+      fake_death: { icon: '💀', label: zh ? '假死亡畫面!' : 'Fake Death!' },
+      hud_scramble: { icon: '🎭', label: zh ? '介面亂碼干擾!' : 'HUD Scrambled!' },
+      missile: { icon: '🚀', label: zh ? '鎖定突襲飛彈!' : 'Missile Lock-On!' },
+      reverse_brief: { icon: '🔄', label: zh ? '操作反轉 2.5s' : 'Reversed 2.5s' },
+      ice_feet: { icon: '🧊', label: zh ? '腳底結冰 3.0s' : 'Icy Feet 3.0s' }
+    };
+    const m = metaMap[kind] || { icon: '😈', label: kind };
+    this.incomingAttack = {
+      kind,
+      icon: m.icon,
+      label: m.label,
+      fromName,
+      fromColor: col,
+      timer: 1.65,
+      maxTimer: 1.65
+    };
     if (kind === 'fake_countdown') {
       this.fakeCountdownVal = 4.0;
       this.emitSfx('countdown');
-      this.showBanner(`💣 ${fromName}: ${this.lang === 'zh-TW' ? '送你一個假倒數！' : 'Fake countdown!'}`, 1.5);
     } else if (kind === 'fake_death') {
       this.fakeDeathTotal = 2.2;
       this.fakeDeathTimer = 2.2;
@@ -386,31 +435,37 @@ class GameEngine {
       this.extraDeathFakeOffset = 42 + Math.floor(Math.random() * 57);
       this.extraGlitchTimer = 0.5;
       this.emitSfx('glitch');
-      this.showBanner(`🎭 ${fromName}: ${this.lang === 'zh-TW' ? '竄改了你的介面！' : 'Scrambled your HUD!'}`, 1.5);
     } else if (kind === 'missile') {
       const fromRight = this.player.x < (this.level.width * TILE_SIZE) * 0.5;
-      const sx = fromRight ? this.cameraX + this.viewW / this.getEffectiveZoom() + 24 : this.cameraX - 24;
-      const vx = fromRight ? -260 : 260;
+      const sx = fromRight ? this.cameraX + this.viewW / this.getEffectiveZoom() + 18 : this.cameraX - 46;
+      const spd = 270;
+      const vx = fromRight ? -spd : spd;
       this.spawnProjectile({
+        kind: 'prank_missile',
+        fromName,
+        fromColor: col,
+        fromRight,
+        telegraphTimer: 0.55,
+        telegraphMax: 0.55,
+        speed: spd,
         x: sx,
         y: this.player.y + 4,
-        w: 24,
+        w: 28,
         h: 14,
         vx,
         vy: 0,
-        color: '#f43f5e',
-        life: 4.5
+        color: col,
+        life: 4.8
       });
       this.emitSfx('angry');
-      this.showBanner(`🚀 ${fromName}: ${this.lang === 'zh-TW' ? '畫外突襲飛彈！' : 'Incoming prank missile!'}`, 1.4);
     } else if (kind === 'reverse_brief') {
       this.tempReverseTimer = 2.5;
+      this.tempReverseBy = fromName;
       this.emitSfx('glitch');
-      this.showBanner(`🔄 ${fromName}: ${this.lang === 'zh-TW' ? '2.5秒操作反轉！' : 'Controls reversed 2.5s!'}`, 1.6);
     } else if (kind === 'ice_feet') {
       this.tempIceTimer = 3.0;
+      this.tempIceBy = fromName;
       this.emitSfx('gravity');
-      this.showBanner(`🧊 ${fromName}: ${this.lang === 'zh-TW' ? '3秒腳底結冰！' : 'Icy feet 3s!'}`, 1.6);
     }
   }
 
@@ -569,8 +624,22 @@ class GameEngine {
       this.localBubbleTimer = Math.max(0, this.localBubbleTimer - dt);
       if (this.localBubbleTimer === 0) this.localBubble = '';
     }
-    if (this.tempReverseTimer > 0) this.tempReverseTimer = Math.max(0, this.tempReverseTimer - dt);
-    if (this.tempIceTimer > 0) this.tempIceTimer = Math.max(0, this.tempIceTimer - dt);
+    if (this.tempReverseTimer > 0) {
+      this.tempReverseTimer = Math.max(0, this.tempReverseTimer - dt);
+      if (this.tempReverseTimer === 0) this.tempReverseBy = '';
+    }
+    if (this.tempIceTimer > 0) {
+      this.tempIceTimer = Math.max(0, this.tempIceTimer - dt);
+      if (this.tempIceTimer === 0) this.tempIceBy = '';
+    }
+    if (this.incomingAttack) {
+      this.incomingAttack.timer = Math.max(0, this.incomingAttack.timer - dt);
+      if (this.incomingAttack.timer === 0) this.incomingAttack = null;
+    }
+    for (let i = this.trapTags.length - 1; i >= 0; i--) {
+      this.trapTags[i].timer -= dt;
+      if (this.trapTags[i].timer <= 0) this.trapTags.splice(i, 1);
+    }
 
     // Synchronized multiplayer 3-2-1 race countdown freeze
     if (this.raceCountdownTimer > 0) {
@@ -729,12 +798,13 @@ class GameEngine {
     p.squashY += (1 - p.squashY) * Math.min(1, dt * 16);
 
     const autoSprint = !!(this.isTouchDevice && rawInput.autoSprint && this.frameFrictionMode !== 'mud');
+    const moveDir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
     const maxSpeed = this.frameFrictionMode === 'mud' ? 125 : (autoSprint ? 245 : 235);
     const baseAccel = this.frameFrictionMode === 'ice' ? 480 : p.onGround ? 2450 : 1650;
-    const accel = autoSprint ? baseAccel * 1.3 : baseAccel;
+    const isReversingOnTouch = this.isTouchDevice && moveDir !== 0 && p.vx !== 0 && Math.sign(p.vx) !== moveDir && this.frameFrictionMode !== 'ice';
+    const accel = baseAccel * (autoSprint ? 1.3 : 1.0) * (isReversingOnTouch ? 1.35 : 1.0);
     const friction = this.frameFrictionMode === 'ice' ? 120 : p.onGround ? 1650 : 280;
 
-    const moveDir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
     if (moveDir !== 0) {
       p.facing = moveDir;
       p.vx += moveDir * accel * simDt;
@@ -790,7 +860,7 @@ class GameEngine {
         p.vx = moveDir * Math.max(175, Math.abs(p.vx) * 0.85);
       }
       this.emitSfx('double_jump');
-      if (!this._isGhost) this.onHaptic?.('jump');
+      if (!this._isGhost) this.onHaptic?.('double_jump');
       this.spawnParticles(p.x + 10, p.y + (this.gravityDir > 0 ? p.h : 0), '#38bdf8', 10);
       this.spawnParticles(p.x + 10, p.y + (this.gravityDir > 0 ? p.h : 0), '#ffffff', 5);
     }
@@ -894,6 +964,21 @@ class GameEngine {
     const hbFinal = this.getPlayerHitbox();
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const pr = this.projectiles[i];
+      if (pr.telegraphTimer > 0) {
+        const prevT = pr.telegraphTimer;
+        pr.telegraphTimer = Math.max(0, pr.telegraphTimer - simDt);
+        const visW = this.viewW / this.getEffectiveZoom();
+        pr.x = pr.fromRight ? this.cameraX + visW + 18 : this.cameraX - pr.w - 18;
+        if (prevT > 0.30) {
+          const targetY = this.player.y + 4;
+          pr.y += (targetY - pr.y) * Math.min(1, simDt * 12);
+        }
+        if (pr.telegraphTimer === 0) {
+          this.emitSfx('spike');
+          this.spawnParticles(pr.fromRight ? this.cameraX + visW - 4 : this.cameraX + 4, pr.y + pr.h * 0.5, pr.color || '#f43f5e', 8);
+        }
+        continue;
+      }
       pr.x += pr.vx * simDt;
       pr.y += pr.vy * simDt;
       pr.life -= simDt;
@@ -901,7 +986,7 @@ class GameEngine {
         this.killPlayer('projectile');
         return;
       }
-      if (pr.life <= 0 || this.isSolidAt(pr.x, pr.y, pr.w, pr.h)) {
+      if (pr.life <= 0 || this.isSolidAt(pr.x, pr.y, pr.w, pr.h, pr.ignoreTrapId || null)) {
         this.projectiles.splice(i, 1);
       }
     }
@@ -921,13 +1006,19 @@ class GameEngine {
     const hurtBox = { x: hbFinal.x + 3, y: hbFinal.y + 3, w: Math.max(4, hbFinal.w - 6), h: Math.max(4, hbFinal.h - 6) };
     for (const t of this.traps) {
       if (!t.active || !t.lethal) continue;
-      if (rectsOverlap(hurtBox, t)) {
+      const lethalBox = (t.type === 'betray_floor' && t.phase === 2)
+        ? { x: t.x + 2, y: t.y - 11, w: Math.max(4, t.w - 4), h: t.h + 11 }
+        : t;
+      if (rectsOverlap(hurtBox, lethalBox)) {
         const cause =
           t.type === 'attack_coin' ? 'coin'
             : t.type === 'trap_exit' ? 'trap_exit'
               : t.type === 'rising_hazard' ? 'lava'
                 : t.type === 'drop_ceiling' || t.type === 'closing_walls' ? 'crush'
-                  : 'spike';
+                  : t.type === 'falling_text' ? 'falling_text'
+                    : t.type === 'mimic_cloud' ? 'mimic_cloud'
+                      : t.type === 'rebel_sign' ? 'rebel_sign'
+                        : 'spike';
         this.killPlayer(cause);
         return;
       }

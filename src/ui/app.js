@@ -91,12 +91,13 @@ class TrustNothingApp {
       },
       onRemoteTrap: (msg) => {
         if (this.screen === 'play' && this.engine.level?.id === msg.levelId) {
-          this.engine.fireRemoteTrap(msg.trapId);
+          const peer = this.mp.players.find((pl) => pl.id === msg.byId);
+          this.engine.fireRemoteTrap(msg.trapId, msg.byName || peer?.name || '', peer?.color || '#facc15');
         }
       },
       onRemotePrank: (msg) => {
         if (this.screen === 'play') {
-          this.engine.receiveRemotePrank(msg.kind, msg.fromName);
+          this.engine.receiveRemotePrank(msg.kind, msg.fromName, msg.fromColor);
         }
       }
     });
@@ -308,12 +309,27 @@ class TrustNothingApp {
           this.hudMoreOpen = false;
           this.root.querySelector('#hud-more-menu')?.classList.remove('open');
         }
-        if ((this.mpEmoteOpen || this.mpPrankOpen) && !e.target?.closest?.('#mp-ingame-bar') && !e.target?.closest?.('#tc-mini-emote')) {
+        if (
+          (this.mpEmoteOpen || this.mpPrankOpen) &&
+          !e.target?.closest?.('#mp-ingame-bar') &&
+          !e.target?.closest?.('#mp-quick-drawer') &&
+          !e.target?.closest?.('#tc-mini-emote') &&
+          !e.target?.closest?.('#tc-mini-prank')
+        ) {
           this.mpEmoteOpen = false;
           this.mpPrankOpen = false;
           this._updateMpInGameBar();
         }
       }, { passive: true });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && (this.mpEmoteOpen || this.mpPrankOpen || this.hudMoreOpen)) {
+          this.mpEmoteOpen = false;
+          this.mpPrankOpen = false;
+          this.hudMoreOpen = false;
+          this.root.querySelector('#hud-more-menu')?.classList.remove('open');
+          this._updateMpInGameBar();
+        }
+      });
     }
     if (typeof window !== 'undefined') {
       window.addEventListener('pointerdown', () => this.sound.unlock(), { passive: true });
@@ -362,7 +378,7 @@ class TrustNothingApp {
         <section id="screen-menu" class="tn-screen tn-center tn-menu-screen">
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
-            <div class="tn-badge">V3.4.2 • 50 STAGES • 74 TRAPS • PC &amp; MOBILE</div>
+            <div class="tn-badge">V3.5 • 50 STAGES • 80 TRAPS • PC &amp; MOBILE</div>
             <h1 id="menu-title" class="tn-title"></h1>
             <div id="menu-subtitle" class="tn-subtitle"></div>
             <p id="menu-tagline" class="tn-tagline"></p>
@@ -457,6 +473,7 @@ class TrustNothingApp {
                     <div id="hud-more-menu" class="tn-hud-more-menu">
                       <button id="btn-touch-style" class="tn-btn tn-btn-xs"></button>
                       <button id="btn-touch-layout" class="tn-btn tn-btn-xs"></button>
+                      <button id="btn-touch-swap" class="tn-btn tn-btn-xs"></button>
                       <button id="btn-zoom" class="tn-btn tn-btn-xs">🔍 1.6x</button>
                       <button id="btn-toggle-dock" class="tn-btn tn-btn-xs" title="Touch Dock" aria-label="Toggle Touch Controls">🎮</button>
                       <button id="btn-hint" class="tn-btn tn-btn-xs"></button>
@@ -491,15 +508,21 @@ class TrustNothingApp {
               </div>
             </div>
 
-            <!-- Right Control Dock (Thumb-Arc + Contextual Hint & Emote) -->
+            <!-- Right Control Dock (Thumb-Arc + Contextual Hint, Emote & Prank Attack) -->
             <div id="touch-right-dock" class="tn-touch-dock tn-touch-dock-right">
               <div id="thumb-arc" class="touch-control">
-                <button id="tc-context-hint" class="action-btn btn-context btn-context-hint" aria-label="Hint">💡</button>
-                <button id="tc-mini-emote" class="action-btn btn-context btn-sub-top" aria-label="Emote">😀</button>
+                <div class="tc-ctx-row">
+                  <button id="tc-context-hint" class="action-btn btn-context btn-context-hint" aria-label="Hint">💡</button>
+                  <button id="tc-mini-emote" class="action-btn btn-context btn-sub-top" aria-label="Emote">😀</button>
+                  <button id="tc-mini-prank" class="action-btn btn-context btn-sub-prank" aria-label="Prank Attack" aria-expanded="false">😈<span id="tc-prank-badge" class="tc-badge">1</span></button>
+                </div>
                 <button id="tc-mini-restart" class="action-btn btn-sub-left" aria-label="Restart">↻</button>
-                <button id="tc-jump" class="action-btn btn-primary primary" aria-label="Jump">▲</button>
+                <button id="tc-jump" class="action-btn btn-primary primary air-ready" aria-label="Jump"><span class="jump-glyph">▲</span><span class="air-dot" aria-hidden="true"></span></button>
               </div>
             </div>
+
+            <!-- Quick Mobile Multiplayer Attack / Emote Drawer -->
+            <div id="mp-quick-drawer" class="tn-mp-drawer hidden" role="dialog" aria-label="Multiplayer Quick Actions"></div>
 
             <!-- Pause Overlay (ALWAYS ACCESSIBLE) -->
             <div id="overlay-pause" class="tn-overlay hidden">
@@ -629,7 +652,10 @@ class TrustNothingApp {
       deaths: this.root.querySelector('#hud-deaths'),
       timer: this.root.querySelector('#hud-timer'),
       hint: this.root.querySelector('#btn-hint'),
-      contextHint: this.root.querySelector('#tc-context-hint')
+      contextHint: this.root.querySelector('#tc-context-hint'),
+      jumpBtn: this.root.querySelector('#tc-jump'),
+      prankBtn: this.root.querySelector('#tc-mini-prank'),
+      prankBadge: this.root.querySelector('#tc-prank-badge')
     };
     this._hudCache = {};
   }
@@ -691,6 +717,18 @@ class TrustNothingApp {
     $('#btn-touch-layout')?.addEventListener('click', () => {
       const s = this.save.data.settings;
       s.touchLayout = s.touchLayout === 'floating' ? 'docked' : 'floating';
+      this.save.save();
+      this.hudMoreOpen = false;
+      $('#hud-more-menu')?.classList.remove('open');
+      this._refreshTexts();
+      requestAnimationFrame(() => {
+        this.gameViewport?.resize();
+        this._syncViewportMetrics();
+      });
+    });
+    $('#btn-touch-swap')?.addEventListener('click', () => {
+      const s = this.save.data.settings;
+      s.swapTouchSides = !s.swapTouchSides;
       this.save.save();
       this.hudMoreOpen = false;
       $('#hud-more-menu')?.classList.remove('open');
@@ -840,16 +878,19 @@ class TrustNothingApp {
       this.showScreen('menu');
     });
 
-    // Multi-touch pointer-isolated controls (dynamic floating joystick + autoSprint)
+    // Multi-touch pointer-isolated controls (dynamic follow-center joystick + autoSprint)
     this.input.bindFloatingJoystick($('#floating-joy-zone'), $('#joystick-visual'), $('#tc-joystick-knob'), {
       deadzone: 0.14,
       axisThreshold: 0.18,
       sprintThreshold: 0.92,
       clampToZone: true,
-      onActivate: () => this.sound.unlock()
+      followCenter: true,
+      onActivate: () => this.sound.unlock(),
+      onDirectionChange: () => this._triggerHaptic('tick')
     });
     this.input.bindDpad($('#tc-dpad'), $('#tc-left'), $('#tc-right'), {
-      onActivate: () => this.sound.unlock()
+      onActivate: () => this.sound.unlock(),
+      onDirectionChange: () => this._triggerHaptic('tick')
     });
     this.input.bindActionButton($('#tc-jump'), 'jump', {
       onPress: () => { this.sound.unlock(); this._triggerHaptic('ui'); }
@@ -867,6 +908,12 @@ class TrustNothingApp {
       this._triggerHaptic('ui');
       this.mpEmoteOpen = !this.mpEmoteOpen;
       this.mpPrankOpen = false;
+      this._updateMpInGameBar();
+    });
+    $('#tc-mini-prank')?.addEventListener('click', () => {
+      this._triggerHaptic('ui');
+      this.mpPrankOpen = !this.mpPrankOpen;
+      this.mpEmoteOpen = false;
       this._updateMpInGameBar();
     });
 
@@ -1055,7 +1102,11 @@ class TrustNothingApp {
     try {
       if (kind === 'death') navigator.vibrate([30, 20, 45]);
       else if (kind === 'clear') navigator.vibrate([18, 25, 18, 25, 40]);
-      else if (kind === 'jump') navigator.vibrate(12);
+      else if (kind === 'double_jump') navigator.vibrate([8, 16, 12]);
+      else if (kind === 'attack') navigator.vibrate([18, 24, 18]);
+      else if (kind === 'prank_send') navigator.vibrate([12, 16, 12]);
+      else if (kind === 'jump') navigator.vibrate(10);
+      else if (kind === 'tick') navigator.vibrate(6);
       else navigator.vibrate(8);
     } catch {}
   }
@@ -1189,10 +1240,14 @@ class TrustNothingApp {
     if (tsBtn) tsBtn.textContent = mode === 'joystick' ? this.t('switchToDpad') : this.t('switchToJoystick');
     const tlBtn = $('#btn-touch-layout');
     if (tlBtn) tlBtn.textContent = layout === 'floating' ? this.t('switchToDocked') : this.t('switchToFloating');
+    const swBtn = $('#btn-touch-swap');
+    if (swBtn) swBtn.textContent = this.t('switchSwapSides');
+    document.body?.classList?.toggle('reduce-motion', !!this.save.data.settings.reduceMotion);
     if (gameRoot) {
       const rawScale = this.save.data.settings.touchSize ?? 1.0;
       gameRoot.classList.toggle('layout-docked', layout !== 'floating');
       gameRoot.classList.toggle('layout-floating', layout === 'floating');
+      gameRoot.classList.toggle('touch-swapped', !!this.save.data.settings.swapTouchSides);
       gameRoot.classList.toggle('touch-hidden', this.save.data.settings.showTouchDock === false);
       gameRoot.classList.toggle('touch-forced', !!this._touchForced);
       gameRoot.style.setProperty('--tc-scale', String(rawScale));
@@ -1202,6 +1257,15 @@ class TrustNothingApp {
       $('#tc-dpad')?.classList.toggle('hidden', mode === 'joystick');
       $('#floating-joy-zone')?.classList.toggle('hidden', mode !== 'joystick');
       $('#tc-mini-emote')?.classList.toggle('is-visible', this.mp.isConnected());
+      const pBtn = $('#tc-mini-prank');
+      const pBadge = $('#tc-prank-badge');
+      const showPrank = this.mp.isConnected() && this.mp.canPrankMode();
+      if (pBtn) {
+        pBtn.classList.toggle('is-visible', showPrank);
+        pBtn.classList.toggle('has-charge', showPrank && this.mp.prankCharges > 0);
+        pBtn.classList.toggle('no-charge', showPrank && this.mp.prankCharges <= 0);
+      }
+      if (pBadge) pBadge.textContent = String(this.mp.prankCharges || 0);
     }
     const isTouchNow = typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)')?.matches;
     const isFsNow = this._isFullscreen();
@@ -1392,6 +1456,7 @@ class TrustNothingApp {
         <label for="set-haptics"><input id="set-haptics" type="checkbox" ${s.haptics !== false ? 'checked' : ''} /> ${this.t('haptics')}</label>
         <label for="set-wakelock"><input id="set-wakelock" type="checkbox" ${s.wakeLock !== false ? 'checked' : ''} /> ${this.t('wakeLock')}</label>
         <label for="set-landscape"><input id="set-landscape" type="checkbox" ${s.enforceLandscape ? 'checked' : ''} /> ${this.t('enforceLandscape')}</label>
+        <label for="set-swap-touch"><input id="set-swap-touch" type="checkbox" ${s.swapTouchSides ? 'checked' : ''} /> ${this.t('swapTouchSides')}</label>
       </div>
       <div class="tn-set-group">
         <label for="set-tcmode">${this.t('touchControlMode')}</label>
@@ -1456,7 +1521,7 @@ class TrustNothingApp {
     bind('#set-mute', (e) => { s.muted = e.target.checked; this.save.save(); });
     bind('#set-narrator', (e) => { s.narratorOn = e.target.checked; this.save.save(); });
     bind('#set-shake', (e) => { s.screenShake = e.target.checked; this.save.save(); });
-    bind('#set-motion', (e) => { s.reduceMotion = e.target.checked; this.save.save(); });
+    bind('#set-motion', (e) => { s.reduceMotion = e.target.checked; this.save.save(); this._refreshTexts(); });
     bind('#set-flash', (e) => { s.antiFlash = e.target.checked; this.save.save(); });
     bind('#set-dock', (e) => { s.showTouchDock = e.target.checked; this.save.save(); this._refreshTexts(); syncViewportLater(); });
     bind('#set-dmarkers', (e) => { s.deathMarkers = e.target.checked; this.save.save(); });
@@ -1464,6 +1529,7 @@ class TrustNothingApp {
     bind('#set-haptics', (e) => { s.haptics = e.target.checked; this.save.save(); });
     bind('#set-wakelock', (e) => { s.wakeLock = e.target.checked; this.save.save(); });
     bind('#set-landscape', (e) => { s.enforceLandscape = e.target.checked; s.enforceLandscapeMigrated = true; this.save.save(); this._syncOrientationGate(); this._refreshTexts(); });
+    bind('#set-swap-touch', (e) => { s.swapTouchSides = e.target.checked; this.save.save(); this._refreshTexts(); syncViewportLater(); });
     bind('#set-tcmode', (e) => { s.touchControlMode = e.target.value; this.save.save(); this._refreshTexts(); });
     bind('#set-tclayout', (e) => { s.touchLayout = e.target.value === 'floating' ? 'floating' : 'docked'; this.save.save(); this._refreshTexts(); syncViewportLater(); });
     body.querySelector('#set-install')?.addEventListener('click', () => this._openInstallModal());
@@ -1593,6 +1659,32 @@ class TrustNothingApp {
     }
     if (obj.type === 'vortex_tracker') {
       extras.push(`<label for="ed-p-pull">pull <input id="ed-p-pull" type="number" data-prop="pull" value="${p.pull ?? 220}" /></label>`);
+    }
+    if (obj.type === 'falling_text') {
+      extras.push(`<label for="ed-p-textZh">textZh <input id="ed-p-textZh" type="text" data-prop="textZh" value="${p.textZh ?? '前方安全 ↓'}" /></label>`);
+      extras.push(`<label for="ed-p-textEn">textEn <input id="ed-p-textEn" type="text" data-prop="textEn" value="${p.textEn ?? 'SAFE AHEAD ↓'}" /></label>`);
+      extras.push(`<label for="ed-p-dropY">dropY <input id="ed-p-dropY" type="number" data-prop="dropY" value="${p.dropY ?? ''}" /></label>`);
+      extras.push(`<label for="ed-p-rattleTime">rattleTime <input id="ed-p-rattleTime" type="number" step="0.02" data-prop="rattleTime" value="${p.rattleTime ?? 0.16}" /></label>`);
+    }
+    if (obj.type === 'launch_floor') {
+      extras.push(`<label for="ed-p-igniteDelay">igniteDelay <input id="ed-p-igniteDelay" type="number" step="0.02" data-prop="igniteDelay" value="${p.igniteDelay ?? 0.16}" /></label>`);
+      extras.push(`<label for="ed-p-ejectVy">ejectVy <input id="ed-p-ejectVy" type="number" data-prop="ejectVy" value="${p.ejectVy ?? -160}" /></label>`);
+    }
+    if (obj.type === 'mimic_cloud') {
+      extras.push(`<label for="ed-p-dropDist">dropDist <input id="ed-p-dropDist" type="number" data-prop="dropDist" value="${p.dropDist ?? 170}" /></label>`);
+      extras.push(`<label for="ed-p-telegraph">telegraph <input id="ed-p-telegraph" type="number" step="0.02" data-prop="telegraph" value="${p.telegraph ?? 0.18}" /></label>`);
+    }
+    if (obj.type === 'conveyor_betray') {
+      extras.push(`<label for="ed-p-pushSpeed">pushSpeed <input id="ed-p-pushSpeed" type="number" data-prop="pushSpeed" value="${p.pushSpeed ?? -185}" /></label>`);
+    }
+    if (obj.type === 'bumper_wall') {
+      extras.push(`<label for="ed-p-bounceVx">bounceVx <input id="ed-p-bounceVx" type="number" data-prop="bounceVx" value="${p.bounceVx ?? 330}" /></label>`);
+      extras.push(`<label for="ed-p-bounceVy">bounceVy <input id="ed-p-bounceVy" type="number" data-prop="bounceVy" value="${p.bounceVy ?? -250}" /></label>`);
+    }
+    if (obj.type === 'rebel_sign') {
+      extras.push(`<label for="ed-p-textZh">textZh <input id="ed-p-textZh" type="text" data-prop="textZh" value="${p.textZh ?? '我只是路牌'}" /></label>`);
+      extras.push(`<label for="ed-p-textEn">textEn <input id="ed-p-textEn" type="text" data-prop="textEn" value="${p.textEn ?? 'JUST A SIGN'}" /></label>`);
+      extras.push(`<label for="ed-p-duration">duration <input id="ed-p-duration" type="number" step="0.1" data-prop="duration" value="${p.duration ?? 2.2}" /></label>`);
     }
 
     insp.innerHTML = `
@@ -1918,6 +2010,27 @@ class TrustNothingApp {
       if (c.showCtxHint !== showCtxHint) {
         this._hudEls.contextHint.classList.toggle('is-visible', showCtxHint);
         c.showCtxHint = showCtxHint;
+      }
+    }
+    if (this._hudEls.jumpBtn && this.engine.player) {
+      const hasAirJump = !!(this.engine.player.onGround || this.engine.player.airJumpsLeft > 0);
+      if (c.hasAirJump !== hasAirJump) {
+        this._hudEls.jumpBtn.classList.toggle('air-ready', hasAirJump);
+        this._hudEls.jumpBtn.classList.toggle('air-spent', !hasAirJump);
+        c.hasAirJump = hasAirJump;
+      }
+    }
+    if (this._hudEls.prankBtn) {
+      const showPrank = this.mp.isConnected() && this.mp.canPrankMode();
+      const charges = this.mp.prankCharges || 0;
+      const prankKey = `${showPrank ? 1 : 0}:${charges}:${this.mpPrankOpen ? 1 : 0}`;
+      if (c.prankKey !== prankKey) {
+        this._hudEls.prankBtn.classList.toggle('is-visible', showPrank);
+        this._hudEls.prankBtn.classList.toggle('has-charge', showPrank && charges > 0);
+        this._hudEls.prankBtn.classList.toggle('no-charge', showPrank && charges <= 0);
+        this._hudEls.prankBtn.setAttribute('aria-expanded', String(!!this.mpPrankOpen));
+        if (this._hudEls.prankBadge) this._hudEls.prankBadge.textContent = String(charges);
+        c.prankKey = prankKey;
       }
     }
   }
@@ -2358,121 +2471,287 @@ class TrustNothingApp {
     body.querySelector('#mp-chat-inp')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendChat(); });
   }
 
+  _escHtml(str) {
+    return String(str ?? '').replace(/[&<>"']/g, (ch) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[ch]));
+  }
+
+  _resolvePrankTargetInfo() {
+    const myId = this.mp.you?.id;
+    const others = (this.mp.players || []).filter((p) => !myId || p.id !== myId);
+    if (!others.length) {
+      return {
+        count: 0,
+        leader: null,
+        label: this.t('mpNoTarget'),
+        shortTarget: this.t('mpTargetAll')
+      };
+    }
+    const curLv = this.engine.level?.id;
+    const sameLv = curLv ? others.filter((p) => p.levelId === curLv) : [];
+    const pool = sameLv.length ? sameLv : others;
+    const sorted = [...pool].sort((a, b) => {
+      const pd = (b.progress || 0) - (a.progress || 0);
+      if (pd !== 0) return pd;
+      return (b.clears || 0) - (a.clears || 0);
+    });
+    const leader = sorted[0];
+    if (this.mp.prankTarget === 'all') {
+      return {
+        count: others.length,
+        leader,
+        label: this.t('mpTargetAllCount').replace('{n}', String(others.length)),
+        shortTarget: this.t('mpTargetAllCount').replace('{n}', String(others.length))
+      };
+    }
+    const progTxt = leader.progress ? ` ${leader.progress}%` : '';
+    return {
+      count: others.length,
+      leader,
+      label: `${this.t('mpTargetLock')}${leader.name}${progTxt}`,
+      shortTarget: leader.name
+    };
+  }
+
   _updateMpInGameBar() {
     const bar = this.root.querySelector('#mp-ingame-bar');
+    const drawer = this.root.querySelector('#mp-quick-drawer');
     const miniEm = this.root.querySelector('#tc-mini-emote');
-    if (miniEm) miniEm.classList.toggle('is-visible', this.mp.isConnected());
-    if (!bar) return;
-    if (!this.mp.isConnected()) {
-      bar.classList.add('hidden');
+    const miniPrank = this.root.querySelector('#tc-mini-prank');
+    const prankBadge = this.root.querySelector('#tc-prank-badge');
+    const connected = this.mp.isConnected();
+    const canPrank = connected && this.mp.canPrankMode();
+    const charges = this.mp.prankCharges || 0;
+
+    if (!canPrank && this.mpPrankOpen) this.mpPrankOpen = false;
+    if (!connected) {
+      this.mpEmoteOpen = false;
+      this.mpPrankOpen = false;
+    }
+
+    if (miniEm) {
+      miniEm.classList.toggle('is-visible', connected);
+      miniEm.setAttribute('aria-expanded', String(!!this.mpEmoteOpen));
+    }
+    if (miniPrank) {
+      miniPrank.classList.toggle('is-visible', canPrank);
+      miniPrank.classList.toggle('has-charge', canPrank && charges > 0);
+      miniPrank.classList.toggle('no-charge', canPrank && charges <= 0);
+      miniPrank.setAttribute('aria-expanded', String(!!this.mpPrankOpen));
+    }
+    if (prankBadge) prankBadge.textContent = String(charges);
+    if (this._hudCache) {
+      this._hudCache.prankKey = `${canPrank ? 1 : 0}:${charges}:${this.mpPrankOpen ? 1 : 0}`;
+    }
+
+    if (!connected) {
+      bar?.classList.add('hidden');
+      drawer?.classList.add('hidden');
       this._syncToastOffset();
       return;
     }
-    bar.classList.remove('hidden');
-    const modeShortMap = {
-      chaos: this.t('mpModeShortChaos'),
-      coop_ghost: this.t('mpModeShortCoop'),
-      shared_fate: this.t('mpModeShortShared'),
-      tournament: this.t('mpModeShortTourney')
-    };
-    const modeChip = `<span class="tn-mp-mode-chip">${modeShortMap[this.mp.mode] || this.mp.mode}</span>`;
-    const isSharedFate = this.mp.mode === 'shared_fate';
-    const peersHtml = this.mp.players.slice(0, 6).map((p) => {
-      const blame = isSharedFate && p.blame ? ` 💥${p.blame}` : '';
-      return `<span class="tn-mp-peer-chip" title="${p.levelId}"><span class="tn-dot" style="display:inline-block;margin-right:3px;background:${p.color}"></span>${p.name}${p.progress ? ` ${p.progress}%` : ''}${blame}</span>`;
-    }).join('');
 
-    const isHost = !!this.mp.you?.isHost;
-    const tour = this.mp.tournament;
-    const tourChip = tour?.active
-      ? `<span class="tn-rank-badge tn-rank-S">🏆 ${(tour.idx || 0) + 1}/${tour.stages.length}</span>`
-      : '';
-    const hostBtns = isHost ? `
-      <button id="mp-bar-sync" class="tn-btn tn-btn-xs">${this.t('mpSyncStage')}</button>
-      <button id="mp-bar-race" class="tn-btn tn-btn-xs tn-btn-warn">3-2-1</button>
-      ${tour?.active ? `<button id="mp-bar-tnext" class="tn-btn tn-btn-xs tn-btn-primary">${this.t('mpTourneyNext')}</button>` : ''}` : '';
+    const isTouchMode = (document.body?.classList?.contains('is-touch') || !!this._touchForced) && this.save.data.settings.showTouchDock !== false;
+    const targetInfo = this._resolvePrankTargetInfo();
+    const attackCards = [
+      { kind: 'missile', icon: '🚀', label: this.t('mpPrankMissile').replace(/^[^\s]+\s*/, ''), desc: this.t('mpAttackMissileDesc'), cls: 'tn-btn-danger' },
+      { kind: 'reverse_brief', icon: '🔄', label: this.t('mpPrankReverse').replace(/^[^\s]+\s*/, ''), desc: this.t('mpAttackReverseDesc'), cls: 'tn-btn-warn' },
+      { kind: 'ice_feet', icon: '🧊', label: this.t('mpPrankIce').replace(/^[^\s]+\s*/, ''), desc: this.t('mpAttackIceDesc'), cls: 'tn-atk-ice' },
+      { kind: 'fake_countdown', icon: '💣', label: this.t('mpPrankCountdown').replace(/^[^\s]+\s*/, ''), desc: this.t('mpAttackCountdownDesc'), cls: 'tn-btn-warn' },
+      { kind: 'fake_death', icon: '💀', label: this.t('mpPrankDeath').replace(/^[^\s]+\s*/, ''), desc: this.t('mpAttackDeathDesc'), cls: 'tn-btn-danger' },
+      { kind: 'hud_scramble', icon: '🎭', label: this.t('mpPrankHud').replace(/^[^\s]+\s*/, ''), desc: this.t('mpAttackHudDesc'), cls: '' }
+    ];
 
-    const canPrank = this.mp.canPrankMode();
-    const prankToggle = canPrank
-      ? `<button id="mp-bar-prank-tog" class="tn-btn tn-btn-xs tn-btn-danger" aria-expanded="${this.mpPrankOpen}">${this.t('mpPrankBtn')} (${this.mp.prankCharges}/3)</button>`
-      : '';
-
-    const emoteStrip = this.mpEmoteOpen ? `
-      <div class="tn-mp-strip" role="group" aria-label="${this.t('mpEmoteBtn')}">
-        ${MP_EMOTES.map((em) => `<button class="tn-btn tn-btn-xs" data-em="${em}">${em}</button>`).join('')}
-      </div>` : '';
-
-    const prankStrip = canPrank && this.mpPrankOpen ? `
-      <div class="tn-mp-strip" role="group" aria-label="${this.t('mpPrankBtn')}">
-        <button id="mp-target-tog" class="tn-btn tn-btn-xs">${this.mp.prankTarget === 'leader' ? this.t('mpTargetLeader') : this.t('mpTargetAll')}</button>
-        <button class="tn-btn tn-btn-xs tn-btn-warn" data-prank="fake_countdown" ${this.mp.prankCharges <= 0 ? 'disabled' : ''}>${this.t('mpPrankCountdown')}</button>
-        <button class="tn-btn tn-btn-xs tn-btn-danger" data-prank="fake_death" ${this.mp.prankCharges <= 0 ? 'disabled' : ''}>${this.t('mpPrankDeath')}</button>
-        <button class="tn-btn tn-btn-xs" data-prank="hud_scramble" ${this.mp.prankCharges <= 0 ? 'disabled' : ''}>${this.t('mpPrankHud')}</button>
-        <button class="tn-btn tn-btn-xs tn-btn-danger" data-prank="missile" ${this.mp.prankCharges <= 0 ? 'disabled' : ''}>${this.t('mpPrankMissile')}</button>
-        <button class="tn-btn tn-btn-xs tn-btn-warn" data-prank="reverse_brief" ${this.mp.prankCharges <= 0 ? 'disabled' : ''}>${this.t('mpPrankReverse')}</button>
-        <button class="tn-btn tn-btn-xs" data-prank="ice_feet" ${this.mp.prankCharges <= 0 ? 'disabled' : ''}>${this.t('mpPrankIce')}</button>
-      </div>` : '';
-
-    bar.innerHTML = `
-      <div class="tn-mp-bar-left">
-        <span class="tn-mp-room-chip">🌐 <b>${this.mp.roomCode}</b></span>
-        ${modeChip}
-        ${tourChip}
-        <div class="tn-mp-peers">${peersHtml}</div>
-      </div>
-      <div class="tn-mp-bar-actions">
-        ${hostBtns}
-        <button id="mp-bar-emote-tog" class="tn-btn tn-btn-xs" aria-expanded="${this.mpEmoteOpen}">${this.t('mpEmoteBtn')}</button>
-        ${prankToggle}
-      </div>
-      ${emoteStrip}
-      ${prankStrip}
-    `;
-    bar.querySelector('#mp-bar-sync')?.addEventListener('click', () => {
-      if (this.engine.level) {
-        this.mp.sendLevelChange(this.engine.level.id, true);
-        this.showToast(`🧭 ${this.engine.level.id}`);
+    const sendPrankWithFeedback = (kind) => {
+      if (this.mp.sendPrank(kind, this.mp.prankTarget)) {
+        this._triggerHaptic('prank_send');
+        const msg = targetInfo.count > 0
+          ? this.t('mpPrankSentTo').replace('{target}', targetInfo.shortTarget).replace('{prank}', this._prankLabel(kind))
+          : `${this.t('mpPrankSent')}${this._prankLabel(kind)}`;
+        this.showToast(msg);
+        this.mpPrankOpen = false;
+        this.mpEmoteOpen = false;
+        this._updateMpInGameBar();
       }
-    });
-    bar.querySelector('#mp-bar-race')?.addEventListener('click', () => {
-      if (this.engine.level) this.mp.sendRaceStart(this.engine.level.id);
-    });
-    bar.querySelector('#mp-bar-tnext')?.addEventListener('click', () => {
-      this.mp.sendTournamentNext();
-    });
-    bar.querySelector('#mp-bar-emote-tog')?.addEventListener('click', () => {
-      this.mpEmoteOpen = !this.mpEmoteOpen;
+    };
+
+    const sendEmoteWithFeedback = (em) => {
+      this.mp.sendEmote(em);
+      this._triggerHaptic('ui');
+      this.engine.showLocalBubble(em);
+      this.mpEmoteOpen = false;
       this.mpPrankOpen = false;
       this._updateMpInGameBar();
-    });
-    bar.querySelector('#mp-bar-prank-tog')?.addEventListener('click', () => {
-      this.mpPrankOpen = !this.mpPrankOpen;
-      this.mpEmoteOpen = false;
-      this._updateMpInGameBar();
-    });
-    bar.querySelector('#mp-target-tog')?.addEventListener('click', () => {
-      this.mp.prankTarget = this.mp.prankTarget === 'leader' ? 'all' : 'leader';
-      this._updateMpInGameBar();
-    });
-    bar.querySelectorAll('[data-em]').forEach((b) => {
-      b.addEventListener('click', () => {
-        const em = b.getAttribute('data-em');
-        this.mp.sendEmote(em);
-        this.engine.showLocalBubble(em);
+    };
+
+    if (bar) {
+      bar.classList.remove('hidden');
+      const modeShortMap = {
+        chaos: this.t('mpModeShortChaos'),
+        coop_ghost: this.t('mpModeShortCoop'),
+        shared_fate: this.t('mpModeShortShared'),
+        tournament: this.t('mpModeShortTourney')
+      };
+      const modeChip = `<span class="tn-mp-mode-chip">${modeShortMap[this.mp.mode] || this.mp.mode}</span>`;
+      const isSharedFate = this.mp.mode === 'shared_fate';
+      const peersHtml = this.mp.players.slice(0, 6).map((p) => {
+        const blame = isSharedFate && p.blame ? ` 💥${p.blame}` : '';
+        return `<span class="tn-mp-peer-chip" title="${this._escHtml(p.levelId)}"><span class="tn-dot" style="display:inline-block;margin-right:3px;background:${this._escHtml(p.color)}"></span>${this._escHtml(p.name)}${p.progress ? ` ${p.progress}%` : ''}${blame}</span>`;
+      }).join('');
+
+      const isHost = !!this.mp.you?.isHost;
+      const tour = this.mp.tournament;
+      const tourChip = tour?.active
+        ? `<span class="tn-rank-badge tn-rank-S">🏆 ${(tour.idx || 0) + 1}/${tour.stages.length}</span>`
+        : '';
+      const hostBtns = isHost ? `
+        <button id="mp-bar-sync" class="tn-btn tn-btn-xs">${this.t('mpSyncStage')}</button>
+        <button id="mp-bar-race" class="tn-btn tn-btn-xs tn-btn-warn">3-2-1</button>
+        ${tour?.active ? `<button id="mp-bar-tnext" class="tn-btn tn-btn-xs tn-btn-primary">${this.t('mpTourneyNext')}</button>` : ''}` : '';
+
+      const prankToggle = canPrank
+        ? `<button id="mp-bar-prank-tog" class="tn-btn tn-btn-xs tn-btn-danger" aria-expanded="${this.mpPrankOpen}">${this.t('mpPrankBtn')} (${charges}/3)</button>`
+        : '';
+
+      const emoteStrip = !isTouchMode && this.mpEmoteOpen ? `
+        <div class="tn-mp-strip" role="group" aria-label="${this.t('mpEmoteBtn')}">
+          ${MP_EMOTES.map((em) => `<button class="tn-btn tn-btn-xs" data-em="${em}">${em}</button>`).join('')}
+        </div>` : '';
+
+      const prankStrip = !isTouchMode && canPrank && this.mpPrankOpen ? `
+        <div class="tn-mp-strip" role="group" aria-label="${this.t('mpPrankBtn')}">
+          <button id="mp-target-tog" class="tn-btn tn-btn-xs">${targetInfo.leader && this.mp.prankTarget !== 'all' ? `<span class="tn-dot" style="display:inline-block;margin-right:4px;background:${this._escHtml(targetInfo.leader.color)}"></span>` : ''}${this._escHtml(targetInfo.label)}</button>
+          <button class="tn-btn tn-btn-xs tn-btn-warn" data-prank="fake_countdown" ${charges <= 0 ? 'disabled' : ''}>${this.t('mpPrankCountdown')}</button>
+          <button class="tn-btn tn-btn-xs tn-btn-danger" data-prank="fake_death" ${charges <= 0 ? 'disabled' : ''}>${this.t('mpPrankDeath')}</button>
+          <button class="tn-btn tn-btn-xs" data-prank="hud_scramble" ${charges <= 0 ? 'disabled' : ''}>${this.t('mpPrankHud')}</button>
+          <button class="tn-btn tn-btn-xs tn-btn-danger" data-prank="missile" ${charges <= 0 ? 'disabled' : ''}>${this.t('mpPrankMissile')}</button>
+          <button class="tn-btn tn-btn-xs tn-btn-warn" data-prank="reverse_brief" ${charges <= 0 ? 'disabled' : ''}>${this.t('mpPrankReverse')}</button>
+          <button class="tn-btn tn-btn-xs" data-prank="ice_feet" ${charges <= 0 ? 'disabled' : ''}>${this.t('mpPrankIce')}</button>
+        </div>` : '';
+
+      bar.innerHTML = `
+        <div class="tn-mp-bar-left">
+          <span class="tn-mp-room-chip">🌐 <b>${this._escHtml(this.mp.roomCode)}</b></span>
+          ${modeChip}
+          ${tourChip}
+          <div class="tn-mp-peers">${peersHtml}</div>
+        </div>
+        <div class="tn-mp-bar-actions">
+          ${hostBtns}
+          <button id="mp-bar-emote-tog" class="tn-btn tn-btn-xs" aria-expanded="${this.mpEmoteOpen}">${this.t('mpEmoteBtn')}</button>
+          ${prankToggle}
+        </div>
+        ${emoteStrip}
+        ${prankStrip}
+      `;
+      bar.querySelector('#mp-bar-sync')?.addEventListener('click', () => {
+        if (this.engine.level) {
+          this.mp.sendLevelChange(this.engine.level.id, true);
+          this.showToast(`🧭 ${this.engine.level.id}`);
+        }
+      });
+      bar.querySelector('#mp-bar-race')?.addEventListener('click', () => {
+        if (this.engine.level) this.mp.sendRaceStart(this.engine.level.id);
+      });
+      bar.querySelector('#mp-bar-tnext')?.addEventListener('click', () => {
+        this.mp.sendTournamentNext();
+      });
+      bar.querySelector('#mp-bar-emote-tog')?.addEventListener('click', () => {
+        this.mpEmoteOpen = !this.mpEmoteOpen;
+        this.mpPrankOpen = false;
+        this._updateMpInGameBar();
+      });
+      bar.querySelector('#mp-bar-prank-tog')?.addEventListener('click', () => {
+        this.mpPrankOpen = !this.mpPrankOpen;
         this.mpEmoteOpen = false;
         this._updateMpInGameBar();
       });
-    });
-    bar.querySelectorAll('[data-prank]').forEach((b) => {
-      b.addEventListener('click', () => {
-        const kind = b.getAttribute('data-prank');
-        if (this.mp.sendPrank(kind, this.mp.prankTarget)) {
-          this.showToast(`${this.t('mpPrankSent')}${this._prankLabel(kind)}`);
+      bar.querySelector('#mp-target-tog')?.addEventListener('click', () => {
+        this.mp.prankTarget = this.mp.prankTarget === 'leader' ? 'all' : 'leader';
+        this._updateMpInGameBar();
+      });
+      bar.querySelectorAll('[data-em]').forEach((b) => {
+        b.addEventListener('click', () => sendEmoteWithFeedback(b.getAttribute('data-em')));
+      });
+      bar.querySelectorAll('[data-prank]').forEach((b) => {
+        b.addEventListener('click', () => sendPrankWithFeedback(b.getAttribute('data-prank')));
+      });
+    }
+
+    if (drawer) {
+      const showDrawer = isTouchMode && (this.mpEmoteOpen || (canPrank && this.mpPrankOpen));
+      drawer.classList.toggle('hidden', !showDrawer);
+      if (showDrawer) {
+        const energyPips = [0, 1, 2].map((i) => `<span class="tn-energy-pip ${i < charges ? 'filled' : ''}" aria-hidden="true">⚡</span>`).join('');
+        const isPrankView = canPrank && this.mpPrankOpen;
+        const headerTabs = canPrank
+          ? `<div class="tn-drawer-tabs">
+               <button type="button" id="mp-drawer-tab-prank" class="tn-drawer-tab ${isPrankView ? 'active' : ''}">${this.t('mpAttackTitle')}</button>
+               <button type="button" id="mp-drawer-tab-emote" class="tn-drawer-tab ${!isPrankView ? 'active' : ''}">${this.t('mpEmoteBtn')}</button>
+             </div>`
+          : `<div class="tn-drawer-title">${this.t('mpEmoteBtn')}</div>`;
+        const targetDot = targetInfo.leader && this.mp.prankTarget !== 'all'
+          ? `<span class="tn-dot" style="display:inline-block;background:${this._escHtml(targetInfo.leader.color)}"></span>`
+          : '';
+        const bodyHtml = isPrankView
+          ? `<div class="tn-drawer-meta">
+               <button type="button" id="mp-drawer-target-tog" class="tn-drawer-target" aria-label="Switch prank target">${targetDot}<span>${this._escHtml(targetInfo.label)}</span></button>
+               <div class="tn-drawer-energy" aria-label="${this._escHtml(this.t('mpEnergyLabel'))} ${charges}/3">
+                 <span>${this.t('mpEnergyLabel')}</span>${energyPips}<b>${charges}/3</b>
+               </div>
+             </div>
+             <div class="tn-drawer-atk-grid" role="group" aria-label="${this.t('mpAttackTitle')}">
+               ${attackCards.map((card) => `
+                 <button type="button" class="tn-btn tn-atk-card ${card.cls}" data-drawer-prank="${card.kind}" ${charges <= 0 ? 'disabled' : ''}>
+                   <span class="tn-atk-ico" aria-hidden="true">${card.icon}</span>
+                   <span class="tn-atk-text"><b>${this._escHtml(card.label)}</b><small>${this._escHtml(card.desc)}</small></span>
+                 </button>`).join('')}
+             </div>
+             <div class="tn-drawer-em-row" role="group" aria-label="${this.t('mpEmoteBtn')}">
+               ${MP_EMOTES.map((em) => `<button type="button" class="tn-btn tn-em-mini" data-drawer-em="${em}">${em}</button>`).join('')}
+             </div>`
+          : `<div class="tn-drawer-em-grid" role="group" aria-label="${this.t('mpEmoteBtn')}">
+               ${MP_EMOTES.map((em) => `<button type="button" class="tn-btn tn-em-card" data-drawer-em="${em}">${em}</button>`).join('')}
+             </div>`;
+
+        drawer.innerHTML = `
+          <div class="tn-drawer-head">
+            ${headerTabs}
+            <button type="button" id="mp-drawer-close" class="tn-drawer-close" aria-label="Close">✕</button>
+          </div>
+          ${bodyHtml}
+        `;
+        drawer.querySelector('#mp-drawer-close')?.addEventListener('click', () => {
+          this.mpEmoteOpen = false;
           this.mpPrankOpen = false;
           this._updateMpInGameBar();
-        }
-      });
-    });
+        });
+        drawer.querySelector('#mp-drawer-tab-prank')?.addEventListener('click', () => {
+          this._triggerHaptic('ui');
+          this.mpPrankOpen = true;
+          this.mpEmoteOpen = false;
+          this._updateMpInGameBar();
+        });
+        drawer.querySelector('#mp-drawer-tab-emote')?.addEventListener('click', () => {
+          this._triggerHaptic('ui');
+          this.mpEmoteOpen = true;
+          this.mpPrankOpen = false;
+          this._updateMpInGameBar();
+        });
+        drawer.querySelector('#mp-drawer-target-tog')?.addEventListener('click', () => {
+          this._triggerHaptic('ui');
+          this.mp.prankTarget = this.mp.prankTarget === 'leader' ? 'all' : 'leader';
+          this._updateMpInGameBar();
+        });
+        drawer.querySelectorAll('[data-drawer-prank]').forEach((b) => {
+          b.addEventListener('click', () => sendPrankWithFeedback(b.getAttribute('data-drawer-prank')));
+        });
+        drawer.querySelectorAll('[data-drawer-em]').forEach((b) => {
+          b.addEventListener('click', () => sendEmoteWithFeedback(b.getAttribute('data-drawer-em')));
+        });
+      }
+    }
     requestAnimationFrame(() => this._syncToastOffset());
   }
 

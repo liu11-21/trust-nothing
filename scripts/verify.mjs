@@ -84,7 +84,7 @@ console.log('Running Trust Nothing V3 verification suite...\n');
 // 1. HTML build & syntax integrity
 check('Single-file HTML contains script & zero unclosed inline </script>', () => {
   const html = fs.readFileSync(path.join(ROOT, 'v2_trust_nothing.html'), 'utf8');
-  assert.ok(html.includes('<title>別相信任何東西 V3.4.2 | Trust Nothing</title>'), 'Title should be V3.4.2');
+  assert.ok(html.includes('<title>別相信任何東西 V3.5 | Trust Nothing</title>'), 'Title should be V3.5');
   assert.equal((html.match(/<\/script>/gi) || []).length, 1, 'Exactly one closing script tag');
 });
 
@@ -100,8 +100,8 @@ check('All 50 levels exist with unique IDs and valid spawn/exit', () => {
   }
 });
 
-check('All 74 traps registered, have behavior case, renderer case & campaign usage', () => {
-  assert.equal(T.TRAP_REGISTRY.length, 74);
+check('All 80 traps registered, have behavior case, renderer case & campaign usage', () => {
+  assert.equal(T.TRAP_REGISTRY.length, 80);
   const behSrc = fs.readFileSync(path.join(ROOT, 'src/traps/behaviors.js'), 'utf8');
   const renSrc = fs.readFileSync(path.join(ROOT, 'src/render/renderer.js'), 'utf8');
   for (const tr of T.TRAP_REGISTRY) {
@@ -860,6 +860,367 @@ check('Worker Origin whitelist, dynamic CORS, sliding-window & WebSocket rate li
   assert.ok(worker.includes('idFromName(`rl:${clientIp}`)'), 'Worker must use strict per-IP DO rate limiter key');
   assert.ok(worker.includes('_initRoomDb()'), 'TrustRoom must lazily initialize SQLite DB');
   assert.ok(worker.includes("url.hostname === 'rl.internal' && url.pathname === '/__rl'"), 'TrustRoom must guard internal /__rl endpoint');
+});
+
+check('V3.5 new traps (falling_text, launch_floor, mimic_cloud, conveyor_betray, bumper_wall, rebel_sign) behave as specified', () => {
+  // 1. falling_text: rattle -> lethal drop -> flush walkable solid block
+  {
+    const tiles = T.buildArena(24, 14, 11);
+    const floorY = 11 * T.TILE_SIZE;
+    const lv = T.makeLevel({
+      id: 'test-ft', chapter: 1, index: 1, nameZh: 'FT', nameEn: 'FT', hintZh: '', hintEn: '',
+      width: 24, height: 14, spawn: { x: 40, y: floorY - 26 }, exit: { x: 640, y: floorY - 48 }, tiles,
+      traps: [{ id: 'ft1', type: 'falling_text', x: 210, y: 120, w: 120, h: 28, props: { range: 70, rattleTime: 0.16, speed: 300 } }]
+    });
+    const eng = new T.GameEngine();
+    eng.loadLevel(lv);
+    const t = eng.traps[0];
+    eng.player.x = 260;
+    eng.player.y = floorY - 26;
+    eng.step({}, T.FIXED_DT);
+    assert.equal(t.phase, 1, 'falling_text should rattle on trigger');
+    eng.player.x = 40; // step clear so block can land
+    let sawDropping = false;
+    for (let i = 0; i < 120 && t.phase < 3; i++) {
+      eng.step({}, T.FIXED_DT);
+      if (t.phase === 2 && t.lethal) sawDropping = true;
+    }
+    assert.equal(sawDropping, true, 'falling_text must become lethal while dropping');
+    assert.equal(t.phase, 3, 'falling_text should land in phase 3');
+    assert.equal(t.solid, true, 'falling_text must become solid after landing');
+    assert.equal(t.lethal, false, 'falling_text must become non-lethal after landing');
+    assert.equal(t.y + t.h, floorY, `falling_text should land flush on floor (got ${t.y + t.h} vs ${floorY})`);
+  }
+
+  // 2. launch_floor: ignite -> launch upward -> carry & eject
+  {
+    const tiles = T.buildArena(24, 14, 11);
+    const lv = T.makeLevel({
+      id: 'test-lf', chapter: 1, index: 2, nameZh: 'LF', nameEn: 'LF', hintZh: '', hintEn: '',
+      width: 24, height: 14, spawn: { x: 40, y: 240 }, exit: { x: 640, y: 240 }, tiles,
+      traps: [{ id: 'lf1', type: 'launch_floor', x: 180, y: 270, w: 90, h: 30, props: { igniteDelay: 0.12, moveY: -120, speed: 360, ejectVy: -180 } }]
+    });
+    const eng = new T.GameEngine();
+    eng.loadLevel(lv);
+    const t = eng.traps[0];
+    eng.player.x = 215;
+    eng.player.y = 244;
+    eng.player.onGround = true;
+    eng.step({}, T.FIXED_DT);
+    assert.equal(t.phase, 1, 'launch_floor should ignite when stepped on');
+    let sawRising = false;
+    for (let i = 0; i < 60 && t.phase < 3; i++) {
+      eng.step({}, T.FIXED_DT);
+      if (t.phase === 2 && t.y < t.oy) sawRising = true;
+    }
+    assert.equal(sawRising, true, 'launch_floor must launch upward in phase 2');
+    assert.equal(t.phase, 3, 'launch_floor should reach apex phase 3');
+    assert.ok(t.y < t.oy, 'launch_floor must stay above origin after launching');
+    assert.ok(eng.player.vy < 0, `launch_floor should eject player upward (got vy=${eng.player.vy})`);
+  }
+
+  // 3. mimic_cloud: idle -> telegraph -> lethal dive -> return to oy
+  {
+    const tiles = T.buildArena(24, 14, 11);
+    const floorY = 11 * T.TILE_SIZE;
+    const lv = T.makeLevel({
+      id: 'test-mc', chapter: 2, index: 1, nameZh: 'MC', nameEn: 'MC', hintZh: '', hintEn: '',
+      width: 24, height: 14, spawn: { x: 40, y: floorY - 26 }, exit: { x: 640, y: floorY - 48 }, tiles,
+      traps: [{ id: 'mc1', type: 'mimic_cloud', x: 240, y: 180, w: 52, h: 30, props: { range: 85, telegraph: 0.12, dropDist: 100, speed: 340 } }]
+    });
+    const eng = new T.GameEngine();
+    eng.loadLevel(lv);
+    const t = eng.traps[0];
+    eng.player.x = 256;
+    eng.player.y = floorY - 26;
+    eng.step({}, T.FIXED_DT);
+    assert.equal(t.phase, 1, 'mimic_cloud should telegraph when player passes under');
+    eng.player.x = 40;
+    let sawDive = false;
+    let returned = false;
+    for (let i = 0; i < 200; i++) {
+      eng.step({}, T.FIXED_DT);
+      if (t.phase === 2 && t.lethal) sawDive = true;
+      if (sawDive && t.phase === 0 && Math.abs(t.y - t.oy) < 1) {
+        returned = true;
+        break;
+      }
+    }
+    assert.equal(sawDive, true, 'mimic_cloud must dive lethally in phase 2');
+    assert.equal(returned, true, 'mimic_cloud must return to oy and reset to phase 0');
+  }
+
+  // 4. conveyor_betray: snaps open and pushes player
+  {
+    const tiles = T.buildArena(24, 14, 11);
+    const lv = T.makeLevel({
+      id: 'test-cb', chapter: 3, index: 1, nameZh: 'CB', nameEn: 'CB', hintZh: '', hintEn: '',
+      width: 24, height: 14, spawn: { x: 40, y: 240 }, exit: { x: 640, y: 240 }, tiles,
+      traps: [{ id: 'cb1', type: 'conveyor_betray', x: 180, y: 330, w: 120, h: 30, props: { pushSpeed: -190 } }]
+    });
+    const eng = new T.GameEngine();
+    eng.loadLevel(lv);
+    const t = eng.traps[0];
+    eng.player.x = 240;
+    eng.player.y = 304;
+    eng.player.onGround = true;
+    const startX = eng.player.x;
+    for (let i = 0; i < 10; i++) eng.step({}, T.FIXED_DT);
+    assert.equal(t.phase, 1, 'conveyor_betray should snap open to phase 1');
+    assert.ok(eng.player.x < startX - 10, `conveyor_betray should push player left (${eng.player.x} vs ${startX})`);
+  }
+
+  // 5. bumper_wall: rebounds touching player
+  {
+    const tiles = T.buildArena(24, 14, 11);
+    const floorY = 11 * T.TILE_SIZE;
+    const lv = T.makeLevel({
+      id: 'test-bw', chapter: 5, index: 2, nameZh: 'BW', nameEn: 'BW', hintZh: '', hintEn: '',
+      width: 24, height: 14, spawn: { x: 40, y: floorY - 26 }, exit: { x: 640, y: floorY - 48 }, tiles,
+      traps: [{ id: 'bw1', type: 'bumper_wall', x: 240, y: floorY - 60, w: 30, h: 60, props: { bounceVx: 320, bounceVy: -240 } }]
+    });
+    const eng = new T.GameEngine();
+    eng.loadLevel(lv);
+    const t = eng.traps[0];
+    eng.player.x = 219; // overlaps padBox on left side
+    eng.player.y = floorY - 26;
+    eng.step({}, T.FIXED_DT);
+    assert.equal(t.triggered, true, 'bumper_wall should trigger on contact');
+    assert.ok(eng.player.vx < -200, `bumper_wall should rebound player left (got vx=${eng.player.vx})`);
+    assert.ok(eng.player.vy < -150, `bumper_wall should bounce player up (got vy=${eng.player.vy})`);
+  }
+
+  // 6. rebel_sign: uproots, becomes lethal, hops toward player
+  {
+    const tiles = T.buildArena(24, 14, 11);
+    const floorY = 11 * T.TILE_SIZE;
+    const lv = T.makeLevel({
+      id: 'test-rs', chapter: 2, index: 4, nameZh: 'RS', nameEn: 'RS', hintZh: '', hintEn: '',
+      width: 24, height: 14, spawn: { x: 40, y: floorY - 26 }, exit: { x: 640, y: floorY - 48 }, tiles,
+      traps: [{ id: 'rs1', type: 'rebel_sign', x: 240, y: floorY - 36, w: 34, h: 36, props: { range: 90, speed: 160, duration: 2.0 } }]
+    });
+    const eng = new T.GameEngine();
+    eng.loadLevel(lv);
+    const t = eng.traps[0];
+    eng.player.x = 300;
+    eng.player.y = floorY - 26;
+    eng.step({}, T.FIXED_DT);
+    assert.equal(t.phase, 1, 'rebel_sign should uproot into phase 1');
+    const ox = t.x;
+    for (let i = 0; i < 35; i++) eng.step({}, T.FIXED_DT);
+    assert.equal(t.phase, 2, 'rebel_sign should enter hopping chase phase 2');
+    assert.equal(t.lethal, true, 'rebel_sign must be lethal in phase 2');
+    assert.ok(t.x > ox, `rebel_sign should hop horizontally toward player (${t.x} vs ${ox})`);
+  }
+});
+
+check('V3.5 polished traps (trap_crate, closing_walls, drop_ceiling, falling_spike)', () => {
+  // trap_crate anvil survives frame 1..3 without self-colliding with crate
+  {
+    const tiles = T.buildArena(24, 14, 11);
+    const lv = T.makeLevel({
+      id: 'test-tc', chapter: 1, index: 1, nameZh: 'TC', nameEn: 'TC', hintZh: '', hintEn: '',
+      width: 24, height: 14, spawn: { x: 40, y: 240 }, exit: { x: 640, y: 240 }, tiles,
+      traps: [{ id: 'crate1', type: 'trap_crate', x: 210, y: 150, w: 30, h: 30 }]
+    });
+    const eng = new T.GameEngine();
+    eng.loadLevel(lv);
+    eng.player.x = 215;
+    eng.player.y = 182;
+    eng.player.vy = -120;
+    eng.step({}, T.FIXED_DT);
+    assert.equal(eng.traps[0].triggered, true, 'trap_crate should trigger from below');
+    const anvil = eng.projectiles.find((pr) => pr.style === 'anvil');
+    assert.ok(anvil, 'trap_crate must spawn an anvil projectile');
+    assert.equal(anvil.ignoreTrapId, 'crate1', 'anvil must ignore its parent crate');
+    eng.player.x = 40;
+    for (let i = 0; i < 3; i++) eng.step({}, T.FIXED_DT);
+    assert.ok(eng.projectiles.some((pr) => pr.style === 'anvil'), 'anvil must survive >= 3 frames without self-collision');
+  }
+
+  // closing_walls is non-lethal on stationary touch
+  {
+    const tiles = T.buildArena(24, 14, 11);
+    const floorY = 11 * T.TILE_SIZE;
+    const lv = T.makeLevel({
+      id: 'test-cw', chapter: 3, index: 1, nameZh: 'CW', nameEn: 'CW', hintZh: '', hintEn: '',
+      width: 24, height: 14, spawn: { x: 40, y: floorY - 26 }, exit: { x: 640, y: floorY - 48 }, tiles,
+      traps: [{ id: 'cw1', type: 'closing_walls', x: 210, y: floorY - 90, w: 30, h: 90, props: { range: 120, moveX: 60, speed: 85 } }]
+    });
+    const eng = new T.GameEngine();
+    eng.loadLevel(lv);
+    const cw = eng.traps[0];
+    assert.equal(cw.lethal, false, 'closing_walls default lethal must be false');
+    eng.player.x = 240;
+    eng.player.y = floorY - 26;
+    for (let i = 0; i < 30; i++) eng.step({}, T.FIXED_DT);
+    assert.equal(eng.player.alive, true, 'closing_walls must not kill player on stationary side touch');
+  }
+
+  // drop_ceiling lethal while dropping, safe/walkable after landing
+  {
+    const tiles = T.buildArena(24, 14, 11);
+    const floorY = 11 * T.TILE_SIZE;
+    const lv = T.makeLevel({
+      id: 'test-dc-land', chapter: 3, index: 1, nameZh: 'DC', nameEn: 'DC', hintZh: '', hintEn: '',
+      width: 24, height: 14, spawn: { x: 40, y: floorY - 26 }, exit: { x: 640, y: floorY - 48 }, tiles,
+      traps: [{ id: 'dc1', type: 'drop_ceiling', x: 210, y: 120, w: 90, h: 30, props: { range: 100, dropDist: 90, speed: 300 } }]
+    });
+    const eng = new T.GameEngine();
+    eng.loadLevel(lv);
+    const dc = eng.traps[0];
+    eng.player.x = 240;
+    eng.player.y = floorY - 26;
+    eng.step({}, T.FIXED_DT);
+    assert.equal(dc.lethal, true, 'drop_ceiling must be lethal while falling');
+    for (let i = 0; i < 40; i++) eng.step({}, T.FIXED_DT);
+    assert.equal(dc.y, 210, 'drop_ceiling should land at oy + dropDist');
+    assert.equal(dc.lethal, false, 'drop_ceiling must become non-lethal after landing');
+    eng.player.x = 240;
+    eng.player.y = dc.y - 26;
+    eng.player.vy = 0;
+    eng.step({}, T.FIXED_DT);
+    assert.equal(eng.player.alive, true, 'player must survive standing on landed drop_ceiling');
+  }
+
+  // falling_spike shatters when hitting solid floor tiles
+  {
+    const tiles = T.buildArena(24, 14, 11);
+    const floorY = 11 * T.TILE_SIZE;
+    const lv = T.makeLevel({
+      id: 'test-fs-shatter', chapter: 1, index: 1, nameZh: 'FS', nameEn: 'FS', hintZh: '', hintEn: '',
+      width: 24, height: 14, spawn: { x: 40, y: floorY - 26 }, exit: { x: 640, y: floorY - 48 }, tiles,
+      traps: [{ id: 'fs1', type: 'falling_spike', x: 240, y: 180, w: 26, h: 34, props: { range: 60 } }]
+    });
+    const eng = new T.GameEngine();
+    eng.loadLevel(lv);
+    const fs1 = eng.traps[0];
+    eng.player.x = 244;
+    eng.player.y = floorY - 26;
+    eng.step({}, T.FIXED_DT);
+    assert.equal(fs1.triggered, true, 'falling_spike should trigger');
+    eng.player.x = 40;
+    for (let i = 0; i < 60 && fs1.active; i++) eng.step({}, T.FIXED_DT);
+    assert.equal(fs1.active, false, 'falling_spike must shatter on hitting solid floor');
+  }
+});
+
+check('V3.5 MP missile telegraph, incomingAttack, debuff attribution & trapTags', () => {
+  const tiles = T.buildArena(32, 16, 13);
+  const lv = T.makeLevel({
+    id: 'test-mp-v35', chapter: 1, index: 1, nameZh: 'MP', nameEn: 'MP', hintZh: '', hintEn: '',
+    width: 32, height: 16, spawn: { x: 80, y: 364 }, exit: { x: 800, y: 364 }, tiles,
+    traps: [{ id: 't1', type: 'disappear_floor', x: 300, y: 390, w: 90, h: 30, props: { range: 50 } }]
+  });
+  const eng = new T.GameEngine();
+  eng.loadLevel(lv);
+
+  eng.receiveRemotePrank('missile', 'Alice', '#f43f5e');
+  assert.ok(eng.incomingAttack, 'incomingAttack must be populated');
+  assert.equal(eng.incomingAttack.fromName, 'Alice');
+  assert.equal(eng.incomingAttack.fromColor, '#f43f5e');
+  const pr = eng.projectiles.find((p) => p.kind === 'prank_missile');
+  assert.ok(pr, 'prank_missile projectile must spawn');
+  assert.ok(pr.telegraphTimer > 0, 'prank_missile must start with telegraphTimer > 0');
+  const startX = pr.x;
+  eng.step({}, T.FIXED_DT);
+  assert.equal(eng.player.alive, true, 'prank_missile must be non-lethal during telegraph');
+  assert.ok(pr.telegraphTimer > 0 && pr.x === startX || Math.abs(pr.x - startX) < 1, 'prank_missile stays pinned during telegraph');
+  for (let i = 0; i < 40 && pr.telegraphTimer > 0; i++) eng.step({}, T.FIXED_DT);
+  assert.equal(pr.telegraphTimer, 0, 'telegraphTimer must reach 0 after ~0.55s');
+  const launchX = pr.x;
+  eng.step({}, T.FIXED_DT);
+  assert.notEqual(pr.x, launchX, 'prank_missile must launch after telegraph completes');
+
+  eng.receiveRemotePrank('reverse_brief', 'Alice', '#f43f5e');
+  assert.equal(eng.tempReverseBy, 'Alice');
+  eng.receiveRemotePrank('ice_feet', 'Bob', '#38bdf8');
+  assert.equal(eng.tempIceBy, 'Bob');
+
+  eng.fireRemoteTrap('t1', 'Alice', '#f43f5e');
+  assert.ok(eng.trapTags.some((tg) => String(tg.text || '').includes('Alice')), 'fireRemoteTrap must append Alice tag to trapTags');
+});
+
+check('V3.5 followCenter joystick, swapTouchSides persistence & touch turnaround assist', () => {
+  function makeMockEl(rect) {
+    const listeners = {};
+    const cls = new Set();
+    return {
+      style: { transform: '', left: '', top: '' },
+      classList: {
+        add: (...a) => a.forEach((x) => cls.add(x)),
+        remove: (...a) => a.forEach((x) => cls.delete(x)),
+        toggle: (x, f) => (f ? cls.add(x) : cls.delete(x)),
+        contains: (x) => cls.has(x)
+      },
+      getBoundingClientRect: () => rect,
+      setPointerCapture: () => {},
+      addEventListener: (ev, fn) => { (listeners[ev] ||= []).push(fn); },
+      dispatch: (ev, e) => (listeners[ev] || []).forEach((fn) => fn({ preventDefault() {}, ...e }))
+    };
+  }
+  // followCenter shifts _joyOriginX on overshoot and flips direction quickly on pullback
+  const im = new T.InputManager({
+    isTouchDevice: true,
+    keybinds: { left: 'ArrowLeft', right: 'ArrowRight', jump: 'Space', restart: 'KeyR', pause: 'Escape' }
+  });
+  const zone = makeMockEl({ left: 0, top: 680, width: 180, height: 150 });
+  const base = makeMockEl({ left: 30, top: 695, width: 120, height: 120 });
+  const knob = makeMockEl({ left: 65, top: 730, width: 50, height: 50 });
+  im.bindFloatingJoystick(zone, base, knob, { followCenter: true });
+  zone.dispatch('pointerdown', { pointerId: 21, clientX: 60, clientY: 755 });
+  const origin0 = im._joyOriginX;
+  zone.dispatch('pointermove', { pointerId: 21, clientX: 165, clientY: 755 });
+  assert.ok(im._joyOriginX > origin0, `followCenter should drag origin right (${im._joyOriginX} vs ${origin0})`);
+  assert.equal(im.touchState.right, true);
+  zone.dispatch('pointermove', { pointerId: 21, clientX: im._joyOriginX - 24, clientY: 755 });
+  assert.equal(im.touchState.left, true, 'Short drag back past dragged origin must reverse to left');
+  assert.equal(im.touchState.right, false);
+
+  // swapTouchSides persistence
+  const fresh = T.createDefaultSettings();
+  assert.equal(fresh.swapTouchSides, false);
+  const migrated = T.validateAndMigrateSave({ version: 3, unlockedLevel: 1, settings: { swapTouchSides: true } });
+  assert.equal(migrated.settings.swapTouchSides, true);
+
+  // Touch turnaround assist boosts braking accel ONLY when isTouchDevice === true
+  const tiles = T.buildArena(24, 12, 10);
+  const lv = T.makeLevel({
+    id: 'test-turn', chapter: 1, index: 1, nameZh: 'T', nameEn: 'T', hintZh: '', hintEn: '',
+    width: 24, height: 12, spawn: { x: 160, y: 274 }, exit: { x: 640, y: 274 }, tiles, traps: []
+  });
+  const pc = new T.GameEngine({ isTouchDevice: false });
+  const touch = new T.GameEngine({ isTouchDevice: true });
+  pc.loadLevel(lv);
+  touch.loadLevel(lv);
+  pc.player.onGround = true;
+  touch.player.onGround = true;
+  pc.player.vx = 200;
+  touch.player.vx = 200;
+  pc.step({ left: true }, T.FIXED_DT);
+  touch.step({ left: true }, T.FIXED_DT);
+  assert.ok(touch.player.vx < pc.player.vx, `Touch turnaround must brake/reverse faster (${touch.player.vx} vs ${pc.player.vx})`);
+});
+
+check('V3.5 modified campaign levels validate and include all expected new traps', () => {
+  const expected = {
+    '1-1': 'ft_11',
+    '1-2': 'lf_12',
+    '2-1': 'mc_21',
+    '2-4': 'rs_24',
+    '3-1': 'cb_31',
+    '4-2': 'lf_42',
+    '5-2': 'bw_52',
+    '5-7': 'ft_57',
+    '6-3': 'rs_63'
+  };
+  for (const [id, trapId] of Object.entries(expected)) {
+    const lv = T.ALL_LEVELS.find((l) => l.id === id);
+    assert.ok(lv, `Level ${id} missing`);
+    const res = T.validateLevel(lv, false);
+    assert.ok(res.valid, `Level ${id} invalid: ${res.errors.join(', ')}`);
+    assert.ok((lv.traps || []).some((tr) => tr.id === trapId), `Level ${id} missing trap ${trapId}`);
+  }
 });
 
 console.log(`\nALL ${passed} VERIFICATION CHECKS PASSED!`);

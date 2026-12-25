@@ -56,15 +56,16 @@ function buildChapter6() {
     levels.push(makeLevel({
       id: '6-3', chapter: 6, index: 3,
       nameZh: '虛假序幕', nameEn: 'False Prologue',
-      hintZh: '起點旁那扇門只是開胃菜，碰觸後真正的逃跑平台與圓鋸才登場！',
-      hintEn: 'Touching the easy door right by spawn wakes up the real obstacle course!',
-      intentZh: '「進入出口後才真正開始關卡」的反結構設計。',
+      hintZh: '起點旁那扇門只是開胃菜，木牌也會叛變追著你跳，連同逃跑平台與圓鋸一起閃過！',
+      hintEn: 'The easy door wakes up the real gauntlet—even the signpost uproots and chases you!',
+      intentZh: '「進入出口後才真正開始關卡」的反結構設計，搭配叛變指示牌。',
       width: 42, height: 18,
       tiles: g,
       spawn: { x: 64, y: 13 * 30 },
       exit: { x: 37 * 30, y: 13 * 30 + 12 },
       traps: [
         { id: 'tl1', type: 'true_level_start', x: 5 * 30, y: 13 * 30 + 12, w: 36, h: 48, chainTo: 'sb1' },
+        { id: 'rs_63', type: 'rebel_sign', x: 10 * 30, y: 13 * 30 + 24, w: 34, h: 36, props: { textZh: '別回頭！', textEn: 'DON\'T LOOK!', range: 78, speed: 160, duration: 2.0 } },
         { id: 'sb1', type: 'sawblade_track', x: 18 * 30, y: 14 * 30 - 6, w: 36, h: 36, props: { moveX: 180, speed: 120 } },
         { id: 'fp1', type: 'flee_platform', x: 14 * 30, y: 15 * 30, w: 90, h: 24, props: { range: 80, moveX: 35 } },
         { id: 'cr2', type: 'crumble_floor', x: 26 * 30, y: 15 * 30, w: 90, h: 30 }

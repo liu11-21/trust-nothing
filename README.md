@@ -1,8 +1,8 @@
-# 別相信任何東西 | Trust Nothing (V3.4.2)
+# 別相信任何東西 | Trust Nothing (V3.5)
 
 > 每一塊地板都在說謊，連旁白也在等你犯錯。
 
-《別相信任何東西（Trust Nothing）》是一款**零外部依賴、純前端單檔可離線執行**的惡意心理平台跳躍遊戲。內含 **6 大章節共 50 個手工關卡**、**74 種獨特陷阱機關（含 4 種範圍追蹤類陷阱）**、**PC／行動端雙端自適應架構（`body.is-desktop` / `body.is-touch`、`Viewport2D`、動態浮動搖桿＋自動衝刺與 Thumb-Arc 按鍵區）**、**手機版強制橫屏與全螢幕（加大按鍵與文字）**、**手機網頁版 PWA App 模式**、**Cloudflare 免費版多人聯機（4 種模式＋6 種惡作劇，含 Origin 白名單＋多層速率限制＋無縫房主移交）**、**六幕劇動態旁白系統**、**Web Audio 動態反應配樂**、**確定性幽靈重播（Ghost Replay）** 與 **完整關卡編輯器**，並支援繁體中文／英文雙語切換、鍵盤／觸控（動態搖桿或 D-Pad）／手把操作。
+《別相信任何東西（Trust Nothing）》是一款**零外部依賴、純前端單檔可離線執行**的惡意心理平台跳躍遊戲。內含 **6 大章節共 50 個手工關卡**、**80 種獨特陷阱機關（含頭頂文字掉落、地面起飛、反叛告示牌、偽裝雷雲、背叛輸送帶與彈射牆）**、**PC／行動端雙端自適應架構（`body.is-desktop` / `body.is-touch`、`Viewport2D`、動態跟隨圓心搖桿＋自動衝刺、左手對調模式與 Thumb-Arc 快捷攻擊抽屜）**、**手機版強制橫屏與全螢幕（加大按鍵與文字）**、**手機網頁版 PWA App 模式**、**Cloudflare 免費版多人聯機（4 種模式＋6 種惡作劇，含紅線鎖定飛彈、狀態邊緣暈影、共享陷阱歸屬與 Origin 白名單＋多層速率限制）**、**六幕劇動態旁白系統**、**Web Audio 動態反應配樂**、**確定性幽靈重播（Ghost Replay）** 與 **完整關卡編輯器**，並支援繁體中文／英文雙語切換、鍵盤／觸控（動態搖桿或 D-Pad）／手把操作。
 
 ---
 
@@ -18,7 +18,7 @@
 # 重新打包產生單檔 v2_trust_nothing.html 與 index.html
 npm run build
 
-# 執行無頭自動化驗證（32 項檢查：50 關結構、74 陷阱覆蓋、範圍追蹤、PWA、多人 V3.4.2 Origin 白名單／速率限制、強制橫向遷移、Viewport2D、動態搖桿、觸控手感補償與物理重播）
+# 執行無頭自動化驗證（涵蓋 50 關結構、80 陷阱覆蓋與物理行為、PWA、多人 V3.4.2 Origin 白名單／速率限制、V3.5 攻擊預警與觸控跟隨搖桿／左手模式）
 npm run test
 
 # 一鍵建置並驗證
@@ -29,7 +29,7 @@ npm run verify
 
 ## 核心特色
 
-- **50 關 × 74 種陷阱全覆蓋**：地形欺騙、追蹤與連鎖攻擊、心理誘騙、道具背叛、物理／操作扭曲、終點與第四面牆介面惡作劇。
+- **50 關 × 80 種陷阱全覆蓋**：地形欺騙、追蹤與連鎖攻擊、心理誘騙、道具背叛、物理／操作扭曲、終點與第四面牆介面惡作劇。
 - **公平的惡意與手感打磨**：
   - 60 FPS 固定步長（`FIXED_DT = 1/60`）確定性物理引擎，支援二段跳、土狼時間（Coyote Time）、跳躍預輸入（Jump Buffering）、可變跳高。
   - **頭頂邊緣修正（Corner Correction 6px）** 與 **水平貼邊碰撞（Flush Wall Snap）**。
@@ -79,16 +79,16 @@ npm run verify
 
 ---
 
-## 74 種陷阱分類摘要
+## 80 種陷阱分類摘要
 
 | 分類 | 數量 | 代表機關 |
 | :--- | :---: | :--- |
-| **地形欺騙 (`terrain`)** | 13 | 消失地板、塌陷裂磚、翻轉踏板、逃跑平台、合攏夾牆、背叛地板、視野外變形塊 |
-| **攻擊陷阱 (`attack`)** | 17 | 隱藏彈刺、追蹤飛刺、畫外突襲彈、預判砲台、詐死尖刺、連鎖補刀刺、跳躍感應刺、反殺機關球、**警戒追蹤無人機、鎖定追蹤雷射、感應地刺區** |
-| **心理欺騙 (`psych`)** | 12 | 說謊指示牌、假尖刺、靜止之門、逆行傳送門、假存檔旗、虛張聲勢刺、心理倒數鐘、記憶遺骸踏板 |
+| **地形欺騙 (`terrain`)** | 15 | 消失地板、塌陷裂磚、翻轉踏板、逃跑平台、合攏夾牆、背叛地板、視野外變形塊、**突然起飛地板、背叛輸送帶** |
+| **攻擊陷阱 (`attack`)** | 18 | 隱藏彈刺、追蹤飛刺、畫外突襲彈、預判砲台、詐死尖刺、連鎖補刀刺、跳躍感應刺、反殺機關球、警戒追蹤無人機、鎖定追蹤雷射、感應地刺區、**偽裝雷雲** |
+| **心理欺騙 (`psych`)** | 13 | 說謊指示牌、假尖刺、靜止之門、逆行傳送門、假存檔旗、虛張聲勢刺、心理倒數鐘、記憶遺骸踏板、**反叛告示牌** |
 | **道具欺騙 (`item`)** | 10 | 暴走金幣、陷阱問號箱、假鑰匙、假無敵星、逃跑鑰匙、變界寶石、詛咒重幣、定時果實、磁力陷阱幣、真鑰匙 |
-| **物理與操作 (`physics`)** | 11 | 左右反轉區、重力反轉場、跳躍增減區、極滑冰面、黏滯泥沼、時間扭曲場、縮放光門、視角翻轉器、影子分離器、訊號延遲區、**重力漩渦追蹤場** |
-| **終點與第四面牆 (`goal_ui`)** | 11 | 逃跑出口、陷阱假門、傳送假門、終點最後一擊、假通關橫幅、假死亡畫面、實體錯誤視窗、掉落標題欄、連環假終點 |
+| **物理與操作 (`physics`)** | 12 | 左右反轉區、重力反轉場、跳躍增減區、極滑冰面、黏滯泥沼、時間扭曲場、縮放光門、視角翻轉器、影子分離器、訊號延遲區、重力漩渦追蹤場、**彈射反彈牆** |
+| **終點與第四面牆 (`goal_ui`)** | 12 | 逃跑出口、陷阱假門、傳送假門、終點最後一擊、假通關橫幅、假死亡畫面、實體錯誤視窗、掉落標題欄、連環假終點、**頭頂文字掉落** |
 
 ---
 
@@ -186,6 +186,18 @@ trust-nothing/
 ---
 
 ## 版本歷程（Changelog）
+
+### V3.5（2026-12-25）— 特別陷阱擴充、手機聯機視野與攻擊明確化、操作手感升級
+- **6 種全新驚喜陷阱與舊陷阱打磨（[src/traps/registry.js](src/traps/registry.js)、[src/traps/behaviors.js](src/traps/behaviors.js)、[src/render/renderer.js](src/render/renderer.js)、[src/levels/ch1.js](src/levels/ch1.js)–[ch6.js](src/levels/ch6.js)）**：
+  - 總陷阱數擴充至 **80 種**（`15/18/13/10/12/12`），新增：`falling_text`（頭頂文字震動掉落，落地後化為可站立實體方塊）、`launch_floor`（地面點火突然起飛並帶載玩家）、`conveyor_betray`（突然翻開反向推進的背叛輸送帶）、`mimic_cloud`（偽裝微笑白雲俯衝雷擊後返回）、`rebel_sign`（連根拔起追跳的反叛告示牌）、`bumper_wall`（接觸即強彈的彈射反彈牆）。
+  - 同步優化既有陷阱：`trap_crate` 修正鐵砧生成自我碰撞、`closing_walls` 改為非致死夾擠、`drop_ceiling` 落地後可安全站立並伴隨震動與塵粒、`falling_spike` 撞擊實心磚碎裂，並強化 `disappear_floor`、`crumble_floor`、`flee_platform`、`fake_checkpoint`、`bomb_apple`、`flee_exit`、`multi_fake_exit` 與介面陷阱特效回饋；新增編輯器 `surprise_trio` 範本與專屬死亡旁白。
+- **手機端多人聯機視野清晰與攻擊明確化（[src/physics/engine.js](src/physics/engine.js)、[src/render/renderer.js](src/render/renderer.js)、[src/ui/app.js](src/ui/app.js)、[src/styles.css](src/styles.css)）**：
+  - 壓縮橫向短視窗 HUD 與單列 `#mp-ingame-bar`（隱藏頂欄冗餘表情/惡作劇鈕），將操作集中至右手側翼 `#tc-mini-prank`（含即時能量徽章與脈衝光環）及 `#mp-quick-drawer` 快捷抽屜（即時顯示鎖定領先者名稱與進度／全員人數、能量條、3×2 攻擊卡片說明與表情列）。
+  - 強化視覺回饋：飛彈新增 `0.55s` 紅線雷射鎖定預警、發射者名牌與畫面邊緣 `🚀 ! [Sender]` 警報膠囊；反轉／冰凍附加邊緣暈影（遵循 `antiFlash` / `reduceMotion`）與角色頭頂倒數標籤；遠端好友靠近時自動降透避讓視線並顯示圓角名牌；共享陷阱觸發附帶 `⚡ [Sender]` 浮動標籤。
+- **操作手感升級（[src/input/inputManager.js](src/input/inputManager.js)、[src/save/saveManager.js](src/save/saveManager.js)、[src/ui/app.js](src/ui/app.js)、[src/styles.css](src/styles.css)）**：
+  - 浮動搖桿升級 `followCenter` 拖曳跟隨圓心，D-Pad 新增 `6px` 中央防誤觸死區與方向切換微震動；觸控模式新增水平前視鏡頭偏移與 `1.35×` 轉向煞車輔助（桌面／無頭物理 100% 保持確定性不變）。
+  - 跳躍鍵 `#tc-jump` 新增二段跳就緒青色光環／亮點狀態（`.air-ready` / `.air-spent`）並擴大隱形觸控熱區；新增左手對調模式（`swapTouchSides`）並補齊 `:focus-visible` 與 `reduce-motion` 樣式。
+- **快取與驗證（[sw.js](sw.js)、[scripts/verify.mjs](scripts/verify.mjs)）**：升級 `sw.js` 為 `trust-nothing-v3-5`，擴充自動化驗證涵蓋全部 80 陷阱、6 種新陷阱物理、飛彈預警與觸控跟隨／左手設定。
 
 ### V3.4.2（2026-12-25）— 多人伺服器 Origin 白名單與多層速率限制
 - **Origin 白名單與動態 CORS（[multiplayer/src/security.js](multiplayer/src/security.js)、[multiplayer/src/index.js](multiplayer/src/index.js)、[multiplayer/wrangler.toml](multiplayer/wrangler.toml)）**：

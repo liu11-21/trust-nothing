@@ -34,17 +34,18 @@ function buildChapter5() {
     levels.push(makeLevel({
       id: '5-2', chapter: 5, index: 2,
       nameZh: '顛倒稜鏡', nameEn: 'Inverted Prism',
-      hintZh: '穿過旋轉門畫面將上下翻轉，通過缺口後再穿過第二扇門即可恢復正常。',
-      hintEn: 'The prism flips your viewport upside down—cross calmly and flip back at the second gate!',
-      intentZh: '雙門進出的視界翻轉體驗，兼顧視覺安全模式提示。',
+      hintZh: '穿過旋轉門畫面將上下翻轉，高台上的偽裝牆壁是彈力整人板，別撞上去彈回坑裡！',
+      hintEn: 'The prism flips your viewport upside down—jump cleanly over the disguised pinball bumper wall!',
+      intentZh: '雙門進出的視界翻轉體驗，搭配彈射整人牆與視覺安全模式提示。',
       width: 38, height: 20,
       tiles: g,
       spawn: { x: 64, y: 15 * 30 },
       exit: { x: 33 * 30, y: 15 * 30 + 12 },
       traps: [
         { id: 'cr1', type: 'camera_rotate', x: 10 * 30, y: 14 * 30, w: 60, h: 90 },
-        { id: 'cr2', type: 'camera_rotate', x: 28 * 30, y: 14 * 30, w: 60, h: 90 }
-        ,{ id: 'hs_52', type: 'hidden_spike', x: 23 * 30, y: 14 * 30, w: 30, h: 30, props: { range: 48 } }
+        { id: 'cr2', type: 'camera_rotate', x: 28 * 30, y: 14 * 30, w: 60, h: 90 },
+        { id: 'bw_52', type: 'bumper_wall', x: 21 * 30, y: 13 * 30, w: 30, h: 60, props: { bounceVx: 300, bounceVy: -240 } },
+        { id: 'hs_52', type: 'hidden_spike', x: 23 * 30, y: 14 * 30, w: 30, h: 30, props: { range: 48 } }
       ]
     }));
   }
@@ -151,9 +152,9 @@ function buildChapter5() {
     levels.push(makeLevel({
       id: '5-7', chapter: 5, index: 7,
       nameZh: '碎裂介面深淵', nameEn: 'Shattered HUD Void',
-      hintZh: '遊戲內的標題欄與錯誤視窗會掉進關卡——把它們當作過河的橋踩過去！',
-      hintEn: 'The HUD title bar and glitch error popup drop down—use them as bridges across the void!',
-      intentZh: '第四面牆視覺盛宴：介面物件實體化成為唯一過關橋樑，附帶左上隱藏房。',
+      hintZh: '遊戲內的標題欄與錯誤視窗會掉進關卡——當橋踩過去！快到終點時小心「恭喜」文字砸頭。',
+      hintEn: 'Use the falling HUD title and glitch popup as bridges—and watch the falling "ALMOST THERE!" text!',
+      intentZh: '第四面牆視覺盛宴：介面物件實體化成為過關橋樑與墜落文字驚喜，附帶左上隱藏房。',
       width: 42, height: 20,
       tiles: g,
       spawn: { x: 64, y: 15 * 30 },
@@ -161,7 +162,8 @@ function buildChapter5() {
       secretRoom: { x: 66, y: 7 * 30, w: 68, h: 60, reward: 'ch5_secret' },
       traps: [
         { id: 'ui1', type: 'ui_platform', x: 11 * 30, y: 4 * 30, w: 160, h: 28, props: { triggerX: 120, dropY: 360 } },
-        { id: 'fe1', type: 'fake_error_ui', x: 25 * 30, y: 4 * 30, w: 160, h: 48, props: { range: 280, dropY: 340 } }
+        { id: 'fe1', type: 'fake_error_ui', x: 25 * 30, y: 4 * 30, w: 160, h: 48, props: { range: 280, dropY: 340 } },
+        { id: 'ft_57', type: 'falling_text', x: 33 * 30, y: 8 * 30, w: 126, h: 28, props: { textZh: '恭喜快到了！', textEn: 'ALMOST THERE!', range: 64 } }
       ]
     }));
   }

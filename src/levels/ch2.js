@@ -12,9 +12,9 @@ function buildChapter2() {
     levels.push(makeLevel({
       id: '2-1', chapter: 2, index: 1,
       nameZh: '樹梢逃橋', nameEn: 'Canopy Runners',
-      hintZh: '先靠邊誘發樹橋滑動定位再跳，落點前注意伸出的樹幹牆。',
-      hintEn: 'Bait each fleeing branch into place before leaping, and watch the extending trunk!',
-      intentZh: '高空樹冠捲軸關，強化逃跑平台誘發節奏與伸出機關牆互動。',
+      hintZh: '先靠邊誘發樹橋滑動定位再跳，提防頭頂微笑白雲放電俯衝與伸出的樹幹牆！',
+      hintEn: 'Bait each fleeing branch into place, watch the angry smiling cloud overhead, and dodge the extending trunk!',
+      intentZh: '高空樹冠捲軸關，強化逃跑平台誘發節奏、微笑殺手雲與伸出機關牆互動。',
       width: 40, height: 18,
       tiles: g,
       spawn: { x: 60, y: 11 * 30 },
@@ -22,8 +22,9 @@ function buildChapter2() {
       traps: [
         { id: 'fp1', type: 'flee_platform', x: 9 * 30, y: 13 * 30, w: 90, h: 24, props: { range: 90, moveX: 75, speed: 235 } },
         { id: 'fp2', type: 'flee_platform', x: 22 * 30, y: 13 * 30, w: 90, h: 24, props: { range: 90, moveX: 70, speed: 225 } },
-        { id: 'ew1', type: 'extend_wall', x: 32 * 30, y: 15 * 30, w: 30, h: 60, props: { range: 70, moveY: -50, speed: 250 } }
-        ,{ id: 'fs_21', type: 'falling_spike', x: 18 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 52 } }
+        { id: 'ew1', type: 'extend_wall', x: 32 * 30, y: 15 * 30, w: 30, h: 60, props: { range: 70, moveY: -50, speed: 250 } },
+        { id: 'fs_21', type: 'falling_spike', x: 18 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 52 } },
+        { id: 'mc_21', type: 'mimic_cloud', x: 18 * 30, y: 7 * 30, w: 52, h: 30, props: { range: 82, dropDist: 165, speed: 320 } }
       ]
     }));
   }
@@ -88,18 +89,19 @@ function buildChapter2() {
     levels.push(makeLevel({
       id: '2-4', chapter: 2, index: 4,
       nameZh: '詛咒林道', nameEn: 'Cursed Grove',
-      hintZh: '地面道具全是毒藥與詛咒！走上方樹枝高路就能優雅避開所有陷阱道具。',
-      hintEn: 'Every ground item is cursed—take the upper branch route to bypass them cleanly!',
-      intentZh: '上下雙路線選擇：地面滿滿誘人道具欺騙，上方樹枝是安全捷徑。',
+      hintZh: '地面路牌會叛變追人，道具也全是毒藥與詛咒！走上方樹枝高路就能優雅避開所有陷阱。',
+      hintEn: 'Even the signpost attacks and every ground item is cursed—take the upper branch route!',
+      intentZh: '上下雙路線選擇：地面叛變路牌與誘人道具欺騙，上方樹枝是安全捷徑。',
       width: 40, height: 18,
       tiles: g,
       spawn: { x: 60, y: 13 * 30 },
       exit: { x: 35 * 30, y: 13 * 30 + 12 },
       traps: [
+        { id: 'rs_24', type: 'rebel_sign', x: 6 * 30, y: 13 * 30 + 24, w: 34, h: 36, props: { textZh: '我只是路牌', textEn: 'JUST A SIGN', range: 80, speed: 150, duration: 2.0 } },
         { id: 'ba1', type: 'bomb_apple', x: 10 * 30, y: 13 * 30, w: 24, h: 24 },
         { id: 'cc1', type: 'cursed_coin', x: 19 * 30, y: 13 * 30, w: 24, h: 24, props: { jumpScale: 0.65 } },
-        { id: 'mc1', type: 'magnet_coin', x: 26 * 30, y: 11 * 30, w: 26, h: 26, props: { range: 105, pull: 230 } }
-        ,{ id: 'fs_24', type: 'falling_spike', x: 20 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 50 } },
+        { id: 'mc1', type: 'magnet_coin', x: 26 * 30, y: 11 * 30, w: 26, h: 26, props: { range: 105, pull: 230 } },
+        { id: 'fs_24', type: 'falling_spike', x: 20 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 50 } },
         { id: 'hs_24', type: 'hidden_spike', x: 32 * 30, y: 14 * 30, w: 30, h: 30, props: { range: 50 } }
       ]
     }));

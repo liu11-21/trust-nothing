@@ -158,7 +158,10 @@ class InputManager {
     const axisThreshold = opts.axisThreshold ?? 0.18;
     const sprintThreshold = opts.sprintThreshold ?? 0.92;
     const clampToZone = opts.clampToZone !== false;
+    const followCenter = opts.followCenter !== false;
     const onActivate = opts.onActivate || null;
+    const onDirectionChange = opts.onDirectionChange || null;
+    let prevDir = 0;
 
     const getBaseDim = () => {
       if (baseEl.offsetWidth > 0) return baseEl.offsetWidth;
@@ -179,6 +182,7 @@ class InputManager {
     const reset = (e) => {
       if (e && e.pointerId !== this._joyPointerId) return;
       this._joyPointerId = null;
+      prevDir = 0;
       this.touchAxis.x = 0;
       this.touchAxis.y = 0;
       this.touchAutoSprint = false;
@@ -189,6 +193,7 @@ class InputManager {
 
     this._touchResetters.push(() => {
       this._joyPointerId = null;
+      prevDir = 0;
       this.touchAxis.x = 0;
       this.touchAxis.y = 0;
       this.touchAutoSprint = false;
@@ -200,7 +205,29 @@ class InputManager {
       const maxR = Math.max(24, baseW * 0.4);
       let dx = e.clientX - this._joyOriginX;
       let dy = e.clientY - this._joyOriginY;
-      const dist = Math.hypot(dx, dy);
+      let dist = Math.hypot(dx, dy);
+      if (followCenter && dist > maxR) {
+        const shift = dist - maxR;
+        let nextOx = this._joyOriginX + (dx / dist) * shift;
+        let nextOy = this._joyOriginY + (dy / dist) * shift;
+        const rect = zoneEl.getBoundingClientRect?.();
+        if (clampToZone && rect && rect.width > 0 && rect.height > 0) {
+          const half = baseW * 0.5;
+          const minX = rect.left + Math.min(half, rect.width * 0.5);
+          const maxX = rect.left + Math.max(rect.width - half, rect.width * 0.5);
+          const minY = rect.top + Math.min(half, rect.height * 0.5);
+          const maxY = rect.top + Math.max(rect.height - half, rect.height * 0.5);
+          nextOx = Math.max(minX, Math.min(maxX, nextOx));
+          nextOy = Math.max(minY, Math.min(maxY, nextOy));
+          baseEl.style.left = `${nextOx - rect.left}px`;
+          baseEl.style.top = `${nextOy - rect.top}px`;
+        }
+        this._joyOriginX = nextOx;
+        this._joyOriginY = nextOy;
+        dx = e.clientX - this._joyOriginX;
+        dy = e.clientY - this._joyOriginY;
+        dist = Math.hypot(dx, dy);
+      }
       if (dist > maxR) {
         dx = (dx / dist) * maxR;
         dy = (dy / dist) * maxR;
@@ -225,6 +252,11 @@ class InputManager {
       this.touchAutoSprint = sprint;
       const isLeft = moveX < -axisThreshold;
       const isRight = moveX > axisThreshold;
+      const nextDir = isRight ? 1 : isLeft ? -1 : 0;
+      if (nextDir !== 0 && prevDir !== 0 && nextDir !== prevDir && onDirectionChange) {
+        onDirectionChange(nextDir);
+      }
+      if (nextDir !== 0) prevDir = nextDir;
       this.setTouch('left', isLeft);
       this.setTouch('right', isRight);
       zoneEl.classList.toggle('dir-left', isLeft);
@@ -239,6 +271,7 @@ class InputManager {
       if (this._joyPointerId !== null) return;
       e.preventDefault();
       this._joyPointerId = e.pointerId;
+      prevDir = 0;
       const rect = zoneEl.getBoundingClientRect();
       const baseW = getBaseDim();
       const half = baseW * 0.5;
@@ -278,6 +311,8 @@ class InputManager {
   bindDpad(dpadEl, leftEl, rightEl, opts = {}) {
     if (!dpadEl || !leftEl || !rightEl) return;
     const onActivate = opts.onActivate || null;
+    const onDirectionChange = opts.onDirectionChange || null;
+    let prevDir = 0;
 
     const resetVisual = () => {
       leftEl.classList.remove('is-pressed', 'active');
@@ -287,6 +322,7 @@ class InputManager {
     const reset = (e) => {
       if (e && e.pointerId !== this._dpadPointerId) return;
       this._dpadPointerId = null;
+      prevDir = 0;
       this.setTouch('left', false);
       this.setTouch('right', false);
       resetVisual();
@@ -294,14 +330,21 @@ class InputManager {
 
     this._touchResetters.push(() => {
       this._dpadPointerId = null;
+      prevDir = 0;
       resetVisual();
     });
 
-    const updateFromX = (clientX) => {
+    const updateFromX = (clientX, isMove = false) => {
       const lr = leftEl.getBoundingClientRect();
       const rr = rightEl.getBoundingClientRect();
       const mid = (lr.right + rr.left) * 0.5;
+      if (isMove && Math.abs(clientX - mid) < 3) return;
       const isLeft = clientX < mid;
+      const nextDir = isLeft ? -1 : 1;
+      if (prevDir !== 0 && nextDir !== prevDir && onDirectionChange) {
+        onDirectionChange(nextDir);
+      }
+      prevDir = nextDir;
       this.setTouch('left', isLeft);
       this.setTouch('right', !isLeft);
       leftEl.classList.toggle('is-pressed', isLeft);
@@ -314,14 +357,15 @@ class InputManager {
       if (this._dpadPointerId !== null) return;
       e.preventDefault();
       this._dpadPointerId = e.pointerId;
+      prevDir = 0;
       try { dpadEl.setPointerCapture?.(e.pointerId); } catch {}
       if (onActivate) onActivate();
-      updateFromX(e.clientX);
+      updateFromX(e.clientX, false);
     });
     dpadEl.addEventListener('pointermove', (e) => {
       if (e.pointerId !== this._dpadPointerId) return;
       e.preventDefault();
-      updateFromX(e.clientX);
+      updateFromX(e.clientX, true);
     });
     dpadEl.addEventListener('pointerup', reset);
     dpadEl.addEventListener('pointercancel', reset);

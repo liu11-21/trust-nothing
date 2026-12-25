@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>別相信任何東西 V3.4.2 | Trust Nothing</title>
+  <title>別相信任何東西 V3.5 | Trust Nothing</title>
   <style>
     :root {
       --bg: #0b0f19;
@@ -1015,28 +1015,470 @@
       .tn-btn-fs-menu, .tn-btn-install { margin-top: 8px; }
       .tn-menu-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
       #hud-layer.tn-hud-area {
-        padding-top: max(3px, var(--safe-top));
-        padding-bottom: 3px;
+        padding-top: max(2px, var(--safe-top));
+        padding-bottom: 2px;
+        gap: 2px;
+      }
+      .tn-hud-pill {
+        padding: 3px 8px;
+        font-size: 0.84rem;
       }
       .tn-hud-area .tn-btn-xs {
-        min-block-size: 38px;
-        font-size: 0.92rem;
-        padding: 5px 10px;
+        min-block-size: 32px;
+        font-size: 0.86rem;
+        padding: 3px 8px;
         position: relative;
       }
-      .tn-hud-area #btn-hud-more::after,
-      .tn-hud-area #btn-hud-fullscreen::after,
-      .tn-hud-area #btn-pause::after,
-      .tn-hud-area #btn-stop-test::after {
+      .tn-hud-area .tn-btn-xs::after {
         content: '';
         position: absolute;
-        inset: -4px;
+        inset: -6px;
+      }
+      .tn-hud-area .tn-hud-more-menu .tn-btn-xs {
+        min-block-size: 44px;
+        padding: 7px 12px;
+        font-size: 0.96rem;
+      }
+      .tn-hud-area .tn-hud-more-menu .tn-btn-xs::after {
+        content: none;
       }
       .tn-modal { padding: 14px 18px; }
       .tn-modal h2, .tn-modal h3 { margin-bottom: 6px; font-size: 1.2rem; }
       .tn-modal-sub { margin-bottom: 10px; font-size: 0.95rem; }
       .tn-modal-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-      .tn-mp-bar { font-size: 0.84rem; padding: 3px 7px; }
+      .tn-mp-bar {
+        min-height: 26px;
+        font-size: 0.78rem;
+        padding: 2px 6px;
+        gap: 4px;
+      }
+      .tn-mp-mode-chip { font-size: 0.74rem; padding: 1px 5px; }
+      .tn-mp-bar .tn-btn-xs {
+        min-block-size: 24px;
+        padding: 2px 7px;
+        font-size: 0.76rem;
+      }
+      .tn-mp-bar .tn-btn-xs::after { inset: -8px -4px; }
+    }
+
+    /* V3.5 MOBILE MP CLARITY, CONTEXTUAL ROW, QUICK DRAWER & TOUCH FEEL */
+    body.is-touch #game-root:not(.touch-hidden) #mp-bar-emote-tog,
+    body.is-touch #game-root:not(.touch-hidden) #mp-bar-prank-tog,
+    #game-root.touch-forced:not(.touch-hidden) #mp-bar-emote-tog,
+    #game-root.touch-forced:not(.touch-hidden) #mp-bar-prank-tog {
+      display: none !important;
+    }
+    @media (pointer: coarse) {
+      #game-root:not(.touch-hidden) #mp-bar-emote-tog,
+      #game-root:not(.touch-hidden) #mp-bar-prank-tog {
+        display: none !important;
+      }
+    }
+
+    @keyframes tn-prank-glow {
+      0%, 100% { box-shadow: 0 0 0 2px rgba(244, 63, 94, 0.5), 0 0 12px rgba(244, 63, 94, 0.35); }
+      50% { box-shadow: 0 0 0 4px rgba(244, 63, 94, 0.85), 0 0 20px rgba(244, 63, 94, 0.65); }
+    }
+
+    .tc-ctx-row {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+      pointer-events: none;
+    }
+    .tc-ctx-row .action-btn {
+      position: relative;
+      width: 40px;
+      height: 40px;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+    .tc-ctx-row .action-btn::after {
+      content: '';
+      position: absolute;
+      inset: -4px;
+      border-radius: 50%;
+    }
+    .tc-ctx-row .btn-sub-prank {
+      border-color: rgba(244, 63, 94, 0.78);
+      background: rgba(136, 19, 55, 0.86);
+    }
+    #tc-mini-prank.is-visible.has-charge {
+      animation: tn-prank-glow 1.9s ease-in-out infinite;
+    }
+    #tc-mini-prank.is-visible.no-charge {
+      opacity: 0.48;
+      animation: none;
+    }
+    .tc-badge {
+      position: absolute;
+      top: -4px;
+      right: -4px;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 4px;
+      border-radius: 999px;
+      background: #f43f5e;
+      color: #fff;
+      border: 1.5px solid #0b0f19;
+      font-size: 10px;
+      font-weight: 900;
+      line-height: 15px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    /* Jump Air-Ready / Air-Spent Visual Indicator & Expanded Hit Area */
+    #tc-jump {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #tc-jump::after {
+      content: '';
+      position: absolute;
+      inset: -8px;
+      border-radius: 50%;
+    }
+    #tc-jump .jump-glyph { line-height: 1; }
+    #tc-jump .air-dot {
+      position: absolute;
+      bottom: 9px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #38bdf8;
+      box-shadow: 0 0 8px #38bdf8;
+      transition: opacity 0.12s, transform 0.12s;
+      pointer-events: none;
+    }
+    #tc-jump.air-ready {
+      box-shadow: 0 0 0 2.5px rgba(56, 189, 248, 0.72), 0 6px 22px rgba(225, 29, 72, 0.45);
+    }
+    #tc-jump.air-spent {
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+    }
+    #tc-jump.air-spent .air-dot {
+      opacity: 0.22;
+      transform: translateX(-50%) scale(0.72);
+      background: #94a3b8;
+      box-shadow: none;
+    }
+
+    @media (pointer: coarse) and (orientation: landscape) {
+      #game-root.layout-docked:not(.touch-hidden) #thumb-arc .tc-ctx-row {
+        position: static;
+        grid-column: 1 / -1;
+        justify-content: center;
+        gap: 6px;
+        margin-bottom: 6px;
+      }
+      #game-root.layout-docked:not(.touch-hidden) #thumb-arc .tc-ctx-row .action-btn {
+        position: relative;
+        width: clamp(38px, 10.2vmin, 46px);
+        height: clamp(38px, 10.2vmin, 46px);
+        font-size: clamp(16px, 4.4vmin, 20px);
+      }
+      #game-root.layout-docked:not(.touch-hidden) #thumb-arc .btn-sub-left {
+        margin-bottom: 12px;
+      }
+    }
+    @media (orientation: landscape) {
+      #game-root.layout-docked.touch-forced:not(.touch-hidden) #thumb-arc .tc-ctx-row {
+        position: static;
+        grid-column: 1 / -1;
+        justify-content: center;
+        gap: 6px;
+        margin-bottom: 6px;
+      }
+      #game-root.layout-docked.touch-forced:not(.touch-hidden) #thumb-arc .tc-ctx-row .action-btn {
+        position: relative;
+        width: clamp(38px, 10.2vmin, 46px);
+        height: clamp(38px, 10.2vmin, 46px);
+        font-size: clamp(16px, 4.4vmin, 20px);
+      }
+      #game-root.layout-docked.touch-forced:not(.touch-hidden) #thumb-arc .btn-sub-left {
+        margin-bottom: 12px;
+      }
+    }
+    @media (pointer: coarse) and (orientation: portrait) {
+      #game-root.layout-docked:not(.touch-hidden) #thumb-arc { height: 146px; }
+      #game-root.layout-docked:not(.touch-hidden) #thumb-arc .tc-ctx-row {
+        justify-content: flex-end;
+      }
+    }
+    @media (orientation: portrait) {
+      #game-root.layout-docked.touch-forced:not(.touch-hidden) #thumb-arc { height: 146px; }
+      #game-root.layout-docked.touch-forced:not(.touch-hidden) #thumb-arc .tc-ctx-row {
+        justify-content: flex-end;
+      }
+    }
+
+    /* Quick Mobile Multiplayer Attack & Emote Drawer */
+    .tn-mp-drawer {
+      position: fixed;
+      z-index: 44;
+      right: calc(clamp(150px, 19vw, 192px) + var(--safe-right));
+      bottom: max(10px, var(--safe-bottom));
+      width: min(332px, calc(100vw - 24px));
+      max-height: calc(100dvh - 64px);
+      overflow-y: auto;
+      background: rgba(11, 15, 25, 0.96);
+      backdrop-filter: blur(10px);
+      border: 1.5px solid rgba(244, 63, 94, 0.54);
+      border-radius: 14px;
+      padding: 10px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.68);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      pointer-events: auto;
+    }
+    #game-root.layout-floating .tn-mp-drawer {
+      right: calc(188px + var(--safe-right));
+      bottom: max(12px, var(--safe-bottom));
+    }
+    @media (orientation: portrait) {
+      .tn-mp-drawer,
+      #game-root.layout-floating .tn-mp-drawer {
+        right: max(12px, var(--safe-right));
+        bottom: calc(174px + var(--safe-bottom));
+      }
+    }
+    .tn-drawer-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .tn-drawer-title { font-size: 0.9rem; font-weight: 800; color: #f8fafc; }
+    .tn-drawer-tabs { display: flex; align-items: center; gap: 5px; }
+    .tn-drawer-tab {
+      min-block-size: 32px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--muted);
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .tn-drawer-tab.active {
+      background: rgba(244, 63, 94, 0.24);
+      border-color: #f43f5e;
+      color: #fecdd3;
+    }
+    .tn-drawer-close {
+      min-inline-size: 34px;
+      min-block-size: 34px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: #e2e8f0;
+      font-size: 0.95rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .tn-drawer-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .tn-drawer-target {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-block-size: 34px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(244, 63, 94, 0.56);
+      background: rgba(244, 63, 94, 0.16);
+      color: #fecdd3;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      max-width: 100%;
+    }
+    .tn-drawer-energy {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      font-size: 0.78rem;
+      color: #fde047;
+      font-weight: 700;
+    }
+    .tn-energy-pip { opacity: 0.24; font-size: 13px; }
+    .tn-energy-pip.filled { opacity: 1; }
+    .tn-drawer-atk-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .tn-atk-card {
+      min-block-size: 54px;
+      padding: 6px 4px;
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      text-align: center;
+    }
+    .tn-atk-ico { font-size: 18px; line-height: 1; }
+    .tn-atk-text { display: flex; flex-direction: column; line-height: 1.15; }
+    .tn-atk-text b { font-size: 0.78rem; }
+    .tn-atk-text small { font-size: 0.67rem; color: #cbd5e1; opacity: 0.86; font-weight: 600; }
+    .tn-atk-ice { background: rgba(56, 189, 248, 0.18); border-color: #38bdf8; color: #bae6fd; }
+    .tn-drawer-em-row {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 4px;
+    }
+    .tn-em-mini {
+      min-block-size: 38px;
+      padding: 3px;
+      font-size: 17px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .tn-drawer-em-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .tn-em-card {
+      min-block-size: 52px;
+      padding: 6px;
+      font-size: 24px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Left-Handed Swap Mode */
+    @media (pointer: coarse) and (orientation: landscape) {
+      #game-root.layout-docked.touch-swapped:not(.touch-hidden) {
+        grid-template-areas:
+          "hud hud hud"
+          "right stage left";
+      }
+      #game-root.layout-docked.touch-swapped:not(.touch-hidden) .tn-touch-dock-left {
+        border-right: none;
+        border-left: 1px solid rgba(56, 189, 248, 0.22);
+      }
+      #game-root.layout-docked.touch-swapped:not(.touch-hidden) .tn-touch-dock-right {
+        border-left: none;
+        border-right: 1px solid rgba(56, 189, 248, 0.22);
+      }
+    }
+    @media (orientation: landscape) {
+      #game-root.layout-docked.touch-forced.touch-swapped:not(.touch-hidden) {
+        grid-template-areas:
+          "hud hud hud"
+          "right stage left";
+      }
+      #game-root.layout-docked.touch-forced.touch-swapped:not(.touch-hidden) .tn-touch-dock-left {
+        border-right: none;
+        border-left: 1px solid rgba(56, 189, 248, 0.22);
+      }
+      #game-root.layout-docked.touch-forced.touch-swapped:not(.touch-hidden) .tn-touch-dock-right {
+        border-left: none;
+        border-right: 1px solid rgba(56, 189, 248, 0.22);
+      }
+    }
+    @media (pointer: coarse) and (orientation: portrait) {
+      #game-root.layout-docked.touch-swapped:not(.touch-hidden) {
+        grid-template-areas:
+          "hud hud"
+          "stage stage"
+          "right left";
+      }
+      #game-root.layout-docked.touch-swapped:not(.touch-hidden) .tn-touch-dock-left {
+        justify-content: flex-end;
+        padding: 8px calc(12px + var(--safe-right)) calc(12px + var(--safe-bottom)) 6px;
+      }
+      #game-root.layout-docked.touch-swapped:not(.touch-hidden) .tn-touch-dock-right {
+        justify-content: flex-start;
+        padding: 8px 6px calc(12px + var(--safe-bottom)) calc(12px + var(--safe-left));
+      }
+      #game-root.layout-docked.touch-swapped:not(.touch-hidden) #floating-joy-zone,
+      #game-root.layout-docked.touch-swapped:not(.touch-hidden) #tc-dpad {
+        transform-origin: right center;
+      }
+      #game-root.layout-docked.touch-swapped:not(.touch-hidden) #thumb-arc {
+        transform-origin: left center;
+      }
+    }
+    @media (orientation: portrait) {
+      #game-root.layout-docked.touch-forced.touch-swapped:not(.touch-hidden) {
+        grid-template-areas:
+          "hud hud"
+          "stage stage"
+          "right left";
+      }
+      #game-root.layout-docked.touch-forced.touch-swapped:not(.touch-hidden) .tn-touch-dock-left {
+        justify-content: flex-end;
+      }
+      #game-root.layout-docked.touch-forced.touch-swapped:not(.touch-hidden) .tn-touch-dock-right {
+        justify-content: flex-start;
+      }
+    }
+    #game-root.layout-floating.touch-swapped:not(.touch-hidden) .tn-touch-dock-left {
+      left: auto;
+      right: calc(10px + var(--safe-right));
+    }
+    #game-root.layout-floating.touch-swapped:not(.touch-hidden) .tn-touch-dock-right {
+      right: auto;
+      left: calc(10px + var(--safe-left));
+    }
+    #game-root.touch-swapped .tn-mp-drawer {
+      right: auto;
+      left: calc(clamp(150px, 19vw, 192px) + var(--safe-left));
+    }
+    #game-root.layout-floating.touch-swapped .tn-mp-drawer {
+      left: calc(188px + var(--safe-left));
+    }
+    @media (orientation: portrait) {
+      #game-root.touch-swapped .tn-mp-drawer,
+      #game-root.layout-floating.touch-swapped .tn-mp-drawer {
+        left: max(12px, var(--safe-left));
+      }
+    }
+
+    /* Keyboard Focus & Reduced Motion */
+    :focus-visible {
+      outline: 2px solid #38bdf8;
+      outline-offset: 2px;
+    }
+    body.reduce-motion #tc-mini-prank.is-visible.has-charge,
+    body.reduce-motion #rotate-overlay .rotate-ico {
+      animation: none !important;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #tc-mini-prank.is-visible.has-charge,
+      #rotate-overlay .rotate-ico {
+        animation: none !important;
+      }
+      .tn-btn, .action-btn, .tn-tc-btn, .joystick-base, .joystick-knob {
+        transition: none !important;
+      }
     }
   </style>
 </head>
@@ -1051,7 +1493,7 @@
 const TRANSLATIONS = {
   'zh-TW': {
     title: '別相信任何東西',
-    subtitle: 'TRUST NOTHING · V3.4.2',
+    subtitle: 'TRUST NOTHING · V3.5',
     tagline: '每一塊地板都在說謊，連旁白也在等你犯錯',
     play: '開始遊戲',
     continue: '繼續遊戲',
@@ -1310,6 +1752,20 @@ const TRANSLATIONS = {
     enterFullscreen: '⛶ 全螢幕',
     exitFullscreen: '⛶ 退出全螢幕',
     mpSetupHint: '預設已填入免費 Cloudflare Worker 聯機伺服器，開房即可直接與好友同樂！',
+    swapTouchSides: '左手模式（左右按鍵對調）',
+    switchSwapSides: '⇄ 左右按鍵對調',
+    mpAttackTitle: '😈 發動攻擊',
+    mpTargetLock: '鎖定領先：',
+    mpTargetAllCount: '攻擊全員 ({n}人)',
+    mpNoTarget: '房間尚無其他玩家',
+    mpEnergyLabel: '能量',
+    mpPrankSentTo: '🎯 已向 {target} 發射 {prank}！',
+    mpAttackMissileDesc: '紅線鎖定',
+    mpAttackReverseDesc: '反轉2.5s',
+    mpAttackIceDesc: '結冰3.0s',
+    mpAttackCountdownDesc: '心理恐慌',
+    mpAttackDeathDesc: '假死干擾',
+    mpAttackHudDesc: '介面亂碼',
     chaptersList: [
       { id: 1, name: '第一章：虛假的樂園', desc: '建立安全感，再用第一道謊言擊碎它', color: '#84cc16' },
       { id: 2, name: '第二章：詭異森林', desc: '地形欺騙、追蹤荊棘與視覺盲點', color: '#2dd4bf' },
@@ -1321,7 +1777,7 @@ const TRANSLATIONS = {
   },
   en: {
     title: 'Trust Nothing',
-    subtitle: '別相信任何東西 · V3.4.2',
+    subtitle: '別相信任何東西 · V3.5',
     tagline: 'Every floor lies — and the narrator is rooting against you.',
     play: 'Play Game',
     continue: 'Continue',
@@ -1580,6 +2036,20 @@ const TRANSLATIONS = {
     enterFullscreen: '⛶ Fullscreen',
     exitFullscreen: '⛶ Exit Fullscreen',
     mpSetupHint: 'Pre-configured with the live Cloudflare Worker backend — create a room and invite friends!',
+    swapTouchSides: 'Left-Handed Mode (Swap Touch Sides)',
+    switchSwapSides: '⇄ Swap Left/Right Pad',
+    mpAttackTitle: '😈 Launch Attack',
+    mpTargetLock: 'Lock Leader: ',
+    mpTargetAllCount: 'Hit All ({n})',
+    mpNoTarget: 'No opponents in room',
+    mpEnergyLabel: 'Energy',
+    mpPrankSentTo: '🎯 Fired {prank} at {target}!',
+    mpAttackMissileDesc: 'Laser Lock',
+    mpAttackReverseDesc: 'Invert 2.5s',
+    mpAttackIceDesc: 'Ice 3.0s',
+    mpAttackCountdownDesc: 'Bluff 4s',
+    mpAttackDeathDesc: 'Fake Die',
+    mpAttackHudDesc: 'Glitch UI',
     chaptersList: [
       { id: 1, name: 'Ch.1: False Paradise', desc: 'Build trust, then shatter it', color: '#84cc16' },
       { id: 2, name: 'Ch.2: Eerie Forest', desc: 'Terrain lies, homing thorns & blind spots', color: '#2dd4bf' },
@@ -1656,6 +2126,7 @@ function createDefaultSettings() {
     touchOpacity: 0.85,
     touchControlMode: 'joystick',
     touchLayout: 'docked',
+    swapTouchSides: false,
     enforceLandscape: true,
     enforceLandscapeMigrated: true,
     haptics: true,
@@ -1818,6 +2289,7 @@ function validateAndMigrateSave(raw) {
     touchOpacity: clamp(sRaw.touchOpacity, 0.2, 1.0, 0.85),
     touchControlMode: sRaw.touchControlMode === 'dpad' ? 'dpad' : 'joystick',
     touchLayout: sRaw.touchLayout === 'floating' ? 'floating' : 'docked',
+    swapTouchSides: !!sRaw.swapTouchSides,
     enforceLandscape: sRaw.enforceLandscapeMigrated ? !!sRaw.enforceLandscape : true,
     enforceLandscapeMigrated: true,
     haptics: sRaw.haptics !== undefined ? !!sRaw.haptics : true,
@@ -2252,7 +2724,10 @@ class InputManager {
     const axisThreshold = opts.axisThreshold ?? 0.18;
     const sprintThreshold = opts.sprintThreshold ?? 0.92;
     const clampToZone = opts.clampToZone !== false;
+    const followCenter = opts.followCenter !== false;
     const onActivate = opts.onActivate || null;
+    const onDirectionChange = opts.onDirectionChange || null;
+    let prevDir = 0;
 
     const getBaseDim = () => {
       if (baseEl.offsetWidth > 0) return baseEl.offsetWidth;
@@ -2273,6 +2748,7 @@ class InputManager {
     const reset = (e) => {
       if (e && e.pointerId !== this._joyPointerId) return;
       this._joyPointerId = null;
+      prevDir = 0;
       this.touchAxis.x = 0;
       this.touchAxis.y = 0;
       this.touchAutoSprint = false;
@@ -2283,6 +2759,7 @@ class InputManager {
 
     this._touchResetters.push(() => {
       this._joyPointerId = null;
+      prevDir = 0;
       this.touchAxis.x = 0;
       this.touchAxis.y = 0;
       this.touchAutoSprint = false;
@@ -2294,7 +2771,29 @@ class InputManager {
       const maxR = Math.max(24, baseW * 0.4);
       let dx = e.clientX - this._joyOriginX;
       let dy = e.clientY - this._joyOriginY;
-      const dist = Math.hypot(dx, dy);
+      let dist = Math.hypot(dx, dy);
+      if (followCenter && dist > maxR) {
+        const shift = dist - maxR;
+        let nextOx = this._joyOriginX + (dx / dist) * shift;
+        let nextOy = this._joyOriginY + (dy / dist) * shift;
+        const rect = zoneEl.getBoundingClientRect?.();
+        if (clampToZone && rect && rect.width > 0 && rect.height > 0) {
+          const half = baseW * 0.5;
+          const minX = rect.left + Math.min(half, rect.width * 0.5);
+          const maxX = rect.left + Math.max(rect.width - half, rect.width * 0.5);
+          const minY = rect.top + Math.min(half, rect.height * 0.5);
+          const maxY = rect.top + Math.max(rect.height - half, rect.height * 0.5);
+          nextOx = Math.max(minX, Math.min(maxX, nextOx));
+          nextOy = Math.max(minY, Math.min(maxY, nextOy));
+          baseEl.style.left = `${nextOx - rect.left}px`;
+          baseEl.style.top = `${nextOy - rect.top}px`;
+        }
+        this._joyOriginX = nextOx;
+        this._joyOriginY = nextOy;
+        dx = e.clientX - this._joyOriginX;
+        dy = e.clientY - this._joyOriginY;
+        dist = Math.hypot(dx, dy);
+      }
       if (dist > maxR) {
         dx = (dx / dist) * maxR;
         dy = (dy / dist) * maxR;
@@ -2319,6 +2818,11 @@ class InputManager {
       this.touchAutoSprint = sprint;
       const isLeft = moveX < -axisThreshold;
       const isRight = moveX > axisThreshold;
+      const nextDir = isRight ? 1 : isLeft ? -1 : 0;
+      if (nextDir !== 0 && prevDir !== 0 && nextDir !== prevDir && onDirectionChange) {
+        onDirectionChange(nextDir);
+      }
+      if (nextDir !== 0) prevDir = nextDir;
       this.setTouch('left', isLeft);
       this.setTouch('right', isRight);
       zoneEl.classList.toggle('dir-left', isLeft);
@@ -2333,6 +2837,7 @@ class InputManager {
       if (this._joyPointerId !== null) return;
       e.preventDefault();
       this._joyPointerId = e.pointerId;
+      prevDir = 0;
       const rect = zoneEl.getBoundingClientRect();
       const baseW = getBaseDim();
       const half = baseW * 0.5;
@@ -2372,6 +2877,8 @@ class InputManager {
   bindDpad(dpadEl, leftEl, rightEl, opts = {}) {
     if (!dpadEl || !leftEl || !rightEl) return;
     const onActivate = opts.onActivate || null;
+    const onDirectionChange = opts.onDirectionChange || null;
+    let prevDir = 0;
 
     const resetVisual = () => {
       leftEl.classList.remove('is-pressed', 'active');
@@ -2381,6 +2888,7 @@ class InputManager {
     const reset = (e) => {
       if (e && e.pointerId !== this._dpadPointerId) return;
       this._dpadPointerId = null;
+      prevDir = 0;
       this.setTouch('left', false);
       this.setTouch('right', false);
       resetVisual();
@@ -2388,14 +2896,21 @@ class InputManager {
 
     this._touchResetters.push(() => {
       this._dpadPointerId = null;
+      prevDir = 0;
       resetVisual();
     });
 
-    const updateFromX = (clientX) => {
+    const updateFromX = (clientX, isMove = false) => {
       const lr = leftEl.getBoundingClientRect();
       const rr = rightEl.getBoundingClientRect();
       const mid = (lr.right + rr.left) * 0.5;
+      if (isMove && Math.abs(clientX - mid) < 3) return;
       const isLeft = clientX < mid;
+      const nextDir = isLeft ? -1 : 1;
+      if (prevDir !== 0 && nextDir !== prevDir && onDirectionChange) {
+        onDirectionChange(nextDir);
+      }
+      prevDir = nextDir;
       this.setTouch('left', isLeft);
       this.setTouch('right', !isLeft);
       leftEl.classList.toggle('is-pressed', isLeft);
@@ -2408,14 +2923,15 @@ class InputManager {
       if (this._dpadPointerId !== null) return;
       e.preventDefault();
       this._dpadPointerId = e.pointerId;
+      prevDir = 0;
       try { dpadEl.setPointerCapture?.(e.pointerId); } catch {}
       if (onActivate) onActivate();
-      updateFromX(e.clientX);
+      updateFromX(e.clientX, false);
     });
     dpadEl.addEventListener('pointermove', (e) => {
       if (e.pointerId !== this._dpadPointerId) return;
       e.preventDefault();
-      updateFromX(e.clientX);
+      updateFromX(e.clientX, true);
     });
     dpadEl.addEventListener('pointerup', reset);
     dpadEl.addEventListener('pointercancel', reset);
@@ -3101,6 +3617,21 @@ const EVENT_LINES = {
     { id: 'dfs2', zh: '防禦力：0，信心值：100%，結果：秒殺！', en: 'Armor: 0. Confidence: 100%. Result: instant splat!' },
     { id: 'dfs3', zh: '恭喜獲得「相信光的人」榮譽頭銜！', en: 'You earned the badge of someone who believed the shiny star!' }
   ],
+  death_falling_text: [
+    { id: 'dft1', zh: '連頭頂的教學文字都背叛你了！被字砸扁的感覺如何？', en: 'Even the floating tip text betrayed you! Squashed by typography!' },
+    { id: 'dft2', zh: '「前方安全」這四個字，物理重量大約兩公噸。', en: 'Turns out "SAFE AHEAD" weighs roughly two tons.' },
+    { id: 'dft3', zh: '閱讀提示時記得戴安全帽！', en: 'Always wear a hard hat when reading floating hints!' }
+  ],
+  death_mimic_cloud: [
+    { id: 'dmc1', zh: '笑死！連天上的微笑白雲都站在我這邊！', en: 'Haha! Even the cute sky clouds work for me!' },
+    { id: 'dmc2', zh: '這叫「天氣預報沒說會砸人」。', en: 'Call that a surprise localized thunderstorm.' },
+    { id: 'dmc3', zh: '別被可愛的腮紅騙了，它脾氣超差！', en: 'Do not trust the blush cheeks—that cloud has a temper!' }
+  ],
+  death_rebel_sign: [
+    { id: 'drs1', zh: '木牌表示：我站了這麼久，也該換我追你了吧！', en: 'The signpost finally snapped and chased you down!' },
+    { id: 'drs2', zh: '連指示牌都長腳跑起來了，這關沒救囉～', en: 'When the road sign sprouts legs, it is time to jump!' },
+    { id: 'drs3', zh: '下次經過木牌記得打聲招呼，不然它會咬人。', en: 'Be polite to signposts next time—they hold grudges.' }
+  ],
   repeated_death: [
     { id: 'rd1', zh: '連續栽在這裡這麼多次……好啦，提示你：別照直覺走。', en: 'Dying here again? Fine, hint: do the opposite of your instinct.' },
     { id: 'rd2', zh: '你該不會愛上這個重生音效了吧？', en: 'Are you just farming my comedic death sound effects?' },
@@ -3293,15 +3824,15 @@ class NarratorSystem {
 }
 
 // === MODULE: src/traps/registry.js ===
-// V3.2 Registry of 74 distinct trap mechanisms across 6 categories (64 V1 + 6 V2 psych/meta + 4 V3.2 range-tracking)
+// V3.5 Registry of 80 distinct trap mechanisms across 6 categories (64 V1 + 6 V2 psych/meta + 4 V3.2 range-tracking + 6 V3.5 unexpected specials)
 const TRAP_REGISTRY = [
-  // === 1. TERRAIN DECEPTION (13) ===
+  // === 1. TERRAIN DECEPTION (15) ===
   { type: 'disappear_floor', category: 'terrain', nameZh: '消失地板', nameEn: 'Vanishing Floor', descZh: '角色靠近或踩上時瞬間消失', descEn: 'Vanishes when stepped on or approached', color: '#8d6e63', defaultW: 60, defaultH: 30, lethal: false, solid: true },
   { type: 'crumble_floor', category: 'terrain', nameZh: '塌陷裂磚', nameEn: 'Crumble Brick', descZh: '踩踏後震動並在短暫延遲後墜落', descEn: 'Shakes and collapses shortly after contact', color: '#a1887f', defaultW: 60, defaultH: 30, lethal: false, solid: true },
   { type: 'flip_platform', category: 'terrain', nameZh: '翻轉踏板', nameEn: 'Flip Platform', descZh: '站立後快速翻轉90度使角色滑落', descEn: 'Flips open after being stepped on', color: '#d4a373', defaultW: 90, defaultH: 18, lethal: false, solid: true },
   { type: 'flee_platform', category: 'terrain', nameZh: '逃跑平台', nameEn: 'Fleeing Platform', descZh: '玩家起跳接近時主動橫向逃離', descEn: 'Slides away horizontally when player nears', color: '#6d9dc5', defaultW: 90, defaultH: 24, lethal: false, solid: true },
   { type: 'extend_wall', category: 'terrain', nameZh: '伸出機關牆', nameEn: 'Extending Wall', descZh: '突然伸出阻擋跳躍或推落角色', descEn: 'Shoots out suddenly to block or push', color: '#78909c', defaultW: 30, defaultH: 90, lethal: false, solid: true },
-  { type: 'closing_walls', category: 'terrain', nameZh: '合攏夾牆', nameEn: 'Crushing Walls', descZh: '觸發後向內擠壓，須抓緊時機通過', descEn: 'Walls close inward to crush the player', color: '#546e7a', defaultW: 30, defaultH: 120, lethal: true, solid: true },
+  { type: 'closing_walls', category: 'terrain', nameZh: '合攏夾牆', nameEn: 'Crushing Walls', descZh: '觸發後向內擠壓，須抓緊時機通過', descEn: 'Walls close inward to crush the player', color: '#546e7a', defaultW: 30, defaultH: 120, lethal: false, solid: true },
   { type: 'invisible_platform', category: 'terrain', nameZh: '隱形踏板', nameEn: 'Invisible Block', descZh: '看似空無一物，碰撞或站上才現形', descEn: 'Hidden solid platform revealed on contact', color: '#90caf9', defaultW: 60, defaultH: 30, lethal: false, solid: true },
   { type: 'betray_floor', category: 'terrain', nameZh: '背叛地板', nameEn: 'Betraying Floor', descZh: '第一次經過安全，折返時彈出致命尖刺', descEn: 'Safe first pass, turns lethal on return', color: '#7cb342', defaultW: 90, defaultH: 30, lethal: false, solid: true },
   { type: 'rotating_section', category: 'terrain', nameZh: '旋轉機關塊', nameEn: 'Rotating Block', descZh: '觸發後繞軸翻轉改變通行方向', descEn: 'Rotates around pivot when triggered', color: '#9575cd', defaultW: 90, defaultH: 30, lethal: false, solid: true },
@@ -3309,8 +3840,10 @@ const TRAP_REGISTRY = [
   { type: 'fake_solid', category: 'terrain', nameZh: '虛假地面', nameEn: 'Fake Ground', descZh: '外觀與正常地形相同但完全無法踩踏', descEn: 'Looks solid but player falls straight through', color: '#689f38', defaultW: 60, defaultH: 30, lethal: false, solid: false },
   { type: 'elevator_trap', category: 'terrain', nameZh: '失控電梯', nameEn: 'Runaway Elevator', descZh: '搭乘後突然加速撞向頂部或驟降', descEn: 'Accelerates suddenly once boarded', color: '#ffb74d', defaultW: 90, defaultH: 20, lethal: false, solid: true },
   { type: 'offscreen_shift', category: 'terrain', nameZh: '視野外變形塊', nameEn: 'Offscreen Shifter', descZh: '僅在鏡頭視野外才會移動就位的奇異踏板', descEn: 'Shifts position only while outside the camera view', color: '#38bdf8', defaultW: 90, defaultH: 26, lethal: false, solid: true },
+  { type: 'launch_floor', category: 'terrain', nameZh: '起飛地板', nameEn: 'Rocket Launch Floor', descZh: '偽裝成普通地板，踩上瞬間點火垂直衝向天空', descEn: 'Disguised floor that ignites thrusters and blasts skyward', color: '#f97316', defaultW: 90, defaultH: 30, lethal: false, solid: true },
+  { type: 'conveyor_betray', category: 'terrain', nameZh: '暴走滑帶地', nameEn: 'Betrayal Conveyor', descZh: '偽裝地面，踩上瞬間翻開高速傳送帶將角色甩偏', descEn: 'Disguised floor that snaps into a high-speed conveyor on contact', color: '#eab308', defaultW: 120, defaultH: 30, lethal: false, solid: true },
 
-  // === 2. ATTACK TRAPS (17) ===
+  // === 2. ATTACK TRAPS (18) ===
   { type: 'hidden_spike', category: 'attack', nameZh: '隱藏彈刺', nameEn: 'Hidden Spike', descZh: '靠近時從地面或牆面高速彈出', descEn: 'Pops out from surface when player nears', color: '#ef5350', defaultW: 30, defaultH: 30, lethal: true, solid: false },
   { type: 'homing_spike', category: 'attack', nameZh: '追蹤飛刺', nameEn: 'Homing Spike', descZh: '觸發後脫離牆面並追蹤角色移動', descEn: 'Detaches and homes toward the player', color: '#e53935', defaultW: 24, defaultH: 24, lethal: true, solid: false },
   { type: 'offscreen_missile', category: 'attack', nameZh: '畫外突襲彈', nameEn: 'Offscreen Missile', descZh: '帶邊緣紅標預警的高速突襲飛彈', descEn: 'High-speed projectile from off-screen edge', color: '#ff5252', defaultW: 32, defaultH: 16, lethal: true, solid: false },
@@ -3328,8 +3861,9 @@ const TRAP_REGISTRY = [
   { type: 'proximity_seeker', category: 'attack', nameZh: '警戒追蹤無人機', nameEn: 'Proximity Seeker', descZh: '進入雷達偵測圈後鎖定追擊，逃出範圍後自動返航待機', descEn: 'Locks on and chases inside radar ring; returns to post when escaped', color: '#f43f5e', defaultW: 26, defaultH: 26, lethal: true, solid: false },
   { type: 'tracking_laser', category: 'attack', nameZh: '鎖定追蹤雷射', nameEn: 'Tracking Laser', descZh: '範圍內持續瞄準追蹤角色，鎖定瞬間發射會被實心牆擋住的致命光束', descEn: 'Tracks player inside range, locks aim, then fires a wall-blocked beam', color: '#fb7185', defaultW: 30, defaultH: 30, lethal: false, solid: true },
   { type: 'radar_spike_zone', category: 'attack', nameZh: '感應地刺區', nameEn: 'Radar Spike Zone', descZh: '進入偵測區後游標即時追蹤你的落點，蓄力後從腳下噴發尖刺', descEn: 'Tracks your X position inside zone and erupts spikes underneath', color: '#ef4444', defaultW: 180, defaultH: 100, lethal: false, solid: false },
+  { type: 'mimic_cloud', category: 'attack', nameZh: '微笑殺手雲', nameEn: 'Mimic Cloud', descZh: '看似無害的可愛白雲，靠近時變臉放電俯衝攻擊', descEn: 'Cute sky cloud that turns angry and slams downward when approached', color: '#f8fafc', defaultW: 52, defaultH: 30, lethal: false, solid: false },
 
-  // === 3. PSYCHOLOGICAL DECEPTION (12) ===
+  // === 3. PSYCHOLOGICAL DECEPTION (13) ===
   { type: 'lying_sign', category: 'psych', nameZh: '說謊指示牌', nameEn: 'Lying Signpost', descZh: '提供誤導性文字或箭頭指示', descEn: 'Displays misleading text or directional arrows', color: '#a1887f', defaultW: 34, defaultH: 36, lethal: false, solid: false },
   { type: 'fake_spike', category: 'psych', nameZh: '假尖刺', nameEn: 'Harmless Spike', descZh: '外觀與真尖刺相同但完全無害', descEn: 'Looks deadly, completely harmless to touch', color: '#ef9a9a', defaultW: 30, defaultH: 30, lethal: false, solid: false },
   { type: 'safe_looking_trap', category: 'psych', nameZh: '偽裝安全花', nameEn: 'Deadly Flower', descZh: '看似無害的裝飾或地毯，碰觸即死', descEn: 'Cute harmless-looking prop that kills on touch', color: '#f48fb1', defaultW: 28, defaultH: 28, lethal: true, solid: false },
@@ -3342,6 +3876,7 @@ const TRAP_REGISTRY = [
   { type: 'secret_wall', category: 'psych', nameZh: '幻影穿牆', nameEn: 'Illusion Wall', descZh: '看似實心牆壁但可直接穿越發現密道', descEn: 'Solid-looking wall you can walk right through', color: '#8d6e63', defaultW: 30, defaultH: 90, lethal: false, solid: false },
   { type: 'fake_countdown', category: 'psych', nameZh: '心理倒數鐘', nameEn: 'Fake Countdown', descZh: '播放緊張的 5 秒倒數壓迫玩家，其實歸零毫無作用', descEn: 'Scary 5s countdown that does nothing at 0—pure bluff', color: '#facc15', defaultW: 36, defaultH: 36, lethal: false, solid: false },
   { type: 'memory_corpse_trap', category: 'psych', nameZh: '記憶遺骸踏板', nameEn: 'Memory Corpse Block', descZh: '記住上次死亡位置並在附近浮現可踩踏的靈魂塊', descEn: 'Remembers last death spot to adaptively aid or shift', color: '#c084fc', defaultW: 72, defaultH: 22, lethal: false, solid: true },
+  { type: 'rebel_sign', category: 'psych', nameZh: '叛變指示牌', nameEn: 'Rebel Signpost', descZh: '看似普通木牌，經過後竟拔地而起長腳追著你跳', descEn: 'Innocent signpost that uproots itself and hops after you', color: '#d97706', defaultW: 34, defaultH: 36, lethal: false, solid: false },
 
   // === 4. ITEM DECEPTION (10) ===
   { type: 'attack_coin', category: 'item', nameZh: '暴走金幣', nameEn: 'Attack Coin', descZh: '靠近時變臉並高速衝撞角色', descEn: 'Turns angry and lunges at the player', color: '#ffd54f', defaultW: 24, defaultH: 24, lethal: true, solid: false },
@@ -3355,7 +3890,7 @@ const TRAP_REGISTRY = [
   { type: 'magnet_coin', category: 'item', nameZh: '磁力陷阱幣', nameEn: 'Magnet Trap Coin', descZh: '將角色強行吸向危險方向', descEn: 'Pulls player strongly toward nearby hazards', color: '#42a5f5', defaultW: 26, defaultH: 26, lethal: false, solid: false },
   { type: 'true_key', category: 'item', nameZh: '真鑰匙', nameEn: 'True Key', descZh: '用來解鎖上鎖出口的真正鑰匙', descEn: 'Genuine key that unlocks the real exit', color: '#ffca28', defaultW: 26, defaultH: 26, lethal: false, solid: false },
 
-  // === 5. PHYSICS & CONTROL DECEPTION (11) ===
+  // === 5. PHYSICS & CONTROL DECEPTION (12) ===
   { type: 'reverse_controls', category: 'physics', nameZh: '左右反轉區', nameEn: 'Reverse Controls Zone', descZh: '進入後左右方向互換（附紫色指示）', descEn: 'Swaps Left/Right inside glowing purple zone', color: '#ba68c8', defaultW: 120, defaultH: 120, lethal: false, solid: false },
   { type: 'gravity_flip', category: 'physics', nameZh: '重力反轉場', nameEn: 'Gravity Flip Pad', descZh: '翻轉重力方向使角色貼天花板行走', descEn: 'Inverts gravity so player walks on ceiling', color: '#4fc3f7', defaultW: 60, defaultH: 30, lethal: false, solid: false },
   { type: 'jump_mod', category: 'physics', nameZh: '跳躍增減區', nameEn: 'Jump Modifier Zone', descZh: '改變區域內跳躍高度（月球跳或微跳）', descEn: 'Alters jump power (moon jump or low hop)', color: '#81c784', defaultW: 120, defaultH: 90, lethal: false, solid: false },
@@ -3367,8 +3902,9 @@ const TRAP_REGISTRY = [
   { type: 'shadow_split', category: 'physics', nameZh: '影子分離器', nameEn: 'Shadow Splitter', descZh: '分離出延遲影子，影子會追擊角色或觸發機關', descEn: 'Spawns lagging shadow clone that trails player', color: '#37474f', defaultW: 40, defaultH: 40, lethal: false, solid: false },
   { type: 'input_delay_zone', category: 'physics', nameZh: '訊號延遲區', nameEn: 'Input Echo Zone', descZh: '具明顯故障邊框的可預期 160ms 操作延遲區', descEn: 'Telegraphed glitch zone with 160ms input echo', color: '#00e5ff', defaultW: 150, defaultH: 120, lethal: false, solid: false },
   { type: 'vortex_tracker', category: 'physics', nameZh: '重力漩渦追蹤場', nameEn: 'Vortex Tracker', descZh: '範圍內自動逼近並產生徑向吸力將角色捲向核心', descEn: 'Drifts toward nearby player while pulling radially into its core', color: '#a855f7', defaultW: 36, defaultH: 36, lethal: false, solid: false },
+  { type: 'bumper_wall', category: 'physics', nameZh: '彈射整人牆', nameEn: 'Bumper Wall', descZh: '偽裝成普通石牆，碰觸瞬間變成霓虹彈力板強力反彈', descEn: 'Disguised wall that turns into a high-rebound pinball bumper', color: '#ec4899', defaultW: 30, defaultH: 90, lethal: false, solid: true },
 
-  // === 6. GOAL & 4TH-WALL / UI DECEPTION (11) ===
+  // === 6. GOAL & 4TH-WALL / UI DECEPTION (12) ===
   { type: 'flee_exit', category: 'goal_ui', nameZh: '逃跑出口', nameEn: 'Fleeing Exit', descZh: '靠近時出口長腳逃跑至新位置', descEn: 'Exit door runs away to another spot', color: '#66bb6a', defaultW: 36, defaultH: 48, lethal: false, solid: false },
   { type: 'trap_exit', category: 'goal_ui', nameZh: '陷阱假門', nameEn: 'Mimic Exit', descZh: '看似出口但碰觸時咬合為致命尖刺', descEn: 'Exit door snaps with teeth on contact', color: '#ef5350', defaultW: 36, defaultH: 48, lethal: true, solid: false },
   { type: 'fake_exit', category: 'goal_ui', nameZh: '傳送假門', nameEn: 'Fake Exit Door', descZh: '進入後被送回起點，真出口藏於他處', descEn: 'Warps you back to spawn; find the real exit', color: '#ffa726', defaultW: 36, defaultH: 48, lethal: false, solid: false },
@@ -3379,12 +3915,13 @@ const TRAP_REGISTRY = [
   { type: 'fake_death_screen', category: 'goal_ui', nameZh: '假死亡畫面', nameEn: 'Fake Death Overlay', descZh: '顯示遊戲內假死亡提示，其實角色仍可繼續走', descEn: 'Shows fake in-game death banner while alive', color: '#e53935', defaultW: 60, defaultH: 90, lethal: false, solid: false },
   { type: 'fake_error_ui', category: 'goal_ui', nameZh: '實體錯誤視窗', nameEn: 'Solid Glitch Popup', descZh: '遊戲內復古故障視窗掉落成為實體平台或障礙', descEn: 'In-game retro popup drops as physical block', color: '#ec407a', defaultW: 110, defaultH: 48, lethal: false, solid: true },
   { type: 'ui_platform', category: 'goal_ui', nameZh: '掉落標題欄', nameEn: 'Detached HUD Platform', descZh: '遊戲內標題/計時框脫落成為可踩踏平台', descEn: 'In-game HUD title detaches into a real platform', color: '#26c6da', defaultW: 130, defaultH: 28, lethal: false, solid: true },
-  { type: 'multi_fake_exit', category: 'goal_ui', nameZh: '連環假終點', nameEn: 'Multi-Stage Fake Exit', descZh: '連續逃跑或切換多次位置後才定錨的終極門', descEn: 'Relocates through multiple stages before settling', color: '#10b981', defaultW: 36, defaultH: 48, lethal: false, solid: false }
+  { type: 'multi_fake_exit', category: 'goal_ui', nameZh: '連環假終點', nameEn: 'Multi-Stage Fake Exit', descZh: '連續逃跑或切換多次位置後才定錨的終極門', descEn: 'Relocates through multiple stages before settling', color: '#10b981', defaultW: 36, defaultH: 48, lethal: false, solid: false },
+  { type: 'falling_text', category: 'goal_ui', nameZh: '頭頂墜落文字', nameEn: 'Falling Overhead Text', descZh: '漂浮在頭頂的「安全提示」文字，走過下方時震動砸落成實體方塊', descEn: 'Floating sky tip text that shakes and slams down as a solid block', color: '#38bdf8', defaultW: 120, defaultH: 28, lethal: false, solid: false }
 ];
 const TRAP_MAP = Object.fromEntries(TRAP_REGISTRY.map((t) => [t.type, t]));
 
 // === MODULE: src/traps/behaviors.js ===
-// V3.2 Deterministic runtime simulation for all 74 trap types, range-tracking helpers, passive zone pre-pass, and event chaining
+// V3.5 Deterministic runtime simulation for all 80 trap types, range-tracking helpers, passive zone pre-pass, and event chaining
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 }
@@ -3494,6 +4031,19 @@ function triggerTrap(trap, engine) {
     } else if (trap.type === 'rising_hazard') {
       engine.emitSfx('angry');
       if (engine.sound) engine.sound.setTension(true);
+    } else if (trap.type === 'falling_text') {
+      trap.timer = trap.props.rattleTime ?? 0.16;
+      engine.emitSfx('crumble');
+    } else if (trap.type === 'launch_floor') {
+      trap.timer = trap.props.igniteDelay ?? 0.16;
+      engine.emitSfx('switch');
+    } else if (trap.type === 'mimic_cloud') {
+      trap.timer = trap.props.telegraph ?? 0.18;
+      engine.emitSfx('angry');
+    } else if (trap.type === 'rebel_sign') {
+      trap.timer = 0.22;
+      trap.props._dir = (engine.player.x >= trap.x) ? 1 : -1;
+      engine.emitSfx('angry');
     }
   }
 }
@@ -3561,7 +4111,8 @@ function updateTraps(engine, dt, rawInput = {}) {
     const outsmartType = t.lethal || [
       'disappear_floor', 'crumble_floor', 'flip_platform', 'flee_platform',
       'decoy_danger', 'fake_checkpoint', 'fake_countdown', 'fake_victory',
-      'fake_death_screen', 'jump_triggered_spike', 'offscreen_missile', 'proximity_seeker', 'tracking_laser', 'radar_spike_zone', 'vortex_tracker'
+      'fake_death_screen', 'jump_triggered_spike', 'offscreen_missile', 'proximity_seeker', 'tracking_laser', 'radar_spike_zone', 'vortex_tracker',
+      'falling_text', 'launch_floor', 'mimic_cloud', 'conveyor_betray', 'bumper_wall', 'rebel_sign'
     ].includes(t.type);
     if (t.triggered && !t.outsmarted && outsmartPast && outsmartType) {
       t.outsmarted = true;
@@ -3582,6 +4133,7 @@ function updateTraps(engine, dt, rawInput = {}) {
         if (t.triggered) {
           t.timer -= dt;
           if (t.timer <= 0) {
+            engine.spawnParticles(t.x + t.w * 0.5, t.y + t.h * 0.5, '#cbd5e1', 10);
             t.solid = false;
             t.visible = false;
             t.active = false;
@@ -3599,7 +4151,15 @@ function updateTraps(engine, dt, rawInput = {}) {
         }
         if (t.triggered) {
           t.timer -= dt;
-          if (t.timer <= 0) {
+          if (t.timer > 0) {
+            if (Math.random() < 0.35) {
+              engine.spawnParticles(t.x + Math.random() * t.w, t.y + t.h - 2, '#a8a29e', 1);
+            }
+          } else {
+            if (!p._dropped) {
+              p._dropped = true;
+              engine.spawnParticles(t.x + t.w * 0.5, t.y + t.h * 0.5, '#d6d3d1', 10);
+            }
             t.vy = 320;
             t.y += t.vy * dt;
             t.solid = false;
@@ -3628,7 +4188,7 @@ function updateTraps(engine, dt, rawInput = {}) {
 
       case 'flee_platform': {
         const range = p.range ?? 85;
-        if (!t.triggered && dist < range && player.x < t.x + t.w) {
+        if (!t.triggered && Math.abs(dx) < range && Math.abs(dy) < 75) {
           t.triggered = true;
           engine.emitSfx('spring');
           fireChain(t, engine);
@@ -3639,6 +4199,9 @@ function updateTraps(engine, dt, rawInput = {}) {
           const nextX = moveToward(t.x, targetX, speed * dt);
           t.vx = dt > 0 ? (nextX - t.x) / dt : 0;
           t.x = nextX;
+          if (Math.abs(t.vx) > 20 && Math.random() < 0.3) {
+            engine.spawnParticles(t.vx > 0 ? t.x : t.x + t.w, t.y + t.h * 0.5, '#7dd3fc', 1);
+          }
         }
         break;
       }
@@ -3666,6 +4229,7 @@ function updateTraps(engine, dt, rawInput = {}) {
 
       case 'closing_walls': {
         const range = p.range ?? 130;
+        t.lethal = false;
         if (!t.triggered && Math.abs(dx) < range) {
           t.triggered = true;
           engine.emitSfx('crumble');
@@ -3677,6 +4241,9 @@ function updateTraps(engine, dt, rawInput = {}) {
           const nextX = moveToward(t.x, targetX, spd * dt);
           t.vx = dt > 0 ? (nextX - t.x) / dt : 0;
           t.x = nextX;
+          if (Math.abs(t.vx) > 10 && Math.random() < 0.25) {
+            engine.spawnParticles(t.vx > 0 ? t.x : t.x + t.w, t.y + t.h - 4, '#94a3b8', 1);
+          }
         }
         break;
       }
@@ -3732,8 +4299,18 @@ function updateTraps(engine, dt, rawInput = {}) {
         if (t.triggered) {
           const dropDist = p.dropDist ?? 130;
           if (t.y < t.oy + dropDist) {
+            t.lethal = true;
             t.vy = p.speed ?? 380;
             t.y = Math.min(t.oy + dropDist, t.y + t.vy * dt);
+          } else {
+            t.lethal = false;
+            t.vy = 0;
+            if (!p._slammed) {
+              p._slammed = true;
+              engine.addShake(0.15, 4);
+              engine.emitSfx('crumble');
+              engine.spawnParticles(t.x + t.w * 0.5, t.y + t.h, '#94a3b8', 12);
+            }
           }
         }
         break;
@@ -3745,6 +4322,72 @@ function updateTraps(engine, dt, rawInput = {}) {
           t.visible = false;
           engine.emitSfx('crumble');
           fireChain(t, engine);
+        }
+        break;
+      }
+
+      case 'launch_floor': {
+        if (!t.triggered && standingOn) {
+          t.triggered = true;
+          t.phase = 1;
+          t.timer = p.igniteDelay ?? 0.16;
+          engine.emitSfx('switch');
+          engine.spawnParticles(t.x + t.w * 0.5, t.y + t.h, '#f97316', 10);
+          fireChain(t, engine);
+        }
+        if (t.phase === 1) {
+          t.timer -= dt;
+          if (Math.random() < 0.7) {
+            engine.spawnParticles(t.x + 12 + Math.random() * Math.max(8, t.w - 24), t.y + t.h + 2, '#f97316', 2);
+          }
+          if (t.timer <= 0) {
+            t.phase = 2;
+            engine.emitSfx('spring');
+            engine.addShake(0.12, 3);
+          }
+        } else if (t.phase === 2) {
+          const targetY = t.oy + (p.moveY ?? -180);
+          const spd = p.speed ?? 380;
+          const nextY = moveToward(t.y, targetY, spd * dt);
+          t.vy = dt > 0 ? (nextY - t.y) / dt : 0;
+          t.y = nextY;
+          engine.spawnParticles(t.x + 14 + Math.random() * Math.max(8, t.w - 28), t.y + t.h + 4, Math.random() < 0.5 ? '#fde047' : '#fb923c', 2);
+          if (Math.abs(t.y - targetY) < 0.5) {
+            t.y = targetY;
+            t.vy = 0;
+            t.phase = 3;
+            const ejectVy = p.ejectVy ?? -160;
+            const riding = standingOn || (
+              pBox.x + pBox.w > t.x + 2 &&
+              pBox.x < t.x + t.w - 2 &&
+              Math.abs(engine.gravityDir > 0 ? pBox.y + pBox.h - t.y : pBox.y - (t.y + t.h)) <= 14
+            );
+            if (riding && ejectVy !== 0) {
+              player.vy = ejectVy * engine.gravityDir;
+              player.onGround = false;
+            }
+            engine.spawnParticles(t.x + t.w * 0.5, t.y + t.h, '#e2e8f0', 10);
+          }
+        }
+        break;
+      }
+
+      case 'conveyor_betray': {
+        if (!t.triggered && standingOn) {
+          t.triggered = true;
+          t.phase = 1;
+          engine.emitSfx('switch');
+          engine.spawnParticles(t.x + t.w * 0.5, t.y, '#facc15', 10);
+          fireChain(t, engine);
+        }
+        if (t.triggered) {
+          t.timer += dt;
+          if (standingOn) {
+            const push = (p.pushSpeed ?? -185) * dt;
+            const nextX = player.x + push;
+            const hb = engine.getPlayerHitbox();
+            if (!engine.isSolidAt(nextX, hb.y, hb.w, hb.h, t.id)) player.x = nextX;
+          }
         }
         break;
       }
@@ -4195,7 +4838,61 @@ function updateTraps(engine, dt, rawInput = {}) {
         if (t.triggered) {
           t.vy = Math.min(620, (t.vy || 250) + 1650 * dt);
           t.y += t.vy * dt;
-          if (t.y > engine.level.height * TILE_SIZE + 60) t.active = false;
+          if (t.y > t.oy + 24 && engine.isSolidAt(t.x + 4, t.y + t.h, Math.max(4, t.w - 8), 4, t.id)) {
+            engine.spawnParticles(t.x + t.w * 0.5, t.y + t.h, '#bae6fd', 10);
+            engine.emitSfx('crumble');
+            t.active = false;
+          } else if (t.y > engine.level.height * TILE_SIZE + 60) {
+            t.active = false;
+          }
+        }
+        break;
+      }
+
+      case 'mimic_cloud': {
+        if (t.phase === 0) {
+          t.lethal = false;
+          const range = p.range ?? 85;
+          if (!t.triggered && Math.abs(dx) < range && py > ty - 30 && py - ty < 220) {
+            t.triggered = true;
+            t.phase = 1;
+            t.timer = p.telegraph ?? 0.18;
+            engine.emitSfx('angry');
+            fireChain(t, engine);
+          }
+        } else if (t.phase === 1) {
+          t.timer -= dt;
+          if (t.timer <= 0) {
+            t.phase = 2;
+            t.lethal = true;
+            engine.emitSfx('spike');
+          }
+        } else if (t.phase === 2) {
+          const targetY = t.oy + (p.dropDist ?? 170);
+          const spd = p.speed ?? 340;
+          const nextY = moveToward(t.y, targetY, spd * dt);
+          const hitFloor = engine.isSolidAt(t.x + 8, nextY + t.h, Math.max(8, t.w - 16), 4, t.id);
+          if (hitFloor || Math.abs(nextY - targetY) < 0.5) {
+            if (!hitFloor) t.y = nextY;
+            t.phase = 3;
+            t.timer = 0.42;
+            engine.spawnParticles(t.x + t.w * 0.5, t.y + t.h, '#fde047', 10);
+          } else {
+            t.y = nextY;
+          }
+        } else if (t.phase === 3) {
+          t.timer -= dt;
+          if (t.timer <= 0) {
+            t.phase = 4;
+            t.lethal = false;
+          }
+        } else if (t.phase === 4) {
+          t.y = moveToward(t.y, t.oy, 110 * dt);
+          if (Math.abs(t.y - t.oy) < 0.5) {
+            t.y = t.oy;
+            t.phase = 0;
+            t.triggered = false;
+          }
         }
         break;
       }
@@ -4403,11 +5100,62 @@ function updateTraps(engine, dt, rawInput = {}) {
           if (p.explode) {
             t.lethal = true;
             t.timer = 0.25;
+            engine.addShake(0.16, 4);
+            engine.spawnParticles(t.x + t.w * 0.5, t.y + t.h * 0.4, '#ef4444', 12);
+            engine.spawnParticles(t.x + t.w * 0.5, t.y + t.h * 0.4, '#fde047', 8);
           }
         }
         if (t.triggered && t.timer > 0) {
           t.timer -= dt;
           if (t.timer <= 0) t.lethal = false;
+        }
+        break;
+      }
+
+      case 'rebel_sign': {
+        if (t.phase === 0) {
+          t.lethal = false;
+          const range = p.range ?? 85;
+          if (!t.triggered && Math.abs(dx) < range && Math.abs(dy) < 75) {
+            t.triggered = true;
+            t.phase = 1;
+            t.timer = 0.22;
+            p._dir = dx >= 0 ? 1 : -1;
+            engine.emitSfx('angry');
+            engine.spawnParticles(tx, t.y + t.h, '#a16207', 8);
+            fireChain(t, engine);
+          }
+        } else if (t.phase === 1) {
+          t.timer -= dt;
+          if (t.timer <= 0) {
+            t.phase = 2;
+            t.lethal = true;
+            t.timer = p.duration ?? 2.2;
+            p._vy = -190;
+            engine.emitSfx('spring');
+          }
+        } else if (t.phase === 2) {
+          t.timer -= dt;
+          if (Math.abs(dx) > 16) p._dir = dx > 0 ? 1 : -1;
+          const stepX = p._dir * (p.speed ?? 155) * dt;
+          const nextX = t.x + stepX;
+          if (engine.isSolidAt(nextX, t.y + 4, t.w, t.h - 10, t.id)) {
+            p._dir *= -1;
+          } else {
+            t.x = nextX;
+          }
+          p._vy = (p._vy ?? 0) + 980 * dt;
+          t.y += p._vy * dt;
+          if (t.y >= t.oy) {
+            t.y = t.oy;
+            p._vy = -210;
+            engine.spawnParticles(t.x + t.w * 0.5, t.y + t.h, '#d97706', 4);
+          }
+          if (t.timer <= 0) {
+            engine.spawnParticles(t.x + t.w * 0.5, t.y + t.h * 0.5, '#b45309', 12);
+            t.active = false;
+            t.visible = false;
+          }
         }
         break;
       }
@@ -4465,6 +5213,7 @@ function updateTraps(engine, dt, rawInput = {}) {
       }
 
       case 'trap_crate': {
+        if (p._bumpTimer > 0) p._bumpTimer = Math.max(0, p._bumpTimer - dt);
         const hitFromBelow =
           pBox.x + pBox.w > t.x + 2 &&
           pBox.x < t.x + t.w - 2 &&
@@ -4473,10 +5222,13 @@ function updateTraps(engine, dt, rawInput = {}) {
             : Math.abs(pBox.y + pBox.h - t.y) < 6 && player.vy > 0);
         if (!t.triggered && hitFromBelow) {
           t.triggered = true;
+          p._bumpTimer = 0.14;
           engine.emitSfx('angry');
+          engine.spawnParticles(t.x + t.w * 0.5, t.y + t.h, '#f59e0b', 8);
           engine.spawnProjectile({
-            x: t.x + 5, y: t.y - 24, w: 20, h: 20,
-            vx: 0, vy: 220, color: '#ef5350', life: 2.0
+            x: t.x + 5, y: t.y + t.h + 2, w: 20, h: 18,
+            vx: 0, vy: 225, color: '#ef5350', life: 2.2,
+            ignoreTrapId: t.id, style: 'anvil'
           });
           fireChain(t, engine);
         }
@@ -4557,6 +5309,9 @@ function updateTraps(engine, dt, rawInput = {}) {
         if (t.triggered) {
           t.timer -= dt;
           if (t.timer <= 0) {
+            engine.addShake(0.18, 5);
+            engine.spawnParticles(t.x + t.w * 0.5, t.y + t.h * 0.5, '#f97316', 16);
+            engine.spawnParticles(t.x + t.w * 0.5, t.y + t.h * 0.5, '#fde047', 10);
             if (dist < 64) engine.killPlayer('projectile');
             t.active = false;
             t.visible = false;
@@ -4660,12 +5415,35 @@ function updateTraps(engine, dt, rawInput = {}) {
         break;
       }
 
+      case 'bumper_wall': {
+        if (p._cd > 0) p._cd = Math.max(0, p._cd - dt);
+        if (t.timer > 0) t.timer = Math.max(0, t.timer - dt);
+        const padBox = { x: t.x - 4, y: t.y - 4, w: t.w + 8, h: t.h + 8 };
+        if (rectsOverlap(pBox, padBox) && (p._cd || 0) <= 0) {
+          t.triggered = true;
+          t.phase = 1;
+          t.timer = 0.28;
+          p._cd = 0.18;
+          const dir = px < tx ? -1 : 1;
+          player.vx = dir * (p.bounceVx ?? 330);
+          player.vy = (p.bounceVy ?? -250) * engine.gravityDir;
+          player.onGround = false;
+          engine.emitSfx('spring');
+          engine.addShake(0.1, 3);
+          engine.spawnParticles(px, py, '#f472b6', 12);
+          fireChain(t, engine);
+        }
+        break;
+      }
+
       // === GOAL & 4TH-WALL / UI ===
       case 'flee_exit': {
         if (!t.triggered && dist < (p.range ?? 80)) {
           t.triggered = true;
+          engine.spawnParticles(engine.exitPos.x + 18, engine.exitPos.y + 24, '#cbd5e1', 12);
           engine.exitPos.x = p.destX ?? engine.level.spawn.x + 120;
           engine.exitPos.y = p.destY ?? engine.level.exit.y;
+          engine.spawnParticles(engine.exitPos.x + 18, engine.exitPos.y + 24, '#34d399', 12);
           engine.emitSfx('spring');
           engine.showBanner(engine.lang === 'zh-TW' ? '出口長腳跑了！' : 'The Exit Ran Away!');
           fireChain(t, engine);
@@ -4677,10 +5455,12 @@ function updateTraps(engine, dt, rawInput = {}) {
         // V2: Relocates through multiple waypoints before settling!
         const stops = p.stops || [{ x: 18 * TILE_SIZE, y: engine.level.exit.y }, { x: 6 * TILE_SIZE, y: engine.level.exit.y }];
         if (t.phase < stops.length && Math.hypot(px - (engine.exitPos.x + 18), py - (engine.exitPos.y + 24)) < (p.range ?? 78)) {
+          engine.spawnParticles(engine.exitPos.x + 18, engine.exitPos.y + 24, '#cbd5e1', 12);
           const next = stops[t.phase];
           t.phase++;
           engine.exitPos.x = next.x;
           engine.exitPos.y = next.y;
+          engine.spawnParticles(engine.exitPos.x + 18, engine.exitPos.y + 24, '#34d399', 12);
           engine.emitSfx('spring');
           engine.showBanner(
             engine.lang === 'zh-TW'
@@ -4775,6 +5555,10 @@ function updateTraps(engine, dt, rawInput = {}) {
           if (t.y < targetY) {
             t.vy = 280;
             t.y = Math.min(targetY, t.y + t.vy * dt);
+          } else if (!p._landed) {
+            p._landed = true;
+            engine.addShake(0.1, 3);
+            engine.spawnParticles(t.x + t.w * 0.5, t.y + t.h, '#ec407a', 8);
           }
         }
         break;
@@ -4791,6 +5575,55 @@ function updateTraps(engine, dt, rawInput = {}) {
           if (t.y < targetY) {
             t.vy = 260;
             t.y = Math.min(targetY, t.y + t.vy * dt);
+          } else if (!p._landed) {
+            p._landed = true;
+            engine.addShake(0.1, 3);
+            engine.spawnParticles(t.x + t.w * 0.5, t.y + t.h, '#22d3ee', 8);
+          }
+        }
+        break;
+      }
+
+      case 'falling_text': {
+        if (t.phase === 0) {
+          t.solid = false;
+          t.lethal = false;
+          const range = p.range ?? 68;
+          if (!t.triggered && Math.abs(dx) < range && py > ty && py - ty < 280) {
+            t.triggered = true;
+            t.phase = 1;
+            t.timer = p.rattleTime ?? 0.16;
+            engine.emitSfx('crumble');
+            engine.spawnParticles(tx, ty, '#38bdf8', 6);
+            fireChain(t, engine);
+          }
+        } else if (t.phase === 1) {
+          t.timer -= dt;
+          if (t.timer <= 0) {
+            t.phase = 2;
+            t.lethal = true;
+            t.vy = p.speed ?? 300;
+            engine.emitSfx('spike');
+          }
+        } else if (t.phase === 2) {
+          t.vy = Math.min(620, (t.vy || 300) + 1750 * dt);
+          const nextY = t.y + t.vy * dt;
+          const hitDropY = p.dropY !== undefined && nextY >= p.dropY;
+          const hitFloor = nextY > t.oy + 12 && engine.isSolidAt(t.x + 6, nextY + t.h, Math.max(8, t.w - 12), 1, t.id);
+          if (hitDropY || hitFloor) {
+            const snapY = Math.floor((nextY + t.h + 1) / TILE_SIZE) * TILE_SIZE - t.h;
+            t.y = hitDropY ? p.dropY : snapY;
+            t.phase = 3;
+            t.lethal = false;
+            t.solid = true;
+            t.vy = 0;
+            engine.addShake(0.18, 5);
+            engine.emitSfx('crumble');
+            engine.spawnParticles(t.x + t.w * 0.5, t.y + t.h, '#e2e8f0', 14);
+          } else if (nextY > engine.level.height * TILE_SIZE + 80) {
+            t.active = false;
+          } else {
+            t.y = nextY;
           }
         }
         break;
@@ -5462,9 +6295,13 @@ class GameEngine {
     this.extraDeathFakeOffset = 0;
     this.extraHudPrankTimer = 0;
 
-    // V3.2 Multiplayer prank debuffs, race countdown & local emote bubble
+    // V3.5 Multiplayer prank debuffs, incoming attack callout, trap attribution, race countdown & local emote bubble
     this.tempReverseTimer = 0;
     this.tempIceTimer = 0;
+    this.tempReverseBy = '';
+    this.tempIceBy = '';
+    this.incomingAttack = null;
+    this.trapTags = [];
     this.raceCountdownTimer = 0;
     this.localBubble = '';
     this.localBubbleTimer = 0;
@@ -5535,6 +6372,10 @@ class GameEngine {
     copy.extraHudPrankTimer = this.extraHudPrankTimer;
     copy.tempReverseTimer = this.tempReverseTimer;
     copy.tempIceTimer = this.tempIceTimer;
+    copy.tempReverseBy = this.tempReverseBy;
+    copy.tempIceBy = this.tempIceBy;
+    copy.incomingAttack = this.incomingAttack ? { ...this.incomingAttack } : null;
+    copy.trapTags = this.trapTags.map((tg) => ({ ...tg }));
     copy.raceCountdownTimer = this.raceCountdownTimer;
     copy.localBubble = this.localBubble;
     copy.localBubbleTimer = this.localBubbleTimer;
@@ -5573,8 +6414,9 @@ class GameEngine {
       cx = -(visW - levelW) * 0.5;
     } else {
       const maxCamX = levelW - visW;
+      const lookAheadDist = this.isTouchDevice ? 54 : 42;
       const focusX = lookAhead
-        ? this.player.x + this.player.w * 0.5 + this.player.facing * 42 - visW * 0.48
+        ? this.player.x + this.player.w * 0.5 + this.player.facing * lookAheadDist - visW * 0.48
         : this.player.x - visW * 0.42;
       cx = Math.max(0, Math.min(maxCamX, focusX));
     }
@@ -5662,6 +6504,11 @@ class GameEngine {
     this.hitstopTimer = Math.max(this.hitstopTimer, dur);
   }
 
+  addShake(dur = 0.14, mag = 4) {
+    this.shakeTimer = Math.max(this.shakeTimer, dur);
+    this.shakeMag = Math.max(this.shakeMag, mag);
+  }
+
   emitSfx(name) {
     if (this.sound) this.sound.play(name);
     if (name === 'spike' || name === 'angry' || name === 'glitch' || name === 'fake_clear') {
@@ -5687,15 +6534,17 @@ class GameEngine {
     }
   }
 
-  fireRemoteTrap(trapId) {
+  fireRemoteTrap(trapId, byName = '', byColor = '#facc15') {
     const t = this.traps.find((x) => x.id === trapId && x.active && !x.triggered);
     if (!t) return;
     this._applyingRemoteTrap = true;
     try {
       if (t.type === 'flee_exit') {
         t.triggered = true;
+        this.spawnParticles(this.exitPos.x + 18, this.exitPos.y + 24, '#cbd5e1', 10);
         this.exitPos.x = t.props.destX ?? this.level.spawn.x + 120;
         this.exitPos.y = t.props.destY ?? this.level.exit.y;
+        this.spawnParticles(this.exitPos.x + 18, this.exitPos.y + 24, '#34d399', 10);
         this.emitSfx('spring');
       } else if (t.type === 'exit_to_start') {
         t.triggered = true;
@@ -5715,17 +6564,50 @@ class GameEngine {
       } else {
         triggerTrap(t, this);
       }
+      if (byName) {
+        const col = byColor || '#facc15';
+        this.trapTags.push({
+          x: t.x + t.w * 0.5,
+          y: t.y - 6,
+          text: `⚡ ${byName}`,
+          color: col,
+          timer: 1.6,
+          maxTimer: 1.6
+        });
+        if (this.trapTags.length > 8) this.trapTags.shift();
+        this.spawnParticles(t.x + t.w * 0.5, t.y + t.h * 0.5, col, 8);
+      }
     } finally {
       this._applyingRemoteTrap = false;
     }
   }
 
-  receiveRemotePrank(kind, fromName = 'Friend') {
+  receiveRemotePrank(kind, fromName = 'Friend', fromColor = '#f43f5e') {
     if (!this.level || !this.player.alive || this.cleared) return;
+    if (!this._isGhost) this.onHaptic?.('attack');
+    const col = fromColor || '#f43f5e';
+    const zh = this.lang === 'zh-TW';
+    const metaMap = {
+      fake_countdown: { icon: '💣', label: zh ? '假倒數!' : 'Fake Countdown!' },
+      fake_death: { icon: '💀', label: zh ? '假死亡畫面!' : 'Fake Death!' },
+      hud_scramble: { icon: '🎭', label: zh ? '介面亂碼干擾!' : 'HUD Scrambled!' },
+      missile: { icon: '🚀', label: zh ? '鎖定突襲飛彈!' : 'Missile Lock-On!' },
+      reverse_brief: { icon: '🔄', label: zh ? '操作反轉 2.5s' : 'Reversed 2.5s' },
+      ice_feet: { icon: '🧊', label: zh ? '腳底結冰 3.0s' : 'Icy Feet 3.0s' }
+    };
+    const m = metaMap[kind] || { icon: '😈', label: kind };
+    this.incomingAttack = {
+      kind,
+      icon: m.icon,
+      label: m.label,
+      fromName,
+      fromColor: col,
+      timer: 1.65,
+      maxTimer: 1.65
+    };
     if (kind === 'fake_countdown') {
       this.fakeCountdownVal = 4.0;
       this.emitSfx('countdown');
-      this.showBanner(`💣 ${fromName}: ${this.lang === 'zh-TW' ? '送你一個假倒數！' : 'Fake countdown!'}`, 1.5);
     } else if (kind === 'fake_death') {
       this.fakeDeathTotal = 2.2;
       this.fakeDeathTimer = 2.2;
@@ -5736,31 +6618,37 @@ class GameEngine {
       this.extraDeathFakeOffset = 42 + Math.floor(Math.random() * 57);
       this.extraGlitchTimer = 0.5;
       this.emitSfx('glitch');
-      this.showBanner(`🎭 ${fromName}: ${this.lang === 'zh-TW' ? '竄改了你的介面！' : 'Scrambled your HUD!'}`, 1.5);
     } else if (kind === 'missile') {
       const fromRight = this.player.x < (this.level.width * TILE_SIZE) * 0.5;
-      const sx = fromRight ? this.cameraX + this.viewW / this.getEffectiveZoom() + 24 : this.cameraX - 24;
-      const vx = fromRight ? -260 : 260;
+      const sx = fromRight ? this.cameraX + this.viewW / this.getEffectiveZoom() + 18 : this.cameraX - 46;
+      const spd = 270;
+      const vx = fromRight ? -spd : spd;
       this.spawnProjectile({
+        kind: 'prank_missile',
+        fromName,
+        fromColor: col,
+        fromRight,
+        telegraphTimer: 0.55,
+        telegraphMax: 0.55,
+        speed: spd,
         x: sx,
         y: this.player.y + 4,
-        w: 24,
+        w: 28,
         h: 14,
         vx,
         vy: 0,
-        color: '#f43f5e',
-        life: 4.5
+        color: col,
+        life: 4.8
       });
       this.emitSfx('angry');
-      this.showBanner(`🚀 ${fromName}: ${this.lang === 'zh-TW' ? '畫外突襲飛彈！' : 'Incoming prank missile!'}`, 1.4);
     } else if (kind === 'reverse_brief') {
       this.tempReverseTimer = 2.5;
+      this.tempReverseBy = fromName;
       this.emitSfx('glitch');
-      this.showBanner(`🔄 ${fromName}: ${this.lang === 'zh-TW' ? '2.5秒操作反轉！' : 'Controls reversed 2.5s!'}`, 1.6);
     } else if (kind === 'ice_feet') {
       this.tempIceTimer = 3.0;
+      this.tempIceBy = fromName;
       this.emitSfx('gravity');
-      this.showBanner(`🧊 ${fromName}: ${this.lang === 'zh-TW' ? '3秒腳底結冰！' : 'Icy feet 3s!'}`, 1.6);
     }
   }
 
@@ -5919,8 +6807,22 @@ class GameEngine {
       this.localBubbleTimer = Math.max(0, this.localBubbleTimer - dt);
       if (this.localBubbleTimer === 0) this.localBubble = '';
     }
-    if (this.tempReverseTimer > 0) this.tempReverseTimer = Math.max(0, this.tempReverseTimer - dt);
-    if (this.tempIceTimer > 0) this.tempIceTimer = Math.max(0, this.tempIceTimer - dt);
+    if (this.tempReverseTimer > 0) {
+      this.tempReverseTimer = Math.max(0, this.tempReverseTimer - dt);
+      if (this.tempReverseTimer === 0) this.tempReverseBy = '';
+    }
+    if (this.tempIceTimer > 0) {
+      this.tempIceTimer = Math.max(0, this.tempIceTimer - dt);
+      if (this.tempIceTimer === 0) this.tempIceBy = '';
+    }
+    if (this.incomingAttack) {
+      this.incomingAttack.timer = Math.max(0, this.incomingAttack.timer - dt);
+      if (this.incomingAttack.timer === 0) this.incomingAttack = null;
+    }
+    for (let i = this.trapTags.length - 1; i >= 0; i--) {
+      this.trapTags[i].timer -= dt;
+      if (this.trapTags[i].timer <= 0) this.trapTags.splice(i, 1);
+    }
 
     // Synchronized multiplayer 3-2-1 race countdown freeze
     if (this.raceCountdownTimer > 0) {
@@ -6079,12 +6981,13 @@ class GameEngine {
     p.squashY += (1 - p.squashY) * Math.min(1, dt * 16);
 
     const autoSprint = !!(this.isTouchDevice && rawInput.autoSprint && this.frameFrictionMode !== 'mud');
+    const moveDir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
     const maxSpeed = this.frameFrictionMode === 'mud' ? 125 : (autoSprint ? 245 : 235);
     const baseAccel = this.frameFrictionMode === 'ice' ? 480 : p.onGround ? 2450 : 1650;
-    const accel = autoSprint ? baseAccel * 1.3 : baseAccel;
+    const isReversingOnTouch = this.isTouchDevice && moveDir !== 0 && p.vx !== 0 && Math.sign(p.vx) !== moveDir && this.frameFrictionMode !== 'ice';
+    const accel = baseAccel * (autoSprint ? 1.3 : 1.0) * (isReversingOnTouch ? 1.35 : 1.0);
     const friction = this.frameFrictionMode === 'ice' ? 120 : p.onGround ? 1650 : 280;
 
-    const moveDir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
     if (moveDir !== 0) {
       p.facing = moveDir;
       p.vx += moveDir * accel * simDt;
@@ -6140,7 +7043,7 @@ class GameEngine {
         p.vx = moveDir * Math.max(175, Math.abs(p.vx) * 0.85);
       }
       this.emitSfx('double_jump');
-      if (!this._isGhost) this.onHaptic?.('jump');
+      if (!this._isGhost) this.onHaptic?.('double_jump');
       this.spawnParticles(p.x + 10, p.y + (this.gravityDir > 0 ? p.h : 0), '#38bdf8', 10);
       this.spawnParticles(p.x + 10, p.y + (this.gravityDir > 0 ? p.h : 0), '#ffffff', 5);
     }
@@ -6244,6 +7147,21 @@ class GameEngine {
     const hbFinal = this.getPlayerHitbox();
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const pr = this.projectiles[i];
+      if (pr.telegraphTimer > 0) {
+        const prevT = pr.telegraphTimer;
+        pr.telegraphTimer = Math.max(0, pr.telegraphTimer - simDt);
+        const visW = this.viewW / this.getEffectiveZoom();
+        pr.x = pr.fromRight ? this.cameraX + visW + 18 : this.cameraX - pr.w - 18;
+        if (prevT > 0.30) {
+          const targetY = this.player.y + 4;
+          pr.y += (targetY - pr.y) * Math.min(1, simDt * 12);
+        }
+        if (pr.telegraphTimer === 0) {
+          this.emitSfx('spike');
+          this.spawnParticles(pr.fromRight ? this.cameraX + visW - 4 : this.cameraX + 4, pr.y + pr.h * 0.5, pr.color || '#f43f5e', 8);
+        }
+        continue;
+      }
       pr.x += pr.vx * simDt;
       pr.y += pr.vy * simDt;
       pr.life -= simDt;
@@ -6251,7 +7169,7 @@ class GameEngine {
         this.killPlayer('projectile');
         return;
       }
-      if (pr.life <= 0 || this.isSolidAt(pr.x, pr.y, pr.w, pr.h)) {
+      if (pr.life <= 0 || this.isSolidAt(pr.x, pr.y, pr.w, pr.h, pr.ignoreTrapId || null)) {
         this.projectiles.splice(i, 1);
       }
     }
@@ -6271,13 +7189,19 @@ class GameEngine {
     const hurtBox = { x: hbFinal.x + 3, y: hbFinal.y + 3, w: Math.max(4, hbFinal.w - 6), h: Math.max(4, hbFinal.h - 6) };
     for (const t of this.traps) {
       if (!t.active || !t.lethal) continue;
-      if (rectsOverlap(hurtBox, t)) {
+      const lethalBox = (t.type === 'betray_floor' && t.phase === 2)
+        ? { x: t.x + 2, y: t.y - 11, w: Math.max(4, t.w - 4), h: t.h + 11 }
+        : t;
+      if (rectsOverlap(hurtBox, lethalBox)) {
         const cause =
           t.type === 'attack_coin' ? 'coin'
             : t.type === 'trap_exit' ? 'trap_exit'
               : t.type === 'rising_hazard' ? 'lava'
                 : t.type === 'drop_ceiling' || t.type === 'closing_walls' ? 'crush'
-                  : 'spike';
+                  : t.type === 'falling_text' ? 'falling_text'
+                    : t.type === 'mimic_cloud' ? 'mimic_cloud'
+                      : t.type === 'rebel_sign' ? 'rebel_sign'
+                        : 'spike';
         this.killPlayer(cause);
         return;
       }
@@ -6398,9 +7322,9 @@ function buildChapter1() {
     levels.push(makeLevel({
       id: '1-1', chapter: 1, index: 1,
       nameZh: '下坡的謊言', nameEn: 'Downhill Lie',
-      hintZh: '從山丘跳下後第一座橋會消失，靠近終點階梯前別急著亂跳。',
-      hintEn: 'The valley bridge vanishes as you approach; watch your footing before the exit terrace.',
-      intentZh: '高低差山谷地形建立流暢手感，以消失橋、裂磚與隱藏彈刺打破最初信任。',
+      hintZh: '從山丘跳下後第一座橋會消失，小心頭頂「前方安全」字樣砸落，靠近終點階梯前別亂跳。',
+      hintEn: 'The valley bridge vanishes, the overhead "SAFE AHEAD" text drops, and watch the jump-sensor spike.',
+      intentZh: '高低差山谷地形建立流暢手感，以消失橋、裂磚、墜落文字與隱藏彈刺打破最初信任。',
       width: 36, height: 18,
       tiles: g,
       spawn: { x: 70, y: 10 * 30 },
@@ -6408,26 +7332,26 @@ function buildChapter1() {
       traps: [
         { id: 't1', type: 'disappear_floor', x: 13 * 30, y: 15 * 30, w: 90, h: 30, props: { range: 54 } },
         { id: 't2', type: 'crumble_floor', x: 22 * 30, y: 15 * 30, w: 90, h: 30, props: { fallDelay: 0.3 } },
-        { id: 't3', type: 'hidden_spike', x: 27 * 30, y: 14 * 30, w: 30, h: 30, props: { range: 48 } }
-        ,{ id: 't4', type: 'falling_spike', x: 18 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 52 } },
-        { id: 't5', type: 'jump_triggered_spike', x: 10 * 30, y: 14 * 30, w: 30, h: 30, props: { range: 65 } }
+        { id: 't3', type: 'hidden_spike', x: 27 * 30, y: 14 * 30, w: 30, h: 30, props: { range: 48 } },
+        { id: 't4', type: 'falling_spike', x: 20 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 52 } },
+        { id: 't5', type: 'jump_triggered_spike', x: 10 * 30, y: 14 * 30, w: 30, h: 30, props: { range: 65 } },
+        { id: 'ft_11', type: 'falling_text', x: 16 * 30, y: 8 * 30, w: 120, h: 28, props: { textZh: '前方安全 ↓', textEn: 'SAFE AHEAD ↓', range: 64 } }
       ]
     }));
   }
 
-  // 1-2: Two-Story Meadow (34x20) — climb mid-tier islands, fake bridge + invisible sky-step + jump-triggered spike
+  // 1-2: Two-Story Meadow (34x20) — climb mid-tier islands, launch floor + fake bridge + invisible sky-step
   {
     const g = buildArena(34, 20, 17);
     carvePit(g, 8, 18, 17);
-    fillRect(g, 9, 15, 3, 1, 1);
     fillRect(g, 22, 13, 4, 1, 1);
     fillRect(g, 27, 15, 6, 2, 1);
     levels.push(makeLevel({
       id: '1-2', chapter: 1, index: 2,
       nameZh: '空中樓閣', nameEn: 'Castles in the Air',
-      hintZh: '中間那塊看似穩固的浮島是假的，踩上方的隱形踏板，走路別在紅點上亂跳。',
-      hintEn: 'The middle island is fake—land on the invisible block above it, and walk past the jump-sensor spike.',
-      intentZh: '雙層高空地形，結合虛假地面、隱形踏板、跳躍感應刺與偽裝安全花。',
+      hintZh: '左側浮島會點火起飛！中間看似穩固的浮島是假的，踩上方的隱形踏板，別在紅點上亂跳。',
+      hintEn: 'The left island rockets skyward! The middle island is fake—use the invisible block above it.',
+      intentZh: '雙層高空地形，結合起飛地板、虛假地面、隱形踏板、跳躍感應刺與偽裝安全花。',
       width: 34, height: 20,
       tiles: g,
       spawn: { x: 64, y: 15 * 30 },
@@ -6435,10 +7359,11 @@ function buildChapter1() {
       traps: [
         { id: 's1', type: 'lying_sign', x: 5 * 30, y: 15 * 30 + 24, w: 34, h: 36, props: { textZh: '中島最穩 →', textEn: 'MIDDLE IS SAFE →' } },
         { id: 'jt1', type: 'jump_triggered_spike', x: 6 * 30 + 15, y: 16 * 30, w: 30, h: 30, props: { range: 70 } },
+        { id: 'lf_12', type: 'launch_floor', x: 9 * 30, y: 15 * 30, w: 90, h: 30, props: { moveY: -120, speed: 340 } },
         { id: 'f1', type: 'fake_solid', x: 15 * 30, y: 14 * 30, w: 90, h: 30 },
         { id: 'inv1', type: 'invisible_platform', x: 15 * 30 + 10, y: 12 * 30, w: 80, h: 24 },
-        { id: 'fl1', type: 'safe_looking_trap', x: 27 * 30 + 15, y: 14 * 30 + 2, w: 28, h: 28 }
-        ,{ id: 'fs_12', type: 'falling_spike', x: 23 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 50 } }
+        { id: 'fl1', type: 'safe_looking_trap', x: 27 * 30 + 15, y: 14 * 30 + 2, w: 28, h: 28 },
+        { id: 'fs_12', type: 'falling_spike', x: 23 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 50 } }
       ]
     }));
   }
@@ -6618,9 +7543,9 @@ function buildChapter2() {
     levels.push(makeLevel({
       id: '2-1', chapter: 2, index: 1,
       nameZh: '樹梢逃橋', nameEn: 'Canopy Runners',
-      hintZh: '先靠邊誘發樹橋滑動定位再跳，落點前注意伸出的樹幹牆。',
-      hintEn: 'Bait each fleeing branch into place before leaping, and watch the extending trunk!',
-      intentZh: '高空樹冠捲軸關，強化逃跑平台誘發節奏與伸出機關牆互動。',
+      hintZh: '先靠邊誘發樹橋滑動定位再跳，提防頭頂微笑白雲放電俯衝與伸出的樹幹牆！',
+      hintEn: 'Bait each fleeing branch into place, watch the angry smiling cloud overhead, and dodge the extending trunk!',
+      intentZh: '高空樹冠捲軸關，強化逃跑平台誘發節奏、微笑殺手雲與伸出機關牆互動。',
       width: 40, height: 18,
       tiles: g,
       spawn: { x: 60, y: 11 * 30 },
@@ -6628,8 +7553,9 @@ function buildChapter2() {
       traps: [
         { id: 'fp1', type: 'flee_platform', x: 9 * 30, y: 13 * 30, w: 90, h: 24, props: { range: 90, moveX: 75, speed: 235 } },
         { id: 'fp2', type: 'flee_platform', x: 22 * 30, y: 13 * 30, w: 90, h: 24, props: { range: 90, moveX: 70, speed: 225 } },
-        { id: 'ew1', type: 'extend_wall', x: 32 * 30, y: 15 * 30, w: 30, h: 60, props: { range: 70, moveY: -50, speed: 250 } }
-        ,{ id: 'fs_21', type: 'falling_spike', x: 18 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 52 } }
+        { id: 'ew1', type: 'extend_wall', x: 32 * 30, y: 15 * 30, w: 30, h: 60, props: { range: 70, moveY: -50, speed: 250 } },
+        { id: 'fs_21', type: 'falling_spike', x: 18 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 52 } },
+        { id: 'mc_21', type: 'mimic_cloud', x: 18 * 30, y: 7 * 30, w: 52, h: 30, props: { range: 82, dropDist: 165, speed: 320 } }
       ]
     }));
   }
@@ -6694,18 +7620,19 @@ function buildChapter2() {
     levels.push(makeLevel({
       id: '2-4', chapter: 2, index: 4,
       nameZh: '詛咒林道', nameEn: 'Cursed Grove',
-      hintZh: '地面道具全是毒藥與詛咒！走上方樹枝高路就能優雅避開所有陷阱道具。',
-      hintEn: 'Every ground item is cursed—take the upper branch route to bypass them cleanly!',
-      intentZh: '上下雙路線選擇：地面滿滿誘人道具欺騙，上方樹枝是安全捷徑。',
+      hintZh: '地面路牌會叛變追人，道具也全是毒藥與詛咒！走上方樹枝高路就能優雅避開所有陷阱。',
+      hintEn: 'Even the signpost attacks and every ground item is cursed—take the upper branch route!',
+      intentZh: '上下雙路線選擇：地面叛變路牌與誘人道具欺騙，上方樹枝是安全捷徑。',
       width: 40, height: 18,
       tiles: g,
       spawn: { x: 60, y: 13 * 30 },
       exit: { x: 35 * 30, y: 13 * 30 + 12 },
       traps: [
+        { id: 'rs_24', type: 'rebel_sign', x: 6 * 30, y: 13 * 30 + 24, w: 34, h: 36, props: { textZh: '我只是路牌', textEn: 'JUST A SIGN', range: 80, speed: 150, duration: 2.0 } },
         { id: 'ba1', type: 'bomb_apple', x: 10 * 30, y: 13 * 30, w: 24, h: 24 },
         { id: 'cc1', type: 'cursed_coin', x: 19 * 30, y: 13 * 30, w: 24, h: 24, props: { jumpScale: 0.65 } },
-        { id: 'mc1', type: 'magnet_coin', x: 26 * 30, y: 11 * 30, w: 26, h: 26, props: { range: 105, pull: 230 } }
-        ,{ id: 'fs_24', type: 'falling_spike', x: 20 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 50 } },
+        { id: 'mc1', type: 'magnet_coin', x: 26 * 30, y: 11 * 30, w: 26, h: 26, props: { range: 105, pull: 230 } },
+        { id: 'fs_24', type: 'falling_spike', x: 20 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 50 } },
         { id: 'hs_24', type: 'hidden_spike', x: 32 * 30, y: 14 * 30, w: 30, h: 30, props: { range: 50 } }
       ]
     }));
@@ -6830,24 +7757,26 @@ function buildChapter3() {
   {
     const g = buildArena(38, 18, 15);
     fillRect(g, 1, 13, 6, 2, 1);
+    fillRect(g, 8, 15, 4, 1, 0); // recessed pocket for disguised conveyor_betray
     fillRect(g, 14, 1, 1, 9, 1);
     fillRect(g, 24, 1, 1, 9, 1);
     fillRect(g, 31, 13, 6, 2, 1);
     levels.push(makeLevel({
       id: '3-1', chapter: 3, index: 1,
       nameZh: '鐵壁長廊', nameEn: 'Iron Corridor',
-      hintZh: '衝過合攏夾牆後別鬆懈，後方看似生鏽停擺的尖刺會在你經過時復活！',
-      hintEn: 'Sprint through the closing walls and leap over the zombie spike that wakes up!',
-      intentZh: '城堡入口下沉式石廊，以夾牆壓迫與詐死尖刺建立機關感。',
+      hintZh: '地板會翻開變成高速傳送帶推你衝進夾牆！通過後別鬆懈，後方詐死尖刺會復活。',
+      hintEn: 'The floor snaps into a speeding conveyor pushing you into the closing walls—dodge it and the zombie spike!',
+      intentZh: '城堡入口下沉式石廊，以暴走滑帶地、夾牆壓迫與詐死尖刺建立機關感。',
       width: 38, height: 18,
       tiles: g,
       spawn: { x: 60, y: 11 * 30 },
       exit: { x: 33 * 30, y: 11 * 30 + 12 },
       traps: [
+        { id: 'cb_31', type: 'conveyor_betray', x: 8 * 30, y: 15 * 30, w: 120, h: 30, props: { pushSpeed: 195 } },
         { id: 'cw1', type: 'closing_walls', x: 13 * 30, y: 10 * 30, w: 30, h: 90, props: { range: 120, moveX: 60, speed: 85 } },
         { id: 'cw2', type: 'closing_walls', x: 23 * 30, y: 10 * 30, w: 30, h: 90, props: { range: 120, moveX: -60, speed: 85 } },
-        { id: 'zt1', type: 'zombie_trap', x: 28 * 30, y: 14 * 30, w: 30, h: 30 }
-        ,{ id: 'fs_31', type: 'falling_spike', x: 18 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 52 } }
+        { id: 'zt1', type: 'zombie_trap', x: 28 * 30, y: 14 * 30, w: 30, h: 30 },
+        { id: 'fs_31', type: 'falling_spike', x: 18 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 52 } }
       ]
     }));
   }
@@ -7076,15 +8005,15 @@ function buildChapter4() {
   // 4-2: Obsidian Tar Pit (38x20) — sticky tar basins + raised basalt islands + bouncing magma orb
   {
     const g = buildArena(38, 20, 17);
-    fillRect(g, 11, 14, 5, 1, 1);
+    fillRect(g, 11, 14, 2, 1, 1);
     fillRect(g, 20, 13, 5, 1, 1);
     fillRect(g, 28, 15, 4, 1, 1);
     levels.push(makeLevel({
       id: '4-2', chapter: 4, index: 2,
       nameZh: '黑曜泥盆', nameEn: 'Obsidian Tar Pit',
-      hintZh: '泥沼中跳躍受限，走上方玄武岩島嶼避開彈跳魔球。',
-      hintEn: 'Tar slows you down—hop across the basalt islands to avoid the ricocheting orb.',
-      intentZh: '高低玄武岩島與泥沼盆地對比，鍛鍊空中落點控制。',
+      hintZh: '泥沼中跳躍受限，善用會突然起飛的玄武岩火箭地板躍過彈跳魔球！',
+      hintEn: 'Tar slows you down—ride the rocket launch basalt island to vault past the ricocheting orb!',
+      intentZh: '高低玄武岩島與泥沼盆地對比，搭配起飛地板鍛鍊空中落點控制。',
       width: 38, height: 20,
       tiles: g,
       spawn: { x: 64, y: 15 * 30 },
@@ -7092,8 +8021,9 @@ function buildChapter4() {
       traps: [
         { id: 'sm1', type: 'sticky_mud', x: 8 * 30, y: 17 * 30, w: 210, h: 30 },
         { id: 'sm2', type: 'sticky_mud', x: 19 * 30, y: 17 * 30, w: 210, h: 30 },
-        { id: 'bo1', type: 'bouncing_orb', x: 18 * 30, y: 9 * 30, w: 24, h: 24, props: { vx: 135, vy: -140 } }
-        ,{ id: 'fs_42', type: 'falling_spike', x: 22 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 52 } }
+        { id: 'lf_42', type: 'launch_floor', x: 13 * 30, y: 14 * 30, w: 90, h: 30, props: { moveY: -140, speed: 360 } },
+        { id: 'bo1', type: 'bouncing_orb', x: 18 * 30, y: 9 * 30, w: 24, h: 24, props: { vx: 135, vy: -140 } },
+        { id: 'fs_42', type: 'falling_spike', x: 22 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 52 } }
       ]
     }));
   }
@@ -7286,17 +8216,18 @@ function buildChapter5() {
     levels.push(makeLevel({
       id: '5-2', chapter: 5, index: 2,
       nameZh: '顛倒稜鏡', nameEn: 'Inverted Prism',
-      hintZh: '穿過旋轉門畫面將上下翻轉，通過缺口後再穿過第二扇門即可恢復正常。',
-      hintEn: 'The prism flips your viewport upside down—cross calmly and flip back at the second gate!',
-      intentZh: '雙門進出的視界翻轉體驗，兼顧視覺安全模式提示。',
+      hintZh: '穿過旋轉門畫面將上下翻轉，高台上的偽裝牆壁是彈力整人板，別撞上去彈回坑裡！',
+      hintEn: 'The prism flips your viewport upside down—jump cleanly over the disguised pinball bumper wall!',
+      intentZh: '雙門進出的視界翻轉體驗，搭配彈射整人牆與視覺安全模式提示。',
       width: 38, height: 20,
       tiles: g,
       spawn: { x: 64, y: 15 * 30 },
       exit: { x: 33 * 30, y: 15 * 30 + 12 },
       traps: [
         { id: 'cr1', type: 'camera_rotate', x: 10 * 30, y: 14 * 30, w: 60, h: 90 },
-        { id: 'cr2', type: 'camera_rotate', x: 28 * 30, y: 14 * 30, w: 60, h: 90 }
-        ,{ id: 'hs_52', type: 'hidden_spike', x: 23 * 30, y: 14 * 30, w: 30, h: 30, props: { range: 48 } }
+        { id: 'cr2', type: 'camera_rotate', x: 28 * 30, y: 14 * 30, w: 60, h: 90 },
+        { id: 'bw_52', type: 'bumper_wall', x: 21 * 30, y: 13 * 30, w: 30, h: 60, props: { bounceVx: 300, bounceVy: -240 } },
+        { id: 'hs_52', type: 'hidden_spike', x: 23 * 30, y: 14 * 30, w: 30, h: 30, props: { range: 48 } }
       ]
     }));
   }
@@ -7403,9 +8334,9 @@ function buildChapter5() {
     levels.push(makeLevel({
       id: '5-7', chapter: 5, index: 7,
       nameZh: '碎裂介面深淵', nameEn: 'Shattered HUD Void',
-      hintZh: '遊戲內的標題欄與錯誤視窗會掉進關卡——把它們當作過河的橋踩過去！',
-      hintEn: 'The HUD title bar and glitch error popup drop down—use them as bridges across the void!',
-      intentZh: '第四面牆視覺盛宴：介面物件實體化成為唯一過關橋樑，附帶左上隱藏房。',
+      hintZh: '遊戲內的標題欄與錯誤視窗會掉進關卡——當橋踩過去！快到終點時小心「恭喜」文字砸頭。',
+      hintEn: 'Use the falling HUD title and glitch popup as bridges—and watch the falling "ALMOST THERE!" text!',
+      intentZh: '第四面牆視覺盛宴：介面物件實體化成為過關橋樑與墜落文字驚喜，附帶左上隱藏房。',
       width: 42, height: 20,
       tiles: g,
       spawn: { x: 64, y: 15 * 30 },
@@ -7413,7 +8344,8 @@ function buildChapter5() {
       secretRoom: { x: 66, y: 7 * 30, w: 68, h: 60, reward: 'ch5_secret' },
       traps: [
         { id: 'ui1', type: 'ui_platform', x: 11 * 30, y: 4 * 30, w: 160, h: 28, props: { triggerX: 120, dropY: 360 } },
-        { id: 'fe1', type: 'fake_error_ui', x: 25 * 30, y: 4 * 30, w: 160, h: 48, props: { range: 280, dropY: 340 } }
+        { id: 'fe1', type: 'fake_error_ui', x: 25 * 30, y: 4 * 30, w: 160, h: 48, props: { range: 280, dropY: 340 } },
+        { id: 'ft_57', type: 'falling_text', x: 33 * 30, y: 8 * 30, w: 126, h: 28, props: { textZh: '恭喜快到了！', textEn: 'ALMOST THERE!', range: 64 } }
       ]
     }));
   }
@@ -7504,15 +8436,16 @@ function buildChapter6() {
     levels.push(makeLevel({
       id: '6-3', chapter: 6, index: 3,
       nameZh: '虛假序幕', nameEn: 'False Prologue',
-      hintZh: '起點旁那扇門只是開胃菜，碰觸後真正的逃跑平台與圓鋸才登場！',
-      hintEn: 'Touching the easy door right by spawn wakes up the real obstacle course!',
-      intentZh: '「進入出口後才真正開始關卡」的反結構設計。',
+      hintZh: '起點旁那扇門只是開胃菜，木牌也會叛變追著你跳，連同逃跑平台與圓鋸一起閃過！',
+      hintEn: 'The easy door wakes up the real gauntlet—even the signpost uproots and chases you!',
+      intentZh: '「進入出口後才真正開始關卡」的反結構設計，搭配叛變指示牌。',
       width: 42, height: 18,
       tiles: g,
       spawn: { x: 64, y: 13 * 30 },
       exit: { x: 37 * 30, y: 13 * 30 + 12 },
       traps: [
         { id: 'tl1', type: 'true_level_start', x: 5 * 30, y: 13 * 30 + 12, w: 36, h: 48, chainTo: 'sb1' },
+        { id: 'rs_63', type: 'rebel_sign', x: 10 * 30, y: 13 * 30 + 24, w: 34, h: 36, props: { textZh: '別回頭！', textEn: 'DON\'T LOOK!', range: 78, speed: 160, duration: 2.0 } },
         { id: 'sb1', type: 'sawblade_track', x: 18 * 30, y: 14 * 30 - 6, w: 36, h: 36, props: { moveX: 180, speed: 120 } },
         { id: 'fp1', type: 'flee_platform', x: 14 * 30, y: 15 * 30, w: 90, h: 24, props: { range: 80, moveX: 35 } },
         { id: 'cr2', type: 'crumble_floor', x: 26 * 30, y: 15 * 30, w: 90, h: 30 }
@@ -8186,15 +9119,108 @@ class GameRenderer {
     // Real Exit Portal
     this._drawExit(ctx, engine.exitPos, engine.exitLocked, pal);
 
-    // Traps (all 74 types!)
+    // Traps (all 80 types!)
     this._drawTraps(ctx, engine, pal, antiFlash);
 
-    // Projectiles
+    // Projectiles (with V3.5 prank missile lock-on laser, pointed rocket & sender tag, and anvil style)
+    const visWorldW = vw / zoom;
     for (const pr of engine.projectiles) {
-      ctx.fillStyle = pr.color || '#ff5252';
-      ctx.fillRect(pr.x, pr.y, pr.w, pr.h);
-      ctx.fillStyle = '#fff';
-      ctx.fillRect(pr.x + 3, pr.y + 3, pr.w - 6, pr.h - 6);
+      if (pr.kind === 'prank_missile' && pr.telegraphTimer > 0) {
+        const laneY = pr.y + pr.h * 0.5;
+        const pulse = antiFlash ? 0.72 : (0.48 + 0.44 * Math.sin(this.time * 24));
+        ctx.save();
+        ctx.strokeStyle = pr.fromColor || '#f43f5e';
+        ctx.globalAlpha = pulse * 0.42;
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.moveTo(engine.cameraX - 8, laneY);
+        ctx.lineTo(engine.cameraX + visWorldW + 8, laneY);
+        ctx.stroke();
+        ctx.globalAlpha = pulse;
+        ctx.lineWidth = 2;
+        if (!antiFlash) ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.moveTo(engine.cameraX - 8, laneY);
+        ctx.lineTo(engine.cameraX + visWorldW + 8, laneY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+        continue;
+      }
+      if (pr.kind === 'prank_missile') {
+        const dir = pr.vx < 0 ? -1 : 1;
+        const cx = pr.x + pr.w * 0.5;
+        const cy = pr.y + pr.h * 0.5;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(dir, 1);
+        ctx.fillStyle = pr.fromColor || '#f43f5e';
+        ctx.beginPath();
+        ctx.moveTo(pr.w * 0.52, 0);
+        ctx.lineTo(-pr.w * 0.35, -pr.h * 0.5);
+        ctx.lineTo(-pr.w * 0.5, -pr.h * 0.32);
+        ctx.lineTo(-pr.w * 0.5, pr.h * 0.32);
+        ctx.lineTo(-pr.w * 0.35, pr.h * 0.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(2, -2.5, 5, 3);
+        if (!antiFlash) {
+          ctx.fillStyle = Math.floor(this.time * 28) % 2 ? '#fde047' : '#fb923c';
+          ctx.fillRect(-pr.w * 0.5 - 9, -3, 9, 6);
+        }
+        ctx.restore();
+        if (pr.fromName) {
+          ctx.save();
+          ctx.font = 'bold 9.5px sans-serif';
+          ctx.textAlign = 'center';
+          const tag = String(pr.fromName).slice(0, 10);
+          const tw = ctx.measureText(tag).width + 8;
+          ctx.fillStyle = 'rgba(11, 15, 25, 0.85)';
+          ctx.fillRect(cx - tw * 0.5, pr.y - 14, tw, 12);
+          ctx.fillStyle = pr.fromColor || '#fda4af';
+          ctx.fillText(tag, cx, pr.y - 5);
+          ctx.restore();
+        }
+      } else if (pr.style === 'anvil') {
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(pr.x + 2, pr.y, pr.w - 4, 6);
+        ctx.fillRect(pr.x + 6, pr.y + 6, pr.w - 12, 5);
+        ctx.fillRect(pr.x, pr.y + 11, pr.w, 7);
+        ctx.strokeStyle = '#f43f5e';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(pr.x, pr.y + 11, pr.w, 7);
+        ctx.lineWidth = 1;
+      } else {
+        ctx.fillStyle = pr.color || '#ff5252';
+        ctx.fillRect(pr.x, pr.y, pr.w, pr.h);
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(pr.x + 3, pr.y + 3, pr.w - 6, pr.h - 6);
+      }
+    }
+
+    // Shared-trap peer attribution floating tags (e.g. "⚡ Alice")
+    if (engine.trapTags && engine.trapTags.length) {
+      for (const tg of engine.trapTags) {
+        const prog = 1 - Math.max(0, tg.timer / Math.max(0.1, tg.maxTimer));
+        const ty = tg.y - prog * 18;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, tg.timer / 0.5));
+        ctx.font = 'bold 10px sans-serif';
+        ctx.textAlign = 'center';
+        const tw = ctx.measureText(tg.text).width + 10;
+        ctx.fillStyle = 'rgba(11, 15, 25, 0.86)';
+        ctx.fillRect(tg.x - tw * 0.5, ty - 11, tw, 14);
+        ctx.strokeStyle = tg.color || '#facc15';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(tg.x - tw * 0.5, ty - 11, tw, 14);
+        ctx.fillStyle = tg.color || '#fde047';
+        ctx.fillText(tg.text, tg.x, ty - 1);
+        ctx.restore();
+      }
     }
 
     // Death Echo Markers (last 5 death positions in current level; clamp pit deaths above bedrock)
@@ -8227,29 +9253,32 @@ class GameRenderer {
       ctx.restore();
     }
 
-    // Multiplayer Live Colored Friend Ghosts (lower alpha + staggered nameplates so local Pipo stands out)
+    // Multiplayer Live Colored Friend Ghosts (proximity-faded + translucent pill nameplates so traps & Pipo stay crystal clear)
     if (engine.remotePeers && engine.remotePeers.length) {
       const isTouchPeers = !!engine.isTouchDevice;
-      const npFontPx = isTouchPeers ? 12.5 : 10.5;
-      const npH = isTouchPeers ? 15 : 13;
-      const npInitOff = isTouchPeers ? 21 : 17;
-      const npStep = isTouchPeers ? 17 : 14;
+      const npFontPx = isTouchPeers ? 11.5 : 10;
+      const npH = isTouchPeers ? 14 : 13;
+      const npInitOff = isTouchPeers ? 19 : 16;
+      const npStep = isTouchPeers ? 16 : 14;
       const placedLabels = [];
       if (engine.player.alive) {
         placedLabels.push({ x: engine.player.x + 10, y: engine.player.y - 11 });
       }
       for (const peer of engine.remotePeers) {
+        const peerDist = Math.hypot((peer.x || 0) - engine.player.x, (peer.y || 0) - engine.player.y);
+        const nearFade = peerDist < 54 ? Math.max(0.4, peerDist / 54) : 1;
         ctx.save();
-        ctx.globalAlpha = peer.alive === false ? 0.26 : 0.56;
+        ctx.globalAlpha = (peer.alive === false ? 0.24 : 0.56) * nearFade;
         const pFrame = peer.anim === 'run'
           ? (Math.floor(this.time * 10) % 2 === 0 ? 'run1' : 'run2')
           : (PIPO_FRAMES[peer.anim] ? peer.anim : 'idle');
         this._drawPipo(ctx, peer.x - 2, peer.y - 2, peer.facing || 1, peer.gravDir || 1, pFrame, 1, 1, 1, 0, peer.color || '#38bdf8');
-        ctx.globalAlpha = 0.94;
+        ctx.globalAlpha = peerDist < 54 ? 0.44 : 0.88;
         ctx.font = `bold ${npFontPx}px sans-serif`;
         ctx.textAlign = 'center';
         const label = peer.name || 'Friend';
-        const lw = ctx.measureText(label).width + 10;
+        const textW = ctx.measureText(label).width;
+        const lw = textW + 16;
         let slot = 0;
         let ly = peer.y - npInitOff;
         while (slot < 4 && placedLabels.some((p) => Math.abs(p.x - (peer.x + 10)) < 48 && Math.abs(p.y - ly) < npH + 3)) {
@@ -8257,11 +9286,19 @@ class GameRenderer {
           ly -= npStep;
         }
         placedLabels.push({ x: peer.x + 10, y: ly });
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.84)';
-        ctx.fillRect(peer.x + 10 - lw / 2, ly, lw, npH);
+        const px0 = peer.x + 10 - lw * 0.5;
+        ctx.fillStyle = 'rgba(11, 15, 25, 0.68)';
+        ctx.beginPath();
+        ctx.roundRect ? ctx.roundRect(px0, ly, lw, npH, npH * 0.5) : ctx.rect(px0, ly, lw, npH);
+        ctx.fill();
         ctx.fillStyle = peer.color || '#38bdf8';
-        ctx.fillText(label, peer.x + 10, ly + npH - 3.5);
+        ctx.beginPath();
+        ctx.arc(px0 + 6, ly + npH * 0.5, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f1f5f9';
+        ctx.fillText(label, peer.x + 13, ly + npH - 3.5);
         if (peer.bubble) {
+          ctx.globalAlpha = 0.94;
           const bw = ctx.measureText(peer.bubble).width + 10;
           const bh = npH + 1;
           ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
@@ -8290,6 +9327,17 @@ class GameRenderer {
         ctx.strokeRect(hb.x - 4, hb.y - 4, hb.w + 8, hb.h + 8);
         ctx.restore();
       }
+      // Subtle MP ice boot sparkles
+      if (engine.tempIceTimer > 0) {
+        ctx.save();
+        ctx.fillStyle = '#7dd3fc';
+        for (let i = 0; i < 3; i++) {
+          const sx = hb.x + ((this.time * 24 + i * 9) % Math.max(8, hb.w));
+          const sy = hb.y + hb.h - 2 + Math.sin(this.time * 12 + i) * 2;
+          ctx.fillRect(sx, sy, 3, 3);
+        }
+        ctx.restore();
+      }
       const isBlinking = engine.player.animState === 'idle' && (Math.floor(this.time * 3) % 11 === 0);
       const frame =
         engine.player.emotion === 'surprised' ? 'surprised'
@@ -8302,7 +9350,8 @@ class GameRenderer {
         ctx, hb.x - 2, hb.y - 2, engine.player.facing, engine.gravityDir,
         frame, engine.playerScale, engine.player.squashX, engine.player.squashY, spin, false
       );
-      // Small golden marker above local Pipo in multiplayer so you never lose track at spawn
+      // Small golden marker above local Pipo in multiplayer so you never lose track
+      let headY = hb.y - 11;
       if (engine.remotePeers && engine.remotePeers.length) {
         ctx.save();
         const mx = hb.x + hb.w * 0.5;
@@ -8318,12 +9367,39 @@ class GameRenderer {
         ctx.lineWidth = 1;
         ctx.stroke();
         ctx.restore();
+        headY = hb.y - 18;
+      }
+      // On-character MP debuff countdown pills (eyes stay on Pipo!)
+      const debuffPills = [];
+      if (engine.tempReverseTimer > 0) {
+        debuffPills.push({ txt: `⇄ ${engine.tempReverseTimer.toFixed(1)}s`, col: '#c084fc' });
+      }
+      if (engine.tempIceTimer > 0) {
+        debuffPills.push({ txt: `🧊 ${engine.tempIceTimer.toFixed(1)}s`, col: '#38bdf8' });
+      }
+      if (debuffPills.length) {
+        ctx.save();
+        ctx.font = 'bold 9.5px monospace';
+        ctx.textAlign = 'center';
+        for (const dp of debuffPills) {
+          const dw = ctx.measureText(dp.txt).width + 10;
+          const dx0 = hb.x + hb.w * 0.5 - dw * 0.5;
+          ctx.fillStyle = 'rgba(11, 15, 25, 0.88)';
+          ctx.fillRect(dx0, headY - 11, dw, 13);
+          ctx.strokeStyle = dp.col;
+          ctx.lineWidth = 1.2;
+          ctx.strokeRect(dx0, headY - 11, dw, 13);
+          ctx.fillStyle = dp.col;
+          ctx.fillText(dp.txt, hb.x + hb.w * 0.5, headY - 1.5);
+          headY -= 15;
+        }
+        ctx.restore();
       }
       // Surprised "!" emote pop above head
       if (engine.player.emotion === 'surprised') {
         ctx.fillStyle = '#facc15';
         ctx.font = 'bold 14px monospace';
-        ctx.fillText('!', hb.x + hb.w * 0.5 - 3, hb.y - 11);
+        ctx.fillText('!', hb.x + hb.w * 0.5 - 3, headY);
       }
       // Local multiplayer emote speech bubble
       if (engine.localBubbleTimer > 0 && engine.localBubble) {
@@ -8332,7 +9408,7 @@ class GameRenderer {
         ctx.textAlign = 'center';
         const bw = ctx.measureText(engine.localBubble).width + 10;
         const bx = hb.x + hb.w * 0.5;
-        const by = hb.y - (engine.player.emotion === 'surprised' ? 30 : 20);
+        const by = headY - (engine.player.emotion === 'surprised' ? 14 : 6);
         ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
         ctx.fillRect(bx - bw / 2, by - 10, bw, 13);
         ctx.strokeStyle = '#38bdf8';
@@ -8405,69 +9481,116 @@ class GameRenderer {
       ctx.fillText(`💣 ${engine.fakeCountdownVal.toFixed(1)}s`, cdX + 14, topY + (isTouchHud ? 27 : 23));
     }
 
+    // Subtle colored screen-edge vignette frame for unmistakable active MP attacks/debuffs
+    const hasLockedPrankMissile = engine.projectiles.some((pr) => pr.kind === 'prank_missile' && pr.telegraphTimer > 0);
+    if (!antiFlash && !reduceMotion && (engine.tempReverseTimer > 0 || engine.tempIceTimer > 0 || hasLockedPrankMissile)) {
+      const vigCol = hasLockedPrankMissile
+        ? 'rgba(244, 63, 94, 0.55)'
+        : engine.tempReverseTimer > 0
+          ? 'rgba(192, 132, 252, 0.58)'
+          : 'rgba(56, 189, 248, 0.58)';
+      ctx.save();
+      ctx.strokeStyle = vigCol;
+      ctx.lineWidth = 8;
+      ctx.strokeRect(4, 4, vw - 8, vh - 8);
+      ctx.restore();
+    }
+
     const hasNarrator = !!(engine.narrator && engine.narrator.timer > 0 && engine.narrator.currentText);
     const hasPeers = !!(engine.remotePeers && engine.remotePeers.length);
-    const narrH = isTouchHud ? 40 : 32;
-    const progressBarY = hasNarrator ? topY + narrH + 6 : topY;
-    const bannerY = hasPeers ? progressBarY + 22 : (hasNarrator ? topY + narrH + 6 : topY);
+    const narrH = isTouchHud ? 34 : 32;
+    const progressBarY = hasNarrator ? topY + narrH + 4 : topY + 2;
+    const attackY = hasPeers ? progressBarY + 18 : (hasNarrator ? topY + narrH + 4 : topY + 2);
+    const bannerY = engine.incomingAttack ? attackY + 34 : attackY;
 
-    // Offscreen Friend Edge Indicators
+    // Offscreen Friend Edge Indicators (compact with %)
     if (hasPeers) {
       for (const peer of engine.remotePeers) {
         const sx = (peer.x + 10 - engine.cameraX) * zoom;
         const sy = Math.max(topY + 42, Math.min(vh - 36, (peer.y + 12 - engine.cameraY) * zoom));
         if (sx < -10 || sx > vw + 10) {
           const onRight = sx > vw;
-          const ax = onRight ? vw - 18 : 18;
+          const ax = onRight ? vw - 14 : 14;
+          const pctTxt = `${String(peer.name || '?').slice(0, 1).toUpperCase()} ${Math.round(peer.progress || 0)}%`;
           ctx.save();
           ctx.fillStyle = peer.color || '#38bdf8';
           ctx.beginPath();
-          ctx.moveTo(onRight ? ax + 11 : ax - 11, sy);
-          ctx.lineTo(onRight ? ax - 2 : ax + 2, sy - 8);
-          ctx.lineTo(onRight ? ax - 2 : ax + 2, sy + 8);
+          ctx.moveTo(onRight ? ax + 9 : ax - 9, sy);
+          ctx.lineTo(onRight ? ax - 1 : ax + 1, sy - 7);
+          ctx.lineTo(onRight ? ax - 1 : ax + 1, sy + 7);
           ctx.closePath();
           ctx.fill();
-          ctx.fillStyle = 'rgba(11,15,25,0.86)';
-          ctx.fillRect(onRight ? ax - 24 : ax + 4, sy - 8, 20, 16);
-          ctx.fillStyle = peer.color || '#38bdf8';
-          ctx.font = 'bold 10px sans-serif';
+          ctx.font = 'bold 9.5px sans-serif';
+          const pw = ctx.measureText(pctTxt).width + 8;
+          const bx = onRight ? ax - 3 - pw : ax + 3;
+          ctx.fillStyle = 'rgba(11, 15, 25, 0.84)';
+          ctx.fillRect(bx, sy - 8, pw, 16);
+          ctx.strokeStyle = peer.color || '#38bdf8';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(bx, sy - 8, pw, 16);
+          ctx.fillStyle = '#f8fafc';
           ctx.textAlign = 'center';
-          ctx.fillText(String(peer.name || '?').slice(0, 1).toUpperCase(), onRight ? ax - 14 : ax + 14, sy + 4);
+          ctx.fillText(pctTxt, bx + pw * 0.5, sy + 3.5);
           ctx.restore();
         }
       }
 
-      // Slim Multiplayer Live Progress Bar (stacked cleanly beneath narrator)
+      // Ultra-Slim Multiplayer Live Progress Bar
       const totalSpan = Math.max(30, Math.abs(lv.exit.x - lv.spawn.x));
       const localProg = Math.max(0, Math.min(1, 1 - Math.abs(lv.exit.x - engine.player.x) / totalSpan));
-      const barW = Math.min(vw - 80, 240);
+      const barW = Math.min(vw - 80, isTouchHud ? 210 : 240);
       const barX = (vw - barW) * 0.5;
       const barY = progressBarY;
       ctx.save();
-      ctx.fillStyle = 'rgba(11, 15, 25, 0.78)';
-      ctx.fillRect(barX - 8, barY, barW + 16, 14);
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.48)';
-      ctx.strokeRect(barX - 8, barY, barW + 16, 14);
+      ctx.fillStyle = 'rgba(11, 15, 25, 0.72)';
+      ctx.fillRect(barX - 7, barY, barW + 14, 11);
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.44)';
+      ctx.strokeRect(barX - 7, barY, barW + 14, 11);
       ctx.fillStyle = '#334155';
-      ctx.fillRect(barX, barY + 6, barW, 2);
+      ctx.fillRect(barX, barY + 4.5, barW, 2);
       ctx.fillStyle = '#22c55e';
-      ctx.fillRect(barX + barW - 3, barY + 3, 3, 8);
+      ctx.fillRect(barX + barW - 3, barY + 2, 3, 7);
       for (const peer of engine.remotePeers) {
         const pp = typeof peer.progress === 'number'
           ? Math.max(0, Math.min(1, peer.progress / 100))
           : Math.max(0, Math.min(1, 1 - Math.abs(lv.exit.x - peer.x) / totalSpan));
         ctx.fillStyle = peer.color || '#f43f5e';
         ctx.beginPath();
-        ctx.arc(barX + pp * barW, barY + 7, 3.6, 0, Math.PI * 2);
+        ctx.arc(barX + pp * barW, barY + 5.5, 3.2, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.arc(barX + localProg * barW, barY + 7, 4.4, 0, Math.PI * 2);
+      ctx.arc(barX + localProg * barW, barY + 5.5, 4, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 1.4;
       ctx.stroke();
+      ctx.restore();
+    }
+
+    // Sleek Incoming MP Attack Callout Pill (non-blocking, unmistakable attacker + attack type!)
+    if (engine.incomingAttack) {
+      const ia = engine.incomingAttack;
+      const alpha = Math.max(0.25, Math.min(1, ia.timer / 0.35));
+      const txt = `⚡ ${ia.fromName} → ${ia.icon} ${ia.label}`;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.font = `bold ${isTouchHud ? 15 : 13.5}px sans-serif`;
+      const cw = Math.min(vw - 24, ctx.measureText(txt).width + 26);
+      const ch = isTouchHud ? 28 : 26;
+      const cx = (vw - cw) * 0.5;
+      const cy = attackY;
+      ctx.fillStyle = 'rgba(11, 15, 25, 0.92)';
+      ctx.fillRect(cx, cy, cw, ch);
+      ctx.fillStyle = ia.fromColor || '#f43f5e';
+      ctx.fillRect(cx, cy, 5, ch);
+      ctx.strokeStyle = ia.fromColor || '#f43f5e';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(cx, cy, cw, ch);
+      ctx.fillStyle = '#f8fafc';
+      ctx.textAlign = 'left';
+      ctx.fillText(txt, cx + 12, cy + ch * 0.5 + 5);
       ctx.restore();
     }
 
@@ -8480,17 +9603,17 @@ class GameRenderer {
     if (engine.cameraFlipped && reduceMotion) badges.push(engine.lang === 'zh-TW' ? '↻ 顛倒視界(安全)' : '↻ INVERTED');
     if (engine.exitLocked) badges.push(engine.lang === 'zh-TW' ? '🔒 出口已上鎖' : '🔒 LOCKED');
     if (badges.length) {
-      const badgeH = isTouchHud ? 30 : 24;
-      ctx.font = `bold ${isTouchHud ? 17 : 14}px monospace`;
+      const badgeH = isTouchHud ? 28 : 24;
+      ctx.font = `bold ${isTouchHud ? 15 : 14}px monospace`;
       let bx = 14;
       for (const b of badges) {
-        const bw = ctx.measureText(b).width + 20;
+        const bw = ctx.measureText(b).width + 18;
         ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
         ctx.fillRect(bx, topY, bw, badgeH);
         ctx.strokeStyle = '#38bdf8';
         ctx.strokeRect(bx, topY, bw, badgeH);
         ctx.fillStyle = '#f8fafc';
-        ctx.fillText(b, bx + 10, topY + (isTouchHud ? 21 : 17));
+        ctx.fillText(b, bx + 9, topY + (isTouchHud ? 19 : 17));
         bx += bw + 8;
       }
     }
@@ -8498,14 +9621,14 @@ class GameRenderer {
     // Non-blocking V3 Narrator Strip (auto-fits font size so long lines never clip)
     if (hasNarrator) {
       const msg = engine.narrator.currentText;
-      let narrFontPx = isTouchHud ? 18 : 14.5;
+      let narrFontPx = isTouchHud ? 16 : 14.5;
       const maxMsgW = Math.max(120, vw - 76);
       ctx.font = `bold ${narrFontPx}px sans-serif`;
-      while (narrFontPx > 13 && ctx.measureText(msg).width > maxMsgW) {
+      while (narrFontPx > 12.5 && ctx.measureText(msg).width > maxMsgW) {
         narrFontPx -= 1;
         ctx.font = `bold ${narrFontPx}px sans-serif`;
       }
-      const mw = Math.min(vw - 24, ctx.measureText(msg).width + 48);
+      const mw = Math.min(vw - 24, ctx.measureText(msg).width + 46);
       const mx = (vw - mw) * 0.5;
       ctx.fillStyle = 'rgba(11, 15, 25, 0.88)';
       ctx.fillRect(mx, topY, mw, narrH);
@@ -8514,12 +9637,12 @@ class GameRenderer {
       ctx.fillStyle = '#fda4af';
       ctx.fillText('🎭', mx + 10, topY + narrH * 0.5 + narrFontPx * 0.34);
       ctx.fillStyle = '#f1f5f9';
-      ctx.fillText(msg, mx + 34, topY + narrH * 0.5 + narrFontPx * 0.34);
+      ctx.fillText(msg, mx + 32, topY + narrH * 0.5 + narrFontPx * 0.34);
     }
 
     if (engine.bannerTimer > 0) {
-      const bannerH = isTouchHud ? 40 : 34;
-      const bw = Math.min(vw - 24, isTouchHud ? 460 : 400);
+      const bannerH = isTouchHud ? 36 : 34;
+      const bw = Math.min(vw - 24, isTouchHud ? 420 : 400);
       const bx = (vw - bw) * 0.5;
       const by = bannerY;
       ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
@@ -8528,10 +9651,49 @@ class GameRenderer {
       ctx.lineWidth = 2;
       ctx.strokeRect(bx, by, bw, bannerH);
       ctx.fillStyle = '#fef08a';
-      ctx.font = `bold ${isTouchHud ? 20 : 16}px sans-serif`;
+      ctx.font = `bold ${isTouchHud ? 18 : 16}px sans-serif`;
       ctx.textAlign = 'center';
-      ctx.fillText(engine.bannerText, vw * 0.5, by + (isTouchHud ? 27 : 23));
+      ctx.fillText(engine.bannerText, vw * 0.5, by + (isTouchHud ? 24 : 23));
       ctx.textAlign = 'left';
+    }
+
+    // Prank Missile Edge Warning Pills ("🚀 ! [Sender]")
+    for (const pr of engine.projectiles) {
+      if (pr.kind !== 'prank_missile') continue;
+      const sx = (pr.x - engine.cameraX) * zoom;
+      const isLockingOrOff = pr.telegraphTimer > 0 || sx < -12 || sx > vw + 12;
+      if (!isLockingOrOff) continue;
+      const onRight = pr.telegraphTimer > 0 ? !!pr.fromRight : sx > vw;
+      const sy = Math.max(topY + 34, Math.min(vh - 42, (pr.y + pr.h * 0.5 - engine.cameraY) * zoom));
+      const label = `🚀 ! ${String(pr.fromName || 'P').slice(0, 8)}`;
+      const pulse = antiFlash ? '#ef4444' : (Math.floor(this.time * 12) % 2 ? (pr.fromColor || '#f43f5e') : '#fde047');
+      ctx.save();
+      ctx.font = 'bold 12px sans-serif';
+      const pw = ctx.measureText(label).width + 14;
+      const ph = 22;
+      const px = onRight ? vw - pw - 18 : 18;
+      ctx.fillStyle = 'rgba(11, 15, 25, 0.92)';
+      ctx.fillRect(px, sy - ph * 0.5, pw, ph);
+      ctx.strokeStyle = pulse;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(px, sy - ph * 0.5, pw, ph);
+      ctx.fillStyle = '#f8fafc';
+      ctx.textAlign = 'left';
+      ctx.fillText(label, px + 7, sy + 4);
+      ctx.fillStyle = pulse;
+      ctx.beginPath();
+      if (onRight) {
+        ctx.moveTo(vw - 4, sy);
+        ctx.lineTo(vw - 15, sy - 8);
+        ctx.lineTo(vw - 15, sy + 8);
+      } else {
+        ctx.moveTo(4, sy);
+        ctx.lineTo(15, sy - 8);
+        ctx.lineTo(15, sy + 8);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
     }
 
     // Offscreen Missile / Homing Spike Edge Warnings
@@ -8987,12 +10149,15 @@ class GameRenderer {
         t.type === 'crumble_floor' ||
         t.type === 'pattern_breaker' ||
         t.type === 'secret_wall' ||
-        (t.type === 'betray_floor' && t.phase < 2)
+        (t.type === 'betray_floor' && t.phase < 2) ||
+        (t.type === 'launch_floor' && !t.triggered) ||
+        (t.type === 'conveyor_betray' && !t.triggered) ||
+        (t.type === 'bumper_wall' && !t.triggered)
       ) {
         if (cx >= t.x && cx < t.x + t.w && cy >= t.y && cy < t.y + t.h) return true;
         // Also treat hidden sub-ground column beneath untriggered ground-level floor traps as solid visually
         if (
-          (t.type === 'disappear_floor' || t.type === 'crumble_floor' || t.type === 'fake_solid') &&
+          (t.type === 'disappear_floor' || t.type === 'crumble_floor' || t.type === 'fake_solid' || t.type === 'launch_floor') &&
           !t.triggered &&
           cx >= t.x && cx < t.x + t.w && cy >= t.y + t.h
         ) {
@@ -9077,7 +10242,7 @@ class GameRenderer {
     const leftCol = baseTx - 1;
     const rightCol = baseTx + cols;
     const hidePitBelow =
-      (t.type === 'disappear_floor' || t.type === 'crumble_floor' || t.type === 'fake_solid') &&
+      (t.type === 'disappear_floor' || t.type === 'crumble_floor' || t.type === 'fake_solid' || t.type === 'launch_floor') &&
       !t.triggered &&
       ((leftCol >= 0 && lv.tiles[baseTy]?.[leftCol] === 1) ||
         (rightCol < lv.width && lv.tiles[baseTy]?.[rightCol] === 1));
@@ -9643,13 +10808,14 @@ class GameRenderer {
           break;
         }
         case 'trap_crate': {
+          const bumpY = t.props._bumpTimer > 0 ? -Math.sin((t.props._bumpTimer / 0.14) * Math.PI) * 7 : 0;
           ctx.fillStyle = t.triggered ? '#78716c' : '#f59e0b';
-          ctx.fillRect(t.x, t.y, t.w, t.h);
+          ctx.fillRect(t.x, t.y + bumpY, t.w, t.h);
           ctx.strokeStyle = '#451a03';
-          ctx.strokeRect(t.x + 1, t.y + 1, t.w - 2, t.h - 2);
+          ctx.strokeRect(t.x + 1, t.y + bumpY + 1, t.w - 2, t.h - 2);
           ctx.fillStyle = '#fff';
           ctx.font = 'bold 16px monospace';
-          ctx.fillText('?', t.x + 10, t.y + 21);
+          ctx.fillText('?', t.x + 10, t.y + bumpY + 21);
           break;
         }
         case 'fake_key':
@@ -9669,12 +10835,33 @@ class GameRenderer {
         case 'fake_invincible':
         case 'world_shift_item':
         case 'bomb_apple': {
+          const cx = t.x + t.w / 2;
+          const cy = t.y + t.h / 2;
+          if (t.type === 'bomb_apple' && t.triggered) {
+            const pct = 1 - Math.max(0, t.timer / 0.7);
+            ctx.save();
+            ctx.strokeStyle = antiFlash ? '#ef4444' : (Math.floor(this.time * 18) % 2 ? '#facc15' : '#ef4444');
+            ctx.lineWidth = 2;
+            ctx.setLineDash([6, 4]);
+            ctx.beginPath();
+            ctx.arc(cx, cy, 64, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.strokeStyle = '#fde047';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(cx, cy, t.w * 0.75, -Math.PI * 0.5, -Math.PI * 0.5 + pct * Math.PI * 2);
+            ctx.stroke();
+            ctx.fillStyle = '#fde047';
+            ctx.fillRect(cx - 2, t.y - 7, 4, 6);
+            ctx.restore();
+          }
           ctx.fillStyle =
             t.type === 'fake_invincible' ? '#fde047'
               : t.type === 'world_shift_item' ? '#22d3ee'
                 : (t.triggered ? '#ef4444' : '#ec4899');
           ctx.beginPath();
-          ctx.arc(t.x + t.w / 2, t.y + t.h / 2, t.w / 2, 0, Math.PI * 2);
+          ctx.arc(cx, cy, t.w / 2, 0, Math.PI * 2);
           ctx.fill();
           break;
         }
@@ -9744,6 +10931,198 @@ class GameRenderer {
           ctx.fillStyle = '#67e8f9';
           ctx.font = 'bold 11px monospace';
           ctx.fillText('STAGE TITLE', t.x + 12, t.y + 18);
+          break;
+        }
+        case 'launch_floor': {
+          const jx = t.phase === 1 ? (Math.random() - 0.5) * 4 : 0;
+          this._drawDisguisedBlock(ctx, t, engine, pal, jx, t.phase >= 1);
+          if (t.phase >= 1) {
+            const nozzleCount = Math.max(2, Math.floor(t.w / 32));
+            for (let i = 0; i < nozzleCount; i++) {
+              const nx = t.x + jx + ((i + 0.5) * t.w) / nozzleCount;
+              ctx.fillStyle = '#334155';
+              ctx.fillRect(nx - 6, t.y + t.h - 2, 12, 8);
+              ctx.strokeStyle = '#94a3b8';
+              ctx.strokeRect(nx - 6, t.y + t.h - 2, 12, 8);
+              if (t.phase === 1 || t.phase === 2) {
+                const flH = t.phase === 2 ? (antiFlash ? 22 : 18 + Math.random() * 16) : 10;
+                ctx.fillStyle = '#f97316';
+                ctx.beginPath();
+                ctx.moveTo(nx - 6, t.y + t.h + 6);
+                ctx.lineTo(nx + 6, t.y + t.h + 6);
+                ctx.lineTo(nx, t.y + t.h + 6 + flH);
+                ctx.closePath();
+                ctx.fill();
+                ctx.fillStyle = '#fde047';
+                ctx.beginPath();
+                ctx.moveTo(nx - 3, t.y + t.h + 6);
+                ctx.lineTo(nx + 3, t.y + t.h + 6);
+                ctx.lineTo(nx, t.y + t.h + 6 + flH * 0.55);
+                ctx.closePath();
+                ctx.fill();
+              }
+            }
+          }
+          break;
+        }
+        case 'conveyor_betray': {
+          if (t.phase === 0) {
+            this._drawDisguisedBlock(ctx, t, engine, pal, 0, false);
+          } else {
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(t.x, t.y, t.w, t.h);
+            ctx.fillStyle = '#facc15';
+            ctx.fillRect(t.x, t.y, t.w, 5);
+            ctx.strokeStyle = '#eab308';
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(t.x + 1, t.y + 1, t.w - 2, t.h - 2);
+            const dir = Math.sign(t.props.pushSpeed ?? -185) || -1;
+            const shift = ((t.timer * 70 * dir) % 24 + 24) % 24;
+            ctx.fillStyle = '#fde047';
+            ctx.font = 'bold 14px monospace';
+            const glyph = dir > 0 ? '»' : '«';
+            for (let ax = t.x + shift - 12; ax < t.x + t.w - 8; ax += 24) {
+              if (ax >= t.x + 4) ctx.fillText(glyph, ax, t.y + 22);
+            }
+            ctx.lineWidth = 1;
+          }
+          break;
+        }
+        case 'bumper_wall': {
+          if (t.phase === 0) {
+            this._drawDisguisedBlock(ctx, t, engine, pal, 0, false);
+          } else {
+            const hit = t.timer > 0;
+            const pad = hit ? 2 : 0;
+            ctx.fillStyle = hit ? '#f472b6' : '#831843';
+            ctx.fillRect(t.x - pad, t.y - pad, t.w + pad * 2, t.h + pad * 2);
+            ctx.strokeStyle = hit ? '#22d3ee' : '#f472b6';
+            ctx.lineWidth = hit ? 3 : 2;
+            ctx.strokeRect(t.x - pad, t.y - pad, t.w + pad * 2, t.h + pad * 2);
+            ctx.fillStyle = '#fef08a';
+            ctx.font = 'bold 14px monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText('⚡', t.x + t.w * 0.5, t.y + t.h * 0.5 + 5);
+            ctx.textAlign = 'left';
+            ctx.lineWidth = 1;
+          }
+          break;
+        }
+        case 'falling_text': {
+          const isZh = engine.lang === 'zh-TW';
+          const txt = isZh ? (t.props.textZh || '前方安全 ↓') : (t.props.textEn || 'SAFE AHEAD ↓');
+          const bob = t.phase === 0 ? Math.sin(this.time * 3 + t.ox) * 2.5 : 0;
+          const jx = t.phase === 1 ? (Math.random() - 0.5) * 6 : 0;
+          const jy = t.phase === 1 ? (Math.random() - 0.5) * 2 : 0;
+          const rx = t.x + jx;
+          const ry = t.y + bob + jy;
+          if (t.phase === 2) {
+            ctx.save();
+            ctx.globalAlpha = 0.25;
+            ctx.fillStyle = '#f43f5e';
+            ctx.fillRect(rx, ry - 18, t.w, t.h);
+            ctx.restore();
+          }
+          ctx.fillStyle = t.phase === 3 ? '#334155' : t.phase === 2 ? '#881337' : 'rgba(11, 15, 25, 0.88)';
+          ctx.fillRect(rx, ry, t.w, t.h);
+          ctx.strokeStyle = t.phase === 0 ? '#38bdf8' : t.phase === 3 ? '#94a3b8' : '#f43f5e';
+          ctx.lineWidth = t.phase === 1 || t.phase === 2 ? 2.5 : 1.5;
+          ctx.strokeRect(rx, ry, t.w, t.h);
+          if (t.phase === 3) {
+            ctx.strokeStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.moveTo(rx + 18, ry); ctx.lineTo(rx + 26, ry + 14); ctx.lineTo(rx + 22, ry + t.h);
+            ctx.moveTo(rx + t.w - 22, ry); ctx.lineTo(rx + t.w - 28, ry + 16);
+            ctx.stroke();
+          }
+          ctx.fillStyle = t.phase === 0 ? '#bae6fd' : t.phase === 3 ? '#e2e8f0' : '#fecdd3';
+          ctx.font = `bold ${engine.isTouchDevice ? 13 : 12}px sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.fillText(t.phase === 2 ? '!!!' : txt, rx + t.w * 0.5, ry + t.h * 0.5 + 4.5);
+          ctx.textAlign = 'left';
+          ctx.lineWidth = 1;
+          break;
+        }
+        case 'mimic_cloud': {
+          const angry = t.phase === 1 || t.phase === 2 || t.phase === 3;
+          const jx = t.phase === 1 ? (Math.random() - 0.5) * 4 : 0;
+          const cx = t.x + t.w * 0.5 + jx;
+          const cy = t.y + t.h * 0.5;
+          if (t.phase === 1 || t.phase === 2) {
+            ctx.save();
+            ctx.fillStyle = 'rgba(250, 204, 21, 0.14)';
+            ctx.fillRect(t.x + 8, t.y + t.h, t.w - 16, Math.max(20, (t.props.dropDist ?? 170) - (t.y - t.oy)));
+            ctx.restore();
+          }
+          ctx.fillStyle = angry ? '#3b0764' : '#f8fafc';
+          ctx.beginPath();
+          ctx.arc(cx - 14, cy + 4, 11, 0, Math.PI * 2);
+          ctx.arc(cx, cy - 3, 14, 0, Math.PI * 2);
+          ctx.arc(cx + 14, cy + 4, 11, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillRect(cx - 15, cy + 2, 30, 12);
+          if (!angry) {
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(cx - 8, cy + 1, 3, 3);
+            ctx.fillRect(cx + 5, cy + 1, 3, 3);
+            ctx.fillStyle = '#fda4af';
+            ctx.fillRect(cx - 12, cy + 5, 4, 2);
+            ctx.fillRect(cx + 8, cy + 5, 4, 2);
+          } else {
+            ctx.fillStyle = '#f43f5e';
+            ctx.fillRect(cx - 9, cy, 5, 4);
+            ctx.fillRect(cx + 4, cy, 5, 4);
+            ctx.fillStyle = '#fde047';
+            ctx.beginPath();
+            ctx.moveTo(cx + 2, t.y + t.h - 2);
+            ctx.lineTo(cx - 5, t.y + t.h + 8);
+            ctx.lineTo(cx + 1, t.y + t.h + 8);
+            ctx.lineTo(cx - 3, t.y + t.h + 18);
+            ctx.lineTo(cx + 6, t.y + t.h + 6);
+            ctx.lineTo(cx, t.y + t.h + 6);
+            ctx.closePath();
+            ctx.fill();
+          }
+          break;
+        }
+        case 'rebel_sign': {
+          const jx = t.phase === 1 ? (Math.random() - 0.5) * 4 : 0;
+          const sx = t.x + jx;
+          const angry = t.phase >= 1;
+          ctx.fillStyle = '#78350f';
+          ctx.fillRect(sx + 14, t.y + 18, 6, 16);
+          if (angry) {
+            const kick = Math.sin(this.time * 24) * 5;
+            ctx.strokeStyle = '#fef3c7';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(sx + 14, t.y + 30); ctx.lineTo(sx + 8 + kick, t.y + 38);
+            ctx.moveTo(sx + 20, t.y + 30); ctx.lineTo(sx + 26 - kick, t.y + 38);
+            ctx.stroke();
+            ctx.lineWidth = 1;
+          }
+          ctx.fillStyle = angry ? '#b91c1c' : '#b45309';
+          ctx.fillRect(sx, t.y, t.w, 20);
+          ctx.strokeStyle = angry ? '#fde047' : '#fef3c7';
+          ctx.strokeRect(sx + 1, t.y + 1, t.w - 2, 18);
+          if (angry) {
+            ctx.fillStyle = '#fef08a';
+            ctx.fillRect(sx + 7, t.y + 7, 5, 4);
+            ctx.fillRect(sx + 22, t.y + 7, 5, 4);
+          }
+          const msg = angry
+            ? (engine.lang === 'zh-TW' ? '騙你的!!' : 'GOTCHA!!')
+            : (engine.lang === 'zh-TW' ? (t.props.textZh || '我只是路牌') : (t.props.textEn || 'JUST A SIGN'));
+          const signFontPx = engine.isTouchDevice ? 13 : 11;
+          const signH = engine.isTouchDevice ? 21 : 18;
+          ctx.font = `bold ${signFontPx}px sans-serif`;
+          const tw = ctx.measureText(msg).width + 14;
+          ctx.fillStyle = angry ? 'rgba(127, 29, 29, 0.92)' : 'rgba(15, 23, 42, 0.88)';
+          ctx.fillRect(sx + t.w / 2 - tw / 2, t.y - signH - 6, tw, signH);
+          ctx.fillStyle = angry ? '#fde047' : '#fef08a';
+          ctx.textAlign = 'center';
+          ctx.fillText(msg, sx + t.w / 2, t.y - signH * 0.5 - 2);
+          ctx.textAlign = 'left';
           break;
         }
         case 'reverse_controls':
@@ -9862,6 +11241,16 @@ const EDITOR_PRESETS = [
     build: (x, y) => [
       { id: 'p_' + Math.random().toString(36).slice(2, 6), type: 'proximity_seeker', x, y: Math.max(60, y - 90), w: 26, h: 26, props: { range: 160, speed: 135, duration: 3.0 } },
       { id: 'p_' + Math.random().toString(36).slice(2, 6), type: 'radar_spike_zone', x: x - 60, y: y - 40, w: 180, h: 120, props: { lockTime: 0.6, spikeH: 48 } }
+    ]
+  },
+  {
+    id: 'surprise_trio',
+    nameZh: '驚喜三連發',
+    nameEn: 'Surprise Trio',
+    build: (x, y) => [
+      { id: 'p_' + Math.random().toString(36).slice(2, 6), type: 'falling_text', x: x - 30, y: Math.max(60, y - 160), w: 120, h: 28, props: { textZh: '前方安全 ↓', textEn: 'SAFE AHEAD ↓', range: 64 } },
+      { id: 'p_' + Math.random().toString(36).slice(2, 6), type: 'launch_floor', x: x + 90, y: y + 30, w: 90, h: 30, props: { moveY: -140, speed: 360 } },
+      { id: 'p_' + Math.random().toString(36).slice(2, 6), type: 'rebel_sign', x: x - 110, y: y - 6, w: 34, h: 36, props: { textZh: '別看我', textEn: 'JUST A SIGN', range: 80, speed: 150, duration: 2.0 } }
     ]
   }
 ];
@@ -10576,12 +11965,13 @@ class TrustNothingApp {
       },
       onRemoteTrap: (msg) => {
         if (this.screen === 'play' && this.engine.level?.id === msg.levelId) {
-          this.engine.fireRemoteTrap(msg.trapId);
+          const peer = this.mp.players.find((pl) => pl.id === msg.byId);
+          this.engine.fireRemoteTrap(msg.trapId, msg.byName || peer?.name || '', peer?.color || '#facc15');
         }
       },
       onRemotePrank: (msg) => {
         if (this.screen === 'play') {
-          this.engine.receiveRemotePrank(msg.kind, msg.fromName);
+          this.engine.receiveRemotePrank(msg.kind, msg.fromName, msg.fromColor);
         }
       }
     });
@@ -10793,12 +12183,27 @@ class TrustNothingApp {
           this.hudMoreOpen = false;
           this.root.querySelector('#hud-more-menu')?.classList.remove('open');
         }
-        if ((this.mpEmoteOpen || this.mpPrankOpen) && !e.target?.closest?.('#mp-ingame-bar') && !e.target?.closest?.('#tc-mini-emote')) {
+        if (
+          (this.mpEmoteOpen || this.mpPrankOpen) &&
+          !e.target?.closest?.('#mp-ingame-bar') &&
+          !e.target?.closest?.('#mp-quick-drawer') &&
+          !e.target?.closest?.('#tc-mini-emote') &&
+          !e.target?.closest?.('#tc-mini-prank')
+        ) {
           this.mpEmoteOpen = false;
           this.mpPrankOpen = false;
           this._updateMpInGameBar();
         }
       }, { passive: true });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && (this.mpEmoteOpen || this.mpPrankOpen || this.hudMoreOpen)) {
+          this.mpEmoteOpen = false;
+          this.mpPrankOpen = false;
+          this.hudMoreOpen = false;
+          this.root.querySelector('#hud-more-menu')?.classList.remove('open');
+          this._updateMpInGameBar();
+        }
+      });
     }
     if (typeof window !== 'undefined') {
       window.addEventListener('pointerdown', () => this.sound.unlock(), { passive: true });
@@ -10847,7 +12252,7 @@ class TrustNothingApp {
         <section id="screen-menu" class="tn-screen tn-center tn-menu-screen">
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
-            <div class="tn-badge">V3.4.2 • 50 STAGES • 74 TRAPS • PC &amp; MOBILE</div>
+            <div class="tn-badge">V3.5 • 50 STAGES • 80 TRAPS • PC &amp; MOBILE</div>
             <h1 id="menu-title" class="tn-title"></h1>
             <div id="menu-subtitle" class="tn-subtitle"></div>
             <p id="menu-tagline" class="tn-tagline"></p>
@@ -10942,6 +12347,7 @@ class TrustNothingApp {
                     <div id="hud-more-menu" class="tn-hud-more-menu">
                       <button id="btn-touch-style" class="tn-btn tn-btn-xs"></button>
                       <button id="btn-touch-layout" class="tn-btn tn-btn-xs"></button>
+                      <button id="btn-touch-swap" class="tn-btn tn-btn-xs"></button>
                       <button id="btn-zoom" class="tn-btn tn-btn-xs">🔍 1.6x</button>
                       <button id="btn-toggle-dock" class="tn-btn tn-btn-xs" title="Touch Dock" aria-label="Toggle Touch Controls">🎮</button>
                       <button id="btn-hint" class="tn-btn tn-btn-xs"></button>
@@ -10976,15 +12382,21 @@ class TrustNothingApp {
               </div>
             </div>
 
-            <!-- Right Control Dock (Thumb-Arc + Contextual Hint & Emote) -->
+            <!-- Right Control Dock (Thumb-Arc + Contextual Hint, Emote & Prank Attack) -->
             <div id="touch-right-dock" class="tn-touch-dock tn-touch-dock-right">
               <div id="thumb-arc" class="touch-control">
-                <button id="tc-context-hint" class="action-btn btn-context btn-context-hint" aria-label="Hint">💡</button>
-                <button id="tc-mini-emote" class="action-btn btn-context btn-sub-top" aria-label="Emote">😀</button>
+                <div class="tc-ctx-row">
+                  <button id="tc-context-hint" class="action-btn btn-context btn-context-hint" aria-label="Hint">💡</button>
+                  <button id="tc-mini-emote" class="action-btn btn-context btn-sub-top" aria-label="Emote">😀</button>
+                  <button id="tc-mini-prank" class="action-btn btn-context btn-sub-prank" aria-label="Prank Attack" aria-expanded="false">😈<span id="tc-prank-badge" class="tc-badge">1</span></button>
+                </div>
                 <button id="tc-mini-restart" class="action-btn btn-sub-left" aria-label="Restart">↻</button>
-                <button id="tc-jump" class="action-btn btn-primary primary" aria-label="Jump">▲</button>
+                <button id="tc-jump" class="action-btn btn-primary primary air-ready" aria-label="Jump"><span class="jump-glyph">▲</span><span class="air-dot" aria-hidden="true"></span></button>
               </div>
             </div>
+
+            <!-- Quick Mobile Multiplayer Attack / Emote Drawer -->
+            <div id="mp-quick-drawer" class="tn-mp-drawer hidden" role="dialog" aria-label="Multiplayer Quick Actions"></div>
 
             <!-- Pause Overlay (ALWAYS ACCESSIBLE) -->
             <div id="overlay-pause" class="tn-overlay hidden">
@@ -11114,7 +12526,10 @@ class TrustNothingApp {
       deaths: this.root.querySelector('#hud-deaths'),
       timer: this.root.querySelector('#hud-timer'),
       hint: this.root.querySelector('#btn-hint'),
-      contextHint: this.root.querySelector('#tc-context-hint')
+      contextHint: this.root.querySelector('#tc-context-hint'),
+      jumpBtn: this.root.querySelector('#tc-jump'),
+      prankBtn: this.root.querySelector('#tc-mini-prank'),
+      prankBadge: this.root.querySelector('#tc-prank-badge')
     };
     this._hudCache = {};
   }
@@ -11176,6 +12591,18 @@ class TrustNothingApp {
     $('#btn-touch-layout')?.addEventListener('click', () => {
       const s = this.save.data.settings;
       s.touchLayout = s.touchLayout === 'floating' ? 'docked' : 'floating';
+      this.save.save();
+      this.hudMoreOpen = false;
+      $('#hud-more-menu')?.classList.remove('open');
+      this._refreshTexts();
+      requestAnimationFrame(() => {
+        this.gameViewport?.resize();
+        this._syncViewportMetrics();
+      });
+    });
+    $('#btn-touch-swap')?.addEventListener('click', () => {
+      const s = this.save.data.settings;
+      s.swapTouchSides = !s.swapTouchSides;
       this.save.save();
       this.hudMoreOpen = false;
       $('#hud-more-menu')?.classList.remove('open');
@@ -11325,16 +12752,19 @@ class TrustNothingApp {
       this.showScreen('menu');
     });
 
-    // Multi-touch pointer-isolated controls (dynamic floating joystick + autoSprint)
+    // Multi-touch pointer-isolated controls (dynamic follow-center joystick + autoSprint)
     this.input.bindFloatingJoystick($('#floating-joy-zone'), $('#joystick-visual'), $('#tc-joystick-knob'), {
       deadzone: 0.14,
       axisThreshold: 0.18,
       sprintThreshold: 0.92,
       clampToZone: true,
-      onActivate: () => this.sound.unlock()
+      followCenter: true,
+      onActivate: () => this.sound.unlock(),
+      onDirectionChange: () => this._triggerHaptic('tick')
     });
     this.input.bindDpad($('#tc-dpad'), $('#tc-left'), $('#tc-right'), {
-      onActivate: () => this.sound.unlock()
+      onActivate: () => this.sound.unlock(),
+      onDirectionChange: () => this._triggerHaptic('tick')
     });
     this.input.bindActionButton($('#tc-jump'), 'jump', {
       onPress: () => { this.sound.unlock(); this._triggerHaptic('ui'); }
@@ -11352,6 +12782,12 @@ class TrustNothingApp {
       this._triggerHaptic('ui');
       this.mpEmoteOpen = !this.mpEmoteOpen;
       this.mpPrankOpen = false;
+      this._updateMpInGameBar();
+    });
+    $('#tc-mini-prank')?.addEventListener('click', () => {
+      this._triggerHaptic('ui');
+      this.mpPrankOpen = !this.mpPrankOpen;
+      this.mpEmoteOpen = false;
       this._updateMpInGameBar();
     });
 
@@ -11540,7 +12976,11 @@ class TrustNothingApp {
     try {
       if (kind === 'death') navigator.vibrate([30, 20, 45]);
       else if (kind === 'clear') navigator.vibrate([18, 25, 18, 25, 40]);
-      else if (kind === 'jump') navigator.vibrate(12);
+      else if (kind === 'double_jump') navigator.vibrate([8, 16, 12]);
+      else if (kind === 'attack') navigator.vibrate([18, 24, 18]);
+      else if (kind === 'prank_send') navigator.vibrate([12, 16, 12]);
+      else if (kind === 'jump') navigator.vibrate(10);
+      else if (kind === 'tick') navigator.vibrate(6);
       else navigator.vibrate(8);
     } catch {}
   }
@@ -11674,10 +13114,14 @@ class TrustNothingApp {
     if (tsBtn) tsBtn.textContent = mode === 'joystick' ? this.t('switchToDpad') : this.t('switchToJoystick');
     const tlBtn = $('#btn-touch-layout');
     if (tlBtn) tlBtn.textContent = layout === 'floating' ? this.t('switchToDocked') : this.t('switchToFloating');
+    const swBtn = $('#btn-touch-swap');
+    if (swBtn) swBtn.textContent = this.t('switchSwapSides');
+    document.body?.classList?.toggle('reduce-motion', !!this.save.data.settings.reduceMotion);
     if (gameRoot) {
       const rawScale = this.save.data.settings.touchSize ?? 1.0;
       gameRoot.classList.toggle('layout-docked', layout !== 'floating');
       gameRoot.classList.toggle('layout-floating', layout === 'floating');
+      gameRoot.classList.toggle('touch-swapped', !!this.save.data.settings.swapTouchSides);
       gameRoot.classList.toggle('touch-hidden', this.save.data.settings.showTouchDock === false);
       gameRoot.classList.toggle('touch-forced', !!this._touchForced);
       gameRoot.style.setProperty('--tc-scale', String(rawScale));
@@ -11687,6 +13131,15 @@ class TrustNothingApp {
       $('#tc-dpad')?.classList.toggle('hidden', mode === 'joystick');
       $('#floating-joy-zone')?.classList.toggle('hidden', mode !== 'joystick');
       $('#tc-mini-emote')?.classList.toggle('is-visible', this.mp.isConnected());
+      const pBtn = $('#tc-mini-prank');
+      const pBadge = $('#tc-prank-badge');
+      const showPrank = this.mp.isConnected() && this.mp.canPrankMode();
+      if (pBtn) {
+        pBtn.classList.toggle('is-visible', showPrank);
+        pBtn.classList.toggle('has-charge', showPrank && this.mp.prankCharges > 0);
+        pBtn.classList.toggle('no-charge', showPrank && this.mp.prankCharges <= 0);
+      }
+      if (pBadge) pBadge.textContent = String(this.mp.prankCharges || 0);
     }
     const isTouchNow = typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)')?.matches;
     const isFsNow = this._isFullscreen();
@@ -11877,6 +13330,7 @@ class TrustNothingApp {
         <label for="set-haptics"><input id="set-haptics" type="checkbox" ${s.haptics !== false ? 'checked' : ''} /> ${this.t('haptics')}</label>
         <label for="set-wakelock"><input id="set-wakelock" type="checkbox" ${s.wakeLock !== false ? 'checked' : ''} /> ${this.t('wakeLock')}</label>
         <label for="set-landscape"><input id="set-landscape" type="checkbox" ${s.enforceLandscape ? 'checked' : ''} /> ${this.t('enforceLandscape')}</label>
+        <label for="set-swap-touch"><input id="set-swap-touch" type="checkbox" ${s.swapTouchSides ? 'checked' : ''} /> ${this.t('swapTouchSides')}</label>
       </div>
       <div class="tn-set-group">
         <label for="set-tcmode">${this.t('touchControlMode')}</label>
@@ -11941,7 +13395,7 @@ class TrustNothingApp {
     bind('#set-mute', (e) => { s.muted = e.target.checked; this.save.save(); });
     bind('#set-narrator', (e) => { s.narratorOn = e.target.checked; this.save.save(); });
     bind('#set-shake', (e) => { s.screenShake = e.target.checked; this.save.save(); });
-    bind('#set-motion', (e) => { s.reduceMotion = e.target.checked; this.save.save(); });
+    bind('#set-motion', (e) => { s.reduceMotion = e.target.checked; this.save.save(); this._refreshTexts(); });
     bind('#set-flash', (e) => { s.antiFlash = e.target.checked; this.save.save(); });
     bind('#set-dock', (e) => { s.showTouchDock = e.target.checked; this.save.save(); this._refreshTexts(); syncViewportLater(); });
     bind('#set-dmarkers', (e) => { s.deathMarkers = e.target.checked; this.save.save(); });
@@ -11949,6 +13403,7 @@ class TrustNothingApp {
     bind('#set-haptics', (e) => { s.haptics = e.target.checked; this.save.save(); });
     bind('#set-wakelock', (e) => { s.wakeLock = e.target.checked; this.save.save(); });
     bind('#set-landscape', (e) => { s.enforceLandscape = e.target.checked; s.enforceLandscapeMigrated = true; this.save.save(); this._syncOrientationGate(); this._refreshTexts(); });
+    bind('#set-swap-touch', (e) => { s.swapTouchSides = e.target.checked; this.save.save(); this._refreshTexts(); syncViewportLater(); });
     bind('#set-tcmode', (e) => { s.touchControlMode = e.target.value; this.save.save(); this._refreshTexts(); });
     bind('#set-tclayout', (e) => { s.touchLayout = e.target.value === 'floating' ? 'floating' : 'docked'; this.save.save(); this._refreshTexts(); syncViewportLater(); });
     body.querySelector('#set-install')?.addEventListener('click', () => this._openInstallModal());
@@ -12078,6 +13533,32 @@ class TrustNothingApp {
     }
     if (obj.type === 'vortex_tracker') {
       extras.push(`<label for="ed-p-pull">pull <input id="ed-p-pull" type="number" data-prop="pull" value="${p.pull ?? 220}" /></label>`);
+    }
+    if (obj.type === 'falling_text') {
+      extras.push(`<label for="ed-p-textZh">textZh <input id="ed-p-textZh" type="text" data-prop="textZh" value="${p.textZh ?? '前方安全 ↓'}" /></label>`);
+      extras.push(`<label for="ed-p-textEn">textEn <input id="ed-p-textEn" type="text" data-prop="textEn" value="${p.textEn ?? 'SAFE AHEAD ↓'}" /></label>`);
+      extras.push(`<label for="ed-p-dropY">dropY <input id="ed-p-dropY" type="number" data-prop="dropY" value="${p.dropY ?? ''}" /></label>`);
+      extras.push(`<label for="ed-p-rattleTime">rattleTime <input id="ed-p-rattleTime" type="number" step="0.02" data-prop="rattleTime" value="${p.rattleTime ?? 0.16}" /></label>`);
+    }
+    if (obj.type === 'launch_floor') {
+      extras.push(`<label for="ed-p-igniteDelay">igniteDelay <input id="ed-p-igniteDelay" type="number" step="0.02" data-prop="igniteDelay" value="${p.igniteDelay ?? 0.16}" /></label>`);
+      extras.push(`<label for="ed-p-ejectVy">ejectVy <input id="ed-p-ejectVy" type="number" data-prop="ejectVy" value="${p.ejectVy ?? -160}" /></label>`);
+    }
+    if (obj.type === 'mimic_cloud') {
+      extras.push(`<label for="ed-p-dropDist">dropDist <input id="ed-p-dropDist" type="number" data-prop="dropDist" value="${p.dropDist ?? 170}" /></label>`);
+      extras.push(`<label for="ed-p-telegraph">telegraph <input id="ed-p-telegraph" type="number" step="0.02" data-prop="telegraph" value="${p.telegraph ?? 0.18}" /></label>`);
+    }
+    if (obj.type === 'conveyor_betray') {
+      extras.push(`<label for="ed-p-pushSpeed">pushSpeed <input id="ed-p-pushSpeed" type="number" data-prop="pushSpeed" value="${p.pushSpeed ?? -185}" /></label>`);
+    }
+    if (obj.type === 'bumper_wall') {
+      extras.push(`<label for="ed-p-bounceVx">bounceVx <input id="ed-p-bounceVx" type="number" data-prop="bounceVx" value="${p.bounceVx ?? 330}" /></label>`);
+      extras.push(`<label for="ed-p-bounceVy">bounceVy <input id="ed-p-bounceVy" type="number" data-prop="bounceVy" value="${p.bounceVy ?? -250}" /></label>`);
+    }
+    if (obj.type === 'rebel_sign') {
+      extras.push(`<label for="ed-p-textZh">textZh <input id="ed-p-textZh" type="text" data-prop="textZh" value="${p.textZh ?? '我只是路牌'}" /></label>`);
+      extras.push(`<label for="ed-p-textEn">textEn <input id="ed-p-textEn" type="text" data-prop="textEn" value="${p.textEn ?? 'JUST A SIGN'}" /></label>`);
+      extras.push(`<label for="ed-p-duration">duration <input id="ed-p-duration" type="number" step="0.1" data-prop="duration" value="${p.duration ?? 2.2}" /></label>`);
     }
 
     insp.innerHTML = `
@@ -12403,6 +13884,27 @@ class TrustNothingApp {
       if (c.showCtxHint !== showCtxHint) {
         this._hudEls.contextHint.classList.toggle('is-visible', showCtxHint);
         c.showCtxHint = showCtxHint;
+      }
+    }
+    if (this._hudEls.jumpBtn && this.engine.player) {
+      const hasAirJump = !!(this.engine.player.onGround || this.engine.player.airJumpsLeft > 0);
+      if (c.hasAirJump !== hasAirJump) {
+        this._hudEls.jumpBtn.classList.toggle('air-ready', hasAirJump);
+        this._hudEls.jumpBtn.classList.toggle('air-spent', !hasAirJump);
+        c.hasAirJump = hasAirJump;
+      }
+    }
+    if (this._hudEls.prankBtn) {
+      const showPrank = this.mp.isConnected() && this.mp.canPrankMode();
+      const charges = this.mp.prankCharges || 0;
+      const prankKey = `${showPrank ? 1 : 0}:${charges}:${this.mpPrankOpen ? 1 : 0}`;
+      if (c.prankKey !== prankKey) {
+        this._hudEls.prankBtn.classList.toggle('is-visible', showPrank);
+        this._hudEls.prankBtn.classList.toggle('has-charge', showPrank && charges > 0);
+        this._hudEls.prankBtn.classList.toggle('no-charge', showPrank && charges <= 0);
+        this._hudEls.prankBtn.setAttribute('aria-expanded', String(!!this.mpPrankOpen));
+        if (this._hudEls.prankBadge) this._hudEls.prankBadge.textContent = String(charges);
+        c.prankKey = prankKey;
       }
     }
   }
@@ -12843,121 +14345,287 @@ class TrustNothingApp {
     body.querySelector('#mp-chat-inp')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendChat(); });
   }
 
+  _escHtml(str) {
+    return String(str ?? '').replace(/[&<>"']/g, (ch) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[ch]));
+  }
+
+  _resolvePrankTargetInfo() {
+    const myId = this.mp.you?.id;
+    const others = (this.mp.players || []).filter((p) => !myId || p.id !== myId);
+    if (!others.length) {
+      return {
+        count: 0,
+        leader: null,
+        label: this.t('mpNoTarget'),
+        shortTarget: this.t('mpTargetAll')
+      };
+    }
+    const curLv = this.engine.level?.id;
+    const sameLv = curLv ? others.filter((p) => p.levelId === curLv) : [];
+    const pool = sameLv.length ? sameLv : others;
+    const sorted = [...pool].sort((a, b) => {
+      const pd = (b.progress || 0) - (a.progress || 0);
+      if (pd !== 0) return pd;
+      return (b.clears || 0) - (a.clears || 0);
+    });
+    const leader = sorted[0];
+    if (this.mp.prankTarget === 'all') {
+      return {
+        count: others.length,
+        leader,
+        label: this.t('mpTargetAllCount').replace('{n}', String(others.length)),
+        shortTarget: this.t('mpTargetAllCount').replace('{n}', String(others.length))
+      };
+    }
+    const progTxt = leader.progress ? ` ${leader.progress}%` : '';
+    return {
+      count: others.length,
+      leader,
+      label: `${this.t('mpTargetLock')}${leader.name}${progTxt}`,
+      shortTarget: leader.name
+    };
+  }
+
   _updateMpInGameBar() {
     const bar = this.root.querySelector('#mp-ingame-bar');
+    const drawer = this.root.querySelector('#mp-quick-drawer');
     const miniEm = this.root.querySelector('#tc-mini-emote');
-    if (miniEm) miniEm.classList.toggle('is-visible', this.mp.isConnected());
-    if (!bar) return;
-    if (!this.mp.isConnected()) {
-      bar.classList.add('hidden');
+    const miniPrank = this.root.querySelector('#tc-mini-prank');
+    const prankBadge = this.root.querySelector('#tc-prank-badge');
+    const connected = this.mp.isConnected();
+    const canPrank = connected && this.mp.canPrankMode();
+    const charges = this.mp.prankCharges || 0;
+
+    if (!canPrank && this.mpPrankOpen) this.mpPrankOpen = false;
+    if (!connected) {
+      this.mpEmoteOpen = false;
+      this.mpPrankOpen = false;
+    }
+
+    if (miniEm) {
+      miniEm.classList.toggle('is-visible', connected);
+      miniEm.setAttribute('aria-expanded', String(!!this.mpEmoteOpen));
+    }
+    if (miniPrank) {
+      miniPrank.classList.toggle('is-visible', canPrank);
+      miniPrank.classList.toggle('has-charge', canPrank && charges > 0);
+      miniPrank.classList.toggle('no-charge', canPrank && charges <= 0);
+      miniPrank.setAttribute('aria-expanded', String(!!this.mpPrankOpen));
+    }
+    if (prankBadge) prankBadge.textContent = String(charges);
+    if (this._hudCache) {
+      this._hudCache.prankKey = `${canPrank ? 1 : 0}:${charges}:${this.mpPrankOpen ? 1 : 0}`;
+    }
+
+    if (!connected) {
+      bar?.classList.add('hidden');
+      drawer?.classList.add('hidden');
       this._syncToastOffset();
       return;
     }
-    bar.classList.remove('hidden');
-    const modeShortMap = {
-      chaos: this.t('mpModeShortChaos'),
-      coop_ghost: this.t('mpModeShortCoop'),
-      shared_fate: this.t('mpModeShortShared'),
-      tournament: this.t('mpModeShortTourney')
-    };
-    const modeChip = `<span class="tn-mp-mode-chip">${modeShortMap[this.mp.mode] || this.mp.mode}</span>`;
-    const isSharedFate = this.mp.mode === 'shared_fate';
-    const peersHtml = this.mp.players.slice(0, 6).map((p) => {
-      const blame = isSharedFate && p.blame ? ` 💥${p.blame}` : '';
-      return `<span class="tn-mp-peer-chip" title="${p.levelId}"><span class="tn-dot" style="display:inline-block;margin-right:3px;background:${p.color}"></span>${p.name}${p.progress ? ` ${p.progress}%` : ''}${blame}</span>`;
-    }).join('');
 
-    const isHost = !!this.mp.you?.isHost;
-    const tour = this.mp.tournament;
-    const tourChip = tour?.active
-      ? `<span class="tn-rank-badge tn-rank-S">🏆 ${(tour.idx || 0) + 1}/${tour.stages.length}</span>`
-      : '';
-    const hostBtns = isHost ? `
-      <button id="mp-bar-sync" class="tn-btn tn-btn-xs">${this.t('mpSyncStage')}</button>
-      <button id="mp-bar-race" class="tn-btn tn-btn-xs tn-btn-warn">3-2-1</button>
-      ${tour?.active ? `<button id="mp-bar-tnext" class="tn-btn tn-btn-xs tn-btn-primary">${this.t('mpTourneyNext')}</button>` : ''}` : '';
+    const isTouchMode = (document.body?.classList?.contains('is-touch') || !!this._touchForced) && this.save.data.settings.showTouchDock !== false;
+    const targetInfo = this._resolvePrankTargetInfo();
+    const attackCards = [
+      { kind: 'missile', icon: '🚀', label: this.t('mpPrankMissile').replace(/^[^\s]+\s*/, ''), desc: this.t('mpAttackMissileDesc'), cls: 'tn-btn-danger' },
+      { kind: 'reverse_brief', icon: '🔄', label: this.t('mpPrankReverse').replace(/^[^\s]+\s*/, ''), desc: this.t('mpAttackReverseDesc'), cls: 'tn-btn-warn' },
+      { kind: 'ice_feet', icon: '🧊', label: this.t('mpPrankIce').replace(/^[^\s]+\s*/, ''), desc: this.t('mpAttackIceDesc'), cls: 'tn-atk-ice' },
+      { kind: 'fake_countdown', icon: '💣', label: this.t('mpPrankCountdown').replace(/^[^\s]+\s*/, ''), desc: this.t('mpAttackCountdownDesc'), cls: 'tn-btn-warn' },
+      { kind: 'fake_death', icon: '💀', label: this.t('mpPrankDeath').replace(/^[^\s]+\s*/, ''), desc: this.t('mpAttackDeathDesc'), cls: 'tn-btn-danger' },
+      { kind: 'hud_scramble', icon: '🎭', label: this.t('mpPrankHud').replace(/^[^\s]+\s*/, ''), desc: this.t('mpAttackHudDesc'), cls: '' }
+    ];
 
-    const canPrank = this.mp.canPrankMode();
-    const prankToggle = canPrank
-      ? `<button id="mp-bar-prank-tog" class="tn-btn tn-btn-xs tn-btn-danger" aria-expanded="${this.mpPrankOpen}">${this.t('mpPrankBtn')} (${this.mp.prankCharges}/3)</button>`
-      : '';
-
-    const emoteStrip = this.mpEmoteOpen ? `
-      <div class="tn-mp-strip" role="group" aria-label="${this.t('mpEmoteBtn')}">
-        ${MP_EMOTES.map((em) => `<button class="tn-btn tn-btn-xs" data-em="${em}">${em}</button>`).join('')}
-      </div>` : '';
-
-    const prankStrip = canPrank && this.mpPrankOpen ? `
-      <div class="tn-mp-strip" role="group" aria-label="${this.t('mpPrankBtn')}">
-        <button id="mp-target-tog" class="tn-btn tn-btn-xs">${this.mp.prankTarget === 'leader' ? this.t('mpTargetLeader') : this.t('mpTargetAll')}</button>
-        <button class="tn-btn tn-btn-xs tn-btn-warn" data-prank="fake_countdown" ${this.mp.prankCharges <= 0 ? 'disabled' : ''}>${this.t('mpPrankCountdown')}</button>
-        <button class="tn-btn tn-btn-xs tn-btn-danger" data-prank="fake_death" ${this.mp.prankCharges <= 0 ? 'disabled' : ''}>${this.t('mpPrankDeath')}</button>
-        <button class="tn-btn tn-btn-xs" data-prank="hud_scramble" ${this.mp.prankCharges <= 0 ? 'disabled' : ''}>${this.t('mpPrankHud')}</button>
-        <button class="tn-btn tn-btn-xs tn-btn-danger" data-prank="missile" ${this.mp.prankCharges <= 0 ? 'disabled' : ''}>${this.t('mpPrankMissile')}</button>
-        <button class="tn-btn tn-btn-xs tn-btn-warn" data-prank="reverse_brief" ${this.mp.prankCharges <= 0 ? 'disabled' : ''}>${this.t('mpPrankReverse')}</button>
-        <button class="tn-btn tn-btn-xs" data-prank="ice_feet" ${this.mp.prankCharges <= 0 ? 'disabled' : ''}>${this.t('mpPrankIce')}</button>
-      </div>` : '';
-
-    bar.innerHTML = `
-      <div class="tn-mp-bar-left">
-        <span class="tn-mp-room-chip">🌐 <b>${this.mp.roomCode}</b></span>
-        ${modeChip}
-        ${tourChip}
-        <div class="tn-mp-peers">${peersHtml}</div>
-      </div>
-      <div class="tn-mp-bar-actions">
-        ${hostBtns}
-        <button id="mp-bar-emote-tog" class="tn-btn tn-btn-xs" aria-expanded="${this.mpEmoteOpen}">${this.t('mpEmoteBtn')}</button>
-        ${prankToggle}
-      </div>
-      ${emoteStrip}
-      ${prankStrip}
-    `;
-    bar.querySelector('#mp-bar-sync')?.addEventListener('click', () => {
-      if (this.engine.level) {
-        this.mp.sendLevelChange(this.engine.level.id, true);
-        this.showToast(`🧭 ${this.engine.level.id}`);
+    const sendPrankWithFeedback = (kind) => {
+      if (this.mp.sendPrank(kind, this.mp.prankTarget)) {
+        this._triggerHaptic('prank_send');
+        const msg = targetInfo.count > 0
+          ? this.t('mpPrankSentTo').replace('{target}', targetInfo.shortTarget).replace('{prank}', this._prankLabel(kind))
+          : `${this.t('mpPrankSent')}${this._prankLabel(kind)}`;
+        this.showToast(msg);
+        this.mpPrankOpen = false;
+        this.mpEmoteOpen = false;
+        this._updateMpInGameBar();
       }
-    });
-    bar.querySelector('#mp-bar-race')?.addEventListener('click', () => {
-      if (this.engine.level) this.mp.sendRaceStart(this.engine.level.id);
-    });
-    bar.querySelector('#mp-bar-tnext')?.addEventListener('click', () => {
-      this.mp.sendTournamentNext();
-    });
-    bar.querySelector('#mp-bar-emote-tog')?.addEventListener('click', () => {
-      this.mpEmoteOpen = !this.mpEmoteOpen;
+    };
+
+    const sendEmoteWithFeedback = (em) => {
+      this.mp.sendEmote(em);
+      this._triggerHaptic('ui');
+      this.engine.showLocalBubble(em);
+      this.mpEmoteOpen = false;
       this.mpPrankOpen = false;
       this._updateMpInGameBar();
-    });
-    bar.querySelector('#mp-bar-prank-tog')?.addEventListener('click', () => {
-      this.mpPrankOpen = !this.mpPrankOpen;
-      this.mpEmoteOpen = false;
-      this._updateMpInGameBar();
-    });
-    bar.querySelector('#mp-target-tog')?.addEventListener('click', () => {
-      this.mp.prankTarget = this.mp.prankTarget === 'leader' ? 'all' : 'leader';
-      this._updateMpInGameBar();
-    });
-    bar.querySelectorAll('[data-em]').forEach((b) => {
-      b.addEventListener('click', () => {
-        const em = b.getAttribute('data-em');
-        this.mp.sendEmote(em);
-        this.engine.showLocalBubble(em);
+    };
+
+    if (bar) {
+      bar.classList.remove('hidden');
+      const modeShortMap = {
+        chaos: this.t('mpModeShortChaos'),
+        coop_ghost: this.t('mpModeShortCoop'),
+        shared_fate: this.t('mpModeShortShared'),
+        tournament: this.t('mpModeShortTourney')
+      };
+      const modeChip = `<span class="tn-mp-mode-chip">${modeShortMap[this.mp.mode] || this.mp.mode}</span>`;
+      const isSharedFate = this.mp.mode === 'shared_fate';
+      const peersHtml = this.mp.players.slice(0, 6).map((p) => {
+        const blame = isSharedFate && p.blame ? ` 💥${p.blame}` : '';
+        return `<span class="tn-mp-peer-chip" title="${this._escHtml(p.levelId)}"><span class="tn-dot" style="display:inline-block;margin-right:3px;background:${this._escHtml(p.color)}"></span>${this._escHtml(p.name)}${p.progress ? ` ${p.progress}%` : ''}${blame}</span>`;
+      }).join('');
+
+      const isHost = !!this.mp.you?.isHost;
+      const tour = this.mp.tournament;
+      const tourChip = tour?.active
+        ? `<span class="tn-rank-badge tn-rank-S">🏆 ${(tour.idx || 0) + 1}/${tour.stages.length}</span>`
+        : '';
+      const hostBtns = isHost ? `
+        <button id="mp-bar-sync" class="tn-btn tn-btn-xs">${this.t('mpSyncStage')}</button>
+        <button id="mp-bar-race" class="tn-btn tn-btn-xs tn-btn-warn">3-2-1</button>
+        ${tour?.active ? `<button id="mp-bar-tnext" class="tn-btn tn-btn-xs tn-btn-primary">${this.t('mpTourneyNext')}</button>` : ''}` : '';
+
+      const prankToggle = canPrank
+        ? `<button id="mp-bar-prank-tog" class="tn-btn tn-btn-xs tn-btn-danger" aria-expanded="${this.mpPrankOpen}">${this.t('mpPrankBtn')} (${charges}/3)</button>`
+        : '';
+
+      const emoteStrip = !isTouchMode && this.mpEmoteOpen ? `
+        <div class="tn-mp-strip" role="group" aria-label="${this.t('mpEmoteBtn')}">
+          ${MP_EMOTES.map((em) => `<button class="tn-btn tn-btn-xs" data-em="${em}">${em}</button>`).join('')}
+        </div>` : '';
+
+      const prankStrip = !isTouchMode && canPrank && this.mpPrankOpen ? `
+        <div class="tn-mp-strip" role="group" aria-label="${this.t('mpPrankBtn')}">
+          <button id="mp-target-tog" class="tn-btn tn-btn-xs">${targetInfo.leader && this.mp.prankTarget !== 'all' ? `<span class="tn-dot" style="display:inline-block;margin-right:4px;background:${this._escHtml(targetInfo.leader.color)}"></span>` : ''}${this._escHtml(targetInfo.label)}</button>
+          <button class="tn-btn tn-btn-xs tn-btn-warn" data-prank="fake_countdown" ${charges <= 0 ? 'disabled' : ''}>${this.t('mpPrankCountdown')}</button>
+          <button class="tn-btn tn-btn-xs tn-btn-danger" data-prank="fake_death" ${charges <= 0 ? 'disabled' : ''}>${this.t('mpPrankDeath')}</button>
+          <button class="tn-btn tn-btn-xs" data-prank="hud_scramble" ${charges <= 0 ? 'disabled' : ''}>${this.t('mpPrankHud')}</button>
+          <button class="tn-btn tn-btn-xs tn-btn-danger" data-prank="missile" ${charges <= 0 ? 'disabled' : ''}>${this.t('mpPrankMissile')}</button>
+          <button class="tn-btn tn-btn-xs tn-btn-warn" data-prank="reverse_brief" ${charges <= 0 ? 'disabled' : ''}>${this.t('mpPrankReverse')}</button>
+          <button class="tn-btn tn-btn-xs" data-prank="ice_feet" ${charges <= 0 ? 'disabled' : ''}>${this.t('mpPrankIce')}</button>
+        </div>` : '';
+
+      bar.innerHTML = `
+        <div class="tn-mp-bar-left">
+          <span class="tn-mp-room-chip">🌐 <b>${this._escHtml(this.mp.roomCode)}</b></span>
+          ${modeChip}
+          ${tourChip}
+          <div class="tn-mp-peers">${peersHtml}</div>
+        </div>
+        <div class="tn-mp-bar-actions">
+          ${hostBtns}
+          <button id="mp-bar-emote-tog" class="tn-btn tn-btn-xs" aria-expanded="${this.mpEmoteOpen}">${this.t('mpEmoteBtn')}</button>
+          ${prankToggle}
+        </div>
+        ${emoteStrip}
+        ${prankStrip}
+      `;
+      bar.querySelector('#mp-bar-sync')?.addEventListener('click', () => {
+        if (this.engine.level) {
+          this.mp.sendLevelChange(this.engine.level.id, true);
+          this.showToast(`🧭 ${this.engine.level.id}`);
+        }
+      });
+      bar.querySelector('#mp-bar-race')?.addEventListener('click', () => {
+        if (this.engine.level) this.mp.sendRaceStart(this.engine.level.id);
+      });
+      bar.querySelector('#mp-bar-tnext')?.addEventListener('click', () => {
+        this.mp.sendTournamentNext();
+      });
+      bar.querySelector('#mp-bar-emote-tog')?.addEventListener('click', () => {
+        this.mpEmoteOpen = !this.mpEmoteOpen;
+        this.mpPrankOpen = false;
+        this._updateMpInGameBar();
+      });
+      bar.querySelector('#mp-bar-prank-tog')?.addEventListener('click', () => {
+        this.mpPrankOpen = !this.mpPrankOpen;
         this.mpEmoteOpen = false;
         this._updateMpInGameBar();
       });
-    });
-    bar.querySelectorAll('[data-prank]').forEach((b) => {
-      b.addEventListener('click', () => {
-        const kind = b.getAttribute('data-prank');
-        if (this.mp.sendPrank(kind, this.mp.prankTarget)) {
-          this.showToast(`${this.t('mpPrankSent')}${this._prankLabel(kind)}`);
+      bar.querySelector('#mp-target-tog')?.addEventListener('click', () => {
+        this.mp.prankTarget = this.mp.prankTarget === 'leader' ? 'all' : 'leader';
+        this._updateMpInGameBar();
+      });
+      bar.querySelectorAll('[data-em]').forEach((b) => {
+        b.addEventListener('click', () => sendEmoteWithFeedback(b.getAttribute('data-em')));
+      });
+      bar.querySelectorAll('[data-prank]').forEach((b) => {
+        b.addEventListener('click', () => sendPrankWithFeedback(b.getAttribute('data-prank')));
+      });
+    }
+
+    if (drawer) {
+      const showDrawer = isTouchMode && (this.mpEmoteOpen || (canPrank && this.mpPrankOpen));
+      drawer.classList.toggle('hidden', !showDrawer);
+      if (showDrawer) {
+        const energyPips = [0, 1, 2].map((i) => `<span class="tn-energy-pip ${i < charges ? 'filled' : ''}" aria-hidden="true">⚡</span>`).join('');
+        const isPrankView = canPrank && this.mpPrankOpen;
+        const headerTabs = canPrank
+          ? `<div class="tn-drawer-tabs">
+               <button type="button" id="mp-drawer-tab-prank" class="tn-drawer-tab ${isPrankView ? 'active' : ''}">${this.t('mpAttackTitle')}</button>
+               <button type="button" id="mp-drawer-tab-emote" class="tn-drawer-tab ${!isPrankView ? 'active' : ''}">${this.t('mpEmoteBtn')}</button>
+             </div>`
+          : `<div class="tn-drawer-title">${this.t('mpEmoteBtn')}</div>`;
+        const targetDot = targetInfo.leader && this.mp.prankTarget !== 'all'
+          ? `<span class="tn-dot" style="display:inline-block;background:${this._escHtml(targetInfo.leader.color)}"></span>`
+          : '';
+        const bodyHtml = isPrankView
+          ? `<div class="tn-drawer-meta">
+               <button type="button" id="mp-drawer-target-tog" class="tn-drawer-target" aria-label="Switch prank target">${targetDot}<span>${this._escHtml(targetInfo.label)}</span></button>
+               <div class="tn-drawer-energy" aria-label="${this._escHtml(this.t('mpEnergyLabel'))} ${charges}/3">
+                 <span>${this.t('mpEnergyLabel')}</span>${energyPips}<b>${charges}/3</b>
+               </div>
+             </div>
+             <div class="tn-drawer-atk-grid" role="group" aria-label="${this.t('mpAttackTitle')}">
+               ${attackCards.map((card) => `
+                 <button type="button" class="tn-btn tn-atk-card ${card.cls}" data-drawer-prank="${card.kind}" ${charges <= 0 ? 'disabled' : ''}>
+                   <span class="tn-atk-ico" aria-hidden="true">${card.icon}</span>
+                   <span class="tn-atk-text"><b>${this._escHtml(card.label)}</b><small>${this._escHtml(card.desc)}</small></span>
+                 </button>`).join('')}
+             </div>
+             <div class="tn-drawer-em-row" role="group" aria-label="${this.t('mpEmoteBtn')}">
+               ${MP_EMOTES.map((em) => `<button type="button" class="tn-btn tn-em-mini" data-drawer-em="${em}">${em}</button>`).join('')}
+             </div>`
+          : `<div class="tn-drawer-em-grid" role="group" aria-label="${this.t('mpEmoteBtn')}">
+               ${MP_EMOTES.map((em) => `<button type="button" class="tn-btn tn-em-card" data-drawer-em="${em}">${em}</button>`).join('')}
+             </div>`;
+
+        drawer.innerHTML = `
+          <div class="tn-drawer-head">
+            ${headerTabs}
+            <button type="button" id="mp-drawer-close" class="tn-drawer-close" aria-label="Close">✕</button>
+          </div>
+          ${bodyHtml}
+        `;
+        drawer.querySelector('#mp-drawer-close')?.addEventListener('click', () => {
+          this.mpEmoteOpen = false;
           this.mpPrankOpen = false;
           this._updateMpInGameBar();
-        }
-      });
-    });
+        });
+        drawer.querySelector('#mp-drawer-tab-prank')?.addEventListener('click', () => {
+          this._triggerHaptic('ui');
+          this.mpPrankOpen = true;
+          this.mpEmoteOpen = false;
+          this._updateMpInGameBar();
+        });
+        drawer.querySelector('#mp-drawer-tab-emote')?.addEventListener('click', () => {
+          this._triggerHaptic('ui');
+          this.mpEmoteOpen = true;
+          this.mpPrankOpen = false;
+          this._updateMpInGameBar();
+        });
+        drawer.querySelector('#mp-drawer-target-tog')?.addEventListener('click', () => {
+          this._triggerHaptic('ui');
+          this.mp.prankTarget = this.mp.prankTarget === 'leader' ? 'all' : 'leader';
+          this._updateMpInGameBar();
+        });
+        drawer.querySelectorAll('[data-drawer-prank]').forEach((b) => {
+          b.addEventListener('click', () => sendPrankWithFeedback(b.getAttribute('data-drawer-prank')));
+        });
+        drawer.querySelectorAll('[data-drawer-em]').forEach((b) => {
+          b.addEventListener('click', () => sendEmoteWithFeedback(b.getAttribute('data-drawer-em')));
+        });
+      }
+    }
     requestAnimationFrame(() => this._syncToastOffset());
   }
 

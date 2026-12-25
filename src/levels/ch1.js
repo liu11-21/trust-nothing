@@ -12,9 +12,9 @@ function buildChapter1() {
     levels.push(makeLevel({
       id: '1-1', chapter: 1, index: 1,
       nameZh: '下坡的謊言', nameEn: 'Downhill Lie',
-      hintZh: '從山丘跳下後第一座橋會消失，靠近終點階梯前別急著亂跳。',
-      hintEn: 'The valley bridge vanishes as you approach; watch your footing before the exit terrace.',
-      intentZh: '高低差山谷地形建立流暢手感，以消失橋、裂磚與隱藏彈刺打破最初信任。',
+      hintZh: '從山丘跳下後第一座橋會消失，小心頭頂「前方安全」字樣砸落，靠近終點階梯前別亂跳。',
+      hintEn: 'The valley bridge vanishes, the overhead "SAFE AHEAD" text drops, and watch the jump-sensor spike.',
+      intentZh: '高低差山谷地形建立流暢手感，以消失橋、裂磚、墜落文字與隱藏彈刺打破最初信任。',
       width: 36, height: 18,
       tiles: g,
       spawn: { x: 70, y: 10 * 30 },
@@ -22,26 +22,26 @@ function buildChapter1() {
       traps: [
         { id: 't1', type: 'disappear_floor', x: 13 * 30, y: 15 * 30, w: 90, h: 30, props: { range: 54 } },
         { id: 't2', type: 'crumble_floor', x: 22 * 30, y: 15 * 30, w: 90, h: 30, props: { fallDelay: 0.3 } },
-        { id: 't3', type: 'hidden_spike', x: 27 * 30, y: 14 * 30, w: 30, h: 30, props: { range: 48 } }
-        ,{ id: 't4', type: 'falling_spike', x: 18 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 52 } },
-        { id: 't5', type: 'jump_triggered_spike', x: 10 * 30, y: 14 * 30, w: 30, h: 30, props: { range: 65 } }
+        { id: 't3', type: 'hidden_spike', x: 27 * 30, y: 14 * 30, w: 30, h: 30, props: { range: 48 } },
+        { id: 't4', type: 'falling_spike', x: 20 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 52 } },
+        { id: 't5', type: 'jump_triggered_spike', x: 10 * 30, y: 14 * 30, w: 30, h: 30, props: { range: 65 } },
+        { id: 'ft_11', type: 'falling_text', x: 16 * 30, y: 8 * 30, w: 120, h: 28, props: { textZh: '前方安全 ↓', textEn: 'SAFE AHEAD ↓', range: 64 } }
       ]
     }));
   }
 
-  // 1-2: Two-Story Meadow (34x20) — climb mid-tier islands, fake bridge + invisible sky-step + jump-triggered spike
+  // 1-2: Two-Story Meadow (34x20) — climb mid-tier islands, launch floor + fake bridge + invisible sky-step
   {
     const g = buildArena(34, 20, 17);
     carvePit(g, 8, 18, 17);
-    fillRect(g, 9, 15, 3, 1, 1);
     fillRect(g, 22, 13, 4, 1, 1);
     fillRect(g, 27, 15, 6, 2, 1);
     levels.push(makeLevel({
       id: '1-2', chapter: 1, index: 2,
       nameZh: '空中樓閣', nameEn: 'Castles in the Air',
-      hintZh: '中間那塊看似穩固的浮島是假的，踩上方的隱形踏板，走路別在紅點上亂跳。',
-      hintEn: 'The middle island is fake—land on the invisible block above it, and walk past the jump-sensor spike.',
-      intentZh: '雙層高空地形，結合虛假地面、隱形踏板、跳躍感應刺與偽裝安全花。',
+      hintZh: '左側浮島會點火起飛！中間看似穩固的浮島是假的，踩上方的隱形踏板，別在紅點上亂跳。',
+      hintEn: 'The left island rockets skyward! The middle island is fake—use the invisible block above it.',
+      intentZh: '雙層高空地形，結合起飛地板、虛假地面、隱形踏板、跳躍感應刺與偽裝安全花。',
       width: 34, height: 20,
       tiles: g,
       spawn: { x: 64, y: 15 * 30 },
@@ -49,10 +49,11 @@ function buildChapter1() {
       traps: [
         { id: 's1', type: 'lying_sign', x: 5 * 30, y: 15 * 30 + 24, w: 34, h: 36, props: { textZh: '中島最穩 →', textEn: 'MIDDLE IS SAFE →' } },
         { id: 'jt1', type: 'jump_triggered_spike', x: 6 * 30 + 15, y: 16 * 30, w: 30, h: 30, props: { range: 70 } },
+        { id: 'lf_12', type: 'launch_floor', x: 9 * 30, y: 15 * 30, w: 90, h: 30, props: { moveY: -120, speed: 340 } },
         { id: 'f1', type: 'fake_solid', x: 15 * 30, y: 14 * 30, w: 90, h: 30 },
         { id: 'inv1', type: 'invisible_platform', x: 15 * 30 + 10, y: 12 * 30, w: 80, h: 24 },
-        { id: 'fl1', type: 'safe_looking_trap', x: 27 * 30 + 15, y: 14 * 30 + 2, w: 28, h: 28 }
-        ,{ id: 'fs_12', type: 'falling_spike', x: 23 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 50 } }
+        { id: 'fl1', type: 'safe_looking_trap', x: 27 * 30 + 15, y: 14 * 30 + 2, w: 28, h: 28 },
+        { id: 'fs_12', type: 'falling_spike', x: 23 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 50 } }
       ]
     }));
   }
