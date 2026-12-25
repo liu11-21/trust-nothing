@@ -585,7 +585,7 @@ class TrustNothingApp {
 
         <!-- MANDATORY MOBILE LANDSCAPE ROTATION & FULLSCREEN GATE -->
         <div id="rotate-overlay" role="dialog" aria-modal="true" aria-labelledby="rotate-title" aria-live="polite">
-          <div class="rotate-ico" aria-hidden="true">📱↻</div>
+          <div class="rotate-ico" aria-hidden="true">📱</div>
           <h2 id="rotate-title"></h2>
           <p id="rotate-desc" class="tn-modal-sub"></p>
           <button id="btn-enter-landscape-fs" class="tn-btn tn-btn-primary"></button>

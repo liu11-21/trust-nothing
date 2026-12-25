@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>別相信任何東西 V3.4 | Trust Nothing</title>
+  <title>別相信任何東西 V3.4.1 | Trust Nothing</title>
   <style>
     :root {
       --bg: #0b0f19;
@@ -111,9 +111,9 @@
     .tn-screen * { touch-action: pan-y manipulation; }
     .tn-play-screen, .tn-play-screen *, .tn-editor-canvas-wrap, #game-canvas, #editor-canvas { touch-action: none; }
     .tn-center { align-items: center; justify-content: center; }
-    .tn-menu-screen { overflow-y: auto; }
+    .tn-menu-screen { overflow-y: auto; justify-content: flex-start; }
     .tn-menu-bg { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; opacity: 0.72; image-rendering: pixelated; pointer-events: none; }
-    .tn-hero-card { position: relative; z-index: 2; width: 100%; max-width: 980px; background: rgba(13, 19, 34, 0.88); backdrop-filter: blur(8px); border: 1.5px solid rgba(56,189,248,0.28); border-radius: 20px; padding: 24px 28px; text-align: center; box-shadow: 0 24px 60px rgba(0,0,0,0.65); }
+    .tn-hero-card { position: relative; z-index: 2; width: 100%; max-width: 980px; margin: auto 0; background: rgba(13, 19, 34, 0.88); backdrop-filter: blur(8px); border: 1.5px solid rgba(56,189,248,0.28); border-radius: 20px; padding: 24px 28px; text-align: center; box-shadow: 0 24px 60px rgba(0,0,0,0.65); }
     .tn-badge { display: inline-block; max-width: 100%; padding: 5px 14px; border-radius: 999px; font-size: clamp(0.75rem, 0.68rem + 0.4vw, 0.88rem); font-weight: 800; letter-spacing: 0.06em; line-height: 1.3; white-space: normal; text-wrap: balance; background: rgba(244,63,94,0.2); color: #fda4af; border: 1px solid rgba(244,63,94,0.45); margin-bottom: 10px; }
     .tn-title { font-size: clamp(2rem, 1.35rem + 3.2vw, 3.2rem); font-weight: 900; letter-spacing: 0.05em; background: linear-gradient(135deg, #f8fafc 0%, #38bdf8 52%, #f43f5e 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
     .tn-subtitle { font-size: 0.95rem; letter-spacing: 0.22em; color: var(--muted); margin-top: 2px; font-weight: 800; }
@@ -831,8 +831,14 @@
       gap: 16px;
     }
     #rotate-overlay .rotate-ico {
-      font-size: 68px;
+      width: 76px;
+      height: 76px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 64px;
       line-height: 1;
+      margin-bottom: 4px;
       animation: tn-rot-pulse 2.2s ease-in-out infinite;
     }
     @media (prefers-reduced-motion: reduce) {
@@ -841,7 +847,7 @@
     #rotate-title { font-size: 1.55rem; font-weight: 900; text-wrap: balance; }
     #rotate-desc { font-size: 1.05rem; max-width: 34ch; margin-bottom: 4px; text-wrap: pretty; }
     #btn-enter-landscape-fs { min-block-size: 56px; font-size: 1.1rem; padding: 14px 24px; }
-    #rotate-ios-hint { max-width: 36ch; margin-top: 2px; font-size: 0.9rem; color: #cbd5e1; }
+    #rotate-ios-hint { max-width: 34ch; margin-top: 2px; font-size: 0.92rem; color: #cbd5e1; text-wrap: balance; }
     @media (pointer: coarse) and (orientation: portrait) {
       #rotate-overlay.enforce-landscape { display: flex; }
     }
@@ -1002,7 +1008,11 @@
       :root { --tabbar-h: 52px; }
       .tn-tabbar-btn { flex-direction: row; gap: 5px; font-size: 0.88rem; min-block-size: 42px; padding: 4px 6px; }
       .tn-tabbar-btn .ico { font-size: 17px; }
-      .tn-hero-card { padding: 14px 18px; }
+      .tn-hero-card { padding: 12px 16px; border-radius: 16px; }
+      .tn-badge { margin-bottom: 4px; padding: 3px 10px; }
+      .tn-title { font-size: clamp(1.6rem, 1.2rem + 2vw, 2.2rem); line-height: 1.15; }
+      .tn-tagline { margin: 4px 0 10px; font-size: 0.94rem; }
+      .tn-btn-fs-menu, .tn-btn-install { margin-top: 8px; }
       .tn-menu-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
       #hud-layer.tn-hud-area {
         padding-top: max(3px, var(--safe-top));
@@ -1041,7 +1051,7 @@
 const TRANSLATIONS = {
   'zh-TW': {
     title: '別相信任何東西',
-    subtitle: 'TRUST NOTHING · V3.4',
+    subtitle: 'TRUST NOTHING · V3.4.1',
     tagline: '每一塊地板都在說謊，連旁白也在等你犯錯',
     play: '開始遊戲',
     continue: '繼續遊戲',
@@ -1309,7 +1319,7 @@ const TRANSLATIONS = {
   },
   en: {
     title: 'Trust Nothing',
-    subtitle: '別相信任何東西 · V3.4',
+    subtitle: '別相信任何東西 · V3.4.1',
     tagline: 'Every floor lies — and the narrator is rooting against you.',
     play: 'Play Game',
     continue: 'Continue',
@@ -11047,7 +11057,7 @@ class TrustNothingApp {
 
         <!-- MANDATORY MOBILE LANDSCAPE ROTATION & FULLSCREEN GATE -->
         <div id="rotate-overlay" role="dialog" aria-modal="true" aria-labelledby="rotate-title" aria-live="polite">
-          <div class="rotate-ico" aria-hidden="true">📱↻</div>
+          <div class="rotate-ico" aria-hidden="true">📱</div>
           <h2 id="rotate-title"></h2>
           <p id="rotate-desc" class="tn-modal-sub"></p>
           <button id="btn-enter-landscape-fs" class="tn-btn tn-btn-primary"></button>
