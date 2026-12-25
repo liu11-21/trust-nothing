@@ -57,6 +57,7 @@ class MultiplayerClient {
     this._lastSentProgress = 0;
     this.manualClose = false;
     this.reconnectAttempts = 0;
+    this.maxReconnectAttempts = 5;
     this.reconnectTimer = null;
     this.pingTimer = null;
 
@@ -87,7 +88,11 @@ class MultiplayerClient {
     if (!base) throw new Error('Missing URL');
     const t0 = performance.now();
     const res = await fetch(`${base}/health`, { method: 'GET' });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) {
+      const err = new Error(`HTTP ${res.status}`);
+      err.status = res.status;
+      throw err;
+    }
     const data = await res.json();
     const ms = Math.round(performance.now() - t0);
     return { ...data, ms, baseUrl: base };
@@ -96,6 +101,7 @@ class MultiplayerClient {
   connect({ serverUrl, roomCode, name, color, mode, levelId }) {
     this.disconnect(true);
     this.manualClose = false;
+    this.reconnectAttempts = 0;
     this.serverUrl = normalizeServerHttpUrl(serverUrl);
     this.roomCode = String(roomCode || generateRoomCode()).toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 12) || 'ROOM';
     this._connectParams = {
@@ -140,6 +146,8 @@ class MultiplayerClient {
         this.ws = null;
         if (this.manualClose) {
           this._setStatus('disconnected');
+        } else if (this.reconnectAttempts >= this.maxReconnectAttempts) {
+          this._setStatus('error');
         } else {
           this._setStatus('connecting');
           const delay = Math.min(8000, 900 * Math.pow(1.6, this.reconnectAttempts++));
@@ -210,6 +218,7 @@ class MultiplayerClient {
         break;
       }
       case 'welcome': {
+        this.reconnectAttempts = 0;
         this.you = msg.you;
         this.roomCode = msg.roomCode || this.roomCode;
         this.mode = msg.mode || this.mode;

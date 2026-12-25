@@ -2,7 +2,7 @@
 const TRANSLATIONS = {
   'zh-TW': {
     title: '別相信任何東西',
-    subtitle: 'TRUST NOTHING · V3.4.1',
+    subtitle: 'TRUST NOTHING · V3.4.2',
     tagline: '每一塊地板都在說謊，連旁白也在等你犯錯',
     play: '開始遊戲',
     continue: '繼續遊戲',
@@ -166,6 +166,8 @@ const TRANSLATIONS = {
     mpTesting: '測試中...',
     mpTestOk: '連線成功',
     mpTestFail: '無法連線至伺服器',
+    mpTestForbidden: '來源網域未授權（Origin 白名單攔截）',
+    mpTestRateLimited: '連線請求過於頻繁，請稍後再試',
     mpRoomCode: '房號（4~12碼）',
     mpRandomCode: '隨機產生',
     mpNickname: '玩家暱稱',
@@ -270,7 +272,7 @@ const TRANSLATIONS = {
   },
   en: {
     title: 'Trust Nothing',
-    subtitle: '別相信任何東西 · V3.4.1',
+    subtitle: '別相信任何東西 · V3.4.2',
     tagline: 'Every floor lies — and the narrator is rooting against you.',
     play: 'Play Game',
     continue: 'Continue',
@@ -434,6 +436,8 @@ const TRANSLATIONS = {
     mpTesting: 'Testing...',
     mpTestOk: 'Connected',
     mpTestFail: 'Server unreachable',
+    mpTestForbidden: 'Origin not allowed by server whitelist',
+    mpTestRateLimited: 'Rate limited — please wait a moment',
     mpRoomCode: 'Room Code',
     mpRandomCode: 'Random',
     mpNickname: 'Nickname',

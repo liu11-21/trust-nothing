@@ -1,4 +1,17 @@
 import { DurableObject } from 'cloudflare:workers';
+import {
+  HTTP_LIMIT,
+  HTTP_WINDOW_MS,
+  ROOM_LIMIT,
+  ROOM_WINDOW_MS,
+  MAX_CONNS_PER_IP,
+  parseAllowedOrigins,
+  isOriginAllowed,
+  buildCorsHeaders,
+  getClientIp,
+  createSlidingWindowLimiter,
+  checkSocketMessageRate
+} from './security.js';
 
 const MAX_ROOM_PLAYERS = 10;
 const VALID_MODES = new Set(['coop_ghost', 'chaos', 'shared_fate', 'tournament']);
@@ -9,11 +22,21 @@ const PLAYER_COLORS = [
   '#fb923c', '#2dd4bf', '#f472b6', '#a3e635', '#60a5fa'
 ];
 
-const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type'
-};
+const isolateLimiter = createSlidingWindowLimiter();
+
+async function enforceRateLimit(binding, bucketKey, limit, windowMs) {
+  const mem = isolateLimiter.check(bucketKey, limit, windowMs);
+  if (!mem.allowed) {
+    return { allowed: false, retryAfterSec: mem.retryAfterSec };
+  }
+  if (binding && typeof binding.limit === 'function') {
+    const { success } = await binding.limit({ key: bucketKey });
+    if (!success) {
+      return { allowed: false, retryAfterSec: Math.max(1, Math.ceil(windowMs / 1000)) };
+    }
+  }
+  return { allowed: true, retryAfterSec: 0 };
+}
 
 function sanitizeCode(raw) {
   return String(raw || '').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 12);
@@ -27,8 +50,10 @@ function sanitizeName(raw) {
 export class TrustRoom extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
+    this.env = env;
     this.sql = ctx.storage.sql;
     this.lastWipeAt = 0;
+    this.msgRates = new WeakMap();
     this.sql.exec(`
       CREATE TABLE IF NOT EXISTS room_clears (
         player_name TEXT NOT NULL,
@@ -137,20 +162,46 @@ export class TrustRoom extends DurableObject {
 
   async fetch(request) {
     const url = new URL(request.url);
+    const allowedOrigins = parseAllowedOrigins(this.env?.ALLOWED_ORIGINS);
+    const origin = request.headers.get('Origin') || '';
+    const corsHeaders = buildCorsHeaders(origin, allowedOrigins);
     if (request.method === 'OPTIONS') {
-      return new Response(null, { status: 204, headers: CORS_HEADERS });
+      if (!isOriginAllowed(origin, allowedOrigins)) {
+        return new Response(JSON.stringify({ error: 'Origin not allowed' }), {
+          status: 403,
+          headers: { 'Content-Type': 'application/json', ...corsHeaders }
+        });
+      }
+      return new Response(null, { status: 204, headers: corsHeaders });
     }
 
     if (request.headers.get('Upgrade') !== 'websocket') {
       return new Response(
         JSON.stringify({ ok: true, players: this._getPlayersSnapshot().length }),
-        { headers: { 'Content-Type': 'application/json', ...CORS_HEADERS } }
+        { headers: { 'Content-Type': 'application/json', ...corsHeaders } }
       );
     }
 
-    const existing = this.ctx.getWebSockets();
+    const existing = this._getActiveSockets();
     if (existing.length >= MAX_ROOM_PLAYERS) {
-      return new Response('Room full (max 10 players)', { status: 429, headers: CORS_HEADERS });
+      return new Response('Room full (max 10 players)', { status: 429, headers: corsHeaders });
+    }
+
+    const clientIp = getClientIp(request);
+    if (clientIp && clientIp !== 'unknown') {
+      let sameIpCount = 0;
+      for (const s of existing) {
+        try {
+          const att = s.deserializeAttachment();
+          if (att?.ip === clientIp) sameIpCount++;
+        } catch {}
+      }
+      if (sameIpCount >= MAX_CONNS_PER_IP) {
+        return new Response(JSON.stringify({ error: 'Too many connections from this IP' }), {
+          status: 429,
+          headers: { 'Content-Type': 'application/json', ...corsHeaders }
+        });
+      }
     }
 
     const pair = new WebSocketPair();
@@ -185,7 +236,8 @@ export class TrustRoom extends DurableObject {
       progress: 0,
       score: 0,
       blame: 0,
-      lastPrankAt: 0
+      lastPrankAt: 0,
+      ip: clientIp
     };
 
     this.ctx.acceptWebSocket(server);
@@ -195,10 +247,11 @@ export class TrustRoom extends DurableObject {
       .exec('SELECT player_name, level_id, best_time, deaths FROM room_clears ORDER BY updated_at DESC LIMIT 20')
       .toArray();
 
+    const { ip: _omitIp, ...publicYou } = meta;
     server.send(
       JSON.stringify({
         t: 'welcome',
-        you: meta,
+        you: publicYou,
         roomCode,
         mode: this._getMeta('mode', 'chaos'),
         levelId: this._getMeta('levelId', '1-1'),
@@ -223,6 +276,18 @@ export class TrustRoom extends DurableObject {
     }
     const meta = ws.deserializeAttachment();
     if (!meta || !meta.id) return;
+
+    let rateState = this.msgRates.get(ws);
+    if (!rateState) {
+      rateState = { winStart: 0, count: 0, lastChatAt: 0, lastEmoteAt: 0, lastClearAt: 0 };
+      this.msgRates.set(ws, rateState);
+    }
+    const verdict = checkSocketMessageRate(rateState, msg.t);
+    if (verdict === 'close') {
+      try { ws.close(1008, 'Rate limit exceeded'); } catch {}
+      return;
+    }
+    if (verdict === 'drop') return;
 
     switch (msg.t) {
       case 'ping': {
@@ -559,19 +624,71 @@ export class TrustRoom extends DurableObject {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    const allowedOrigins = parseAllowedOrigins(env?.ALLOWED_ORIGINS);
+    const origin = request.headers.get('Origin') || '';
+    const corsHeaders = buildCorsHeaders(origin, allowedOrigins);
+    const clientIp = getClientIp(request);
+
     if (request.method === 'OPTIONS') {
-      return new Response(null, { status: 204, headers: CORS_HEADERS });
+      if (!isOriginAllowed(origin, allowedOrigins)) {
+        return new Response(JSON.stringify({ error: 'Origin not allowed' }), {
+          status: 403,
+          headers: { 'Content-Type': 'application/json', ...corsHeaders }
+        });
+      }
+      return new Response(null, { status: 204, headers: corsHeaders });
     }
 
     if (url.pathname === '/' || url.pathname === '/health') {
+      if (origin && !isOriginAllowed(origin, allowedOrigins)) {
+        return new Response(JSON.stringify({ error: 'Origin not allowed' }), {
+          status: 403,
+          headers: { 'Content-Type': 'application/json', ...corsHeaders }
+        });
+      }
+      const rl = await enforceRateLimit(env?.HTTP_RATE_LIMITER, `http:${clientIp}`, HTTP_LIMIT, HTTP_WINDOW_MS);
+      if (!rl.allowed) {
+        return new Response(JSON.stringify({ error: 'Too many requests', retryAfterSec: rl.retryAfterSec }), {
+          status: 429,
+          headers: {
+            'Content-Type': 'application/json',
+            'Retry-After': String(rl.retryAfterSec),
+            ...corsHeaders
+          }
+        });
+      }
       return new Response(
-        JSON.stringify({ ok: true, service: 'trust-nothing-mp', version: '3.4.0', freeTier: 'SQLite-DO-Hibernation' }),
-        { headers: { 'Content-Type': 'application/json', ...CORS_HEADERS } }
+        JSON.stringify({
+          ok: true,
+          service: 'trust-nothing-mp',
+          version: '3.4.2',
+          freeTier: 'SQLite-DO-Hibernation',
+          originWhitelist: true,
+          rateLimit: true
+        }),
+        { headers: { 'Content-Type': 'application/json', ...corsHeaders } }
       );
     }
 
     const m = url.pathname.match(/^\/room\/([A-Za-z0-9_-]{2,12})$/);
     if (m) {
+      if (!isOriginAllowed(origin, allowedOrigins)) {
+        return new Response(JSON.stringify({ error: 'Origin not allowed' }), {
+          status: 403,
+          headers: { 'Content-Type': 'application/json', ...corsHeaders }
+        });
+      }
+      const rl = await enforceRateLimit(env?.ROOM_RATE_LIMITER, `room:${clientIp}`, ROOM_LIMIT, ROOM_WINDOW_MS);
+      if (!rl.allowed) {
+        return new Response(JSON.stringify({ error: 'Too many requests', retryAfterSec: rl.retryAfterSec }), {
+          status: 429,
+          headers: {
+            'Content-Type': 'application/json',
+            'Retry-After': String(rl.retryAfterSec),
+            ...corsHeaders
+          }
+        });
+      }
       const code = sanitizeCode(m[1]);
       const id = env.ROOMS.idFromName(code);
       const stub = env.ROOMS.get(id);
@@ -580,9 +697,20 @@ export default {
       return stub.fetch(new Request(nextUrl.toString(), request));
     }
 
+    const rl = await enforceRateLimit(env?.HTTP_RATE_LIMITER, `http:${clientIp}`, HTTP_LIMIT, HTTP_WINDOW_MS);
+    if (!rl.allowed) {
+      return new Response(JSON.stringify({ error: 'Too many requests', retryAfterSec: rl.retryAfterSec }), {
+        status: 429,
+        headers: {
+          'Content-Type': 'application/json',
+          'Retry-After': String(rl.retryAfterSec),
+          ...corsHeaders
+        }
+      });
+    }
     return new Response(JSON.stringify({ error: 'Not Found' }), {
       status: 404,
-      headers: { 'Content-Type': 'application/json', ...CORS_HEADERS }
+      headers: { 'Content-Type': 'application/json', ...corsHeaders }
     });
   }
 };

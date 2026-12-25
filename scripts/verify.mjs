@@ -4,6 +4,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { assembleJS } from './build.mjs';
+import * as MpSec from '../multiplayer/src/security.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -83,7 +84,7 @@ console.log('Running Trust Nothing V3 verification suite...\n');
 // 1. HTML build & syntax integrity
 check('Single-file HTML contains script & zero unclosed inline </script>', () => {
   const html = fs.readFileSync(path.join(ROOT, 'v2_trust_nothing.html'), 'utf8');
-  assert.ok(html.includes('<title>別相信任何東西 V3.4.1 | Trust Nothing</title>'), 'Title should be V3.4.1');
+  assert.ok(html.includes('<title>別相信任何東西 V3.4.2 | Trust Nothing</title>'), 'Title should be V3.4.2');
   assert.equal((html.match(/<\/script>/gi) || []).length, 1, 'Exactly one closing script tag');
 });
 
@@ -766,7 +767,7 @@ check('MultiplayerClient roster updates all mp.you fields and sendPosition flush
 
 check('Cloudflare Worker excludes closing socket on host migration and resets tournament deaths', () => {
   const worker = fs.readFileSync(path.join(ROOT, 'multiplayer/src/index.js'), 'utf8');
-  assert.ok(worker.includes("version: '3.4.0'"), 'Worker health version should be 3.4.0');
+  assert.ok(worker.includes("version: '3.4.2'"), 'Worker health version should be 3.4.2');
   assert.ok(worker.includes('_getActiveSockets(excludeWs = null)'), 'Worker must filter closing sockets');
   assert.ok(worker.includes('this._broadcastRoster(ws)'), 'webSocketClose/Error must exclude closing socket');
   assert.ok(worker.includes('m.deaths = 0;'), 'tournament_start must reset player deaths');
@@ -802,6 +803,55 @@ check('SaveManager defaults enforceLandscape to true, migrates legacy saves, and
   assert.equal(big.settings.touchSize, 1.5);
   const clamped = T.validateAndMigrateSave({ version: 3, unlockedLevel: 1, settings: { touchSize: 2.0 } });
   assert.equal(clamped.settings.touchSize, 1.5);
+});
+
+check('Worker Origin whitelist, dynamic CORS, sliding-window & WebSocket rate limiters work properly', () => {
+  const allowed = MpSec.parseAllowedOrigins('https://liu11-21.github.io/, https://alt.example.com');
+  assert.equal(MpSec.isOriginAllowed('https://liu11-21.github.io', allowed), true);
+  assert.equal(MpSec.isOriginAllowed('https://liu11-21.github.io/', allowed), true);
+  assert.equal(MpSec.isOriginAllowed('https://alt.example.com', allowed), true);
+  assert.equal(MpSec.isOriginAllowed('https://evil.example', allowed), false);
+  assert.equal(MpSec.isOriginAllowed('', allowed), false);
+
+  const okCors = MpSec.buildCorsHeaders('https://liu11-21.github.io', allowed);
+  assert.equal(okCors['Access-Control-Allow-Origin'], 'https://liu11-21.github.io');
+  assert.equal(okCors.Vary, 'Origin');
+  const badCors = MpSec.buildCorsHeaders('https://evil.example', allowed);
+  assert.equal(badCors['Access-Control-Allow-Origin'], undefined);
+  assert.equal(badCors.Vary, 'Origin');
+
+  const lim = MpSec.createSlidingWindowLimiter({ maxKeys: 10 });
+  assert.equal(lim.check('ip:1', 3, 1000, 1000).allowed, true);
+  assert.equal(lim.check('ip:1', 3, 1000, 1100).allowed, true);
+  assert.equal(lim.check('ip:1', 3, 1000, 1200).allowed, true);
+  const blocked = lim.check('ip:1', 3, 1000, 1300);
+  assert.equal(blocked.allowed, false);
+  assert.ok(blocked.retryAfterSec >= 1);
+  assert.equal(lim.check('ip:1', 3, 1000, 2001).allowed, true, 'Limiter must recover after window expires');
+
+  const wsState = { winStart: 0, count: 0, lastChatAt: 0, lastEmoteAt: 0, lastClearAt: 0 };
+  assert.equal(MpSec.checkSocketMessageRate(wsState, 'chat', 1000), 'ok');
+  assert.equal(MpSec.checkSocketMessageRate(wsState, 'chat', 1200), 'drop', 'Rapid chat must be dropped');
+  assert.equal(MpSec.checkSocketMessageRate(wsState, 'emote', 1250), 'ok');
+  assert.equal(MpSec.checkSocketMessageRate(wsState, 'emote', 1400), 'drop', 'Rapid emote must be dropped');
+  assert.equal(MpSec.checkSocketMessageRate(wsState, 'clear', 1450), 'ok');
+  assert.equal(MpSec.checkSocketMessageRate(wsState, 'clear', 1600), 'drop', 'Rapid clear must be dropped');
+  const burstState = { winStart: 0, count: 0, lastChatAt: 0, lastEmoteAt: 0, lastClearAt: 0 };
+  let dropCount = 0;
+  let closeCount = 0;
+  for (let i = 0; i < 85; i++) {
+    const v = MpSec.checkSocketMessageRate(burstState, 'pos', 5000);
+    if (v === 'drop') dropCount++;
+    if (v === 'close') closeCount++;
+  }
+  assert.ok(dropCount > 0 && closeCount > 0, `Expected soft drops and hard close on burst, got drop=${dropCount} close=${closeCount}`);
+
+  const toml = fs.readFileSync(path.join(ROOT, 'multiplayer/wrangler.toml'), 'utf8');
+  assert.ok(toml.includes('ALLOWED_ORIGINS'), 'wrangler.toml must configure ALLOWED_ORIGINS');
+  assert.ok(toml.includes('HTTP_RATE_LIMITER') && toml.includes('ROOM_RATE_LIMITER'), 'wrangler.toml must bind both rate limiters');
+  const worker = fs.readFileSync(path.join(ROOT, 'multiplayer/src/index.js'), 'utf8');
+  assert.ok(!worker.includes("'Access-Control-Allow-Origin': '*'"), 'Worker must never return wildcard CORS');
+  assert.ok(worker.includes('const { ip: _omitIp, ...publicYou } = meta;'), 'Worker must strip ip from welcome.you');
 });
 
 console.log(`\nALL ${passed} VERIFICATION CHECKS PASSED!`);

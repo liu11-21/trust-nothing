@@ -1,8 +1,8 @@
-# 別相信任何東西 | Trust Nothing (V3.4.1)
+# 別相信任何東西 | Trust Nothing (V3.4.2)
 
 > 每一塊地板都在說謊，連旁白也在等你犯錯。
 
-《別相信任何東西（Trust Nothing）》是一款**零外部依賴、純前端單檔可離線執行**的惡意心理平台跳躍遊戲。內含 **6 大章節共 50 個手工關卡**、**74 種獨特陷阱機關（含 4 種範圍追蹤類陷阱）**、**PC／行動端雙端自適應架構（`body.is-desktop` / `body.is-touch`、`Viewport2D`、動態浮動搖桿＋自動衝刺與 Thumb-Arc 按鍵區）**、**手機版強制橫屏與全螢幕（加大按鍵與文字）**、**手機網頁版 PWA App 模式**、**Cloudflare 免費版多人聯機（4 種模式＋6 種惡作劇，含無縫房主移交）**、**六幕劇動態旁白系統**、**Web Audio 動態反應配樂**、**確定性幽靈重播（Ghost Replay）** 與 **完整關卡編輯器**，並支援繁體中文／英文雙語切換、鍵盤／觸控（動態搖桿或 D-Pad）／手把操作。
+《別相信任何東西（Trust Nothing）》是一款**零外部依賴、純前端單檔可離線執行**的惡意心理平台跳躍遊戲。內含 **6 大章節共 50 個手工關卡**、**74 種獨特陷阱機關（含 4 種範圍追蹤類陷阱）**、**PC／行動端雙端自適應架構（`body.is-desktop` / `body.is-touch`、`Viewport2D`、動態浮動搖桿＋自動衝刺與 Thumb-Arc 按鍵區）**、**手機版強制橫屏與全螢幕（加大按鍵與文字）**、**手機網頁版 PWA App 模式**、**Cloudflare 免費版多人聯機（4 種模式＋6 種惡作劇，含 Origin 白名單＋多層速率限制＋無縫房主移交）**、**六幕劇動態旁白系統**、**Web Audio 動態反應配樂**、**確定性幽靈重播（Ghost Replay）** 與 **完整關卡編輯器**，並支援繁體中文／英文雙語切換、鍵盤／觸控（動態搖桿或 D-Pad）／手把操作。
 
 ---
 
@@ -18,7 +18,7 @@
 # 重新打包產生單檔 v2_trust_nothing.html 與 index.html
 npm run build
 
-# 執行無頭自動化驗證（31 項檢查：50 關結構、74 陷阱覆蓋、範圍追蹤、PWA、多人 V3.4、強制橫向遷移、Viewport2D、動態搖桿、觸控手感補償與物理重播）
+# 執行無頭自動化驗證（32 項檢查：50 關結構、74 陷阱覆蓋、範圍追蹤、PWA、多人 V3.4.2 Origin 白名單／速率限制、強制橫向遷移、Viewport2D、動態搖桿、觸控手感補償與物理重播）
 npm run test
 
 # 一鍵建置並驗證
@@ -186,6 +186,17 @@ trust-nothing/
 ---
 
 ## 版本歷程（Changelog）
+
+### V3.4.2（2026-12-25）— 多人伺服器 Origin 白名單與多層速率限制
+- **Origin 白名單與動態 CORS（[multiplayer/src/security.js](multiplayer/src/security.js)、[multiplayer/src/index.js](multiplayer/src/index.js)、[multiplayer/wrangler.toml](multiplayer/wrangler.toml)）**：
+  - 移除原本 `Access-Control-Allow-Origin: *`，改由 `ALLOWED_ORIGINS`（預設 `https://liu11-21.github.io`）動態核發 CORS 標頭並附加 `Vary: Origin`。
+  - `/room/:code` WebSocket 連線於喚醒 Durable Object 前嚴格驗證 `Origin`（缺失或不符即回 `403`）；`OPTIONS` 與帶非授權 `Origin` 的 `/health` 亦直接拒絕。
+- **多層速率限制與防灌爆保護**：
+  - 結合 Worker Isolate 滑動視窗限制器與 Cloudflare Workers 原生 `[[ratelimits]]` 綁定（`HTTP_RATE_LIMITER`: `30/60s`、`ROOM_RATE_LIMITER`: `20/60s`），超額直接回 `429` 與 `Retry-After` 標頭且零 DO 喚醒。
+  - 單一 IP 同房最多 `4` 條 WebSocket 連線（`ip` 僅存於 Durable Object attachment，並從 `welcome.you` 與名單廣播完全移除）；WebSocket 訊息層新增每秒軟限 `28`（丟棄）／硬限 `80`（關閉 `1008`），以及 `chat` / `emote`（`800ms`）、`clear`（`1000ms`）冷卻。
+- **前端保護與驗證（[src/net/multiplayer.js](src/net/multiplayer.js)、[src/ui/app.js](src/ui/app.js)、[src/i18n/translations.js](src/i18n/translations.js)、[sw.js](sw.js)、[scripts/verify.mjs](scripts/verify.mjs)）**：
+  - `testHealth()` 附帶 HTTP 狀態碼以顯示 `403`／`429` 專屬雙語提示；WebSocket 自動重連上限設為 `5` 次並於 `welcome` 重置。
+  - 升級 `sw.js` 快取為 `trust-nothing-v3-4-2`，自動化測試擴充至 **32/32 全數通過**。
 
 ### V3.4.1（2026-12-25）— 手機版強制橫屏與全螢幕＋加大按鍵與文字
 - **手機版強制橫屏與全螢幕（[manifest.webmanifest](manifest.webmanifest)、[src/save/saveManager.js](src/save/saveManager.js)、[src/ui/app.js](src/ui/app.js)、[src/styles.css](src/styles.css)）**：

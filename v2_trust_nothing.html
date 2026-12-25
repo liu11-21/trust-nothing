@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>別相信任何東西 V3.4.1 | Trust Nothing</title>
+  <title>別相信任何東西 V3.4.2 | Trust Nothing</title>
   <style>
     :root {
       --bg: #0b0f19;
@@ -1051,7 +1051,7 @@
 const TRANSLATIONS = {
   'zh-TW': {
     title: '別相信任何東西',
-    subtitle: 'TRUST NOTHING · V3.4.1',
+    subtitle: 'TRUST NOTHING · V3.4.2',
     tagline: '每一塊地板都在說謊，連旁白也在等你犯錯',
     play: '開始遊戲',
     continue: '繼續遊戲',
@@ -1215,6 +1215,8 @@ const TRANSLATIONS = {
     mpTesting: '測試中...',
     mpTestOk: '連線成功',
     mpTestFail: '無法連線至伺服器',
+    mpTestForbidden: '來源網域未授權（Origin 白名單攔截）',
+    mpTestRateLimited: '連線請求過於頻繁，請稍後再試',
     mpRoomCode: '房號（4~12碼）',
     mpRandomCode: '隨機產生',
     mpNickname: '玩家暱稱',
@@ -1319,7 +1321,7 @@ const TRANSLATIONS = {
   },
   en: {
     title: 'Trust Nothing',
-    subtitle: '別相信任何東西 · V3.4.1',
+    subtitle: '別相信任何東西 · V3.4.2',
     tagline: 'Every floor lies — and the narrator is rooting against you.',
     play: 'Play Game',
     continue: 'Continue',
@@ -1483,6 +1485,8 @@ const TRANSLATIONS = {
     mpTesting: 'Testing...',
     mpTestOk: 'Connected',
     mpTestFail: 'Server unreachable',
+    mpTestForbidden: 'Origin not allowed by server whitelist',
+    mpTestRateLimited: 'Rate limited — please wait a moment',
     mpRoomCode: 'Room Code',
     mpRandomCode: 'Random',
     mpNickname: 'Nickname',
@@ -4859,6 +4863,7 @@ class MultiplayerClient {
     this._lastSentProgress = 0;
     this.manualClose = false;
     this.reconnectAttempts = 0;
+    this.maxReconnectAttempts = 5;
     this.reconnectTimer = null;
     this.pingTimer = null;
 
@@ -4889,7 +4894,11 @@ class MultiplayerClient {
     if (!base) throw new Error('Missing URL');
     const t0 = performance.now();
     const res = await fetch(`${base}/health`, { method: 'GET' });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) {
+      const err = new Error(`HTTP ${res.status}`);
+      err.status = res.status;
+      throw err;
+    }
     const data = await res.json();
     const ms = Math.round(performance.now() - t0);
     return { ...data, ms, baseUrl: base };
@@ -4898,6 +4907,7 @@ class MultiplayerClient {
   connect({ serverUrl, roomCode, name, color, mode, levelId }) {
     this.disconnect(true);
     this.manualClose = false;
+    this.reconnectAttempts = 0;
     this.serverUrl = normalizeServerHttpUrl(serverUrl);
     this.roomCode = String(roomCode || generateRoomCode()).toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 12) || 'ROOM';
     this._connectParams = {
@@ -4942,6 +4952,8 @@ class MultiplayerClient {
         this.ws = null;
         if (this.manualClose) {
           this._setStatus('disconnected');
+        } else if (this.reconnectAttempts >= this.maxReconnectAttempts) {
+          this._setStatus('error');
         } else {
           this._setStatus('connecting');
           const delay = Math.min(8000, 900 * Math.pow(1.6, this.reconnectAttempts++));
@@ -5012,6 +5024,7 @@ class MultiplayerClient {
         break;
       }
       case 'welcome': {
+        this.reconnectAttempts = 0;
         this.you = msg.you;
         this.roomCode = msg.roomCode || this.roomCode;
         this.mode = msg.mode || this.mode;
@@ -10834,7 +10847,7 @@ class TrustNothingApp {
         <section id="screen-menu" class="tn-screen tn-center tn-menu-screen">
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
-            <div class="tn-badge">V3.4.1 • 50 STAGES • 74 TRAPS • PC &amp; MOBILE</div>
+            <div class="tn-badge">V3.4.2 • 50 STAGES • 74 TRAPS • PC &amp; MOBILE</div>
             <h1 id="menu-title" class="tn-title"></h1>
             <div id="menu-subtitle" class="tn-subtitle"></div>
             <p id="menu-tagline" class="tn-tagline"></p>
@@ -12762,8 +12775,9 @@ class TrustNothingApp {
         this.save.save();
         if (urlInp) urlInp.value = res.baseUrl;
         this.showToast(`✅ ${this.t('mpTestOk')} (${res.ms}ms)`);
-      } catch {
-        this.showToast(`❌ ${this.t('mpTestFail')}`);
+      } catch (err) {
+        const msgKey = err?.status === 403 ? 'mpTestForbidden' : (err?.status === 429 ? 'mpTestRateLimited' : 'mpTestFail');
+        this.showToast(`❌ ${this.t(msgKey)}`);
       } finally {
         btn.textContent = this.t('mpTestConn');
       }
