@@ -61,7 +61,7 @@ const testJs = js.replace(
     encodeRLEInputs, decodeRLEInputs, encodeShareCode, decodeShareCode,
     NarratorSystem, EVENT_LINES, TRAP_REGISTRY, TRAP_MAP,
     MultiplayerClient, MP_COLORS, normalizeServerHttpUrl, toWebSocketBaseUrl, generateRoomCode,
-    GameEngine, FIXED_DT, TILE_SIZE, ALL_LEVELS,
+    Viewport2D, InputManager, GameEngine, FIXED_DT, TILE_SIZE, ALL_LEVELS,
     buildArena, makeLevel, quickSolvabilityCheck, validateLevel
   };
 })();`
@@ -83,7 +83,7 @@ console.log('Running Trust Nothing V3 verification suite...\n');
 // 1. HTML build & syntax integrity
 check('Single-file HTML contains script & zero unclosed inline </script>', () => {
   const html = fs.readFileSync(path.join(ROOT, 'v2_trust_nothing.html'), 'utf8');
-  assert.ok(html.includes('<title>別相信任何東西 V3.2 | Trust Nothing</title>'), 'Title should be V3.2');
+  assert.ok(html.includes('<title>別相信任何東西 V3.3 | Trust Nothing</title>'), 'Title should be V3.3');
   assert.equal((html.match(/<\/script>/gi) || []).length, 1, 'Exactly one closing script tag');
 });
 
@@ -494,6 +494,107 @@ check('Multiplayer V3.2 supports 4 modes, 6 pranks, countdown freeze, team wipe 
   eng.player.x = (lv.spawn.x + lv.exit.x) * 0.5;
   mp.sendPosition(eng, true);
   assert.ok(sentPayload && sentPayload.progress >= 45 && sentPayload.progress <= 55, `Expected ~50% progress, got ${sentPayload?.progress}`);
+});
+
+// 10. V3.3 Mobile Adaptation: Viewport2D & Multi-touch InputManager isolation
+check('Viewport2D caps DPR at 2, expands mobile aspect ratios cleanly & round-trips letterbox screenToWorld', () => {
+  const prevDpr = sandbox.window.devicePixelRatio;
+  sandbox.window.devicePixelRatio = 3;
+  try {
+    let mockRect = { left: 10, top: 20, width: 844, height: 390 };
+    const mockCanvas = {
+      width: 0, height: 0,
+      getContext: () => ({ setTransform() {}, fillRect() {}, save() {}, beginPath() {}, rect() {}, clip() {}, restore() {} }),
+      getBoundingClientRect: () => mockRect
+    };
+    const vp = new T.Viewport2D(mockCanvas, {
+      designWidth: 960, designHeight: 540, portraitDesignWidth: 640, portraitDesignHeight: 540, mode: 'expand', maxDpr: 2
+    });
+    assert.equal(vp.dpr, 2, 'DPR must cap at maxDpr=2 even on DPR=3 displays');
+    assert.equal(mockCanvas.width, 1688);
+    assert.equal(mockCanvas.height, 780);
+    assert.equal(vp.isPortrait, false);
+    assert.ok(vp.worldWidth > 960 && Math.abs(vp.worldHeight - 540) < 0.01 && vp.offsetX === 0);
+
+    // Portrait 390x844 expand
+    mockRect = { left: 0, top: 0, width: 390, height: 844 };
+    vp.resize();
+    assert.equal(vp.isPortrait, true);
+    assert.equal(mockCanvas.width, 780);
+    assert.ok(Math.abs(vp.worldWidth - 640) < 0.01 && vp.worldHeight > 540);
+
+    // Tablet 768x1024 expand
+    mockRect = { left: 0, top: 0, width: 768, height: 1024 };
+    vp.resize();
+    assert.equal(vp.isPortrait, true);
+    assert.ok(Math.abs(vp.worldWidth - 640) < 0.01 && vp.worldHeight > 800);
+
+    // Letterbox screenToWorld round-trip accuracy with huge portrait letterbox bars
+    const lbCanvas = {
+      width: 0, height: 0,
+      getContext: () => ({ setTransform() {}, fillRect() {}, save() {}, beginPath() {}, rect() {}, clip() {}, restore() {} }),
+      getBoundingClientRect: () => ({ left: 12, top: 48, width: 376, height: 560 })
+    };
+    const lb = new T.Viewport2D(lbCanvas, { designWidth: 960, designHeight: 540, mode: 'letterbox', maxDpr: 2 });
+    const centerClientX = 12 + lb.offsetX + 480 * lb.scale;
+    const centerClientY = 48 + lb.offsetY + 270 * lb.scale;
+    const wCenter = lb.screenToWorld(centerClientX, centerClientY);
+    assert.ok(Math.abs(wCenter.x - 480) < 0.01 && Math.abs(wCenter.y - 270) < 0.01, `Center mismatch: ${JSON.stringify(wCenter)}`);
+    const corner = lb.screenToWorld(12 + lb.offsetX + 960 * lb.scale, 48 + lb.offsetY + 540 * lb.scale);
+    assert.ok(Math.abs(corner.x - 960) < 0.01 && Math.abs(corner.y - 540) < 0.01, `Corner mismatch: ${JSON.stringify(corner)}`);
+  } finally {
+    sandbox.window.devicePixelRatio = prevDpr;
+  }
+});
+
+check('InputManager isolates multi-touch joystick and jump pointers without interrupting movement', () => {
+  function makeMockEl(rect) {
+    const listeners = {};
+    const cls = new Set();
+    return {
+      style: { transform: '' },
+      classList: {
+        add: (...a) => a.forEach((x) => cls.add(x)),
+        remove: (...a) => a.forEach((x) => cls.delete(x)),
+        toggle: (x, f) => (f ? cls.add(x) : cls.delete(x)),
+        contains: (x) => cls.has(x)
+      },
+      getBoundingClientRect: () => rect,
+      setPointerCapture: () => {},
+      addEventListener: (ev, fn) => { (listeners[ev] ||= []).push(fn); },
+      dispatch: (ev, e) => (listeners[ev] || []).forEach((fn) => fn({ preventDefault() {}, ...e }))
+    };
+  }
+  const im = new T.InputManager({ keybinds: { left: 'ArrowLeft', right: 'ArrowRight', jump: 'Space', restart: 'KeyR', pause: 'Escape' } });
+  const joy = makeMockEl({ left: 0, top: 700, width: 120, height: 120 });
+  const knob = makeMockEl({ left: 35, top: 735, width: 50, height: 50 });
+  const jump = makeMockEl({ left: 280, top: 720, width: 80, height: 80 });
+  im.bindJoystick(joy, knob);
+  im.bindActionButton(jump, 'jump');
+
+  // Finger 1 holds joystick right
+  joy.dispatch('pointerdown', { pointerId: 1, clientX: 100, clientY: 760 });
+  assert.equal(im.touchState.right, true, 'Joystick finger 1 should hold right');
+  assert.equal(joy.classList.contains('dir-right'), true);
+
+  // Finger 2 taps Jump twice while Finger 1 stays down
+  jump.dispatch('pointerdown', { pointerId: 2, clientX: 320, clientY: 760 });
+  const s1 = im.sample();
+  assert.equal(s1.right, true);
+  assert.equal(s1.jumpPressed, true);
+  jump.dispatch('pointerup', { pointerId: 2 });
+  assert.equal(im.touchState.right, true, 'Releasing jump finger 2 must NOT stop joystick finger 1');
+
+  jump.dispatch('pointerdown', { pointerId: 3, clientX: 320, clientY: 760 });
+  const s2 = im.sample();
+  assert.equal(s2.right, true);
+  assert.equal(s2.jumpPressed, true);
+  jump.dispatch('pointerup', { pointerId: 3 });
+
+  // Finger 1 releases joystick
+  joy.dispatch('pointerup', { pointerId: 1 });
+  assert.equal(im.touchState.right, false, 'Releasing joystick finger 1 should clear right');
+  assert.equal(knob.style.transform, 'translate(-50%, -50%)');
 });
 
 console.log(`\nALL ${passed} VERIFICATION CHECKS PASSED!`);

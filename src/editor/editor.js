@@ -169,9 +169,19 @@ function validateLevel(level, runSolvability = false) {
 class LevelEditor {
   constructor(canvas, onChange) {
     this.canvas = canvas;
-    this.ctx = canvas.getContext('2d');
     this.onChange = onChange || (() => {});
     this.level = createBlankCustomLevel();
+    this.viewport = typeof Viewport2D !== 'undefined'
+      ? new Viewport2D(canvas, {
+          designWidth: this.level.width * TILE_SIZE,
+          designHeight: this.level.height * TILE_SIZE,
+          mode: 'letterbox',
+          maxDpr: 2,
+          onResize: () => this.render()
+        })
+      : null;
+    this.ctx = this.viewport?.ctx || canvas.getContext('2d');
+    this.activePointerId = null;
     this.tool = 'tile';
     this.tileVal = 1;
     this.selectedTrapType = 'hidden_spike';
@@ -185,6 +195,13 @@ class LevelEditor {
     this.undoStack = [];
     this.redoStack = [];
     this._bindEvents();
+  }
+
+  _syncViewportSize() {
+    if (!this.viewport) return;
+    this.viewport.designWidth = this.level.width * TILE_SIZE;
+    this.viewport.designHeight = this.level.height * TILE_SIZE;
+    this.viewport.resize();
   }
 
   get selectedObj() {
@@ -283,6 +300,7 @@ class LevelEditor {
     this.level.spawn.y = Math.min((newH - 5) * TILE_SIZE, this.level.spawn.y);
     this.level.exit.x = Math.min((newW - 4) * TILE_SIZE, this.level.exit.x);
     this.level.exit.y = Math.min((newH - 5) * TILE_SIZE, this.level.exit.y);
+    this._syncViewportSize();
     this.onChange();
     this.render();
   }
@@ -340,6 +358,7 @@ class LevelEditor {
     this._snapshot();
     this.level = JSON.parse(JSON.stringify(lvl));
     this.selectedObjs = [];
+    this._syncViewportSize();
     this.onChange();
     this.render();
   }
@@ -352,11 +371,13 @@ class LevelEditor {
     this.level.chapter = ch;
     this.level.nameZh = nameZh;
     this.selectedObjs = [];
+    this._syncViewportSize();
     this.onChange();
     this.render();
   }
 
   _getCanvasPos(e) {
+    if (this.viewport) return this.viewport.screenToWorld(e.clientX, e.clientY);
     const rect = this.canvas.getBoundingClientRect();
     const worldW = this.level.width * TILE_SIZE;
     const worldH = this.level.height * TILE_SIZE;
@@ -367,19 +388,33 @@ class LevelEditor {
   }
 
   _bindEvents() {
+    const endPointer = (e) => {
+      if (e && e.pointerId !== undefined && this.activePointerId !== null && e.pointerId !== this.activePointerId) return;
+      this.activePointerId = null;
+      this.painting = false;
+      this.dragging = false;
+    };
     this.canvas.addEventListener('pointerdown', (e) => {
+      if (this.activePointerId !== null) return;
+      e.preventDefault();
+      this.activePointerId = e.pointerId;
+      try { this.canvas.setPointerCapture?.(e.pointerId); } catch {}
       const pos = this._getCanvasPos(e);
+      const worldW = this.level.width * TILE_SIZE;
+      const worldH = this.level.height * TILE_SIZE;
+      if (pos.x < 0 || pos.y < 0 || pos.x > worldW || pos.y > worldH) return;
       this._handleDown(pos.x, pos.y, e.shiftKey);
     });
     this.canvas.addEventListener('pointermove', (e) => {
-      if (!this.painting && !this.dragging) return;
+      if (e.pointerId !== this.activePointerId || (!this.painting && !this.dragging)) return;
+      e.preventDefault();
       const pos = this._getCanvasPos(e);
       this._handleMove(pos.x, pos.y);
     });
-    window.addEventListener('pointerup', () => {
-      this.painting = false;
-      this.dragging = false;
-    });
+    this.canvas.addEventListener('pointerup', endPointer);
+    this.canvas.addEventListener('pointercancel', endPointer);
+    this.canvas.addEventListener('lostpointercapture', endPointer);
+    if (typeof window !== 'undefined') window.addEventListener('blur', () => endPointer(null));
   }
 
   _findTrapAt(x, y) {
@@ -519,13 +554,13 @@ class LevelEditor {
 
   render() {
     const ctx = this.ctx;
+    if (!ctx) return;
     const worldW = this.level.width * TILE_SIZE;
     const worldH = this.level.height * TILE_SIZE;
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-
+    if (this.viewport) this.viewport.beginFrame('#0b0f19');
     ctx.save();
-    ctx.scale(VIEW_W / worldW, VIEW_H / worldH);
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 0, worldW, worldH);
 
     // Grid
     ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
@@ -632,5 +667,6 @@ class LevelEditor {
       }
     }
     ctx.restore();
+    if (this.viewport) this.viewport.endFrame();
   }
 }

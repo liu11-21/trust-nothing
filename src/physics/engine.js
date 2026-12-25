@@ -31,6 +31,9 @@ class GameEngine {
 
     this.level = null;
     this.cameraZoom = 1.55;
+    this.viewW = VIEW_W;
+    this.viewH = VIEW_H;
+    this.safeBottomOffset = 0;
     this.levelElapsed = 0;
     this.lastDeathPos = null;
     this.deathMarkers = [];
@@ -131,6 +134,9 @@ class GameEngine {
     const copy = new GameEngine({ lang: this.lang, extraMode: this.extraMode });
     copy.level = this.level;
     copy.cameraZoom = this.cameraZoom;
+    copy.viewW = this.viewW;
+    copy.viewH = this.viewH;
+    copy.safeBottomOffset = this.safeBottomOffset;
     copy.levelElapsed = this.levelElapsed;
     copy.lastDeathPos = this.lastDeathPos ? { ...this.lastDeathPos } : null;
     copy.levelDeathCount = this.levelDeathCount;
@@ -186,6 +192,51 @@ class GameEngine {
     if (deaths === 0 && noHint && levelElapsed <= 14) return 'S';
     if (deaths <= 2 && levelElapsed <= 35) return 'A';
     return 'B';
+  }
+
+  getEffectiveZoom() {
+    return this.viewH > this.viewW ? Math.min(this.cameraZoom, 1.35) : this.cameraZoom;
+  }
+
+  setViewport(viewW, viewH, safeBottomLogical = 0) {
+    this.viewW = Math.max(1, viewW || VIEW_W);
+    this.viewH = Math.max(1, viewH || VIEW_H);
+    this.safeBottomOffset = Math.max(0, safeBottomLogical || 0);
+    if (this.level) {
+      const cam = this._computeDesiredCamera(false);
+      this.cameraX = cam.cx;
+      this.cameraY = cam.cy;
+    }
+  }
+
+  _computeDesiredCamera(lookAhead = false) {
+    const effZoom = this.getEffectiveZoom();
+    const visW = this.viewW / effZoom;
+    const visH = this.viewH / effZoom;
+    const levelW = this.level.width * TILE_SIZE;
+    const levelH = this.level.height * TILE_SIZE;
+    let cx;
+    if (visW >= levelW) {
+      cx = -(visW - levelW) * 0.5;
+    } else {
+      const maxCamX = levelW - visW;
+      const focusX = lookAhead
+        ? this.player.x + this.player.w * 0.5 + this.player.facing * 42 - visW * 0.48
+        : this.player.x - visW * 0.42;
+      cx = Math.max(0, Math.min(maxCamX, focusX));
+    }
+    let cy;
+    if (visH >= levelH) {
+      const usableH = Math.max(levelH, visH - this.safeBottomOffset / effZoom);
+      cy = -(usableH - levelH) * 0.52;
+    } else {
+      const maxCamY = levelH - visH;
+      const focusY = lookAhead
+        ? this.player.y + this.player.h * 0.5 - visH * 0.55
+        : this.player.y - visH * 0.55;
+      cy = Math.max(0, Math.min(maxCamY, focusY));
+    }
+    return { cx, cy, effZoom };
   }
 
   loadLevel(levelData, extraMode = false, ghostInputs = []) {
@@ -247,12 +298,9 @@ class GameEngine {
     this.exitLocked = this.traps.some(
       (t) => t.type === 'true_key' || t.type === 'flee_item' || t.props?.unlockExit
     );
-    const visW = VIEW_W / this.cameraZoom;
-    const visH = VIEW_H / this.cameraZoom;
-    const maxCamX = Math.max(0, lv.width * TILE_SIZE - visW);
-    const maxCamY = Math.max(0, lv.height * TILE_SIZE - visH);
-    this.cameraX = Math.max(0, Math.min(maxCamX, this.player.x - visW * 0.42));
-    this.cameraY = Math.max(0, Math.min(maxCamY, this.player.y - visH * 0.55));
+    const cam = this._computeDesiredCamera(false);
+    this.cameraX = cam.cx;
+    this.cameraY = cam.cy;
     this._initGhostRunner();
   }
 
@@ -337,7 +385,7 @@ class GameEngine {
       this.showBanner(`🎭 ${fromName}: ${this.lang === 'zh-TW' ? '竄改了你的介面！' : 'Scrambled your HUD!'}`, 1.5);
     } else if (kind === 'missile') {
       const fromRight = this.player.x < (this.level.width * TILE_SIZE) * 0.5;
-      const sx = fromRight ? this.cameraX + VIEW_W / this.cameraZoom + 24 : this.cameraX - 24;
+      const sx = fromRight ? this.cameraX + this.viewW / this.getEffectiveZoom() + 24 : this.cameraX - 24;
       const vx = fromRight ? -260 : 260;
       this.spawnProjectile({
         x: sx,
@@ -918,15 +966,9 @@ class GameEngine {
       if (this.onClear) this.onClear(this.levelElapsed, this.ghostFrames.slice());
     }
 
-    const visW = VIEW_W / this.cameraZoom;
-    const visH = VIEW_H / this.cameraZoom;
-    const maxCamX = Math.max(0, this.level.width * TILE_SIZE - visW);
-    const maxCamY = Math.max(0, this.level.height * TILE_SIZE - visH);
-    const lookX = p.facing * 42;
-    const desiredCamX = Math.max(0, Math.min(maxCamX, p.x + p.w * 0.5 + lookX - visW * 0.48));
-    const desiredCamY = Math.max(0, Math.min(maxCamY, p.y + p.h * 0.5 - visH * 0.55));
+    const cam = this._computeDesiredCamera(true);
     const lerp = Math.min(1, dt * 11);
-    this.cameraX += (desiredCamX - this.cameraX) * lerp;
-    this.cameraY += (desiredCamY - this.cameraY) * lerp;
+    this.cameraX += (cam.cx - this.cameraX) * lerp;
+    this.cameraY += (cam.cy - this.cameraY) * lerp;
   }
 }

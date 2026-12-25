@@ -381,7 +381,7 @@ function updateTraps(engine, dt, rawInput = {}) {
 
       case 'offscreen_shift': {
         // V2: Shifts into bridge position when player scrolls/looks away or reaches trigger zone
-        const visW = 960 / (engine.cameraZoom || 1.55);
+        const visW = (engine.viewW || VIEW_W) / (engine.getEffectiveZoom ? engine.getEffectiveZoom() : (engine.cameraZoom || 1.55));
         const inView = t.x + t.w > engine.cameraX && t.x < engine.cameraX + visW;
         if (!inView && !t.triggered && player.x > (p.triggerX ?? 120)) {
           t.triggered = true;

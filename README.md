@@ -1,8 +1,8 @@
-# 別相信任何東西 | Trust Nothing (V3.2)
+# 別相信任何東西 | Trust Nothing (V3.3)
 
 > 每一塊地板都在說謊，連旁白也在等你犯錯。
 
-《別相信任何東西（Trust Nothing）》是一款**零外部依賴、純前端單檔可離線執行**的惡意心理平台跳躍遊戲。內含 **6 大章節共 50 個手工關卡**、**74 種獨特陷阱機關（含 4 種範圍追蹤類陷阱）**、**手機網頁版 PWA App 模式**、**Cloudflare 免費版多人聯機（4 種模式＋6 種惡作劇）**、**六幕劇動態旁白系統**、**Web Audio 動態反應配樂**、**確定性幽靈重播（Ghost Replay）** 與 **完整關卡編輯器**，並支援繁體中文／英文雙語切換、鍵盤／觸控（D-Pad 或虛擬搖桿）／手把操作。
+《別相信任何東西（Trust Nothing）》是一款**零外部依賴、純前端單檔可離線執行**的惡意心理平台跳躍遊戲。內含 **6 大章節共 50 個手工關卡**、**74 種獨特陷阱機關（含 4 種範圍追蹤類陷阱）**、**全滿版行動端適配（`Viewport2D`＋多點觸控 Pointer Events 隔離）**、**手機網頁版 PWA App 模式**、**Cloudflare 免費版多人聯機（4 種模式＋6 種惡作劇）**、**六幕劇動態旁白系統**、**Web Audio 動態反應配樂**、**確定性幽靈重播（Ghost Replay）** 與 **完整關卡編輯器**，並支援繁體中文／英文雙語切換、鍵盤／觸控（虛擬搖桿或 D-Pad）／手把操作。
 
 ---
 
@@ -18,7 +18,7 @@
 # 重新打包產生單檔 v2_trust_nothing.html 與 index.html
 npm run build
 
-# 執行無頭自動化驗證（50 關結構、74 陷阱覆蓋、範圍追蹤、PWA、多人 V3.2、物理與幽靈重播）
+# 執行無頭自動化驗證（50 關結構、74 陷阱覆蓋、範圍追蹤、PWA、多人 V3.2、Viewport2D、多點觸控隔離、物理與幽靈重播）
 npm run test
 
 # 一鍵建置並驗證
@@ -186,6 +186,24 @@ trust-nothing/
 ---
 
 ## 版本歷程（Changelog）
+
+### V3.3（2026-12-25）— 全方位行動端適配（Viewport2D＋多點觸控隔離＋DOM Overlay）
+- **`Viewport2D` 統一 2D 畫布縮放管理**（[src/render/viewport2d.js](src/render/viewport2d.js)）：
+  - 以 `ResizeObserver` 取代單純 `window.resize`，並強制鎖定 **DPR 上限為 2**（保護中階手機 GPU）。
+  - 遊戲主畫面採 **`expand` 模式**（橫向基準 `960×540`、直向基準 `640×540`），徹底消除直向／橫向／平板黑邊，動態延伸背景視差層與地底岩層填充。
+  - 關卡編輯器採 **`letterbox` 模式**＋`screenToWorld(clientX, clientY)` 反算座標，經 Chrome DevTools 實測 `390×844` 直向點擊磚塊 `(10, 8)` 零誤差對齊。
+  - `GameEngine`、`offscreen_shift` 與 `GameRenderer` 全面改為 viewport-aware，所有 Canvas 畫面層避讓頂部 HUD 與底部虛擬操作區。
+- **多點觸控 Pointer Events 隔離**（[src/input/inputManager.js](src/input/inputManager.js)）：
+  - 實作 `bindJoystick()`、`bindDpad()`、`bindActionButton()`，追蹤獨立 `pointerId` 與 `setPointerCapture` 並在 `pointercancel`／`lostpointercapture`／失焦時自動復歸，確保左手拖曳搖桿時右手連點跳躍絕不中斷或卡鍵。
+  - 預設觸控模式升級為**圓形虛擬搖桿**（含左右方向箭頭提示），右上角 HUD「⋯」可一鍵切換搖桿／D-Pad。
+- **獨立 DOM Overlay 分層與跨裝置一致性**（[src/styles.css](src/styles.css)、[src/ui/app.js](src/ui/app.js)）：
+  - `#screen-play` 升級為全滿版 `#game-root`＋獨立 `#hud-layer` 與 `#touch-layer`（容器 `pointer-events: none`、元件 `auto`），所有控制項僅依 `@media (pointer: coarse)` 顯示，修正橫向大手機（`>720px`）誤判為桌面版的問題。
+  - 右下角改採 `clamp()` 圓形動作鍵群（跳躍鍵上限 `86px`、搖桿上限 `156px`），平板不異常放大；補齊 `position: fixed`、`100dvh`、`overscroll-behavior: none` 與 `env(safe-area-inset-*)` 安全區。
+  - 手機版編輯器工具列改為**單列橫向滑動**（高僅 `40px`，原 `164px`），直向首次進入自動收合工具側欄；新增可選「強制橫向提示遮罩」設定與 HUD dirty-check 快取（降低每幀 DOM 更新開銷）。
+  - 首頁控制說明會依裝置自動顯示觸控或鍵盤提示；全域 `pointerdown` 解鎖 `AudioContext`。
+- **Chrome DevTools MCP 多視窗實測與自動化驗證**：
+  - `scripts/verify.mjs` 擴充至 **25 項自動化檢查全數通過**（新增 `Viewport2D` DPR 上限／expand／letterbox `screenToWorld` 反算，以及 `InputManager` 多點觸控隔離測試）。
+  - 以 Chrome DevTools MCP 實測 `390×844`（直向手機）、`844×390`（橫向手機）、`768×1024`（平板）及螢幕旋轉切換，確認零黑邊、零捲動條、多點觸控同步跳躍移動正常、編輯器點擊零誤差且主控台零錯誤／警告。
 
 ### V3.2（2026-12-25）— 範圍追蹤陷阱、手機 PWA App 適配與聯機玩法升級
 - **陷阱邏輯優化與 4 種範圍追蹤陷阱（70 → 74）**：

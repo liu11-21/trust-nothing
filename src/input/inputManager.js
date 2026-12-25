@@ -1,4 +1,4 @@
-// V3 InputManager: Authoritative Custom Keybinds (true full override + duplicate swap conflict resolution), Zero-Drop Jump Latch, Touch & Gamepad
+// V3.3 InputManager: Authoritative Custom Keybinds, Zero-Drop Jump Latch, Pointer-Isolated Multi-Touch & Gamepad
 const DEFAULT_KEYBINDS = {
   left: 'ArrowLeft',
   right: 'ArrowRight',
@@ -11,6 +11,12 @@ class InputManager {
     this.settings = settings;
     this.keysDown = new Set();
     this.touchState = { left: false, right: false, jump: false };
+    this.touchAxis = { x: 0, y: 0 };
+    this._joyPointerId = null;
+    this._dpadPointerId = null;
+    this._btnPointers = new Map(); // actionName -> Set<pointerId>
+    this._touchResetters = [];
+
     this.prevJump = false;
     this.pendingJumpPress = false;
     this.prevRestart = false;
@@ -31,7 +37,15 @@ class InputManager {
     this.touchState.left = false;
     this.touchState.right = false;
     this.touchState.jump = false;
+    this.touchAxis.x = 0;
+    this.touchAxis.y = 0;
+    this._joyPointerId = null;
+    this._dpadPointerId = null;
+    for (const set of this._btnPointers.values()) set.clear();
     this.pendingJumpPress = false;
+    for (const reset of this._touchResetters) {
+      try { reset(); } catch {}
+    }
   }
 
   attach() {
@@ -46,6 +60,180 @@ class InputManager {
     window.removeEventListener('keydown', this._onKeyDown);
     window.removeEventListener('keyup', this._onKeyUp);
     window.removeEventListener('blur', this._onBlur);
+  }
+
+  bindJoystick(zoneEl, knobEl, opts = {}) {
+    if (!zoneEl || !knobEl) return;
+    const deadzone = opts.deadzone ?? 0.16;
+    const axisThreshold = opts.axisThreshold ?? 0.18;
+    const onActivate = opts.onActivate || null;
+
+    const resetVisual = () => {
+      knobEl.style.transform = 'translate(-50%, -50%)';
+      knobEl.classList.remove('dragging');
+      zoneEl.classList.remove('is-active', 'dir-left', 'dir-right');
+    };
+
+    const reset = (e) => {
+      if (e && e.pointerId !== this._joyPointerId) return;
+      this._joyPointerId = null;
+      this.touchAxis.x = 0;
+      this.touchAxis.y = 0;
+      this.setTouch('left', false);
+      this.setTouch('right', false);
+      resetVisual();
+    };
+
+    this._touchResetters.push(() => {
+      this._joyPointerId = null;
+      this.touchAxis.x = 0;
+      this.touchAxis.y = 0;
+      resetVisual();
+    });
+
+    const updateFromEvent = (e) => {
+      const rect = zoneEl.getBoundingClientRect();
+      const cx = rect.left + rect.width * 0.5;
+      const cy = rect.top + rect.height * 0.5;
+      const maxR = Math.max(24, rect.width * 0.38);
+
+      let dx = e.clientX - cx;
+      let dy = e.clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) {
+        dx = (dx / dist) * maxR;
+        dy = (dy / dist) * maxR;
+      }
+
+      knobEl.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+
+      const nx = dx / maxR;
+      const ny = dy / maxR;
+      const mag = Math.hypot(nx, ny);
+      let moveX = 0;
+      let moveY = 0;
+      if (mag >= deadzone) {
+        const scaled = (mag - deadzone) / (1 - deadzone);
+        moveX = (nx / mag) * scaled;
+        moveY = (ny / mag) * scaled;
+      }
+      this.touchAxis.x = moveX;
+      this.touchAxis.y = moveY;
+      const isLeft = moveX < -axisThreshold;
+      const isRight = moveX > axisThreshold;
+      this.setTouch('left', isLeft);
+      this.setTouch('right', isRight);
+      zoneEl.classList.toggle('dir-left', isLeft);
+      zoneEl.classList.toggle('dir-right', isRight);
+    };
+
+    zoneEl.addEventListener('pointerdown', (e) => {
+      if (this._joyPointerId !== null) return;
+      e.preventDefault();
+      this._joyPointerId = e.pointerId;
+      knobEl.classList.add('dragging');
+      zoneEl.classList.add('is-active');
+      try { zoneEl.setPointerCapture?.(e.pointerId); } catch {}
+      if (onActivate) onActivate();
+      updateFromEvent(e);
+    });
+    zoneEl.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== this._joyPointerId) return;
+      e.preventDefault();
+      updateFromEvent(e);
+    });
+    zoneEl.addEventListener('pointerup', reset);
+    zoneEl.addEventListener('pointercancel', reset);
+    zoneEl.addEventListener('lostpointercapture', reset);
+  }
+
+  bindDpad(dpadEl, leftEl, rightEl, opts = {}) {
+    if (!dpadEl || !leftEl || !rightEl) return;
+    const onActivate = opts.onActivate || null;
+
+    const resetVisual = () => {
+      leftEl.classList.remove('is-pressed', 'active');
+      rightEl.classList.remove('is-pressed', 'active');
+    };
+
+    const reset = (e) => {
+      if (e && e.pointerId !== this._dpadPointerId) return;
+      this._dpadPointerId = null;
+      this.setTouch('left', false);
+      this.setTouch('right', false);
+      resetVisual();
+    };
+
+    this._touchResetters.push(() => {
+      this._dpadPointerId = null;
+      resetVisual();
+    });
+
+    const updateFromX = (clientX) => {
+      const lr = leftEl.getBoundingClientRect();
+      const rr = rightEl.getBoundingClientRect();
+      const mid = (lr.right + rr.left) * 0.5;
+      const isLeft = clientX < mid;
+      this.setTouch('left', isLeft);
+      this.setTouch('right', !isLeft);
+      leftEl.classList.toggle('is-pressed', isLeft);
+      leftEl.classList.toggle('active', isLeft);
+      rightEl.classList.toggle('is-pressed', !isLeft);
+      rightEl.classList.toggle('active', !isLeft);
+    };
+
+    dpadEl.addEventListener('pointerdown', (e) => {
+      if (this._dpadPointerId !== null) return;
+      e.preventDefault();
+      this._dpadPointerId = e.pointerId;
+      try { dpadEl.setPointerCapture?.(e.pointerId); } catch {}
+      if (onActivate) onActivate();
+      updateFromX(e.clientX);
+    });
+    dpadEl.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== this._dpadPointerId) return;
+      e.preventDefault();
+      updateFromX(e.clientX);
+    });
+    dpadEl.addEventListener('pointerup', reset);
+    dpadEl.addEventListener('pointercancel', reset);
+    dpadEl.addEventListener('lostpointercapture', reset);
+  }
+
+  bindActionButton(btnEl, actionName, opts = {}) {
+    if (!btnEl) return;
+    if (!this._btnPointers.has(actionName)) {
+      this._btnPointers.set(actionName, new Set());
+    }
+    const activeSet = this._btnPointers.get(actionName);
+    const onPress = opts.onPress || null;
+
+    this._touchResetters.push(() => {
+      activeSet.clear();
+      btnEl.classList.remove('is-pressed', 'active');
+    });
+
+    const release = (e) => {
+      if (!activeSet.has(e.pointerId)) return;
+      activeSet.delete(e.pointerId);
+      const pressed = activeSet.size > 0;
+      this.setTouch(actionName, pressed);
+      btnEl.classList.toggle('is-pressed', pressed);
+      btnEl.classList.toggle('active', pressed);
+    };
+
+    btnEl.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      try { btnEl.setPointerCapture?.(e.pointerId); } catch {}
+      const wasDown = activeSet.size > 0;
+      activeSet.add(e.pointerId);
+      this.setTouch(actionName, true);
+      btnEl.classList.add('is-pressed', 'active');
+      if (!wasDown && onPress) onPress();
+    });
+    btnEl.addEventListener('pointerup', release);
+    btnEl.addEventListener('pointercancel', release);
+    btnEl.addEventListener('lostpointercapture', release);
   }
 
   startRebind(action, cb) {

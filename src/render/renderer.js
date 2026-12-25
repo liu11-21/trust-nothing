@@ -175,10 +175,12 @@ function renderMenuBackground(canvas, t) {
   }
 }
 class GameRenderer {
-  constructor(canvas, settings) {
+  constructor(canvas, settings, viewport = null) {
     this.canvas = canvas;
-    this.ctx = canvas.getContext('2d');
+    this.ctx = viewport?.ctx || canvas.getContext('2d');
+    this.viewport = viewport;
     this.settings = settings;
+    this.safeTopLogical = 0;
     this.time = 0;
     this.ambient = [];
     this.transitionAlpha = 0;
@@ -218,13 +220,17 @@ class GameRenderer {
     const quality = this.settings.quality || 'high';
     const reduceMotion = !!this.settings.reduceMotion;
     const antiFlash = !!this.settings.antiFlash;
+    const vw = this.viewport ? this.viewport.worldWidth : VIEW_W;
+    const vh = this.viewport ? this.viewport.worldHeight : VIEW_H;
+    const topY = Math.max(10, Math.round(this.safeTopLogical || 0) + 6);
 
+    if (this.viewport) this.viewport.beginFrame(pal.skyBot);
     ctx.save();
 
     if (engine.cameraFlipped && !reduceMotion) {
-      ctx.translate(VIEW_W / 2, VIEW_H / 2);
+      ctx.translate(vw / 2, vh / 2);
       ctx.rotate(Math.PI);
-      ctx.translate(-VIEW_W / 2, -VIEW_H / 2);
+      ctx.translate(-vw / 2, -vh / 2);
     }
 
     if (this.settings.screenShake && !reduceMotion && engine.shakeTimer > 0) {
@@ -234,15 +240,15 @@ class GameRenderer {
     }
 
     // 1. Rich Chapter-Specific Parallax Architecture
-    this._drawParallax(ctx, lv.chapter, pal, engine.cameraX, quality);
+    this._drawParallax(ctx, lv.chapter, pal, engine.cameraX, quality, vw, vh, topY);
 
     // 2. Ambient particles
     if (quality !== 'low') {
-      this._drawAmbient(ctx, pal, dt, quality === 'high' ? 38 : 16);
+      this._drawAmbient(ctx, pal, dt, quality === 'high' ? 38 : 16, vw, vh);
     }
 
     // 3. World space with dynamic 2D camera focus zoom
-    const zoom = engine.cameraZoom || 1.55;
+    const zoom = engine.getEffectiveZoom ? engine.getEffectiveZoom() : (engine.cameraZoom || 1.55);
     ctx.save();
     ctx.scale(zoom, zoom);
     ctx.translate(-Math.floor(engine.cameraX), -Math.floor(engine.cameraY));
@@ -258,8 +264,14 @@ class GameRenderer {
       ctx.fillText('★', sr.x + sr.w / 2 - 5, sr.y + sr.h / 2 + 5);
     }
 
+    // Subterranean bedrock fill below the level floor so expanded portrait views feel grounded
+    ctx.fillStyle = pal.tileDark;
+    ctx.fillRect(-vw, lv.height * TILE_SIZE, lv.width * TILE_SIZE + vw * 2, vh);
+    ctx.fillStyle = pal.tileBorder;
+    ctx.fillRect(-vw, lv.height * TILE_SIZE, lv.width * TILE_SIZE + vw * 2, 4);
+
     // 4-Neighbor Auto-Tiled Chapter Tilemap + Environmental Props
-    this._drawTiles(ctx, lv, pal, engine.cameraX, VIEW_W / zoom, quality, engine);
+    this._drawTiles(ctx, lv, pal, engine.cameraX, vw / zoom, quality, engine);
 
     // Real Exit Portal
     this._drawExit(ctx, engine.exitPos, engine.exitLocked, pal);
@@ -422,35 +434,35 @@ class GameRenderer {
     // Offscreen missile warnings
     for (const t of engine.traps) {
       if (t.type === 'offscreen_missile' && t.active && t.triggered && t.timer > 0) {
-        const y = Math.max(24, Math.min(VIEW_H - 36, (t.y - engine.cameraY) * zoom));
+        const y = Math.max(topY + 12, Math.min(vh - 36, (t.y - engine.cameraY) * zoom));
         const pulse = antiFlash ? 0.85 : (0.5 + 0.5 * Math.sin(this.time * 24));
         ctx.fillStyle = `rgba(239, 68, 68, ${pulse})`;
-        ctx.fillRect(VIEW_W - 38, y - 6, 30, 28);
+        ctx.fillRect(vw - 38, y - 6, 30, 28);
         ctx.fillStyle = '#fff';
         ctx.font = 'bold 18px monospace';
-        ctx.fillText('!', VIEW_W - 28, y + 14);
+        ctx.fillText('!', vw - 28, y + 14);
       }
     }
 
     // Psychological Fake Countdown HUD
     if (engine.fakeCountdownVal > 0) {
       ctx.fillStyle = 'rgba(127, 29, 29, 0.84)';
-      ctx.fillRect(VIEW_W - 148, 12, 134, 34);
+      ctx.fillRect(vw - 148, topY, 134, 34);
       ctx.strokeStyle = '#facc15';
-      ctx.strokeRect(VIEW_W - 148, 12, 134, 34);
+      ctx.strokeRect(vw - 148, topY, 134, 34);
       ctx.fillStyle = '#fef08a';
       ctx.font = 'bold 17px monospace';
-      ctx.fillText(`💣 ${engine.fakeCountdownVal.toFixed(1)}s`, VIEW_W - 134, 35);
+      ctx.fillText(`💣 ${engine.fakeCountdownVal.toFixed(1)}s`, vw - 134, topY + 23);
     }
 
     // Offscreen Friend Edge Indicators
     if (engine.remotePeers && engine.remotePeers.length) {
       for (const peer of engine.remotePeers) {
         const sx = (peer.x + 10 - engine.cameraX) * zoom;
-        const sy = Math.max(54, Math.min(VIEW_H - 36, (peer.y + 12 - engine.cameraY) * zoom));
-        if (sx < -10 || sx > VIEW_W + 10) {
-          const onRight = sx > VIEW_W;
-          const ax = onRight ? VIEW_W - 18 : 18;
+        const sy = Math.max(topY + 42, Math.min(vh - 36, (peer.y + 12 - engine.cameraY) * zoom));
+        if (sx < -10 || sx > vw + 10) {
+          const onRight = sx > vw;
+          const ax = onRight ? vw - 18 : 18;
           ctx.save();
           ctx.fillStyle = peer.color || '#38bdf8';
           ctx.beginPath();
@@ -469,12 +481,12 @@ class GameRenderer {
         }
       }
 
-      // Slim Multiplayer Live Progress Bar (top-center)
+      // Slim Multiplayer Live Progress Bar (top-center, clears floating HUD)
       const totalSpan = Math.max(30, Math.abs(lv.exit.x - lv.spawn.x));
       const localProg = Math.max(0, Math.min(1, 1 - Math.abs(lv.exit.x - engine.player.x) / totalSpan));
-      const barW = 240;
-      const barX = (VIEW_W - barW) * 0.5;
-      const barY = (engine.narrator && engine.narrator.timer > 0 && engine.narrator.currentText) ? 44 : 10;
+      const barW = Math.min(vw - 80, 240);
+      const barX = (vw - barW) * 0.5;
+      const barY = (engine.narrator && engine.narrator.timer > 0 && engine.narrator.currentText) ? topY + 34 : topY;
       ctx.save();
       ctx.fillStyle = 'rgba(11, 15, 25, 0.74)';
       ctx.fillRect(barX - 8, barY, barW + 16, 14);
@@ -517,11 +529,11 @@ class GameRenderer {
       for (const b of badges) {
         const bw = ctx.measureText(b).width + 18;
         ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
-        ctx.fillRect(bx, 12, bw, 24);
+        ctx.fillRect(bx, topY, bw, 24);
         ctx.strokeStyle = '#38bdf8';
-        ctx.strokeRect(bx, 12, bw, 24);
+        ctx.strokeRect(bx, topY, bw, 24);
         ctx.fillStyle = '#f8fafc';
-        ctx.fillText(b, bx + 9, 28);
+        ctx.fillText(b, bx + 9, topY + 16);
         bx += bw + 8;
       }
     }
@@ -530,41 +542,43 @@ class GameRenderer {
     if (engine.narrator && engine.narrator.timer > 0 && engine.narrator.currentText) {
       const msg = engine.narrator.currentText;
       ctx.font = 'bold 13.5px sans-serif';
-      const mw = Math.min(VIEW_W - 60, ctx.measureText(msg).width + 44);
-      const mx = (VIEW_W - mw) * 0.5;
+      const mw = Math.min(vw - 28, ctx.measureText(msg).width + 44);
+      const mx = (vw - mw) * 0.5;
       ctx.fillStyle = 'rgba(11, 15, 25, 0.84)';
-      ctx.fillRect(mx, 10, mw, 30);
+      ctx.fillRect(mx, topY, mw, 30);
       ctx.strokeStyle = 'rgba(244, 63, 94, 0.8)';
-      ctx.strokeRect(mx, 10, mw, 30);
+      ctx.strokeRect(mx, topY, mw, 30);
       ctx.fillStyle = '#fda4af';
-      ctx.fillText('🎭', mx + 10, 30);
+      ctx.fillText('🎭', mx + 10, topY + 20);
       ctx.fillStyle = '#f1f5f9';
-      ctx.fillText(msg, mx + 32, 30);
+      ctx.fillText(msg, mx + 32, topY + 20);
     }
 
     if (engine.bannerTimer > 0) {
+      const bw = Math.min(vw - 24, 400);
+      const bx = (vw - bw) * 0.5;
+      const by = topY + 36;
       ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
-      ctx.fillRect(VIEW_W / 2 - 200, 48, 400, 34);
+      ctx.fillRect(bx, by, bw, 34);
       ctx.strokeStyle = '#facc15';
       ctx.lineWidth = 2;
-      ctx.strokeRect(VIEW_W / 2 - 200, 48, 400, 34);
+      ctx.strokeRect(bx, by, bw, 34);
       ctx.fillStyle = '#fef08a';
       ctx.font = 'bold 15px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(engine.bannerText, VIEW_W / 2, 70);
+      ctx.fillText(engine.bannerText, vw * 0.5, by + 22);
       ctx.textAlign = 'left';
     }
 
     // Offscreen Missile / Homing Spike Edge Warnings
-    const visW = VIEW_W / zoom;
     for (const t of engine.traps) {
       if (!t.active || !t.triggered) continue;
       if (t.type !== 'offscreen_missile' && t.type !== 'homing_spike') continue;
       const sx = (t.x - engine.cameraX) * zoom;
-      const sy = Math.max(46, Math.min(VIEW_H - 46, (t.y - engine.cameraY) * zoom));
-      if (sx < -20 || sx > VIEW_W + 20) {
-        const onRight = sx > VIEW_W;
-        const ax = onRight ? VIEW_W - 28 : 28;
+      const sy = Math.max(topY + 34, Math.min(vh - 46, (t.y - engine.cameraY) * zoom));
+      if (sx < -20 || sx > vw + 20) {
+        const onRight = sx > vw;
+        const ax = onRight ? vw - 28 : 28;
         ctx.save();
         ctx.fillStyle = antiFlash ? '#ef4444' : (Math.floor(this.time * 14) % 2 ? '#ef4444' : '#fde047');
         ctx.beginPath();
@@ -587,36 +601,37 @@ class GameRenderer {
       const revealed = elapsed >= 0.78;
       const jx = revealed && !antiFlash && !reduceMotion && elapsed < 1.35 ? (Math.random() - 0.5) * 14 : 0;
       const jy = revealed && !antiFlash && !reduceMotion && elapsed < 1.35 ? (Math.random() - 0.5) * 6 : 0;
+      const modalW = Math.min(vw - 32, 440);
       ctx.save();
       ctx.fillStyle = revealed ? 'rgba(127, 29, 29, 0.24)' : 'rgba(9, 13, 24, 0.55)';
-      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-      const bx = VIEW_W / 2 - 220 + jx;
-      const by = VIEW_H / 2 - 74 + jy;
+      ctx.fillRect(0, 0, vw, vh);
+      const bx = (vw - modalW) * 0.5 + jx;
+      const by = vh / 2 - 74 + jy;
       ctx.fillStyle = revealed ? '#2b0d17' : '#131a2a';
-      ctx.fillRect(bx, by, 440, 148);
+      ctx.fillRect(bx, by, modalW, 148);
       ctx.strokeStyle = revealed ? '#f43f5e' : '#22c55e';
       ctx.lineWidth = 3;
-      ctx.strokeRect(bx, by, 440, 148);
+      ctx.strokeRect(bx, by, modalW, 148);
       ctx.textAlign = 'center';
       if (!revealed) {
         ctx.fillStyle = '#69f0ae';
         ctx.font = 'bold 28px sans-serif';
-        ctx.fillText(engine.lang === 'zh-TW' ? '通關成功！' : 'Level Clear!', VIEW_W / 2 + jx, by + 56);
+        ctx.fillText(engine.lang === 'zh-TW' ? '通關成功！' : 'Level Clear!', vw / 2 + jx, by + 56);
         ctx.fillStyle = '#cbd5e1';
         ctx.font = '15px monospace';
-        ctx.fillText(`${engine.lang === 'zh-TW' ? '時間' : 'Time'}: ${engine.levelElapsed.toFixed(2)}s  •  ${engine.lang === 'zh-TW' ? '死亡' : 'Deaths'}: ${engine.levelDeathCount}`, VIEW_W / 2 + jx, by + 92);
+        ctx.fillText(`${engine.lang === 'zh-TW' ? '時間' : 'Time'}: ${engine.levelElapsed.toFixed(2)}s  •  ${engine.lang === 'zh-TW' ? '死亡' : 'Deaths'}: ${engine.levelDeathCount}`, vw / 2 + jx, by + 92);
         ctx.fillStyle = '#0284c7';
-        ctx.fillRect(VIEW_W / 2 - 80, by + 106, 160, 28);
+        ctx.fillRect(vw / 2 - 80, by + 106, 160, 28);
         ctx.fillStyle = '#fff';
         ctx.font = 'bold 13px sans-serif';
-        ctx.fillText(engine.lang === 'zh-TW' ? '下一關' : 'Next Level', VIEW_W / 2, by + 125);
+        ctx.fillText(engine.lang === 'zh-TW' ? '下一關' : 'Next Level', vw / 2, by + 125);
       } else {
         ctx.fillStyle = '#fda4af';
-        ctx.font = 'bold 28px sans-serif';
-        ctx.fillText(engine.lang === 'zh-TW' ? '騙你的！還沒結束！' : 'SIKE! NOT CLEAR!', VIEW_W / 2 + jx, by + 64);
+        ctx.font = 'bold 26px sans-serif';
+        ctx.fillText(engine.lang === 'zh-TW' ? '騙你的！還沒結束！' : 'SIKE! NOT CLEAR!', vw / 2 + jx, by + 64);
         ctx.fillStyle = '#fde047';
         ctx.font = '14px monospace';
-        ctx.fillText(engine.lang === 'zh-TW' ? '快躲開暗箭，繼續往前！' : 'Dodge the ambush and keep moving!', VIEW_W / 2 + jx, by + 104);
+        ctx.fillText(engine.lang === 'zh-TW' ? '快躲開暗箭，繼續往前！' : 'Dodge the ambush and keep moving!', vw / 2 + jx, by + 104);
       }
       ctx.restore();
     }
@@ -627,22 +642,22 @@ class GameRenderer {
       const revealed = elapsed >= 0.78;
       ctx.save();
       ctx.fillStyle = revealed ? 'rgba(15, 23, 42, 0.35)' : 'rgba(40, 6, 12, 0.78)';
-      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+      ctx.fillRect(0, 0, vw, vh);
       const jx = revealed && !antiFlash && !reduceMotion && elapsed < 1.25 ? (Math.random() - 0.5) * 16 : 0;
       ctx.fillStyle = revealed ? 'rgba(16, 185, 129, 0.22)' : 'rgba(127, 29, 29, 0.9)';
-      ctx.fillRect(0, VIEW_H / 2 - 54, VIEW_W, 108);
+      ctx.fillRect(0, vh / 2 - 54, vw, 108);
       ctx.textAlign = 'center';
       if (!revealed) {
         ctx.fillStyle = '#f43f5e';
         ctx.font = 'bold 42px serif';
-        ctx.fillText('YOU DIED', VIEW_W / 2, VIEW_H / 2 + 12);
+        ctx.fillText('YOU DIED', vw / 2, vh / 2 + 12);
       } else {
         ctx.fillStyle = '#5eead4';
         ctx.font = 'bold 30px monospace';
-        ctx.fillText(engine.lang === 'zh-TW' ? '還活著！繼續走！' : 'STILL ALIVE — RUN!', VIEW_W / 2 + jx, VIEW_H / 2 + 4);
+        ctx.fillText(engine.lang === 'zh-TW' ? '還活著！繼續走！' : 'STILL ALIVE — RUN!', vw / 2 + jx, vh / 2 + 4);
         ctx.fillStyle = '#f8fafc';
         ctx.font = '13px monospace';
-        ctx.fillText(engine.lang === 'zh-TW' ? '剛才的死亡畫面是假的' : 'That death screen was a bluff', VIEW_W / 2 + jx, VIEW_H / 2 + 30);
+        ctx.fillText(engine.lang === 'zh-TW' ? '剛才的死亡畫面是假的' : 'That death screen was a bluff', vw / 2 + jx, vh / 2 + 30);
       }
       ctx.restore();
     }
@@ -653,8 +668,8 @@ class GameRenderer {
       const frac = engine.raceCountdownTimer - Math.floor(engine.raceCountdownTimer);
       ctx.save();
       ctx.fillStyle = 'rgba(9, 13, 24, 0.48)';
-      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-      ctx.translate(VIEW_W / 2, VIEW_H / 2);
+      ctx.fillRect(0, 0, vw, vh);
+      ctx.translate(vw / 2, vh / 2);
       const sc = 0.85 + frac * 0.45;
       ctx.scale(sc, sc);
       ctx.textAlign = 'center';
@@ -672,10 +687,10 @@ class GameRenderer {
     if (engine.extraGlitchTimer > 0 && !antiFlash && !reduceMotion) {
       ctx.save();
       for (let i = 0; i < 6; i++) {
-        const y = Math.floor(Math.random() * VIEW_H);
+        const y = Math.floor(Math.random() * vh);
         const h = 4 + Math.floor(Math.random() * 14);
         ctx.fillStyle = i % 2 ? 'rgba(34,211,238,0.22)' : 'rgba(244,63,94,0.22)';
-        ctx.fillRect(0, y, VIEW_W, h);
+        ctx.fillRect(0, y, vw, h);
       }
       ctx.restore();
     }
@@ -684,74 +699,88 @@ class GameRenderer {
 
     if (this.transitionAlpha > 0) {
       ctx.fillStyle = `rgba(9, 9, 11, ${this.transitionAlpha})`;
-      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+      ctx.fillRect(0, 0, vw, vh);
     }
+    if (this.viewport) this.viewport.endFrame();
   }
 
-  _drawParallax(ctx, ch, pal, camX, quality) {
-    const grad = ctx.createLinearGradient(0, 0, 0, VIEW_H);
+  _drawParallax(ctx, ch, pal, camX, quality, vw = VIEW_W, vh = VIEW_H, topY = 10) {
+    const grad = ctx.createLinearGradient(0, 0, 0, vh);
     grad.addColorStop(0, pal.skyTop);
     grad.addColorStop(1, pal.skyBot);
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    ctx.fillRect(0, 0, vw, vh);
+    const baseH = vh > 700 ? Math.round(vh * 0.72) : vh;
 
     if (ch === 1) {
       // Sun + drifting pixel clouds + rolling rounded hills + pixel oak trees
+      const sunX = Math.min(vw - 96, 760);
+      const sunY = Math.max(48, topY + 14);
       ctx.fillStyle = '#fef08a';
-      ctx.fillRect(760, 48, 52, 52);
+      ctx.fillRect(sunX, sunY, 52, 52);
       ctx.fillStyle = 'rgba(254,240,138,0.25)';
-      ctx.fillRect(750, 38, 72, 72);
+      ctx.fillRect(sunX - 10, sunY - 10, 72, 72);
       ctx.fillStyle = 'rgba(255,255,255,0.82)';
-      for (let i = 0; i < 4; i++) {
-        const cx = ((i * 270 - camX * 0.08 + this.time * 8) % (VIEW_W + 140)) - 70;
-        ctx.fillRect(cx, 58 + (i % 2) * 30, 96, 18);
-        ctx.fillRect(cx + 18, 44 + (i % 2) * 30, 58, 16);
+      const cloudCount = Math.max(4, Math.ceil(vw / 270) + 1);
+      for (let i = 0; i < cloudCount; i++) {
+        const cx = ((i * 270 - camX * 0.08 + this.time * 8) % (vw + 140)) - 70;
+        ctx.fillRect(cx, sunY + 10 + (i % 2) * 30, 96, 18);
+        ctx.fillRect(cx + 18, sunY - 4 + (i % 2) * 30, 58, 16);
       }
       // Rolling emerald hills
       ctx.fillStyle = '#6ee7b7';
-      for (let i = -1; i < 6; i++) {
+      const hillCount = Math.ceil(vw / 240) + 2;
+      for (let i = -1; i < hillCount; i++) {
         const hx = i * 240 - ((camX * 0.14) % 240);
         ctx.beginPath();
-        ctx.arc(hx + 120, VIEW_H - 40, 150, Math.PI, 0);
+        ctx.arc(hx + 120, baseH - 40, 150, Math.PI, 0);
         ctx.fill();
       }
+      if (baseH < vh) {
+        ctx.fillStyle = '#6ee7b7';
+        ctx.fillRect(0, baseH - 40, vw, vh - baseH + 40);
+      }
       // Pixel trees in mid layer
-      for (let i = -1; i < 9; i++) {
+      const treeCount = Math.ceil(vw / 140) + 2;
+      for (let i = -1; i < treeCount; i++) {
         const tx = i * 140 - ((camX * 0.28) % 140);
         ctx.fillStyle = '#78350f';
-        ctx.fillRect(tx + 18, VIEW_H - 120, 12, 60);
+        ctx.fillRect(tx + 18, baseH - 120, 12, 60);
         ctx.fillStyle = '#10b981';
-        ctx.fillRect(tx, VIEW_H - 160, 48, 44);
+        ctx.fillRect(tx, baseH - 160, 48, 44);
         ctx.fillStyle = '#34d399';
-        ctx.fillRect(tx + 6, VIEW_H - 170, 36, 18);
+        ctx.fillRect(tx + 6, baseH - 170, 36, 18);
       }
     } else if (ch === 2) {
       // Moonlit pine forest with pointed canopies & mist
+      const moonX = Math.min(vw - 80, 790);
+      const moonY = Math.max(76, topY + 34);
       ctx.fillStyle = '#f1f5f9';
-      ctx.beginPath(); ctx.arc(790, 80, 30, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(moonX, moonY, 30, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = 'rgba(45, 212, 191, 0.12)';
-      ctx.beginPath(); ctx.arc(790, 80, 52, 0, Math.PI * 2); ctx.fill();
-      for (let i = -1; i < 11; i++) {
+      ctx.beginPath(); ctx.arc(moonX, moonY, 52, 0, Math.PI * 2); ctx.fill();
+      const pineCount = Math.ceil(vw / 110) + 2;
+      for (let i = -1; i < pineCount; i++) {
         const tx = i * 110 - ((camX * 0.2) % 110);
         const th = 140 + ((i * 41) % 70);
         ctx.fillStyle = '#0f3d3e';
         ctx.beginPath();
-        ctx.moveTo(tx + 40, VIEW_H - th - 50);
-        ctx.lineTo(tx, VIEW_H - 50);
-        ctx.lineTo(tx + 80, VIEW_H - 50);
+        ctx.moveTo(tx + 40, baseH - th - 50);
+        ctx.lineTo(tx, baseH - 50);
+        ctx.lineTo(tx + 80, baseH - 50);
         ctx.closePath();
         ctx.fill();
       }
       ctx.fillStyle = 'rgba(45, 212, 191, 0.1)';
-      ctx.fillRect(0, VIEW_H - 120, VIEW_W, 120);
+      ctx.fillRect(0, baseH - 120, vw, vh - baseH + 120);
     } else if (ch === 3) {
       // Gothic castle arches, hanging chains & giant rotating brass gears
       ctx.fillStyle = '#292524';
-      for (let i = -1; i < 7; i++) {
+      const archCount = Math.ceil(vw / 190) + 2;
+      for (let i = -1; i < archCount; i++) {
         const ax = i * 190 - ((camX * 0.18) % 190);
-        ctx.fillRect(ax, 80, 32, VIEW_H);
+        ctx.fillRect(ax, 80, 32, vh);
         ctx.fillRect(ax, 80, 190, 26);
-        // Wall torch with flickering halo
         if (quality !== 'low') {
           const flick = 0.2 + 0.08 * Math.sin(this.time * 14 + i);
           ctx.fillStyle = `rgba(251, 146, 60, ${flick})`;
@@ -767,8 +796,9 @@ class GameRenderer {
         ctx.save();
         ctx.strokeStyle = 'rgba(245, 158, 11, 0.22)';
         ctx.lineWidth = 8;
-        for (let i = 0; i < 3; i++) {
-          const gx = 190 + i * 290 - camX * 0.15;
+        const gearCount = Math.max(3, Math.ceil(vw / 290) + 1);
+        for (let i = 0; i < gearCount; i++) {
+          const gx = 190 + i * 290 - (camX * 0.15) % 290;
           const gy = 170 + (i % 2) * 80;
           ctx.save();
           ctx.translate(gx, gy);
@@ -785,22 +815,22 @@ class GameRenderer {
       }
     } else if (ch === 4) {
       // Split Glacial Peaks & Glowing Magma Volcanoes
-      for (let i = -1; i < 7; i++) {
+      const peakCount = Math.ceil(vw / 210) + 2;
+      for (let i = -1; i < peakCount; i++) {
         const px = i * 210 - ((camX * 0.16) % 210);
         const ph = 180 + ((i * 47) % 80);
         ctx.fillStyle = i % 2 === 0 ? '#1e3a8a' : '#7c2d12';
         ctx.beginPath();
-        ctx.moveTo(px + 100, VIEW_H - ph);
-        ctx.lineTo(px, VIEW_H);
-        ctx.lineTo(px + 200, VIEW_H);
+        ctx.moveTo(px + 100, baseH - ph);
+        ctx.lineTo(px, baseH);
+        ctx.lineTo(px + 200, baseH);
         ctx.closePath();
         ctx.fill();
-        // Snow cap or magma glow
         ctx.fillStyle = i % 2 === 0 ? '#bae6fd' : '#fb923c';
         ctx.beginPath();
-        ctx.moveTo(px + 100, VIEW_H - ph);
-        ctx.lineTo(px + 75, VIEW_H - ph + 45);
-        ctx.lineTo(px + 125, VIEW_H - ph + 45);
+        ctx.moveTo(px + 100, baseH - ph);
+        ctx.lineTo(px + 75, baseH - ph + 45);
+        ctx.lineTo(px + 125, baseH - ph + 45);
         ctx.closePath();
         ctx.fill();
       }
@@ -808,14 +838,15 @@ class GameRenderer {
       // Cyber Neon Grid + Floating Wireframe Diamonds
       ctx.strokeStyle = 'rgba(232, 121, 249, 0.2)';
       ctx.lineWidth = 1;
-      for (let x = 0; x < VIEW_W; x += 48) {
-        ctx.beginPath(); ctx.moveTo(x - ((camX * 0.2) % 48), 0); ctx.lineTo(x - ((camX * 0.2) % 48), VIEW_H); ctx.stroke();
+      for (let x = 0; x < vw + 48; x += 48) {
+        ctx.beginPath(); ctx.moveTo(x - ((camX * 0.2) % 48), 0); ctx.lineTo(x - ((camX * 0.2) % 48), vh); ctx.stroke();
       }
-      for (let y = 0; y < VIEW_H; y += 48) {
-        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(VIEW_W, y); ctx.stroke();
+      for (let y = 0; y < vh; y += 48) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(vw, y); ctx.stroke();
       }
       ctx.strokeStyle = 'rgba(34, 211, 238, 0.35)';
-      for (let i = 0; i < 4; i++) {
+      const diaCount = Math.ceil(vw / 240) + 1;
+      for (let i = 0; i < diaCount; i++) {
         const dx = 140 + i * 240 - ((camX * 0.15) % 240);
         const dy = 130 + Math.sin(this.time * 2 + i) * 18;
         ctx.beginPath();
@@ -826,14 +857,16 @@ class GameRenderer {
       // Ch.6 Collapse of Trust: Shattered Crimson Sky, Fractures & Floating Broken Clocks
       ctx.strokeStyle = 'rgba(244, 63, 94, 0.35)';
       ctx.lineWidth = 2;
-      for (let i = 0; i < 4; i++) {
+      const crackCount = Math.ceil(vw / 230) + 1;
+      for (let i = 0; i < crackCount; i++) {
         const rx = 120 + i * 230 - ((camX * 0.12) % 230);
         ctx.beginPath();
         ctx.moveTo(rx, 0); ctx.lineTo(rx - 22, 95); ctx.lineTo(rx + 18, 175); ctx.lineTo(rx - 10, 260);
         ctx.stroke();
       }
       ctx.fillStyle = 'rgba(39, 39, 42, 0.72)';
-      for (let i = -1; i < 8; i++) {
+      const monoCount = Math.ceil(vw / 160) + 2;
+      for (let i = -1; i < monoCount; i++) {
         const mx = i * 160 - ((camX * 0.24) % 160);
         const my = 180 + Math.sin(this.time + i) * 12;
         ctx.fillRect(mx, my, 46, 140);
@@ -844,7 +877,7 @@ class GameRenderer {
     }
   }
 
-  _drawAmbient(ctx, pal, dt, count) {
+  _drawAmbient(ctx, pal, dt, count, vw = VIEW_W, vh = VIEW_H) {
     for (let i = 0; i < count; i++) {
       const p = this.ambient[i];
       p.x += p.vx * dt;
@@ -855,10 +888,10 @@ class GameRenderer {
       } else {
         p.y += p.vy * 0.6 * dt;
       }
-      if (p.x < 0) p.x += VIEW_W;
-      if (p.x > VIEW_W) p.x -= VIEW_W;
-      if (p.y < 0) p.y += VIEW_H;
-      if (p.y > VIEW_H) p.y -= VIEW_H;
+      if (p.x < 0) p.x += vw;
+      if (p.x > vw) p.x -= vw;
+      if (p.y < 0) p.y += vh;
+      if (p.y > vh) p.y -= vh;
       ctx.globalAlpha = 0.45 + 0.35 * Math.sin(this.time * 3 + p.phase);
       ctx.fillStyle = pal.particleType === 'snow_ember' && i % 2 === 1 ? '#fb923c' : pal.particle;
       ctx.fillRect(Math.floor(p.x), Math.floor(p.y), p.size, p.size);

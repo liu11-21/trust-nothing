@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>別相信任何東西 V3.2 | Trust Nothing</title>
+  <title>別相信任何東西 V3.3 | Trust Nothing</title>
   <style>
     :root {
       --bg: #0b0f19;
@@ -41,15 +41,25 @@
       -webkit-tap-highlight-color: transparent;
       touch-action: manipulation;
     }
-    html, body, #app {
+    html, body {
+      margin: 0;
+      padding: 0;
+      position: fixed;
+      inset: 0;
       width: 100%;
+      height: 100vh;
       height: 100dvh;
-      min-height: 100dvh;
       background: var(--bg);
       color: var(--text);
       font-family: 'Inter', 'Noto Sans TC', system-ui, -apple-system, sans-serif;
       overflow: hidden;
       overscroll-behavior: none;
+      touch-action: none;
+    }
+    #app {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
     }
     h1, h2, h3 { text-wrap: balance; }
     p { text-wrap: pretty; }
@@ -67,7 +77,10 @@
       overscroll-behavior-y: contain;
       -webkit-overflow-scrolling: touch;
       position: relative;
+      touch-action: pan-y;
     }
+    .tn-screen * { touch-action: pan-y manipulation; }
+    .tn-play-screen, .tn-play-screen *, .tn-editor-canvas-wrap, #game-canvas, #editor-canvas { touch-action: none; }
     .tn-center { align-items: center; justify-content: center; }
     .tn-menu-screen { overflow-y: auto; }
     .tn-menu-bg { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; opacity: 0.72; image-rendering: pixelated; pointer-events: none; }
@@ -91,7 +104,7 @@
     .tn-btn-xs { padding: 6px 10px; font-size: 12.5px; border-radius: 8px; min-height: 32px; }
     .tn-stats-bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 13px; color: var(--muted); }
     .tn-stats-bar b { color: var(--text); }
-    .tn-help-line { margin-top: 10px; font-size: 11.5px; color: #64748b; line-height: 1.4; }
+    .tn-help-line { margin-top: 10px; font-size: 11.5px; color: #64748b; line-height: 1.45; }
     .tn-topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; flex-shrink: 0; }
     .tn-topbar h2 { font-size: 19px; font-weight: 800; }
     .tn-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
@@ -162,77 +175,243 @@
     .tn-tabbar-btn .ico { font-size: 18px; line-height: 1.1; }
     .tn-tabbar-btn.active { color: var(--primary); background: rgba(56, 189, 248, 0.14); }
 
-    /* PLAY SCREEN (full bleed, zero tabbar) */
+    /* FULL-BLEED PLAY SCREEN + INDEPENDENT DOM OVERLAY LAYERS */
     .tn-play-screen {
-      padding: max(4px, var(--safe-top)) max(6px, var(--safe-right)) max(4px, var(--safe-bottom)) max(6px, var(--safe-left));
+      padding: 0;
       overflow: hidden;
+      background: #0b0f19;
     }
-    .tn-hud { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 2px 4px 4px; flex-wrap: nowrap; flex-shrink: 0; position: relative; z-index: 25; }
+    #game-root.tn-stage-wrap {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+      background: #0b0f19;
+    }
+    #game-canvas, #editor-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+      touch-action: none;
+    }
+    .overlay-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      padding:
+        calc(8px + var(--safe-top))
+        calc(12px + var(--safe-right))
+        calc(14px + var(--safe-bottom))
+        calc(12px + var(--safe-left));
+      box-sizing: border-box;
+      z-index: 20;
+    }
+    #hud-layer {
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      gap: 6px;
+      z-index: 25;
+    }
+    .tn-hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: nowrap;
+      flex-shrink: 0;
+      position: relative;
+    }
     .tn-hud-left, .tn-hud-center, .tn-hud-right { display: flex; align-items: center; gap: 4px; min-width: 0; }
     .tn-hud-left { flex: 1; overflow: hidden; }
-    .tn-hud-pill { background: var(--surface); border: 1.5px solid var(--border); border-radius: 9px; padding: 5px 9px; font-size: 12.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .tn-pill-accent { background: rgba(244,63,94,0.2); border-color: var(--accent); color: #fda4af; }
+    .tn-hud-pill {
+      pointer-events: auto;
+      background: rgba(11, 15, 25, 0.72);
+      backdrop-filter: blur(4px);
+      border: 1.5px solid rgba(148, 163, 184, 0.35);
+      border-radius: 10px;
+      padding: 5px 9px;
+      font-size: 12.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .tn-pill-accent { background: rgba(244,63,94,0.3); border-color: var(--accent); color: #fecdd3; }
+    .tn-hud .tn-btn, .tn-hud-more-wrap, .tn-mp-bar, .tn-mp-bar * { pointer-events: auto; }
+    .tn-hud .tn-btn { background: rgba(15, 23, 42, 0.72); backdrop-filter: blur(4px); border-color: rgba(148, 163, 184, 0.38); }
     .tn-hud-more-wrap { position: relative; display: flex; align-items: center; gap: 4px; }
     .tn-hud-more-menu { display: flex; align-items: center; gap: 4px; }
     .tn-more-btn { display: none; }
-    .tn-stage-wrap { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; background: #000; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); }
-    #game-canvas, #editor-canvas { width: 100%; height: 100%; max-width: 100%; max-height: 100%; object-fit: contain; display: block; image-rendering: pixelated; }
 
-    /* DEDICATED NON-OVERLAPPING TOUCH DOCK (D-pad OR Virtual Thumb Joystick) */
-    .tn-touch-dock {
-      flex-shrink: 0;
-      display: flex;
+    /* TOUCH CONTROL OVERLAY LAYER (strictly @media (pointer: coarse) — never max-width!) */
+    #touch-layer {
+      display: none;
       justify-content: space-between;
-      align-items: center;
-      padding: 6px max(14px, var(--safe-right)) max(4px, var(--safe-bottom)) max(14px, var(--safe-left));
-      gap: 12px;
-      background: rgba(11, 15, 25, 0.96);
+      align-items: flex-end;
+      z-index: 22;
       --tc-scale: 1;
+    }
+    @media (pointer: coarse) {
+      #touch-layer:not(.user-hidden) { display: flex; }
+    }
+    #touch-layer.user-forced:not(.user-hidden) { display: flex; }
+    .touch-control, .action-btn, .tn-tc-btn {
+      pointer-events: auto;
       touch-action: none;
     }
-    .tn-touch-left, .tn-touch-right { display: flex; gap: 10px; align-items: center; touch-action: none; }
-    .tn-tc-btn { width: calc(74px * var(--tc-scale)); height: calc(56px * var(--tc-scale)); border-radius: 14px; border: 2px solid rgba(148,163,184,0.45); background: #1c263b; color: #f8fafc; font-size: calc(24px * var(--tc-scale)); font-weight: 900; cursor: pointer; touch-action: none; transition: transform 0.04s, background 0.05s; }
-    .tn-tc-btn.active { background: #0ea5e9; border-color: #e0f2fe; transform: scale(0.95); }
-    .tn-tc-jump { width: calc(108px * var(--tc-scale)); height: calc(58px * var(--tc-scale)); font-size: calc(26px * var(--tc-scale)); background: #be123c; border-color: rgba(253,164,175,0.65); border-radius: 18px; }
-    .tn-tc-jump.active { background: #f43f5e; border-color: #fff; }
-    .tn-tc-mini-stack { display: flex; flex-direction: column; gap: 5px; }
-    .tn-tc-mini { width: 44px; height: 34px; border-radius: 10px; border: 1.5px solid rgba(148,163,184,0.4); background: rgba(28,38,59,0.9); color: #e2e8f0; font-size: 16px; font-weight: 800; cursor: pointer; touch-action: none; }
-    .tn-tc-mini:active { background: #0ea5e9; transform: scale(0.94); }
+    .tn-touch-left {
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      touch-action: none;
+    }
 
     /* VIRTUAL THUMB JOYSTICK */
-    .tn-joystick-base {
-      position: relative;
-      width: calc(116px * var(--tc-scale));
-      height: calc(116px * var(--tc-scale));
-      border-radius: 999px;
-      background: radial-gradient(circle, rgba(56,189,248,0.14) 0%, rgba(19,26,42,0.86) 72%);
-      border: 2px solid rgba(56,189,248,0.45);
+    #joystick-zone {
+      width: clamp(118px, 26vmin, 156px);
+      height: clamp(118px, 26vmin, 156px);
       display: flex;
       align-items: center;
       justify-content: center;
-      touch-action: none;
+      position: relative;
+      transform: scale(var(--tc-scale));
+      transform-origin: left bottom;
     }
-    .tn-joystick-base::before {
-      content: '◀  ▶';
+    .joystick-base {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: rgba(15, 23, 42, 0.42);
+      border: 2px solid rgba(56, 189, 248, 0.38);
+      backdrop-filter: blur(2px);
+      transition: border-color 0.1s, background 0.1s;
+    }
+    #joystick-zone.is-active .joystick-base {
+      background: rgba(15, 23, 42, 0.56);
+      border-color: rgba(125, 211, 252, 0.72);
+    }
+    .joy-arrow-l, .joy-arrow-r {
       position: absolute;
-      font-size: 11px;
-      color: rgba(148,163,184,0.55);
-      letter-spacing: 38px;
-      padding-left: 38px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 13px;
+      color: rgba(226, 232, 240, 0.42);
       pointer-events: none;
+      transition: color 0.08s;
     }
-    .tn-joystick-knob {
-      width: calc(50px * var(--tc-scale));
-      height: calc(50px * var(--tc-scale));
-      border-radius: 999px;
-      background: linear-gradient(145deg, #38bdf8, #0284c7);
-      border: 2.5px solid #e0f2fe;
-      box-shadow: 0 4px 14px rgba(2,132,199,0.55);
-      transform: translate3d(0, 0, 0);
+    .joy-arrow-l { left: 10%; }
+    .joy-arrow-r { right: 10%; }
+    #joystick-zone.dir-left .joy-arrow-l,
+    #joystick-zone.dir-right .joy-arrow-r {
+      color: #7dd3fc;
+    }
+    .joystick-knob {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 42%;
+      height: 42%;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #7dd3fc, #0284c7);
+      border: 2.5px solid rgba(224, 242, 254, 0.9);
+      box-shadow: 0 4px 16px rgba(2, 132, 199, 0.55);
       pointer-events: none;
-      transition: transform 0.05s linear;
+      transition: transform 0.06s linear;
     }
-    .tn-joystick-knob.dragging { transition: none; background: linear-gradient(145deg, #7dd3fc, #0ea5e9); }
+    .joystick-knob.dragging { transition: none; background: radial-gradient(circle at 35% 35%, #bae6fd, #0ea5e9); }
+
+    /* SLIDE D-PAD */
+    #tc-dpad {
+      display: flex;
+      gap: clamp(10px, 2.5vmin, 16px);
+      align-items: center;
+      transform: scale(var(--tc-scale));
+      transform-origin: left bottom;
+    }
+    .tn-tc-btn {
+      width: clamp(58px, 14vmin, 76px);
+      height: clamp(58px, 14vmin, 76px);
+      border-radius: 18px;
+      border: 2px solid rgba(148,163,184,0.45);
+      background: rgba(15, 23, 42, 0.58);
+      color: #f8fafc;
+      font-size: clamp(22px, 5vmin, 28px);
+      font-weight: 900;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.05s, background 0.08s;
+    }
+    .tn-tc-btn.is-pressed, .tn-tc-btn.active {
+      transform: scale(0.92);
+      background: rgba(14, 165, 233, 0.72);
+      border-color: #e0f2fe;
+    }
+
+    /* RIGHT CIRCULAR ACTION CLUSTER */
+    #action-cluster {
+      display: flex;
+      gap: clamp(10px, 2.5vmin, 18px);
+      align-items: flex-end;
+      transform: scale(var(--tc-scale));
+      transform-origin: right bottom;
+    }
+    .action-btn {
+      width: clamp(50px, 12vmin, 66px);
+      height: clamp(50px, 12vmin, 66px);
+      border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.34);
+      background: rgba(15, 23, 42, 0.58);
+      color: #f8fafc;
+      font-size: clamp(18px, 4.5vmin, 22px);
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.05s, background 0.08s;
+    }
+    .action-btn:active, .action-btn.is-pressed { transform: scale(0.92); background: rgba(14, 165, 233, 0.65); }
+    .action-btn.primary {
+      width: clamp(66px, 15.5vmin, 86px);
+      height: clamp(66px, 15.5vmin, 86px);
+      background: rgba(190, 18, 60, 0.78);
+      border-color: rgba(253, 164, 175, 0.72);
+      font-size: clamp(24px, 6vmin, 30px);
+      box-shadow: 0 6px 20px rgba(225, 29, 72, 0.35);
+    }
+    .action-btn.primary.is-pressed, .action-btn.primary.active {
+      transform: scale(0.92);
+      background: rgba(244, 63, 94, 0.92);
+      border-color: #fff;
+    }
+
+    /* OPTIONAL LANDSCAPE ORIENTATION PROMPT */
+    #rotate-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: rgba(11, 15, 25, 0.96);
+      color: #f8fafc;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      gap: 12px;
+    }
+    #rotate-overlay .rotate-ico { font-size: 52px; }
+    @media (pointer: coarse) and (orientation: portrait) {
+      #rotate-overlay.enforce-landscape { display: flex; }
+    }
 
     /* OVERLAYS & MODALS */
     .tn-overlay { position: fixed; inset: 0; background: rgba(9, 13, 24, 0.8); backdrop-filter: blur(5px); display: flex; align-items: center; justify-content: center; z-index: 50; padding: max(14px, var(--safe-top)) max(14px, var(--safe-right)) max(14px, var(--safe-bottom)) max(14px, var(--safe-left)); }
@@ -247,7 +426,7 @@
     .tn-thumb-btn { display: flex; align-items: center; gap: 10px; text-align: left; }
     .tn-thumb-img { width: 64px; height: 36px; border-radius: 4px; border: 1px solid var(--border); object-fit: cover; }
 
-    /* V3.2 EDITOR */
+    /* V3.3 EDITOR */
     .tn-editor-screen {
       padding: max(6px, var(--safe-top)) max(6px, var(--safe-right)) max(6px, var(--safe-bottom)) max(6px, var(--safe-left));
       overflow: hidden;
@@ -272,7 +451,7 @@
     .tn-trap-item { display: flex; align-items: center; gap: 6px; background: var(--surface-2); color: var(--text); border: 1px solid transparent; border-radius: 6px; padding: 6px 8px; font-size: 12px; cursor: pointer; text-align: left; }
     .tn-trap-item.active { border-color: var(--primary); background: rgba(56,189,248,0.18); }
     .tn-dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
-    .tn-editor-canvas-wrap { flex: 1; background: #000; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; display: flex; align-items: center; justify-content: center; min-height: 0; }
+    .tn-editor-canvas-wrap { flex: 1; background: #0b0f19; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; display: flex; align-items: center; justify-content: center; min-height: 0; }
 
     .tn-rank-badge { display: inline-block; padding: 1px 6px; border-radius: 6px; font-size: 11px; font-weight: 900; margin-left: 4px; }
     .tn-rank-S { background: rgba(250,204,21,0.22); color: #fde047; border: 1px solid #facc15; }
@@ -283,7 +462,7 @@
     .tn-custom-row-main { flex: 1; display: flex; align-items: center; gap: 10px; text-align: left; background: none; border: none; color: var(--text); cursor: pointer; font-weight: 600; font-size: 13px; }
     .tn-tile-brush { display: flex; gap: 4px; align-items: center; font-size: 11px; }
 
-    /* MULTIPLAYER V3.2 */
+    /* MULTIPLAYER V3.2+ */
     .tn-btn-mp { grid-column: 1 / -1; background: linear-gradient(135deg, rgba(16,185,129,0.22), rgba(56,189,248,0.22)); border-color: #2dd4bf; }
     .tn-btn-mp:hover:not(:disabled) { background: linear-gradient(135deg, rgba(16,185,129,0.38), rgba(56,189,248,0.35)); border-color: #5eead4; }
     .tn-mp-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 14px; max-width: 980px; width: 100%; margin: 0 auto; }
@@ -299,35 +478,29 @@
     .tn-mp-status.error { border-color: #ef4444; color: #fca5a5; }
     .tn-mp-roster { display: flex; flex-direction: column; gap: 6px; max-height: 200px; overflow-y: auto; }
     .tn-mp-player { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px; border-radius: 8px; background: var(--surface-2); font-size: 12.5px; }
-    .tn-mp-bar { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 3px 6px; margin-bottom: 3px; background: rgba(19, 26, 42, 0.94); border: 1px solid var(--border); border-radius: 8px; font-size: 11.5px; flex-wrap: wrap; flex-shrink: 0; position: relative; z-index: 20; }
+    .tn-mp-bar { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 3px 6px; background: rgba(19, 26, 42, 0.86); backdrop-filter: blur(4px); border: 1px solid var(--border); border-radius: 8px; font-size: 11.5px; flex-wrap: wrap; flex-shrink: 0; position: relative; z-index: 20; }
     .tn-mp-bar-group { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
     .tn-mp-strip { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; padding: 4px 6px; background: rgba(11, 15, 25, 0.92); border: 1px solid rgba(56,189,248,0.28); border-radius: 8px; width: 100%; }
     .tn-mp-chat-box { display: flex; gap: 6px; }
     .tn-mp-chat-log { max-height: 92px; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: #cbd5e1; background: rgba(11,15,25,0.6); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; }
     .tn-podium-list { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 14px; text-align: left; }
-    .tn-toast { position: fixed; top: calc(50px + var(--safe-top)); right: max(12px, var(--safe-right)); max-width: min(340px, calc(100vw - 24px)); pointer-events: none; background: rgba(15, 23, 42, 0.9); color: #fef08a; border: 1px solid rgba(250, 204, 21, 0.72); padding: 7px 12px; border-radius: 10px; font-size: 12px; font-weight: 700; z-index: 100; backdrop-filter: blur(4px); }
+    .tn-toast { position: fixed; top: calc(56px + var(--safe-top)); right: max(12px, var(--safe-right)); max-width: min(340px, calc(100vw - 24px)); pointer-events: none; background: rgba(15, 23, 42, 0.9); color: #fef08a; border: 1px solid rgba(250, 204, 21, 0.72); padding: 7px 12px; border-radius: 10px; font-size: 12px; font-weight: 700; z-index: 100; backdrop-filter: blur(4px); }
 
     /* TOUCH TARGETS & PREVENT iOS AUTO-ZOOM */
     @media (pointer: coarse) {
-      .tn-btn, .tn-tab, .tn-tabbar-btn, .tn-tc-mini { min-block-size: 44px; min-inline-size: 44px; }
+      .tn-btn, .tn-tab, .tn-tabbar-btn { min-block-size: 44px; min-inline-size: 44px; }
       .tn-btn-xs { min-block-size: 38px; padding: 6px 10px; }
       input, select, textarea, .tn-input, .tn-select, .tn-textarea { font-size: 16px; }
       .tn-ed-toggle { display: inline-flex; align-items: center; justify-content: center; }
     }
 
-    /* COMPACT MOBILE PORTRAIT */
-    @media (max-width: 720px) {
-      .tn-hero-card { padding: 18px 16px; border-radius: 16px; }
-      .tn-menu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-      .tn-mp-grid { grid-template-columns: 1fr; }
-      .tn-editor-workspace { flex-direction: column; }
-      .tn-editor-sidebar { width: 100%; max-height: 210px; }
-      .tn-editor-sidebar.collapsed { display: none; }
+    /* COMPACT HUD & SINGLE-ROW EDITOR BAR FOR ALL COARSE-POINTER OR NARROW DEVICES (incl. landscape phones >720px!) */
+    @media (pointer: coarse), (max-width: 720px) {
       .tn-more-btn { display: inline-flex; align-items: center; justify-content: center; }
       .tn-hud-more-menu {
         display: none;
         position: absolute;
-        top: calc(100% + 4px);
+        top: calc(100% + 6px);
         right: 0;
         flex-direction: column;
         align-items: stretch;
@@ -335,33 +508,46 @@
         border: 1.5px solid var(--border);
         border-radius: 12px;
         padding: 6px;
-        min-width: 148px;
-        box-shadow: 0 12px 28px rgba(0,0,0,0.55);
+        min-width: 156px;
+        box-shadow: 0 12px 28px rgba(0,0,0,0.6);
         z-index: 40;
       }
       .tn-hud-more-menu.open { display: flex; }
-      .tn-hud-pill { padding: 4px 7px; font-size: 11.5px; }
+      .tn-hud-pill { padding: 4px 8px; font-size: 12px; }
+      .tn-editor-bar {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        overflow-y: hidden;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        padding-bottom: 2px;
+      }
+      .tn-editor-bar::-webkit-scrollbar { display: none; }
+      .tn-editor-bar > * { flex-shrink: 0; }
+      .tn-editor-sidebar.collapsed { display: none; }
+    }
+
+    /* MOBILE PORTRAIT LAYOUT */
+    @media (max-width: 720px) {
+      .tn-hero-card { padding: 18px 16px; border-radius: 16px; }
+      .tn-menu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .tn-mp-grid { grid-template-columns: 1fr; }
+      .tn-editor-workspace { flex-direction: column; }
+      .tn-editor-sidebar { width: 100%; max-height: 220px; }
       .tn-modal-actions { grid-template-columns: 1fr; }
     }
 
-    /* MOBILE LANDSCAPE FULL-BLEED OVERLAY CONTROLS */
-    @media (max-height: 520px) and (pointer: coarse) {
-      .tn-hud { padding: 1px 4px 2px; }
-      .tn-touch-dock {
-        position: absolute;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        background: transparent;
-        pointer-events: none;
-        padding: 4px max(12px, var(--safe-right)) max(8px, var(--safe-bottom)) max(12px, var(--safe-left));
-        z-index: 22;
-      }
-      .tn-touch-left, .tn-touch-right { pointer-events: auto; opacity: 0.78; }
-      .tn-tc-btn { height: calc(50px * var(--tc-scale)); width: calc(68px * var(--tc-scale)); }
-      .tn-tc-jump { height: calc(56px * var(--tc-scale)); width: calc(96px * var(--tc-scale)); }
-      .tn-joystick-base { width: calc(104px * var(--tc-scale)); height: calc(104px * var(--tc-scale)); }
-      .tn-joystick-knob { width: calc(44px * var(--tc-scale)); height: calc(44px * var(--tc-scale)); }
+    @media (max-width: 480px) {
+      .tn-color-swatches { display: grid; grid-template-columns: repeat(5, 32px); gap: 8px; }
+      .tn-swatch { width: 32px; height: 32px; }
+    }
+
+    /* COMPACT MODALS IN SHORT LANDSCAPE VIEWPORTS */
+    @media (max-height: 460px) {
+      .tn-modal { padding: 14px 18px; }
+      .tn-modal h2, .tn-modal h3 { margin-bottom: 6px; font-size: 17px; }
+      .tn-modal-sub { margin-bottom: 10px; font-size: 12.5px; }
+      .tn-modal-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
       .tn-mp-bar { font-size: 10.5px; padding: 2px 6px; }
     }
   </style>
@@ -377,7 +563,7 @@
 const TRANSLATIONS = {
   'zh-TW': {
     title: '別相信任何東西',
-    subtitle: 'TRUST NOTHING · V3.2',
+    subtitle: 'TRUST NOTHING · V3.3',
     tagline: '每一塊地板都在說謊，連旁白也在等你犯錯',
     play: '開始遊戲',
     continue: '繼續遊戲',
@@ -533,7 +719,7 @@ const TRANSLATIONS = {
     allClearDesc: '你識破了所有謊言與旁白的騙局。崩壞鏡像額外挑戰已解鎖！',
     controlsHelp: '鍵盤：A/D 或 ←/→ 移動｜W/↑/Space 跳躍（二段跳）｜R 重試｜Esc/P 暫停｜編輯器支援 Ctrl+Z/Y/C/V 與 Delete',
     multiplayer: '多人聯機（小群）',
-    mpTitle: '多人聯機大廳 · Cloudflare Durable Objects',
+    mpTitle: '多人聯機大廳',
     mpSubtitle: '與好友共享房間：即時彩色幽靈、共踩陷阱與互相陷害！',
     mpServerUrl: 'Cloudflare Worker 伺服器網址',
     mpServerPlaceholder: 'https://trust-nothing-mp.你的帳號.workers.dev',
@@ -607,6 +793,12 @@ const TRANSLATIONS = {
     wakeLock: '遊玩時保持螢幕常亮',
     hudMore: '更多',
     edTogglePanel: '工具欄',
+    touchHelp: '觸控：左下搖桿／方向鍵移動｜右下跳躍（支援二段跳）｜上方「⋯」可切換操控方式',
+    switchToJoystick: '🕹️ 改用搖桿',
+    switchToDpad: '🎮 改用方向鍵',
+    enforceLandscape: '強制橫向遊玩提示遮罩',
+    rotateTitle: '請將手機旋轉為橫向',
+    rotateDesc: '橫向模式可獲得最寬廣的視野與雙手操作體驗（可在設定關閉此提示）',
     mpSetupHint: '預設已填入免費 Cloudflare Worker 聯機伺服器，開房即可直接與好友同樂！',
     chaptersList: [
       { id: 1, name: '第一章：虛假的樂園', desc: '建立安全感，再用第一道謊言擊碎它', color: '#84cc16' },
@@ -619,7 +811,7 @@ const TRANSLATIONS = {
   },
   en: {
     title: 'Trust Nothing',
-    subtitle: '別相信任何東西 · V3.2',
+    subtitle: '別相信任何東西 · V3.3',
     tagline: 'Every floor lies — and the narrator is rooting against you.',
     play: 'Play Game',
     continue: 'Continue',
@@ -775,7 +967,7 @@ const TRANSLATIONS = {
     allClearDesc: 'You outsmarted every lie and silenced the narrator. Extra Challenge unlocked!',
     controlsHelp: 'Keys: A/D or ←/→ Move | W/↑/Space Jump (Double Jump) | R Restart | Esc/P Pause | Editor: Ctrl+Z/Y/C/V & Del',
     multiplayer: 'Multiplayer (Friends)',
-    mpTitle: 'Multiplayer Lobby · Cloudflare Durable Objects',
+    mpTitle: 'Multiplayer Lobby',
     mpSubtitle: 'Share a room for live colored ghosts, shared traps & friend pranks!',
     mpServerUrl: 'Cloudflare Worker Server URL',
     mpServerPlaceholder: 'https://trust-nothing-mp.yourname.workers.dev',
@@ -849,6 +1041,12 @@ const TRANSLATIONS = {
     wakeLock: 'Keep Screen Awake',
     hudMore: 'More',
     edTogglePanel: 'Tools',
+    touchHelp: 'Touch: Left stick/D-pad to move | Right button to jump (double jump) | Tap ⋯ to switch controls',
+    switchToJoystick: '🕹️ Use Joystick',
+    switchToDpad: '🎮 Use D-Pad',
+    enforceLandscape: 'Landscape Orientation Prompt',
+    rotateTitle: 'Please Rotate to Landscape',
+    rotateDesc: 'Landscape gives the widest view and dual-thumb comfort (disable in Settings)',
     mpSetupHint: 'Pre-configured with the live Cloudflare Worker backend — create a room and invite friends!',
     chaptersList: [
       { id: 1, name: 'Ch.1: False Paradise', desc: 'Build trust, then shatter it', color: '#84cc16' },
@@ -924,7 +1122,8 @@ function createDefaultSettings() {
     cameraZoom: 1.55,
     touchSize: 1.0,
     touchOpacity: 0.85,
-    touchControlMode: 'dpad',
+    touchControlMode: 'joystick',
+    enforceLandscape: false,
     haptics: true,
     wakeLock: true,
     mpServerUrl: 'https://trust-nothing-mp.liuzhongxuan1121.workers.dev',
@@ -1083,7 +1282,8 @@ function validateAndMigrateSave(raw) {
     cameraZoom: clamp(sRaw.cameraZoom, 1.0, 2.0, 1.55),
     touchSize: clamp(sRaw.touchSize, 0.7, 1.4, 1.0),
     touchOpacity: clamp(sRaw.touchOpacity, 0.2, 1.0, 0.85),
-    touchControlMode: sRaw.touchControlMode === 'joystick' ? 'joystick' : 'dpad',
+    touchControlMode: sRaw.touchControlMode === 'dpad' ? 'dpad' : 'joystick',
+    enforceLandscape: !!sRaw.enforceLandscape,
     haptics: sRaw.haptics !== undefined ? !!sRaw.haptics : true,
     wakeLock: sRaw.wakeLock !== undefined ? !!sRaw.wakeLock : true,
     mpServerUrl: typeof sRaw.mpServerUrl === 'string' && sRaw.mpServerUrl.trim() ? sRaw.mpServerUrl.trim().slice(0, 200) : def.settings.mpServerUrl,
@@ -1356,7 +1556,7 @@ class SaveManager {
 }
 
 // === MODULE: src/input/inputManager.js ===
-// V3 InputManager: Authoritative Custom Keybinds (true full override + duplicate swap conflict resolution), Zero-Drop Jump Latch, Touch & Gamepad
+// V3.3 InputManager: Authoritative Custom Keybinds, Zero-Drop Jump Latch, Pointer-Isolated Multi-Touch & Gamepad
 const DEFAULT_KEYBINDS = {
   left: 'ArrowLeft',
   right: 'ArrowRight',
@@ -1369,6 +1569,12 @@ class InputManager {
     this.settings = settings;
     this.keysDown = new Set();
     this.touchState = { left: false, right: false, jump: false };
+    this.touchAxis = { x: 0, y: 0 };
+    this._joyPointerId = null;
+    this._dpadPointerId = null;
+    this._btnPointers = new Map(); // actionName -> Set<pointerId>
+    this._touchResetters = [];
+
     this.prevJump = false;
     this.pendingJumpPress = false;
     this.prevRestart = false;
@@ -1389,7 +1595,15 @@ class InputManager {
     this.touchState.left = false;
     this.touchState.right = false;
     this.touchState.jump = false;
+    this.touchAxis.x = 0;
+    this.touchAxis.y = 0;
+    this._joyPointerId = null;
+    this._dpadPointerId = null;
+    for (const set of this._btnPointers.values()) set.clear();
     this.pendingJumpPress = false;
+    for (const reset of this._touchResetters) {
+      try { reset(); } catch {}
+    }
   }
 
   attach() {
@@ -1404,6 +1618,180 @@ class InputManager {
     window.removeEventListener('keydown', this._onKeyDown);
     window.removeEventListener('keyup', this._onKeyUp);
     window.removeEventListener('blur', this._onBlur);
+  }
+
+  bindJoystick(zoneEl, knobEl, opts = {}) {
+    if (!zoneEl || !knobEl) return;
+    const deadzone = opts.deadzone ?? 0.16;
+    const axisThreshold = opts.axisThreshold ?? 0.18;
+    const onActivate = opts.onActivate || null;
+
+    const resetVisual = () => {
+      knobEl.style.transform = 'translate(-50%, -50%)';
+      knobEl.classList.remove('dragging');
+      zoneEl.classList.remove('is-active', 'dir-left', 'dir-right');
+    };
+
+    const reset = (e) => {
+      if (e && e.pointerId !== this._joyPointerId) return;
+      this._joyPointerId = null;
+      this.touchAxis.x = 0;
+      this.touchAxis.y = 0;
+      this.setTouch('left', false);
+      this.setTouch('right', false);
+      resetVisual();
+    };
+
+    this._touchResetters.push(() => {
+      this._joyPointerId = null;
+      this.touchAxis.x = 0;
+      this.touchAxis.y = 0;
+      resetVisual();
+    });
+
+    const updateFromEvent = (e) => {
+      const rect = zoneEl.getBoundingClientRect();
+      const cx = rect.left + rect.width * 0.5;
+      const cy = rect.top + rect.height * 0.5;
+      const maxR = Math.max(24, rect.width * 0.38);
+
+      let dx = e.clientX - cx;
+      let dy = e.clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) {
+        dx = (dx / dist) * maxR;
+        dy = (dy / dist) * maxR;
+      }
+
+      knobEl.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+
+      const nx = dx / maxR;
+      const ny = dy / maxR;
+      const mag = Math.hypot(nx, ny);
+      let moveX = 0;
+      let moveY = 0;
+      if (mag >= deadzone) {
+        const scaled = (mag - deadzone) / (1 - deadzone);
+        moveX = (nx / mag) * scaled;
+        moveY = (ny / mag) * scaled;
+      }
+      this.touchAxis.x = moveX;
+      this.touchAxis.y = moveY;
+      const isLeft = moveX < -axisThreshold;
+      const isRight = moveX > axisThreshold;
+      this.setTouch('left', isLeft);
+      this.setTouch('right', isRight);
+      zoneEl.classList.toggle('dir-left', isLeft);
+      zoneEl.classList.toggle('dir-right', isRight);
+    };
+
+    zoneEl.addEventListener('pointerdown', (e) => {
+      if (this._joyPointerId !== null) return;
+      e.preventDefault();
+      this._joyPointerId = e.pointerId;
+      knobEl.classList.add('dragging');
+      zoneEl.classList.add('is-active');
+      try { zoneEl.setPointerCapture?.(e.pointerId); } catch {}
+      if (onActivate) onActivate();
+      updateFromEvent(e);
+    });
+    zoneEl.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== this._joyPointerId) return;
+      e.preventDefault();
+      updateFromEvent(e);
+    });
+    zoneEl.addEventListener('pointerup', reset);
+    zoneEl.addEventListener('pointercancel', reset);
+    zoneEl.addEventListener('lostpointercapture', reset);
+  }
+
+  bindDpad(dpadEl, leftEl, rightEl, opts = {}) {
+    if (!dpadEl || !leftEl || !rightEl) return;
+    const onActivate = opts.onActivate || null;
+
+    const resetVisual = () => {
+      leftEl.classList.remove('is-pressed', 'active');
+      rightEl.classList.remove('is-pressed', 'active');
+    };
+
+    const reset = (e) => {
+      if (e && e.pointerId !== this._dpadPointerId) return;
+      this._dpadPointerId = null;
+      this.setTouch('left', false);
+      this.setTouch('right', false);
+      resetVisual();
+    };
+
+    this._touchResetters.push(() => {
+      this._dpadPointerId = null;
+      resetVisual();
+    });
+
+    const updateFromX = (clientX) => {
+      const lr = leftEl.getBoundingClientRect();
+      const rr = rightEl.getBoundingClientRect();
+      const mid = (lr.right + rr.left) * 0.5;
+      const isLeft = clientX < mid;
+      this.setTouch('left', isLeft);
+      this.setTouch('right', !isLeft);
+      leftEl.classList.toggle('is-pressed', isLeft);
+      leftEl.classList.toggle('active', isLeft);
+      rightEl.classList.toggle('is-pressed', !isLeft);
+      rightEl.classList.toggle('active', !isLeft);
+    };
+
+    dpadEl.addEventListener('pointerdown', (e) => {
+      if (this._dpadPointerId !== null) return;
+      e.preventDefault();
+      this._dpadPointerId = e.pointerId;
+      try { dpadEl.setPointerCapture?.(e.pointerId); } catch {}
+      if (onActivate) onActivate();
+      updateFromX(e.clientX);
+    });
+    dpadEl.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== this._dpadPointerId) return;
+      e.preventDefault();
+      updateFromX(e.clientX);
+    });
+    dpadEl.addEventListener('pointerup', reset);
+    dpadEl.addEventListener('pointercancel', reset);
+    dpadEl.addEventListener('lostpointercapture', reset);
+  }
+
+  bindActionButton(btnEl, actionName, opts = {}) {
+    if (!btnEl) return;
+    if (!this._btnPointers.has(actionName)) {
+      this._btnPointers.set(actionName, new Set());
+    }
+    const activeSet = this._btnPointers.get(actionName);
+    const onPress = opts.onPress || null;
+
+    this._touchResetters.push(() => {
+      activeSet.clear();
+      btnEl.classList.remove('is-pressed', 'active');
+    });
+
+    const release = (e) => {
+      if (!activeSet.has(e.pointerId)) return;
+      activeSet.delete(e.pointerId);
+      const pressed = activeSet.size > 0;
+      this.setTouch(actionName, pressed);
+      btnEl.classList.toggle('is-pressed', pressed);
+      btnEl.classList.toggle('active', pressed);
+    };
+
+    btnEl.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      try { btnEl.setPointerCapture?.(e.pointerId); } catch {}
+      const wasDown = activeSet.size > 0;
+      activeSet.add(e.pointerId);
+      this.setTouch(actionName, true);
+      btnEl.classList.add('is-pressed', 'active');
+      if (!wasDown && onPress) onPress();
+    });
+    btnEl.addEventListener('pointerup', release);
+    btnEl.addEventListener('pointercancel', release);
+    btnEl.addEventListener('lostpointercapture', release);
   }
 
   startRebind(action, cb) {
@@ -2715,7 +3103,7 @@ function updateTraps(engine, dt, rawInput = {}) {
 
       case 'offscreen_shift': {
         // V2: Shifts into bridge position when player scrolls/looks away or reaches trigger zone
-        const visW = 960 / (engine.cameraZoom || 1.55);
+        const visW = (engine.viewW || VIEW_W) / (engine.getEffectiveZoom ? engine.getEffectiveZoom() : (engine.cameraZoom || 1.55));
         const inView = t.x + t.w > engine.cameraX && t.x < engine.cameraX + visW;
         if (!inView && !t.triggered && player.x > (p.triggerX ?? 120)) {
           t.triggered = true;
@@ -4293,6 +4681,9 @@ class GameEngine {
 
     this.level = null;
     this.cameraZoom = 1.55;
+    this.viewW = VIEW_W;
+    this.viewH = VIEW_H;
+    this.safeBottomOffset = 0;
     this.levelElapsed = 0;
     this.lastDeathPos = null;
     this.deathMarkers = [];
@@ -4393,6 +4784,9 @@ class GameEngine {
     const copy = new GameEngine({ lang: this.lang, extraMode: this.extraMode });
     copy.level = this.level;
     copy.cameraZoom = this.cameraZoom;
+    copy.viewW = this.viewW;
+    copy.viewH = this.viewH;
+    copy.safeBottomOffset = this.safeBottomOffset;
     copy.levelElapsed = this.levelElapsed;
     copy.lastDeathPos = this.lastDeathPos ? { ...this.lastDeathPos } : null;
     copy.levelDeathCount = this.levelDeathCount;
@@ -4448,6 +4842,51 @@ class GameEngine {
     if (deaths === 0 && noHint && levelElapsed <= 14) return 'S';
     if (deaths <= 2 && levelElapsed <= 35) return 'A';
     return 'B';
+  }
+
+  getEffectiveZoom() {
+    return this.viewH > this.viewW ? Math.min(this.cameraZoom, 1.35) : this.cameraZoom;
+  }
+
+  setViewport(viewW, viewH, safeBottomLogical = 0) {
+    this.viewW = Math.max(1, viewW || VIEW_W);
+    this.viewH = Math.max(1, viewH || VIEW_H);
+    this.safeBottomOffset = Math.max(0, safeBottomLogical || 0);
+    if (this.level) {
+      const cam = this._computeDesiredCamera(false);
+      this.cameraX = cam.cx;
+      this.cameraY = cam.cy;
+    }
+  }
+
+  _computeDesiredCamera(lookAhead = false) {
+    const effZoom = this.getEffectiveZoom();
+    const visW = this.viewW / effZoom;
+    const visH = this.viewH / effZoom;
+    const levelW = this.level.width * TILE_SIZE;
+    const levelH = this.level.height * TILE_SIZE;
+    let cx;
+    if (visW >= levelW) {
+      cx = -(visW - levelW) * 0.5;
+    } else {
+      const maxCamX = levelW - visW;
+      const focusX = lookAhead
+        ? this.player.x + this.player.w * 0.5 + this.player.facing * 42 - visW * 0.48
+        : this.player.x - visW * 0.42;
+      cx = Math.max(0, Math.min(maxCamX, focusX));
+    }
+    let cy;
+    if (visH >= levelH) {
+      const usableH = Math.max(levelH, visH - this.safeBottomOffset / effZoom);
+      cy = -(usableH - levelH) * 0.52;
+    } else {
+      const maxCamY = levelH - visH;
+      const focusY = lookAhead
+        ? this.player.y + this.player.h * 0.5 - visH * 0.55
+        : this.player.y - visH * 0.55;
+      cy = Math.max(0, Math.min(maxCamY, focusY));
+    }
+    return { cx, cy, effZoom };
   }
 
   loadLevel(levelData, extraMode = false, ghostInputs = []) {
@@ -4509,12 +4948,9 @@ class GameEngine {
     this.exitLocked = this.traps.some(
       (t) => t.type === 'true_key' || t.type === 'flee_item' || t.props?.unlockExit
     );
-    const visW = VIEW_W / this.cameraZoom;
-    const visH = VIEW_H / this.cameraZoom;
-    const maxCamX = Math.max(0, lv.width * TILE_SIZE - visW);
-    const maxCamY = Math.max(0, lv.height * TILE_SIZE - visH);
-    this.cameraX = Math.max(0, Math.min(maxCamX, this.player.x - visW * 0.42));
-    this.cameraY = Math.max(0, Math.min(maxCamY, this.player.y - visH * 0.55));
+    const cam = this._computeDesiredCamera(false);
+    this.cameraX = cam.cx;
+    this.cameraY = cam.cy;
     this._initGhostRunner();
   }
 
@@ -4599,7 +5035,7 @@ class GameEngine {
       this.showBanner(`🎭 ${fromName}: ${this.lang === 'zh-TW' ? '竄改了你的介面！' : 'Scrambled your HUD!'}`, 1.5);
     } else if (kind === 'missile') {
       const fromRight = this.player.x < (this.level.width * TILE_SIZE) * 0.5;
-      const sx = fromRight ? this.cameraX + VIEW_W / this.cameraZoom + 24 : this.cameraX - 24;
+      const sx = fromRight ? this.cameraX + this.viewW / this.getEffectiveZoom() + 24 : this.cameraX - 24;
       const vx = fromRight ? -260 : 260;
       this.spawnProjectile({
         x: sx,
@@ -5180,16 +5616,10 @@ class GameEngine {
       if (this.onClear) this.onClear(this.levelElapsed, this.ghostFrames.slice());
     }
 
-    const visW = VIEW_W / this.cameraZoom;
-    const visH = VIEW_H / this.cameraZoom;
-    const maxCamX = Math.max(0, this.level.width * TILE_SIZE - visW);
-    const maxCamY = Math.max(0, this.level.height * TILE_SIZE - visH);
-    const lookX = p.facing * 42;
-    const desiredCamX = Math.max(0, Math.min(maxCamX, p.x + p.w * 0.5 + lookX - visW * 0.48));
-    const desiredCamY = Math.max(0, Math.min(maxCamY, p.y + p.h * 0.5 - visH * 0.55));
+    const cam = this._computeDesiredCamera(true);
     const lerp = Math.min(1, dt * 11);
-    this.cameraX += (desiredCamX - this.cameraX) * lerp;
-    this.cameraY += (desiredCamY - this.cameraY) * lerp;
+    this.cameraX += (cam.cx - this.cameraX) * lerp;
+    this.cameraY += (cam.cy - this.cameraY) * lerp;
   }
 }
 
@@ -6628,6 +7058,149 @@ const ALL_LEVELS = [
   ...buildChapter6()
 ];
 
+// === MODULE: src/render/viewport2d.js ===
+// V3.3 Unified 2D Canvas Viewport Manager (Letterbox & Expand, DPR cap <= 2, ResizeObserver, screenToWorld)
+class Viewport2D {
+  constructor(canvas, opts = {}) {
+    this.canvas = canvas;
+    this.ctx = canvas && canvas.getContext
+      ? (canvas.getContext('2d', { alpha: false }) || canvas.getContext('2d'))
+      : null;
+    this.designWidth = opts.designWidth || 960;
+    this.designHeight = opts.designHeight || 540;
+    this.portraitDesignWidth = opts.portraitDesignWidth || 640;
+    this.portraitDesignHeight = opts.portraitDesignHeight || 540;
+    this.mode = opts.mode === 'letterbox' ? 'letterbox' : 'expand';
+    this.maxDpr = opts.maxDpr || 2;
+    this.onResize = opts.onResize || null;
+
+    this.dpr = 1;
+    this.cssWidth = this.designWidth;
+    this.cssHeight = this.designHeight;
+    this.scale = 1;
+    this.offsetX = 0;
+    this.offsetY = 0;
+    this.worldWidth = this.designWidth;
+    this.worldHeight = this.designHeight;
+    this.isPortrait = false;
+
+    this._onWindowResize = () => this.resize();
+    this._observer = null;
+    if (typeof ResizeObserver !== 'undefined' && canvas) {
+      const target = canvas.parentElement || canvas;
+      if (target) {
+        this._observer = new ResizeObserver(() => this.resize());
+        this._observer.observe(target);
+      }
+    }
+    if (typeof window !== 'undefined' && window.addEventListener) {
+      window.addEventListener('resize', this._onWindowResize);
+      window.addEventListener('orientationchange', this._onWindowResize);
+    }
+    this.resize();
+  }
+
+  resize() {
+    if (!this.canvas) return;
+    let rect = null;
+    if (typeof this.canvas.getBoundingClientRect === 'function') {
+      rect = this.canvas.getBoundingClientRect();
+    }
+    if ((!rect || rect.width < 1 || rect.height < 1) && this.canvas.parentElement?.getBoundingClientRect) {
+      const pRect = this.canvas.parentElement.getBoundingClientRect();
+      if (pRect && pRect.width >= 1 && pRect.height >= 1) rect = pRect;
+    }
+    if (rect && rect.width >= 1 && rect.height >= 1) {
+      this.cssWidth = Math.max(1, rect.width);
+      this.cssHeight = Math.max(1, rect.height);
+    } else if (this.cssWidth < 1 || this.cssHeight < 1) {
+      this.cssWidth = this.designWidth;
+      this.cssHeight = this.designHeight;
+    }
+
+    const rawDpr = (typeof window !== 'undefined' && window.devicePixelRatio) ? window.devicePixelRatio : 1;
+    this.dpr = Math.min(Math.max(1, rawDpr), this.maxDpr);
+
+    const targetW = Math.round(this.cssWidth * this.dpr);
+    const targetH = Math.round(this.cssHeight * this.dpr);
+    if (this.canvas.width !== targetW) this.canvas.width = targetW;
+    if (this.canvas.height !== targetH) this.canvas.height = targetH;
+
+    this.isPortrait = this.cssHeight > this.cssWidth;
+
+    if (this.mode === 'letterbox') {
+      this.scale = Math.min(this.cssWidth / this.designWidth, this.cssHeight / this.designHeight);
+      this.worldWidth = this.designWidth;
+      this.worldHeight = this.designHeight;
+      this.offsetX = (this.cssWidth - this.worldWidth * this.scale) * 0.5;
+      this.offsetY = (this.cssHeight - this.worldHeight * this.scale) * 0.5;
+    } else {
+      const dw = this.isPortrait ? this.portraitDesignWidth : this.designWidth;
+      const dh = this.isPortrait ? this.portraitDesignHeight : this.designHeight;
+      this.scale = Math.min(this.cssWidth / dw, this.cssHeight / dh);
+      this.worldWidth = this.cssWidth / this.scale;
+      this.worldHeight = this.cssHeight / this.scale;
+      this.offsetX = 0;
+      this.offsetY = 0;
+    }
+
+    if (this.onResize) this.onResize(this);
+  }
+
+  beginFrame(bgColor = '#0b0f19') {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = bgColor;
+    ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+
+    ctx.setTransform(
+      this.scale * this.dpr,
+      0,
+      0,
+      this.scale * this.dpr,
+      this.offsetX * this.dpr,
+      this.offsetY * this.dpr
+    );
+    ctx.imageSmoothingEnabled = false;
+
+    if (this.mode === 'letterbox') {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, this.worldWidth, this.worldHeight);
+      ctx.clip();
+    }
+  }
+
+  endFrame() {
+    if (this.mode === 'letterbox' && this.ctx) {
+      this.ctx.restore();
+    }
+  }
+
+  screenToWorld(clientX, clientY) {
+    const rect = this.canvas?.getBoundingClientRect
+      ? this.canvas.getBoundingClientRect()
+      : { left: 0, top: 0 };
+    const safeScale = this.scale > 0 ? this.scale : 1;
+    return {
+      x: (clientX - rect.left - this.offsetX) / safeScale,
+      y: (clientY - rect.top - this.offsetY) / safeScale
+    };
+  }
+
+  destroy() {
+    if (this._observer) {
+      this._observer.disconnect();
+      this._observer = null;
+    }
+    if (typeof window !== 'undefined' && window.removeEventListener) {
+      window.removeEventListener('resize', this._onWindowResize);
+      window.removeEventListener('orientationchange', this._onWindowResize);
+    }
+  }
+}
+
 // === MODULE: src/render/renderer.js ===
 // V3 High-Craft Modern Pixel Art Renderer:
 // - 4-Neighbor Auto-Tiling with distinct chapter props (fences/flowers, hanging vines/mushrooms, flickering torches/chains, frost/magma veins, circuit traces, reality cracks)
@@ -6806,10 +7379,12 @@ function renderMenuBackground(canvas, t) {
   }
 }
 class GameRenderer {
-  constructor(canvas, settings) {
+  constructor(canvas, settings, viewport = null) {
     this.canvas = canvas;
-    this.ctx = canvas.getContext('2d');
+    this.ctx = viewport?.ctx || canvas.getContext('2d');
+    this.viewport = viewport;
     this.settings = settings;
+    this.safeTopLogical = 0;
     this.time = 0;
     this.ambient = [];
     this.transitionAlpha = 0;
@@ -6849,13 +7424,17 @@ class GameRenderer {
     const quality = this.settings.quality || 'high';
     const reduceMotion = !!this.settings.reduceMotion;
     const antiFlash = !!this.settings.antiFlash;
+    const vw = this.viewport ? this.viewport.worldWidth : VIEW_W;
+    const vh = this.viewport ? this.viewport.worldHeight : VIEW_H;
+    const topY = Math.max(10, Math.round(this.safeTopLogical || 0) + 6);
 
+    if (this.viewport) this.viewport.beginFrame(pal.skyBot);
     ctx.save();
 
     if (engine.cameraFlipped && !reduceMotion) {
-      ctx.translate(VIEW_W / 2, VIEW_H / 2);
+      ctx.translate(vw / 2, vh / 2);
       ctx.rotate(Math.PI);
-      ctx.translate(-VIEW_W / 2, -VIEW_H / 2);
+      ctx.translate(-vw / 2, -vh / 2);
     }
 
     if (this.settings.screenShake && !reduceMotion && engine.shakeTimer > 0) {
@@ -6865,15 +7444,15 @@ class GameRenderer {
     }
 
     // 1. Rich Chapter-Specific Parallax Architecture
-    this._drawParallax(ctx, lv.chapter, pal, engine.cameraX, quality);
+    this._drawParallax(ctx, lv.chapter, pal, engine.cameraX, quality, vw, vh, topY);
 
     // 2. Ambient particles
     if (quality !== 'low') {
-      this._drawAmbient(ctx, pal, dt, quality === 'high' ? 38 : 16);
+      this._drawAmbient(ctx, pal, dt, quality === 'high' ? 38 : 16, vw, vh);
     }
 
     // 3. World space with dynamic 2D camera focus zoom
-    const zoom = engine.cameraZoom || 1.55;
+    const zoom = engine.getEffectiveZoom ? engine.getEffectiveZoom() : (engine.cameraZoom || 1.55);
     ctx.save();
     ctx.scale(zoom, zoom);
     ctx.translate(-Math.floor(engine.cameraX), -Math.floor(engine.cameraY));
@@ -6889,8 +7468,14 @@ class GameRenderer {
       ctx.fillText('★', sr.x + sr.w / 2 - 5, sr.y + sr.h / 2 + 5);
     }
 
+    // Subterranean bedrock fill below the level floor so expanded portrait views feel grounded
+    ctx.fillStyle = pal.tileDark;
+    ctx.fillRect(-vw, lv.height * TILE_SIZE, lv.width * TILE_SIZE + vw * 2, vh);
+    ctx.fillStyle = pal.tileBorder;
+    ctx.fillRect(-vw, lv.height * TILE_SIZE, lv.width * TILE_SIZE + vw * 2, 4);
+
     // 4-Neighbor Auto-Tiled Chapter Tilemap + Environmental Props
-    this._drawTiles(ctx, lv, pal, engine.cameraX, VIEW_W / zoom, quality, engine);
+    this._drawTiles(ctx, lv, pal, engine.cameraX, vw / zoom, quality, engine);
 
     // Real Exit Portal
     this._drawExit(ctx, engine.exitPos, engine.exitLocked, pal);
@@ -7053,35 +7638,35 @@ class GameRenderer {
     // Offscreen missile warnings
     for (const t of engine.traps) {
       if (t.type === 'offscreen_missile' && t.active && t.triggered && t.timer > 0) {
-        const y = Math.max(24, Math.min(VIEW_H - 36, (t.y - engine.cameraY) * zoom));
+        const y = Math.max(topY + 12, Math.min(vh - 36, (t.y - engine.cameraY) * zoom));
         const pulse = antiFlash ? 0.85 : (0.5 + 0.5 * Math.sin(this.time * 24));
         ctx.fillStyle = `rgba(239, 68, 68, ${pulse})`;
-        ctx.fillRect(VIEW_W - 38, y - 6, 30, 28);
+        ctx.fillRect(vw - 38, y - 6, 30, 28);
         ctx.fillStyle = '#fff';
         ctx.font = 'bold 18px monospace';
-        ctx.fillText('!', VIEW_W - 28, y + 14);
+        ctx.fillText('!', vw - 28, y + 14);
       }
     }
 
     // Psychological Fake Countdown HUD
     if (engine.fakeCountdownVal > 0) {
       ctx.fillStyle = 'rgba(127, 29, 29, 0.84)';
-      ctx.fillRect(VIEW_W - 148, 12, 134, 34);
+      ctx.fillRect(vw - 148, topY, 134, 34);
       ctx.strokeStyle = '#facc15';
-      ctx.strokeRect(VIEW_W - 148, 12, 134, 34);
+      ctx.strokeRect(vw - 148, topY, 134, 34);
       ctx.fillStyle = '#fef08a';
       ctx.font = 'bold 17px monospace';
-      ctx.fillText(`💣 ${engine.fakeCountdownVal.toFixed(1)}s`, VIEW_W - 134, 35);
+      ctx.fillText(`💣 ${engine.fakeCountdownVal.toFixed(1)}s`, vw - 134, topY + 23);
     }
 
     // Offscreen Friend Edge Indicators
     if (engine.remotePeers && engine.remotePeers.length) {
       for (const peer of engine.remotePeers) {
         const sx = (peer.x + 10 - engine.cameraX) * zoom;
-        const sy = Math.max(54, Math.min(VIEW_H - 36, (peer.y + 12 - engine.cameraY) * zoom));
-        if (sx < -10 || sx > VIEW_W + 10) {
-          const onRight = sx > VIEW_W;
-          const ax = onRight ? VIEW_W - 18 : 18;
+        const sy = Math.max(topY + 42, Math.min(vh - 36, (peer.y + 12 - engine.cameraY) * zoom));
+        if (sx < -10 || sx > vw + 10) {
+          const onRight = sx > vw;
+          const ax = onRight ? vw - 18 : 18;
           ctx.save();
           ctx.fillStyle = peer.color || '#38bdf8';
           ctx.beginPath();
@@ -7100,12 +7685,12 @@ class GameRenderer {
         }
       }
 
-      // Slim Multiplayer Live Progress Bar (top-center)
+      // Slim Multiplayer Live Progress Bar (top-center, clears floating HUD)
       const totalSpan = Math.max(30, Math.abs(lv.exit.x - lv.spawn.x));
       const localProg = Math.max(0, Math.min(1, 1 - Math.abs(lv.exit.x - engine.player.x) / totalSpan));
-      const barW = 240;
-      const barX = (VIEW_W - barW) * 0.5;
-      const barY = (engine.narrator && engine.narrator.timer > 0 && engine.narrator.currentText) ? 44 : 10;
+      const barW = Math.min(vw - 80, 240);
+      const barX = (vw - barW) * 0.5;
+      const barY = (engine.narrator && engine.narrator.timer > 0 && engine.narrator.currentText) ? topY + 34 : topY;
       ctx.save();
       ctx.fillStyle = 'rgba(11, 15, 25, 0.74)';
       ctx.fillRect(barX - 8, barY, barW + 16, 14);
@@ -7148,11 +7733,11 @@ class GameRenderer {
       for (const b of badges) {
         const bw = ctx.measureText(b).width + 18;
         ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
-        ctx.fillRect(bx, 12, bw, 24);
+        ctx.fillRect(bx, topY, bw, 24);
         ctx.strokeStyle = '#38bdf8';
-        ctx.strokeRect(bx, 12, bw, 24);
+        ctx.strokeRect(bx, topY, bw, 24);
         ctx.fillStyle = '#f8fafc';
-        ctx.fillText(b, bx + 9, 28);
+        ctx.fillText(b, bx + 9, topY + 16);
         bx += bw + 8;
       }
     }
@@ -7161,41 +7746,43 @@ class GameRenderer {
     if (engine.narrator && engine.narrator.timer > 0 && engine.narrator.currentText) {
       const msg = engine.narrator.currentText;
       ctx.font = 'bold 13.5px sans-serif';
-      const mw = Math.min(VIEW_W - 60, ctx.measureText(msg).width + 44);
-      const mx = (VIEW_W - mw) * 0.5;
+      const mw = Math.min(vw - 28, ctx.measureText(msg).width + 44);
+      const mx = (vw - mw) * 0.5;
       ctx.fillStyle = 'rgba(11, 15, 25, 0.84)';
-      ctx.fillRect(mx, 10, mw, 30);
+      ctx.fillRect(mx, topY, mw, 30);
       ctx.strokeStyle = 'rgba(244, 63, 94, 0.8)';
-      ctx.strokeRect(mx, 10, mw, 30);
+      ctx.strokeRect(mx, topY, mw, 30);
       ctx.fillStyle = '#fda4af';
-      ctx.fillText('🎭', mx + 10, 30);
+      ctx.fillText('🎭', mx + 10, topY + 20);
       ctx.fillStyle = '#f1f5f9';
-      ctx.fillText(msg, mx + 32, 30);
+      ctx.fillText(msg, mx + 32, topY + 20);
     }
 
     if (engine.bannerTimer > 0) {
+      const bw = Math.min(vw - 24, 400);
+      const bx = (vw - bw) * 0.5;
+      const by = topY + 36;
       ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
-      ctx.fillRect(VIEW_W / 2 - 200, 48, 400, 34);
+      ctx.fillRect(bx, by, bw, 34);
       ctx.strokeStyle = '#facc15';
       ctx.lineWidth = 2;
-      ctx.strokeRect(VIEW_W / 2 - 200, 48, 400, 34);
+      ctx.strokeRect(bx, by, bw, 34);
       ctx.fillStyle = '#fef08a';
       ctx.font = 'bold 15px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(engine.bannerText, VIEW_W / 2, 70);
+      ctx.fillText(engine.bannerText, vw * 0.5, by + 22);
       ctx.textAlign = 'left';
     }
 
     // Offscreen Missile / Homing Spike Edge Warnings
-    const visW = VIEW_W / zoom;
     for (const t of engine.traps) {
       if (!t.active || !t.triggered) continue;
       if (t.type !== 'offscreen_missile' && t.type !== 'homing_spike') continue;
       const sx = (t.x - engine.cameraX) * zoom;
-      const sy = Math.max(46, Math.min(VIEW_H - 46, (t.y - engine.cameraY) * zoom));
-      if (sx < -20 || sx > VIEW_W + 20) {
-        const onRight = sx > VIEW_W;
-        const ax = onRight ? VIEW_W - 28 : 28;
+      const sy = Math.max(topY + 34, Math.min(vh - 46, (t.y - engine.cameraY) * zoom));
+      if (sx < -20 || sx > vw + 20) {
+        const onRight = sx > vw;
+        const ax = onRight ? vw - 28 : 28;
         ctx.save();
         ctx.fillStyle = antiFlash ? '#ef4444' : (Math.floor(this.time * 14) % 2 ? '#ef4444' : '#fde047');
         ctx.beginPath();
@@ -7218,36 +7805,37 @@ class GameRenderer {
       const revealed = elapsed >= 0.78;
       const jx = revealed && !antiFlash && !reduceMotion && elapsed < 1.35 ? (Math.random() - 0.5) * 14 : 0;
       const jy = revealed && !antiFlash && !reduceMotion && elapsed < 1.35 ? (Math.random() - 0.5) * 6 : 0;
+      const modalW = Math.min(vw - 32, 440);
       ctx.save();
       ctx.fillStyle = revealed ? 'rgba(127, 29, 29, 0.24)' : 'rgba(9, 13, 24, 0.55)';
-      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-      const bx = VIEW_W / 2 - 220 + jx;
-      const by = VIEW_H / 2 - 74 + jy;
+      ctx.fillRect(0, 0, vw, vh);
+      const bx = (vw - modalW) * 0.5 + jx;
+      const by = vh / 2 - 74 + jy;
       ctx.fillStyle = revealed ? '#2b0d17' : '#131a2a';
-      ctx.fillRect(bx, by, 440, 148);
+      ctx.fillRect(bx, by, modalW, 148);
       ctx.strokeStyle = revealed ? '#f43f5e' : '#22c55e';
       ctx.lineWidth = 3;
-      ctx.strokeRect(bx, by, 440, 148);
+      ctx.strokeRect(bx, by, modalW, 148);
       ctx.textAlign = 'center';
       if (!revealed) {
         ctx.fillStyle = '#69f0ae';
         ctx.font = 'bold 28px sans-serif';
-        ctx.fillText(engine.lang === 'zh-TW' ? '通關成功！' : 'Level Clear!', VIEW_W / 2 + jx, by + 56);
+        ctx.fillText(engine.lang === 'zh-TW' ? '通關成功！' : 'Level Clear!', vw / 2 + jx, by + 56);
         ctx.fillStyle = '#cbd5e1';
         ctx.font = '15px monospace';
-        ctx.fillText(`${engine.lang === 'zh-TW' ? '時間' : 'Time'}: ${engine.levelElapsed.toFixed(2)}s  •  ${engine.lang === 'zh-TW' ? '死亡' : 'Deaths'}: ${engine.levelDeathCount}`, VIEW_W / 2 + jx, by + 92);
+        ctx.fillText(`${engine.lang === 'zh-TW' ? '時間' : 'Time'}: ${engine.levelElapsed.toFixed(2)}s  •  ${engine.lang === 'zh-TW' ? '死亡' : 'Deaths'}: ${engine.levelDeathCount}`, vw / 2 + jx, by + 92);
         ctx.fillStyle = '#0284c7';
-        ctx.fillRect(VIEW_W / 2 - 80, by + 106, 160, 28);
+        ctx.fillRect(vw / 2 - 80, by + 106, 160, 28);
         ctx.fillStyle = '#fff';
         ctx.font = 'bold 13px sans-serif';
-        ctx.fillText(engine.lang === 'zh-TW' ? '下一關' : 'Next Level', VIEW_W / 2, by + 125);
+        ctx.fillText(engine.lang === 'zh-TW' ? '下一關' : 'Next Level', vw / 2, by + 125);
       } else {
         ctx.fillStyle = '#fda4af';
-        ctx.font = 'bold 28px sans-serif';
-        ctx.fillText(engine.lang === 'zh-TW' ? '騙你的！還沒結束！' : 'SIKE! NOT CLEAR!', VIEW_W / 2 + jx, by + 64);
+        ctx.font = 'bold 26px sans-serif';
+        ctx.fillText(engine.lang === 'zh-TW' ? '騙你的！還沒結束！' : 'SIKE! NOT CLEAR!', vw / 2 + jx, by + 64);
         ctx.fillStyle = '#fde047';
         ctx.font = '14px monospace';
-        ctx.fillText(engine.lang === 'zh-TW' ? '快躲開暗箭，繼續往前！' : 'Dodge the ambush and keep moving!', VIEW_W / 2 + jx, by + 104);
+        ctx.fillText(engine.lang === 'zh-TW' ? '快躲開暗箭，繼續往前！' : 'Dodge the ambush and keep moving!', vw / 2 + jx, by + 104);
       }
       ctx.restore();
     }
@@ -7258,22 +7846,22 @@ class GameRenderer {
       const revealed = elapsed >= 0.78;
       ctx.save();
       ctx.fillStyle = revealed ? 'rgba(15, 23, 42, 0.35)' : 'rgba(40, 6, 12, 0.78)';
-      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+      ctx.fillRect(0, 0, vw, vh);
       const jx = revealed && !antiFlash && !reduceMotion && elapsed < 1.25 ? (Math.random() - 0.5) * 16 : 0;
       ctx.fillStyle = revealed ? 'rgba(16, 185, 129, 0.22)' : 'rgba(127, 29, 29, 0.9)';
-      ctx.fillRect(0, VIEW_H / 2 - 54, VIEW_W, 108);
+      ctx.fillRect(0, vh / 2 - 54, vw, 108);
       ctx.textAlign = 'center';
       if (!revealed) {
         ctx.fillStyle = '#f43f5e';
         ctx.font = 'bold 42px serif';
-        ctx.fillText('YOU DIED', VIEW_W / 2, VIEW_H / 2 + 12);
+        ctx.fillText('YOU DIED', vw / 2, vh / 2 + 12);
       } else {
         ctx.fillStyle = '#5eead4';
         ctx.font = 'bold 30px monospace';
-        ctx.fillText(engine.lang === 'zh-TW' ? '還活著！繼續走！' : 'STILL ALIVE — RUN!', VIEW_W / 2 + jx, VIEW_H / 2 + 4);
+        ctx.fillText(engine.lang === 'zh-TW' ? '還活著！繼續走！' : 'STILL ALIVE — RUN!', vw / 2 + jx, vh / 2 + 4);
         ctx.fillStyle = '#f8fafc';
         ctx.font = '13px monospace';
-        ctx.fillText(engine.lang === 'zh-TW' ? '剛才的死亡畫面是假的' : 'That death screen was a bluff', VIEW_W / 2 + jx, VIEW_H / 2 + 30);
+        ctx.fillText(engine.lang === 'zh-TW' ? '剛才的死亡畫面是假的' : 'That death screen was a bluff', vw / 2 + jx, vh / 2 + 30);
       }
       ctx.restore();
     }
@@ -7284,8 +7872,8 @@ class GameRenderer {
       const frac = engine.raceCountdownTimer - Math.floor(engine.raceCountdownTimer);
       ctx.save();
       ctx.fillStyle = 'rgba(9, 13, 24, 0.48)';
-      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-      ctx.translate(VIEW_W / 2, VIEW_H / 2);
+      ctx.fillRect(0, 0, vw, vh);
+      ctx.translate(vw / 2, vh / 2);
       const sc = 0.85 + frac * 0.45;
       ctx.scale(sc, sc);
       ctx.textAlign = 'center';
@@ -7303,10 +7891,10 @@ class GameRenderer {
     if (engine.extraGlitchTimer > 0 && !antiFlash && !reduceMotion) {
       ctx.save();
       for (let i = 0; i < 6; i++) {
-        const y = Math.floor(Math.random() * VIEW_H);
+        const y = Math.floor(Math.random() * vh);
         const h = 4 + Math.floor(Math.random() * 14);
         ctx.fillStyle = i % 2 ? 'rgba(34,211,238,0.22)' : 'rgba(244,63,94,0.22)';
-        ctx.fillRect(0, y, VIEW_W, h);
+        ctx.fillRect(0, y, vw, h);
       }
       ctx.restore();
     }
@@ -7315,74 +7903,88 @@ class GameRenderer {
 
     if (this.transitionAlpha > 0) {
       ctx.fillStyle = `rgba(9, 9, 11, ${this.transitionAlpha})`;
-      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+      ctx.fillRect(0, 0, vw, vh);
     }
+    if (this.viewport) this.viewport.endFrame();
   }
 
-  _drawParallax(ctx, ch, pal, camX, quality) {
-    const grad = ctx.createLinearGradient(0, 0, 0, VIEW_H);
+  _drawParallax(ctx, ch, pal, camX, quality, vw = VIEW_W, vh = VIEW_H, topY = 10) {
+    const grad = ctx.createLinearGradient(0, 0, 0, vh);
     grad.addColorStop(0, pal.skyTop);
     grad.addColorStop(1, pal.skyBot);
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    ctx.fillRect(0, 0, vw, vh);
+    const baseH = vh > 700 ? Math.round(vh * 0.72) : vh;
 
     if (ch === 1) {
       // Sun + drifting pixel clouds + rolling rounded hills + pixel oak trees
+      const sunX = Math.min(vw - 96, 760);
+      const sunY = Math.max(48, topY + 14);
       ctx.fillStyle = '#fef08a';
-      ctx.fillRect(760, 48, 52, 52);
+      ctx.fillRect(sunX, sunY, 52, 52);
       ctx.fillStyle = 'rgba(254,240,138,0.25)';
-      ctx.fillRect(750, 38, 72, 72);
+      ctx.fillRect(sunX - 10, sunY - 10, 72, 72);
       ctx.fillStyle = 'rgba(255,255,255,0.82)';
-      for (let i = 0; i < 4; i++) {
-        const cx = ((i * 270 - camX * 0.08 + this.time * 8) % (VIEW_W + 140)) - 70;
-        ctx.fillRect(cx, 58 + (i % 2) * 30, 96, 18);
-        ctx.fillRect(cx + 18, 44 + (i % 2) * 30, 58, 16);
+      const cloudCount = Math.max(4, Math.ceil(vw / 270) + 1);
+      for (let i = 0; i < cloudCount; i++) {
+        const cx = ((i * 270 - camX * 0.08 + this.time * 8) % (vw + 140)) - 70;
+        ctx.fillRect(cx, sunY + 10 + (i % 2) * 30, 96, 18);
+        ctx.fillRect(cx + 18, sunY - 4 + (i % 2) * 30, 58, 16);
       }
       // Rolling emerald hills
       ctx.fillStyle = '#6ee7b7';
-      for (let i = -1; i < 6; i++) {
+      const hillCount = Math.ceil(vw / 240) + 2;
+      for (let i = -1; i < hillCount; i++) {
         const hx = i * 240 - ((camX * 0.14) % 240);
         ctx.beginPath();
-        ctx.arc(hx + 120, VIEW_H - 40, 150, Math.PI, 0);
+        ctx.arc(hx + 120, baseH - 40, 150, Math.PI, 0);
         ctx.fill();
       }
+      if (baseH < vh) {
+        ctx.fillStyle = '#6ee7b7';
+        ctx.fillRect(0, baseH - 40, vw, vh - baseH + 40);
+      }
       // Pixel trees in mid layer
-      for (let i = -1; i < 9; i++) {
+      const treeCount = Math.ceil(vw / 140) + 2;
+      for (let i = -1; i < treeCount; i++) {
         const tx = i * 140 - ((camX * 0.28) % 140);
         ctx.fillStyle = '#78350f';
-        ctx.fillRect(tx + 18, VIEW_H - 120, 12, 60);
+        ctx.fillRect(tx + 18, baseH - 120, 12, 60);
         ctx.fillStyle = '#10b981';
-        ctx.fillRect(tx, VIEW_H - 160, 48, 44);
+        ctx.fillRect(tx, baseH - 160, 48, 44);
         ctx.fillStyle = '#34d399';
-        ctx.fillRect(tx + 6, VIEW_H - 170, 36, 18);
+        ctx.fillRect(tx + 6, baseH - 170, 36, 18);
       }
     } else if (ch === 2) {
       // Moonlit pine forest with pointed canopies & mist
+      const moonX = Math.min(vw - 80, 790);
+      const moonY = Math.max(76, topY + 34);
       ctx.fillStyle = '#f1f5f9';
-      ctx.beginPath(); ctx.arc(790, 80, 30, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(moonX, moonY, 30, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = 'rgba(45, 212, 191, 0.12)';
-      ctx.beginPath(); ctx.arc(790, 80, 52, 0, Math.PI * 2); ctx.fill();
-      for (let i = -1; i < 11; i++) {
+      ctx.beginPath(); ctx.arc(moonX, moonY, 52, 0, Math.PI * 2); ctx.fill();
+      const pineCount = Math.ceil(vw / 110) + 2;
+      for (let i = -1; i < pineCount; i++) {
         const tx = i * 110 - ((camX * 0.2) % 110);
         const th = 140 + ((i * 41) % 70);
         ctx.fillStyle = '#0f3d3e';
         ctx.beginPath();
-        ctx.moveTo(tx + 40, VIEW_H - th - 50);
-        ctx.lineTo(tx, VIEW_H - 50);
-        ctx.lineTo(tx + 80, VIEW_H - 50);
+        ctx.moveTo(tx + 40, baseH - th - 50);
+        ctx.lineTo(tx, baseH - 50);
+        ctx.lineTo(tx + 80, baseH - 50);
         ctx.closePath();
         ctx.fill();
       }
       ctx.fillStyle = 'rgba(45, 212, 191, 0.1)';
-      ctx.fillRect(0, VIEW_H - 120, VIEW_W, 120);
+      ctx.fillRect(0, baseH - 120, vw, vh - baseH + 120);
     } else if (ch === 3) {
       // Gothic castle arches, hanging chains & giant rotating brass gears
       ctx.fillStyle = '#292524';
-      for (let i = -1; i < 7; i++) {
+      const archCount = Math.ceil(vw / 190) + 2;
+      for (let i = -1; i < archCount; i++) {
         const ax = i * 190 - ((camX * 0.18) % 190);
-        ctx.fillRect(ax, 80, 32, VIEW_H);
+        ctx.fillRect(ax, 80, 32, vh);
         ctx.fillRect(ax, 80, 190, 26);
-        // Wall torch with flickering halo
         if (quality !== 'low') {
           const flick = 0.2 + 0.08 * Math.sin(this.time * 14 + i);
           ctx.fillStyle = `rgba(251, 146, 60, ${flick})`;
@@ -7398,8 +8000,9 @@ class GameRenderer {
         ctx.save();
         ctx.strokeStyle = 'rgba(245, 158, 11, 0.22)';
         ctx.lineWidth = 8;
-        for (let i = 0; i < 3; i++) {
-          const gx = 190 + i * 290 - camX * 0.15;
+        const gearCount = Math.max(3, Math.ceil(vw / 290) + 1);
+        for (let i = 0; i < gearCount; i++) {
+          const gx = 190 + i * 290 - (camX * 0.15) % 290;
           const gy = 170 + (i % 2) * 80;
           ctx.save();
           ctx.translate(gx, gy);
@@ -7416,22 +8019,22 @@ class GameRenderer {
       }
     } else if (ch === 4) {
       // Split Glacial Peaks & Glowing Magma Volcanoes
-      for (let i = -1; i < 7; i++) {
+      const peakCount = Math.ceil(vw / 210) + 2;
+      for (let i = -1; i < peakCount; i++) {
         const px = i * 210 - ((camX * 0.16) % 210);
         const ph = 180 + ((i * 47) % 80);
         ctx.fillStyle = i % 2 === 0 ? '#1e3a8a' : '#7c2d12';
         ctx.beginPath();
-        ctx.moveTo(px + 100, VIEW_H - ph);
-        ctx.lineTo(px, VIEW_H);
-        ctx.lineTo(px + 200, VIEW_H);
+        ctx.moveTo(px + 100, baseH - ph);
+        ctx.lineTo(px, baseH);
+        ctx.lineTo(px + 200, baseH);
         ctx.closePath();
         ctx.fill();
-        // Snow cap or magma glow
         ctx.fillStyle = i % 2 === 0 ? '#bae6fd' : '#fb923c';
         ctx.beginPath();
-        ctx.moveTo(px + 100, VIEW_H - ph);
-        ctx.lineTo(px + 75, VIEW_H - ph + 45);
-        ctx.lineTo(px + 125, VIEW_H - ph + 45);
+        ctx.moveTo(px + 100, baseH - ph);
+        ctx.lineTo(px + 75, baseH - ph + 45);
+        ctx.lineTo(px + 125, baseH - ph + 45);
         ctx.closePath();
         ctx.fill();
       }
@@ -7439,14 +8042,15 @@ class GameRenderer {
       // Cyber Neon Grid + Floating Wireframe Diamonds
       ctx.strokeStyle = 'rgba(232, 121, 249, 0.2)';
       ctx.lineWidth = 1;
-      for (let x = 0; x < VIEW_W; x += 48) {
-        ctx.beginPath(); ctx.moveTo(x - ((camX * 0.2) % 48), 0); ctx.lineTo(x - ((camX * 0.2) % 48), VIEW_H); ctx.stroke();
+      for (let x = 0; x < vw + 48; x += 48) {
+        ctx.beginPath(); ctx.moveTo(x - ((camX * 0.2) % 48), 0); ctx.lineTo(x - ((camX * 0.2) % 48), vh); ctx.stroke();
       }
-      for (let y = 0; y < VIEW_H; y += 48) {
-        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(VIEW_W, y); ctx.stroke();
+      for (let y = 0; y < vh; y += 48) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(vw, y); ctx.stroke();
       }
       ctx.strokeStyle = 'rgba(34, 211, 238, 0.35)';
-      for (let i = 0; i < 4; i++) {
+      const diaCount = Math.ceil(vw / 240) + 1;
+      for (let i = 0; i < diaCount; i++) {
         const dx = 140 + i * 240 - ((camX * 0.15) % 240);
         const dy = 130 + Math.sin(this.time * 2 + i) * 18;
         ctx.beginPath();
@@ -7457,14 +8061,16 @@ class GameRenderer {
       // Ch.6 Collapse of Trust: Shattered Crimson Sky, Fractures & Floating Broken Clocks
       ctx.strokeStyle = 'rgba(244, 63, 94, 0.35)';
       ctx.lineWidth = 2;
-      for (let i = 0; i < 4; i++) {
+      const crackCount = Math.ceil(vw / 230) + 1;
+      for (let i = 0; i < crackCount; i++) {
         const rx = 120 + i * 230 - ((camX * 0.12) % 230);
         ctx.beginPath();
         ctx.moveTo(rx, 0); ctx.lineTo(rx - 22, 95); ctx.lineTo(rx + 18, 175); ctx.lineTo(rx - 10, 260);
         ctx.stroke();
       }
       ctx.fillStyle = 'rgba(39, 39, 42, 0.72)';
-      for (let i = -1; i < 8; i++) {
+      const monoCount = Math.ceil(vw / 160) + 2;
+      for (let i = -1; i < monoCount; i++) {
         const mx = i * 160 - ((camX * 0.24) % 160);
         const my = 180 + Math.sin(this.time + i) * 12;
         ctx.fillRect(mx, my, 46, 140);
@@ -7475,7 +8081,7 @@ class GameRenderer {
     }
   }
 
-  _drawAmbient(ctx, pal, dt, count) {
+  _drawAmbient(ctx, pal, dt, count, vw = VIEW_W, vh = VIEW_H) {
     for (let i = 0; i < count; i++) {
       const p = this.ambient[i];
       p.x += p.vx * dt;
@@ -7486,10 +8092,10 @@ class GameRenderer {
       } else {
         p.y += p.vy * 0.6 * dt;
       }
-      if (p.x < 0) p.x += VIEW_W;
-      if (p.x > VIEW_W) p.x -= VIEW_W;
-      if (p.y < 0) p.y += VIEW_H;
-      if (p.y > VIEW_H) p.y -= VIEW_H;
+      if (p.x < 0) p.x += vw;
+      if (p.x > vw) p.x -= vw;
+      if (p.y < 0) p.y += vh;
+      if (p.y > vh) p.y -= vh;
       ctx.globalAlpha = 0.45 + 0.35 * Math.sin(this.time * 3 + p.phase);
       ctx.fillStyle = pal.particleType === 'snow_ember' && i % 2 === 1 ? '#fb923c' : pal.particle;
       ctx.fillRect(Math.floor(p.x), Math.floor(p.y), p.size, p.size);
@@ -8604,9 +9210,19 @@ function validateLevel(level, runSolvability = false) {
 class LevelEditor {
   constructor(canvas, onChange) {
     this.canvas = canvas;
-    this.ctx = canvas.getContext('2d');
     this.onChange = onChange || (() => {});
     this.level = createBlankCustomLevel();
+    this.viewport = typeof Viewport2D !== 'undefined'
+      ? new Viewport2D(canvas, {
+          designWidth: this.level.width * TILE_SIZE,
+          designHeight: this.level.height * TILE_SIZE,
+          mode: 'letterbox',
+          maxDpr: 2,
+          onResize: () => this.render()
+        })
+      : null;
+    this.ctx = this.viewport?.ctx || canvas.getContext('2d');
+    this.activePointerId = null;
     this.tool = 'tile';
     this.tileVal = 1;
     this.selectedTrapType = 'hidden_spike';
@@ -8620,6 +9236,13 @@ class LevelEditor {
     this.undoStack = [];
     this.redoStack = [];
     this._bindEvents();
+  }
+
+  _syncViewportSize() {
+    if (!this.viewport) return;
+    this.viewport.designWidth = this.level.width * TILE_SIZE;
+    this.viewport.designHeight = this.level.height * TILE_SIZE;
+    this.viewport.resize();
   }
 
   get selectedObj() {
@@ -8718,6 +9341,7 @@ class LevelEditor {
     this.level.spawn.y = Math.min((newH - 5) * TILE_SIZE, this.level.spawn.y);
     this.level.exit.x = Math.min((newW - 4) * TILE_SIZE, this.level.exit.x);
     this.level.exit.y = Math.min((newH - 5) * TILE_SIZE, this.level.exit.y);
+    this._syncViewportSize();
     this.onChange();
     this.render();
   }
@@ -8775,6 +9399,7 @@ class LevelEditor {
     this._snapshot();
     this.level = JSON.parse(JSON.stringify(lvl));
     this.selectedObjs = [];
+    this._syncViewportSize();
     this.onChange();
     this.render();
   }
@@ -8787,11 +9412,13 @@ class LevelEditor {
     this.level.chapter = ch;
     this.level.nameZh = nameZh;
     this.selectedObjs = [];
+    this._syncViewportSize();
     this.onChange();
     this.render();
   }
 
   _getCanvasPos(e) {
+    if (this.viewport) return this.viewport.screenToWorld(e.clientX, e.clientY);
     const rect = this.canvas.getBoundingClientRect();
     const worldW = this.level.width * TILE_SIZE;
     const worldH = this.level.height * TILE_SIZE;
@@ -8802,19 +9429,33 @@ class LevelEditor {
   }
 
   _bindEvents() {
+    const endPointer = (e) => {
+      if (e && e.pointerId !== undefined && this.activePointerId !== null && e.pointerId !== this.activePointerId) return;
+      this.activePointerId = null;
+      this.painting = false;
+      this.dragging = false;
+    };
     this.canvas.addEventListener('pointerdown', (e) => {
+      if (this.activePointerId !== null) return;
+      e.preventDefault();
+      this.activePointerId = e.pointerId;
+      try { this.canvas.setPointerCapture?.(e.pointerId); } catch {}
       const pos = this._getCanvasPos(e);
+      const worldW = this.level.width * TILE_SIZE;
+      const worldH = this.level.height * TILE_SIZE;
+      if (pos.x < 0 || pos.y < 0 || pos.x > worldW || pos.y > worldH) return;
       this._handleDown(pos.x, pos.y, e.shiftKey);
     });
     this.canvas.addEventListener('pointermove', (e) => {
-      if (!this.painting && !this.dragging) return;
+      if (e.pointerId !== this.activePointerId || (!this.painting && !this.dragging)) return;
+      e.preventDefault();
       const pos = this._getCanvasPos(e);
       this._handleMove(pos.x, pos.y);
     });
-    window.addEventListener('pointerup', () => {
-      this.painting = false;
-      this.dragging = false;
-    });
+    this.canvas.addEventListener('pointerup', endPointer);
+    this.canvas.addEventListener('pointercancel', endPointer);
+    this.canvas.addEventListener('lostpointercapture', endPointer);
+    if (typeof window !== 'undefined') window.addEventListener('blur', () => endPointer(null));
   }
 
   _findTrapAt(x, y) {
@@ -8954,13 +9595,13 @@ class LevelEditor {
 
   render() {
     const ctx = this.ctx;
+    if (!ctx) return;
     const worldW = this.level.width * TILE_SIZE;
     const worldH = this.level.height * TILE_SIZE;
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-
+    if (this.viewport) this.viewport.beginFrame('#0b0f19');
     ctx.save();
-    ctx.scale(VIEW_W / worldW, VIEW_H / worldH);
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 0, worldW, worldH);
 
     // Grid
     ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
@@ -9067,6 +9708,7 @@ class LevelEditor {
       }
     }
     ctx.restore();
+    if (this.viewport) this.viewport.endFrame();
   }
 }
 
@@ -9191,6 +9833,12 @@ class TrustNothingApp {
     this.hudMoreOpen = false;
     this.editorPanelCollapsed = false;
     this._popHandling = false;
+    this._editorAutoCollapsed = false;
+    this._touchForced = false;
+    this._rotateDismissed = false;
+    this._hudEls = null;
+    this._hudCache = {};
+    this.gameViewport = null;
 
     this.narrator.onOutsmartMilestone = () => {
       this.save.unlockAchievement('outsmart_narrator');
@@ -9255,6 +9903,15 @@ class TrustNothingApp {
     this.input.attach();
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', this._onVisibilityChange);
+      document.addEventListener('pointerdown', (e) => {
+        if (this.hudMoreOpen && !e.target?.closest?.('.tn-hud-more-wrap')) {
+          this.hudMoreOpen = false;
+          this.root.querySelector('#hud-more-menu')?.classList.remove('open');
+        }
+      }, { passive: true });
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pointerdown', () => this.sound.unlock(), { passive: true });
     }
     if (typeof window !== 'undefined') {
       window.addEventListener('beforeinstallprompt', (e) => {
@@ -9299,7 +9956,7 @@ class TrustNothingApp {
         <section id="screen-menu" class="tn-screen tn-center tn-menu-screen">
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
-            <div class="tn-badge">V3.2 • 50 STAGES • 74 TRAPS • PWA & MULTIPLAYER</div>
+            <div class="tn-badge">V3.3 • 50 STAGES • 74 TRAPS • MOBILE & MULTIPLAYER</div>
             <h1 id="menu-title" class="tn-title"></h1>
             <div id="menu-subtitle" class="tn-subtitle"></div>
             <p id="menu-tagline" class="tn-tagline"></p>
@@ -9372,35 +10029,61 @@ class TrustNothingApp {
           <div id="settings-body" class="tn-settings-body"></div>
         </section>
 
-        <!-- GAMEPLAY -->
+        <!-- GAMEPLAY (Full-Bleed Canvas + Independent DOM Overlay Layers) -->
         <section id="screen-play" class="tn-screen tn-play-screen hidden">
-          <div class="tn-hud">
-            <div class="tn-hud-left">
-              <span id="hud-level" class="tn-hud-pill">1-1</span>
-              <span id="hud-mode" class="tn-hud-pill tn-pill-accent hidden"></span>
-            </div>
-            <div class="tn-hud-center">
-              <span id="hud-deaths" class="tn-hud-pill">💀 0</span>
-              <span id="hud-timer" class="tn-hud-pill">⏱ 0.0s</span>
-            </div>
-            <div class="tn-hud-right">
-              <div class="tn-hud-more-wrap">
-                <button id="btn-hud-more" class="tn-btn tn-btn-xs tn-more-btn" aria-label="More">⋯</button>
-                <div id="hud-more-menu" class="tn-hud-more-menu">
-                  <button id="btn-zoom" class="tn-btn tn-btn-xs">🔍 1.6x</button>
-                  <button id="btn-toggle-dock" class="tn-btn tn-btn-xs" title="Touch Dock">🎮</button>
-                  <button id="btn-hint" class="tn-btn tn-btn-xs"></button>
-                  <button id="btn-quick-restart" class="tn-btn tn-btn-xs">↻</button>
+          <div id="game-root" class="tn-stage-wrap">
+            <canvas id="game-canvas" width="${VIEW_W}" height="${VIEW_H}"></canvas>
+
+            <!-- Top Floating HUD Overlay Layer -->
+            <div id="hud-layer" class="overlay-layer">
+              <div class="tn-hud">
+                <div class="tn-hud-left">
+                  <span id="hud-level" class="tn-hud-pill">1-1</span>
+                  <span id="hud-mode" class="tn-hud-pill tn-pill-accent hidden"></span>
+                </div>
+                <div class="tn-hud-center">
+                  <span id="hud-deaths" class="tn-hud-pill">💀 0</span>
+                  <span id="hud-timer" class="tn-hud-pill">⏱ 0.0s</span>
+                </div>
+                <div class="tn-hud-right">
+                  <div class="tn-hud-more-wrap">
+                    <button id="btn-hud-more" class="tn-btn tn-btn-xs tn-more-btn" aria-label="More">⋯</button>
+                    <div id="hud-more-menu" class="tn-hud-more-menu">
+                      <button id="btn-touch-style" class="tn-btn tn-btn-xs"></button>
+                      <button id="btn-zoom" class="tn-btn tn-btn-xs">🔍 1.6x</button>
+                      <button id="btn-toggle-dock" class="tn-btn tn-btn-xs" title="Touch Dock">🎮</button>
+                      <button id="btn-hint" class="tn-btn tn-btn-xs"></button>
+                      <button id="btn-quick-restart" class="tn-btn tn-btn-xs">↻</button>
+                    </div>
+                  </div>
+                  <button id="btn-stop-test" class="tn-btn tn-btn-xs tn-btn-warn hidden"></button>
+                  <button id="btn-pause" class="tn-btn tn-btn-xs">⏸</button>
                 </div>
               </div>
-              <button id="btn-stop-test" class="tn-btn tn-btn-xs tn-btn-warn hidden"></button>
-              <button id="btn-pause" class="tn-btn tn-btn-xs">⏸</button>
+              <div id="mp-ingame-bar" class="tn-mp-bar hidden"></div>
             </div>
-          </div>
 
-          <div id="mp-ingame-bar" class="tn-mp-bar hidden"></div>
-          <div class="tn-stage-wrap">
-            <canvas id="game-canvas" width="${VIEW_W}" height="${VIEW_H}"></canvas>
+            <!-- Bottom Floating Multi-Touch Control Layer (strictly @media (pointer: coarse)) -->
+            <div id="touch-layer" class="overlay-layer">
+              <div class="tn-touch-left">
+                <div id="joystick-zone" class="touch-control" aria-label="Joystick">
+                  <div class="joystick-base">
+                    <span class="joy-arrow-l">◀</span>
+                    <span class="joy-arrow-r">▶</span>
+                    <div id="tc-joystick-knob" class="joystick-knob"></div>
+                  </div>
+                </div>
+                <div id="tc-dpad" class="touch-control hidden">
+                  <button id="tc-left" class="tn-tc-btn" aria-label="Left">◀</button>
+                  <button id="tc-right" class="tn-tc-btn" aria-label="Right">▶</button>
+                </div>
+              </div>
+              <div id="action-cluster" class="touch-control">
+                <button id="tc-mini-emote" class="action-btn hidden" aria-label="Emote">😀</button>
+                <button id="tc-mini-restart" class="action-btn" aria-label="Restart">↻</button>
+                <button id="tc-jump" class="action-btn primary" aria-label="Jump">▲</button>
+              </div>
+            </div>
 
             <!-- Pause Overlay (ALWAYS ACCESSIBLE) -->
             <div id="overlay-pause" class="tn-overlay hidden">
@@ -9426,26 +10109,6 @@ class TrustNothingApp {
                   <button id="btn-clear-menu" class="tn-btn"></button>
                 </div>
               </div>
-            </div>
-          </div>
-
-          <!-- Dedicated Non-Overlapping Touch Dock (D-Pad OR Virtual Joystick) -->
-          <div id="touch-controls" class="tn-touch-dock">
-            <div class="tn-touch-left">
-              <div id="tc-dpad" class="tn-touch-left">
-                <button id="tc-left" class="tn-tc-btn" aria-label="Left">◀</button>
-                <button id="tc-right" class="tn-tc-btn" aria-label="Right">▶</button>
-              </div>
-              <div id="tc-joystick" class="tn-joystick-base hidden" aria-label="Joystick">
-                <div id="tc-joystick-knob" class="tn-joystick-knob"></div>
-              </div>
-            </div>
-            <div class="tn-touch-right">
-              <div class="tn-tc-mini-stack">
-                <button id="tc-mini-restart" class="tn-tc-mini" aria-label="Restart">↻</button>
-                <button id="tc-mini-emote" class="tn-tc-mini hidden" aria-label="Emote">😀</button>
-              </div>
-              <button id="tc-jump" class="tn-tc-btn tn-tc-jump" aria-label="Jump">▲</button>
             </div>
           </div>
         </section>
@@ -9504,6 +10167,14 @@ class TrustNothingApp {
           <button class="tn-tabbar-btn" data-tab="settings"><span class="ico">⚙️</span><span id="tab-settings"></span></button>
         </nav>
 
+        <!-- OPTIONAL LANDSCAPE ORIENTATION PROMPT -->
+        <div id="rotate-overlay" aria-live="polite">
+          <div class="rotate-ico">📱↻</div>
+          <h2 id="rotate-title"></h2>
+          <p id="rotate-desc" class="tn-modal-sub"></p>
+          <button id="btn-dismiss-rotate" class="tn-btn tn-btn-sm tn-btn-primary"></button>
+        </div>
+
         <!-- GENERIC IN-PAGE MODAL -->
         <div id="modal-generic" class="tn-overlay hidden">
           <div class="tn-modal tn-modal-wide">
@@ -9523,9 +10194,26 @@ class TrustNothingApp {
 
     this.menuBgCanvas = this.root.querySelector('#menu-bg-canvas');
     this.gameCanvas = this.root.querySelector('#game-canvas');
-    this.renderer = new GameRenderer(this.gameCanvas, this.save.data.settings);
+    this.gameViewport = new Viewport2D(this.gameCanvas, {
+      designWidth: VIEW_W,
+      designHeight: VIEW_H,
+      portraitDesignWidth: 640,
+      portraitDesignHeight: 540,
+      mode: 'expand',
+      maxDpr: 2,
+      onResize: () => this._syncViewportMetrics()
+    });
+    this.renderer = new GameRenderer(this.gameCanvas, this.save.data.settings, this.gameViewport);
     this.editorCanvas = this.root.querySelector('#editor-canvas');
     this.editor = new LevelEditor(this.editorCanvas, () => this._renderEditorInspector());
+    this._hudEls = {
+      level: this.root.querySelector('#hud-level'),
+      mode: this.root.querySelector('#hud-mode'),
+      deaths: this.root.querySelector('#hud-deaths'),
+      timer: this.root.querySelector('#hud-timer'),
+      hint: this.root.querySelector('#btn-hint')
+    };
+    this._hudCache = {};
   }
 
   _bindGlobalUI() {
@@ -9569,6 +10257,25 @@ class TrustNothingApp {
     $('#ed-toggle-panel')?.addEventListener('click', () => {
       this.editorPanelCollapsed = !this.editorPanelCollapsed;
       this.root.querySelector('.tn-editor-sidebar')?.classList.toggle('collapsed', this.editorPanelCollapsed);
+      requestAnimationFrame(() => this.editor.viewport?.resize());
+    });
+    $('#btn-touch-style')?.addEventListener('click', () => {
+      const s = this.save.data.settings;
+      s.touchControlMode = s.touchControlMode === 'dpad' ? 'joystick' : 'dpad';
+      this.save.save();
+      this.hudMoreOpen = false;
+      $('#hud-more-menu')?.classList.remove('open');
+      this._refreshTexts();
+    });
+    $('#btn-dismiss-rotate')?.addEventListener('click', () => {
+      this._rotateDismissed = true;
+      $('#rotate-overlay')?.classList.remove('enforce-landscape');
+    });
+    this.root.querySelectorAll('#hud-more-menu button').forEach((b) => {
+      b.addEventListener('click', () => {
+        this.hudMoreOpen = false;
+        $('#hud-more-menu')?.classList.remove('open');
+      });
     });
     $('#btn-settings').addEventListener('click', () => {
       this.sound.unlock();
@@ -9594,9 +10301,17 @@ class TrustNothingApp {
       this._refreshTexts();
     });
     $('#btn-toggle-dock').addEventListener('click', () => {
-      this.save.data.settings.showTouchDock = !this.save.data.settings.showTouchDock;
+      const s = this.save.data.settings;
+      const isCoarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)')?.matches;
+      if (isCoarse) {
+        s.showTouchDock = s.showTouchDock === false;
+      } else {
+        this._touchForced = !this._touchForced;
+        s.showTouchDock = true;
+      }
       this.save.save();
       this._refreshTexts();
+      this._syncViewportMetrics();
     });
     $('#btn-quick-restart').addEventListener('click', () => {
       if (!this.paused && !this.modalPaused) this._handleManualRestart();
@@ -9675,97 +10390,18 @@ class TrustNothingApp {
       this.showScreen('menu');
     });
 
-    // Ultra-responsive multi-touch D-pad with slide-across switching
-    const leftBtn = $('#tc-left');
-    const rightBtn = $('#tc-right');
-    const dpad = $('#tc-dpad');
-    let dpadPointerId = null;
-
-    const updateDpadFromX = (clientX) => {
-      const lr = leftBtn.getBoundingClientRect();
-      const rr = rightBtn.getBoundingClientRect();
-      const mid = (lr.right + rr.left) * 0.5;
-      const isLeft = clientX < mid;
-      this.input.setTouch('left', isLeft);
-      this.input.setTouch('right', !isLeft);
-      leftBtn.classList.toggle('active', isLeft);
-      rightBtn.classList.toggle('active', !isLeft);
-    };
-    const clearDpad = () => {
-      dpadPointerId = null;
-      this.input.setTouch('left', false);
-      this.input.setTouch('right', false);
-      leftBtn.classList.remove('active');
-      rightBtn.classList.remove('active');
-    };
-    dpad.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      dpadPointerId = e.pointerId;
-      try { dpad.setPointerCapture(e.pointerId); } catch {}
-      updateDpadFromX(e.clientX);
+    // Multi-touch pointer-isolated controls delegated to InputManager
+    this.input.bindJoystick($('#joystick-zone'), $('#tc-joystick-knob'), {
+      deadzone: 0.16,
+      axisThreshold: 0.18,
+      onActivate: () => this.sound.unlock()
     });
-    dpad.addEventListener('pointermove', (e) => {
-      if (dpadPointerId !== e.pointerId) return;
-      e.preventDefault();
-      updateDpadFromX(e.clientX);
+    this.input.bindDpad($('#tc-dpad'), $('#tc-left'), $('#tc-right'), {
+      onActivate: () => this.sound.unlock()
     });
-    dpad.addEventListener('pointerup', (e) => { if (dpadPointerId === e.pointerId) clearDpad(); });
-    dpad.addEventListener('pointercancel', (e) => { if (dpadPointerId === e.pointerId) clearDpad(); });
-
-    const jumpBtn = $('#tc-jump');
-    let jumpPointerId = null;
-    jumpBtn.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      jumpPointerId = e.pointerId;
-      try { jumpBtn.setPointerCapture(e.pointerId); } catch {}
-      this.input.setTouch('jump', true);
-      jumpBtn.classList.add('active');
+    this.input.bindActionButton($('#tc-jump'), 'jump', {
+      onPress: () => { this.sound.unlock(); this._triggerHaptic('ui'); }
     });
-    const clearJump = (e) => {
-      if (jumpPointerId !== null && e && e.pointerId !== jumpPointerId) return;
-      jumpPointerId = null;
-      this.input.setTouch('jump', false);
-      jumpBtn.classList.remove('active');
-    };
-    jumpBtn.addEventListener('pointerup', clearJump);
-    jumpBtn.addEventListener('pointercancel', clearJump);
-
-    // Virtual Thumb Joystick handler (alternative to D-pad)
-    const joyBase = $('#tc-joystick');
-    const joyKnob = $('#tc-joystick-knob');
-    let joyPointerId = null;
-    const updateJoy = (clientX, clientY) => {
-      const rect = joyBase.getBoundingClientRect();
-      const cx = rect.left + rect.width * 0.5;
-      const cy = rect.top + rect.height * 0.5;
-      const maxR = 36;
-      const dx = Math.max(-maxR, Math.min(maxR, clientX - cx));
-      const dy = Math.max(-10, Math.min(10, clientY - cy));
-      joyKnob.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
-      this.input.setTouch('left', dx < -12);
-      this.input.setTouch('right', dx > 12);
-    };
-    const clearJoy = () => {
-      joyPointerId = null;
-      joyKnob.classList.remove('dragging');
-      joyKnob.style.transform = 'translate3d(0, 0, 0)';
-      this.input.setTouch('left', false);
-      this.input.setTouch('right', false);
-    };
-    joyBase.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      joyPointerId = e.pointerId;
-      joyKnob.classList.add('dragging');
-      try { joyBase.setPointerCapture(e.pointerId); } catch {}
-      updateJoy(e.clientX, e.clientY);
-    });
-    joyBase.addEventListener('pointermove', (e) => {
-      if (joyPointerId !== e.pointerId) return;
-      e.preventDefault();
-      updateJoy(e.clientX, e.clientY);
-    });
-    joyBase.addEventListener('pointerup', (e) => { if (joyPointerId === e.pointerId) clearJoy(); });
-    joyBase.addEventListener('pointercancel', (e) => { if (joyPointerId === e.pointerId) clearJoy(); });
 
     $('#tc-mini-restart')?.addEventListener('click', () => {
       this._triggerHaptic('ui');
@@ -9883,13 +10519,48 @@ class TrustNothingApp {
       try { history.pushState({ screen: name }, ''); } catch {}
     }
 
+    if (name === 'editor' && !this._editorAutoCollapsed) {
+      const isCoarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)')?.matches;
+      const isNarrow = typeof window !== 'undefined' && window.innerWidth <= 720;
+      if (isCoarse && isNarrow) {
+        this.editorPanelCollapsed = true;
+        this.root.querySelector('.tn-editor-sidebar')?.classList.add('collapsed');
+      }
+      this._editorAutoCollapsed = true;
+    }
+
     this._refreshTexts();
-    if (name === 'chapters') this._renderChapters();
+    if (name === 'play') {
+      requestAnimationFrame(() => {
+        this.gameViewport?.resize();
+        this._syncViewportMetrics();
+      });
+    } else if (name === 'chapters') this._renderChapters();
     else if (name === 'modes') this._renderModes();
     else if (name === 'achievements') this._renderAchievements();
     else if (name === 'multiplayer') this._renderMultiplayer();
     else if (name === 'settings') this._renderSettings();
-    else if (name === 'editor') this._renderEditorUI();
+    else if (name === 'editor') {
+      this._renderEditorUI();
+      requestAnimationFrame(() => this.editor.viewport?.resize());
+    }
+  }
+
+  _syncViewportMetrics() {
+    if (!this.gameViewport || !this.engine || !this.renderer) return;
+    const vp = this.gameViewport;
+    const hudEl = this.root?.querySelector('#hud-layer .tn-hud');
+    const mpEl = this.root?.querySelector('#mp-ingame-bar');
+    const hudH = (hudEl?.getBoundingClientRect?.().height || 44)
+      + (mpEl && !mpEl.classList.contains('hidden') ? (mpEl.getBoundingClientRect?.().height || 0) + 6 : 0);
+    const touchLayer = this.root?.querySelector('#touch-layer');
+    const touchVisible = touchLayer && typeof getComputedStyle === 'function'
+      ? getComputedStyle(touchLayer).display !== 'none'
+      : false;
+    const safeTopLogical = (hudH + 10) / Math.max(0.25, vp.scale);
+    const safeBottomLogical = (vp.isPortrait && touchVisible) ? (148 / Math.max(0.25, vp.scale)) : 0;
+    this.renderer.safeTopLogical = safeTopLogical;
+    this.engine.setViewport(vp.worldWidth, vp.worldHeight, safeBottomLogical);
   }
 
   _isStandaloneApp() {
@@ -9961,7 +10632,8 @@ class TrustNothingApp {
     if (mpBack) mpBack.textContent = '← ' + this.t('back');
     const mpHead = $('#mp-heading');
     if (mpHead) mpHead.textContent = this.t('mpTitle');
-    $('#menu-controls-help').textContent = this.t('controlsHelp');
+    const isCoarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)')?.matches;
+    $('#menu-controls-help').textContent = isCoarse ? this.t('touchHelp') : this.t('controlsHelp');
 
     const clearedCount = Object.keys(this.save.data.clearedLevels).length;
     const bestRun = this.save.data.bestFullRunTime ? `<span>⚡ ${this.t('bestFullRun')}: <b>${this.save.data.bestFullRunTime}s</b></span>` : '';
@@ -10026,15 +10698,28 @@ class TrustNothingApp {
       }
     }
 
-    const tc = $('#touch-controls');
+    const tc = $('#touch-layer');
+    const mode = this.save.data.settings.touchControlMode === 'dpad' ? 'dpad' : 'joystick';
+    const tsBtn = $('#btn-touch-style');
+    if (tsBtn) tsBtn.textContent = mode === 'joystick' ? this.t('switchToDpad') : this.t('switchToJoystick');
     if (tc) {
-      const mode = this.save.data.settings.touchControlMode === 'joystick' ? 'joystick' : 'dpad';
-      tc.classList.toggle('hidden', this.save.data.settings.showTouchDock === false);
-      tc.style.opacity = String(this.save.data.settings.touchOpacity ?? 0.85);
+      tc.classList.toggle('user-hidden', this.save.data.settings.showTouchDock === false);
+      tc.classList.toggle('user-forced', !!this._touchForced);
+      tc.style.opacity = String(this.save.data.settings.touchOpacity ?? 0.9);
       tc.style.setProperty('--tc-scale', String(this.save.data.settings.touchSize ?? 1.0));
       $('#tc-dpad')?.classList.toggle('hidden', mode === 'joystick');
-      $('#tc-joystick')?.classList.toggle('hidden', mode !== 'joystick');
+      $('#joystick-zone')?.classList.toggle('hidden', mode !== 'joystick');
       $('#tc-mini-emote')?.classList.toggle('hidden', !this.mp.isConnected());
+    }
+    const rotOv = $('#rotate-overlay');
+    if (rotOv) {
+      $('#rotate-title').textContent = this.t('rotateTitle');
+      $('#rotate-desc').textContent = this.t('rotateDesc');
+      $('#btn-dismiss-rotate').textContent = this.t('continue');
+      rotOv.classList.toggle(
+        'enforce-landscape',
+        !!this.save.data.settings.enforceLandscape && this.screen === 'play' && !this._rotateDismissed
+      );
     }
   }
 
@@ -10193,12 +10878,13 @@ class TrustNothingApp {
         <label><input id="set-ghost" type="checkbox" ${s.ghostReplay !== false ? 'checked' : ''} /> ${this.t('ghostReplay')}</label>
         <label><input id="set-haptics" type="checkbox" ${s.haptics !== false ? 'checked' : ''} /> ${this.t('haptics')}</label>
         <label><input id="set-wakelock" type="checkbox" ${s.wakeLock !== false ? 'checked' : ''} /> ${this.t('wakeLock')}</label>
+        <label><input id="set-landscape" type="checkbox" ${s.enforceLandscape ? 'checked' : ''} /> ${this.t('enforceLandscape')}</label>
       </div>
       <div class="tn-set-group">
         <label>${this.t('touchControlMode')}</label>
         <select id="set-tcmode" class="tn-select">
-          <option value="dpad" ${s.touchControlMode !== 'joystick' ? 'selected' : ''}>${this.t('touchDpad')}</option>
-          <option value="joystick" ${s.touchControlMode === 'joystick' ? 'selected' : ''}>${this.t('touchJoystick')}</option>
+          <option value="joystick" ${s.touchControlMode !== 'dpad' ? 'selected' : ''}>${this.t('touchJoystick')}</option>
+          <option value="dpad" ${s.touchControlMode === 'dpad' ? 'selected' : ''}>${this.t('touchDpad')}</option>
         </select>
       </div>
       <div class="tn-set-group">
@@ -10253,10 +10939,11 @@ class TrustNothingApp {
     bind('#set-ghost', (e) => { s.ghostReplay = e.target.checked; this.save.save(); });
     bind('#set-haptics', (e) => { s.haptics = e.target.checked; this.save.save(); });
     bind('#set-wakelock', (e) => { s.wakeLock = e.target.checked; this.save.save(); });
+    bind('#set-landscape', (e) => { s.enforceLandscape = e.target.checked; this._rotateDismissed = false; this.save.save(); this._refreshTexts(); });
     bind('#set-tcmode', (e) => { s.touchControlMode = e.target.value; this.save.save(); this._refreshTexts(); });
     body.querySelector('#set-install')?.addEventListener('click', () => this._openInstallModal());
     bind('#set-qual', (e) => { s.quality = e.target.value; this.save.save(); });
-    bind('#set-zoom', (e) => { s.cameraZoom = Number(e.target.value); this.engine.cameraZoom = s.cameraZoom; this.save.save(); this._refreshTexts(); this._renderSettings(); });
+    bind('#set-zoom', (e) => { s.cameraZoom = Number(e.target.value); this.engine.cameraZoom = s.cameraZoom; this._syncViewportMetrics(); this.save.save(); this._refreshTexts(); this._renderSettings(); });
     bind('#set-tsize', (e) => { s.touchSize = Number(e.target.value); this.save.save(); this._refreshTexts(); this._renderSettings(); });
     bind('#set-topac', (e) => { s.touchOpacity = Number(e.target.value); this.save.save(); this._refreshTexts(); this._renderSettings(); });
 
@@ -10547,6 +11234,7 @@ class TrustNothingApp {
       this.mp.sendPosition(this.engine, true);
     }
     this._updateMpInGameBar();
+    this._syncViewportMetrics();
     this._updateHUD();
   }
 
@@ -10656,14 +11344,26 @@ class TrustNothingApp {
 
   _updateHUD() {
     const lv = this.engine.level;
-    if (!lv) return;
+    if (!lv || !this._hudEls) return;
+    const c = this._hudCache;
     const name = this.lang() === 'zh-TW' ? lv.nameZh : lv.nameEn;
-    this.root.querySelector('#hud-level').textContent = `${lv.id} · ${name}`;
+    const lvTxt = `${lv.id} · ${name}`;
+    if (c.lvTxt !== lvTxt && this._hudEls.level) {
+      this._hudEls.level.textContent = lvTxt;
+      c.lvTxt = lvTxt;
+    }
     const fakeOff = (!this.save.data.settings.reduceMotion && this.engine.extraHudPrankTimer > 0) ? (this.engine.extraDeathFakeOffset || 0) : 0;
-    this.root.querySelector('#hud-deaths').textContent = `💀 ${this.sessionDeaths + fakeOff}`;
-    const hintBtn = this.root.querySelector('#btn-hint');
-    if (hintBtn) {
-      hintBtn.textContent = fakeOff > 0 ? this.narrator.getPrankHudLabel('hint', this.lang()) : ('💡 ' + this.t('hint'));
+    const deathTxt = `💀 ${this.sessionDeaths + fakeOff}`;
+    if (c.deathTxt !== deathTxt && this._hudEls.deaths) {
+      this._hudEls.deaths.textContent = deathTxt;
+      c.deathTxt = deathTxt;
+    }
+    if (this._hudEls.hint) {
+      const hintTxt = fakeOff > 0 ? this.narrator.getPrankHudLabel('hint', this.lang()) : ('💡 ' + this.t('hint'));
+      if (c.hintTxt !== hintTxt) {
+        this._hudEls.hint.textContent = hintTxt;
+        c.hintTxt = hintTxt;
+      }
     }
     // V2 FIX: Show true cumulative levelElapsed (does not reset on death!)
     const speedrunDisplay = this.engine.cleared ? this.speedrunTotal : (this.speedrunTotal + this.engine.levelElapsed);
@@ -10671,14 +11371,21 @@ class TrustNothingApp {
       this.playMode === 'speedrun'
         ? `⚡ ${speedrunDisplay.toFixed(1)}s`
         : `⏱ ${this.engine.levelElapsed.toFixed(1)}s`;
-    this.root.querySelector('#hud-timer').textContent = timerTxt;
-
-    const modeBadge = this.root.querySelector('#hud-mode');
-    if (this.playMode !== 'normal') {
-      modeBadge.classList.remove('hidden');
-      modeBadge.textContent = this.playMode.toUpperCase();
-    } else {
-      modeBadge.classList.add('hidden');
+    if (c.timerTxt !== timerTxt && this._hudEls.timer) {
+      this._hudEls.timer.textContent = timerTxt;
+      c.timerTxt = timerTxt;
+    }
+    if (this._hudEls.mode) {
+      const showMode = this.playMode !== 'normal';
+      const modeTxt = showMode ? this.playMode.toUpperCase() : '';
+      if (c.showMode !== showMode) {
+        this._hudEls.mode.classList.toggle('hidden', !showMode);
+        c.showMode = showMode;
+      }
+      if (showMode && c.modeTxt !== modeTxt) {
+        this._hudEls.mode.textContent = modeTxt;
+        c.modeTxt = modeTxt;
+      }
     }
   }
 
