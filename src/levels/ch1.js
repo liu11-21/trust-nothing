@@ -90,7 +90,11 @@ function buildChapter1() {
   {
     const g = buildArena(28, 18, 15);
     fillRect(g, 7, 13, 4, 2, 1);
+    // No four-tile recovery wall if a player drops between the terraces.
+    fillRect(g, 11, 13, 2, 2, 1);
+    fillRect(g, 12, 12, 1, 1, 1);
     fillRect(g, 13, 11, 4, 4, 1);
+    fillRect(g, 17, 14, 2, 1, 1);
     fillRect(g, 19, 13, 4, 2, 1);
     levels.push(makeLevel({
       id: '1-4', chapter: 1, index: 4,
@@ -163,6 +167,7 @@ function buildChapter1() {
   {
     const g = buildArena(40, 20, 17);
     fillRect(g, 9, 15, 6, 2, 1);
+    fillRect(g, 15, 15, 3, 2, 1);
     fillRect(g, 18, 13, 6, 4, 1);
     fillRect(g, 27, 15, 5, 2, 1);
     // Secret attic top-right
@@ -194,11 +199,13 @@ function buildChapter1() {
     carvePit(g, 22, 3, 15);
     carvePit(g, 33, 3, 15);
     fillRect(g, 15, 12, 5, 1, 1); // raised mid-pedestal where exit flees!
+    fillRect(g, 14, 14, 1, 1, 1);
+    fillRect(g, 20, 14, 2, 1, 1); // approach from the moving exit
     levels.push(makeLevel({
       id: '1-8', chapter: 1, index: 8,
       nameZh: '第一章試煉：逃跑樂園', nameEn: 'Ch.1 Finale: Runaway Paradise',
-      hintZh: '抵達最右側時出口會逃回中央高台！折返時跳過背叛草地並善用高台返程。',
-      hintEn: 'The exit flees back to the central pedestal—jump over the betraying floor on your way back!',
+      hintZh: '出口會逃回中央！折返跳過背叛草地，落到高台右側的小台階，再長按跳上去。紫色踏板不會移動。',
+      hintEn: 'The exit flees to the center. On the way back, land on the right step and hold jump. The purple block stays put.',
       intentZh: '第一章代表性捲軸壓軸：整合逃跑出口、背叛地板與記憶遺骸踏板。',
       width: 44, height: 18,
       tiles: g,
@@ -206,7 +213,7 @@ function buildChapter1() {
       exit: { x: 39 * 30, y: 13 * 30 + 12 },
       traps: [
         { id: 'bf1', type: 'betray_floor', x: 26 * 30, y: 15 * 30, w: 120, h: 30 },
-        { id: 'mc1', type: 'memory_corpse_trap', x: 11 * 30, y: 13 * 30, w: 72, h: 22 },
+        { id: 'mc1', type: 'memory_corpse_trap', x: 11 * 30, y: 13 * 30, w: 72, h: 22, props: { fixed: true } },
         { id: 'fe1', type: 'flee_exit', x: 39 * 30, y: 13 * 30 + 12, w: 36, h: 48, props: { range: 85, destX: 17 * 30, destY: 10 * 30 + 12 } }
         ,{ id: 'df_18', type: 'disappear_floor', x: 10 * 30, y: 15 * 30, w: 90, h: 30, props: { range: 60 } },
         { id: 'fs_18', type: 'falling_spike', x: 31 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 55 } },

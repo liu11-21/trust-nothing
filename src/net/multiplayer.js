@@ -70,6 +70,7 @@ class MultiplayerClient {
     this.onSyncLevel = opts.onSyncLevel || (() => {});
     this.onRaceStart = opts.onRaceStart || (() => {});
     this.onTeamWipe = opts.onTeamWipe || (() => {});
+    this.onDirectorPromotion = opts.onDirectorPromotion || (() => {});
     this.onPrankFeed = opts.onPrankFeed || (() => {});
     this.onTournamentEnd = opts.onTournamentEnd || (() => {});
     this.onRemoteDeath = opts.onRemoteDeath || (() => {});
@@ -272,6 +273,7 @@ class MultiplayerClient {
         break;
       }
       case 'roster': {
+        const wasHost = !!this.you?.isHost;
         this.mode = msg.mode || this.mode;
         this.roomLevelId = msg.levelId || this.roomLevelId;
         if (msg.tourney !== undefined) this.tournament = msg.tourney;
@@ -284,14 +286,21 @@ class MultiplayerClient {
           }
         }
         this._syncRemoteRosterMap();
+        if (!wasHost && this.you?.isHost && this.mode === 'director') this.onDirectorPromotion();
         this.onRoster(this);
         break;
       }
       case 'pos': {
         if (this.you && msg.id === this.you.id) return;
+        if (this.mode === 'director' && this.players.some(p=>p.id===msg.id && p.isHost)) return;
         const prog = typeof msg.progress === 'number' ? msg.progress : 0;
         const prev = this.remoteStates.get(msg.id);
         if (prev) {
+          // A respawn or a map change is a teleport, not a long interpolation.
+          if (prev.levelId !== msg.levelId || (!prev.alive && msg.alive !== false)) {
+            prev.x = msg.x;
+            prev.y = msg.y;
+          }
           prev.targetX = msg.x;
           prev.targetY = msg.y;
           prev.facing = msg.facing;
@@ -436,6 +445,10 @@ class MultiplayerClient {
       if (this.you && p.id === this.you.id) continue;
       const rs = this.remoteStates.get(p.id);
       if (rs) {
+        if ((this.mode === 'director' && p.isHost) || rs.levelId !== p.levelId) {
+          this.remoteStates.delete(p.id);
+          continue;
+        }
         rs.name = p.name;
         rs.color = p.color;
         rs.levelId = p.levelId;

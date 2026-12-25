@@ -166,6 +166,7 @@ function buildChapter2() {
   {
     const g = buildArena(44, 18, 15);
     fillRect(g, 13, 13, 4, 2, 1);
+    fillRect(g, 21, 14, 2, 1, 1);
     fillRect(g, 23, 12, 4, 3, 1);
     fillRect(g, 33, 13, 4, 2, 1);
     levels.push(makeLevel({
@@ -194,6 +195,7 @@ function buildChapter2() {
     fillRect(g, 9, 15, 7, 1, 1);
     fillRect(g, 19, 13, 8, 1, 1);
     fillRect(g, 30, 15, 7, 1, 1);
+    fillRect(g, 37, 15, 2, 2, 1);
     fillRect(g, 39, 13, 6, 4, 1);
     levels.push(makeLevel({
       id: '2-8', chapter: 2, index: 8,
