@@ -1,0 +1,57 @@
+name: Deploy Multiplayer Worker (Cloudflare)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'multiplayer/**'
+      - '.github/workflows/deploy-multiplayer.yml'
+
+jobs:
+  deploy:
+    name: Deploy to Cloudflare Workers Free Tier
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check Cloudflare Secrets
+        id: check_secrets
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CF_TOKEN" ] || [ -z "$CF_ACCT" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "⚠️ Missing CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID in GitHub Repository Secrets." >> "$GITHUB_STEP_SUMMARY"
+            echo "Add both under Settings -> Secrets and variables -> Actions, then re-run this workflow." >> "$GITHUB_STEP_SUMMARY"
+            if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+              echo "::error::Please configure CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in Repo Secrets first."
+              exit 1
+            fi
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Node.js
+        if: steps.check_secrets.outputs.ready == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Deploy Worker + SQLite Durable Object
+        if: steps.check_secrets.outputs.ready == 'true'
+        id: deploy
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: multiplayer
+
+      - name: Print Worker URL
+        if: steps.check_secrets.outputs.ready == 'true'
+        run: |
+          echo "### ✅ Trust Nothing Multiplayer Deployed" >> "$GITHUB_STEP_SUMMARY"
+          echo "Deployment URL: ${{ steps.deploy.outputs.deployment-url }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "Paste this URL into the game's **Multiplayer -> Server URL** field!" >> "$GITHUB_STEP_SUMMARY"

@@ -303,6 +303,35 @@ class GameRenderer {
       ctx.restore();
     }
 
+    // Multiplayer Live Colored Friend Ghosts
+    if (engine.remotePeers && engine.remotePeers.length) {
+      for (const peer of engine.remotePeers) {
+        ctx.save();
+        ctx.globalAlpha = peer.alive === false ? 0.32 : 0.72;
+        const pFrame = peer.anim === 'run'
+          ? (Math.floor(this.time * 10) % 2 === 0 ? 'run1' : 'run2')
+          : (PIPO_FRAMES[peer.anim] ? peer.anim : 'idle');
+        this._drawPipo(ctx, peer.x - 2, peer.y - 2, peer.facing || 1, peer.gravDir || 1, pFrame, 1, 1, 1, 0, peer.color || '#38bdf8');
+        ctx.globalAlpha = 0.92;
+        ctx.font = 'bold 9.5px sans-serif';
+        ctx.textAlign = 'center';
+        const label = peer.name || 'Friend';
+        const lw = ctx.measureText(label).width + 8;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+        ctx.fillRect(peer.x + 10 - lw / 2, peer.y - 16, lw, 12);
+        ctx.fillStyle = peer.color || '#38bdf8';
+        ctx.fillText(label, peer.x + 10, peer.y - 7);
+        if (peer.bubble) {
+          const bw = ctx.measureText(peer.bubble).width + 10;
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+          ctx.fillRect(peer.x + 10 - bw / 2, peer.y - 31, bw, 13);
+          ctx.fillStyle = '#0f172a';
+          ctx.fillText(peer.bubble, peer.x + 10, peer.y - 21);
+        }
+        ctx.restore();
+      }
+    }
+
     // Shadow Clone
     if (engine.shadowActive && engine.shadowPos) {
       ctx.globalAlpha = 0.62;
@@ -1457,7 +1486,11 @@ class GameRenderer {
       for (let c = 0; c < row.length; c++) {
         const ch = row[c];
         if (ch === '.') continue;
-        ctx.fillStyle = isShadow === 'ghost' ? '#22d3ee' : isShadow ? '#0f172a' : (PIPO_COLORS[ch] || '#fff');
+        ctx.fillStyle =
+          isShadow === 'ghost' ? '#22d3ee'
+            : typeof isShadow === 'string' && isShadow.startsWith('#')
+              ? (ch === 'E' || ch === 'D' ? (PIPO_COLORS[ch] || '#0f172a') : isShadow)
+              : isShadow ? '#0f172a' : (PIPO_COLORS[ch] || '#fff');
         ctx.fillRect(-w / 2 + c * pxSize, -h / 2 + r * pxSize, Math.ceil(pxSize), Math.ceil(pxSize));
       }
     }

@@ -25,6 +25,7 @@ const sandbox = {
   RegExp,
   TextEncoder,
   TextDecoder,
+  URLSearchParams,
   btoa: (str) => Buffer.from(str, 'binary').toString('base64'),
   atob: (b64) => Buffer.from(b64, 'base64').toString('binary'),
   setTimeout: () => 0,
@@ -59,6 +60,7 @@ const testJs = js.replace(
     TRANSLATIONS, ACHIEVEMENTS, SaveManager, validateAndMigrateSave,
     encodeRLEInputs, decodeRLEInputs, encodeShareCode, decodeShareCode,
     NarratorSystem, EVENT_LINES, TRAP_REGISTRY, TRAP_MAP,
+    MultiplayerClient, MP_COLORS, normalizeServerHttpUrl, toWebSocketBaseUrl, generateRoomCode,
     GameEngine, FIXED_DT, TILE_SIZE, ALL_LEVELS,
     buildArena, makeLevel, quickSolvabilityCheck, validateLevel
   };
@@ -298,6 +300,64 @@ check('quickSolvabilityCheck solves a simple gap AND a patience_gate level', () 
     traps: [{ id: 'pg', type: 'patience_gate', x: 240, y: 210, w: 30, h: 90, props: { waitSec: 1.4 } }]
   });
   assert.equal(T.quickSolvabilityCheck(pat, 700), true, 'Expected solver to wait and unlock patience_gate');
+});
+
+// 6. Multiplayer client, shared traps, pranks, and Cloudflare worker configuration
+check('MultiplayerClient interpolates peer positions, filters same-level peers, and builds invite URLs', () => {
+  assert.equal(T.toWebSocketBaseUrl('https://mp.example.workers.dev/'), 'wss://mp.example.workers.dev');
+  assert.equal(T.normalizeServerHttpUrl('wss://mp.example.workers.dev/'), 'https://mp.example.workers.dev');
+  const code = T.generateRoomCode(4);
+  assert.equal(code.length, 4);
+
+  const mp = new T.MultiplayerClient();
+  mp.serverUrl = 'https://mp.example.workers.dev';
+  mp.roomCode = 'ABCD';
+  mp.you = { id: 'me', name: 'Me' };
+  mp._handleMessage(JSON.stringify({
+    t: 'pos', id: 'f1', name: 'Alice', color: '#f43f5e', levelId: '1-2',
+    x: 100, y: 200, facing: 1, gravDir: 1, anim: 'run', alive: true
+  }));
+  mp._handleMessage(JSON.stringify({
+    t: 'pos', id: 'f1', name: 'Alice', color: '#f43f5e', levelId: '1-2',
+    x: 200, y: 200, facing: 1, gravDir: 1, anim: 'run', alive: true
+  }));
+  mp.stepInterpolation(0.05);
+  const peers = mp.getSameLevelPeers('1-2');
+  assert.equal(peers.length, 1);
+  assert.ok(peers[0].x > 100 && peers[0].x < 200, `Expected smooth interpolation, got ${peers[0].x}`);
+  assert.equal(mp.getSameLevelPeers('1-1').length, 0);
+
+  const invite = mp.buildInviteUrl('https://liu11-21.github.io/trust-nothing/#old');
+  assert.ok(invite.includes('#room=ABCD') && invite.includes('ws=https%3A%2F%2Fmp.example.workers.dev'));
+});
+
+check('GameEngine shared traps and remote pranks work without re-broadcast loops', () => {
+  const lv = T.ALL_LEVELS[0];
+  let emitted = 0;
+  const eng = new T.GameEngine({ onTrapTrigger: () => { emitted++; } });
+  eng.loadLevel(lv);
+  const targetTrap = eng.traps[0];
+  assert.ok(targetTrap, 'Expected at least 1 trap in 1-1');
+  eng.fireRemoteTrap(targetTrap.id);
+  assert.equal(targetTrap.triggered, true);
+  assert.equal(emitted, 0, 'Remote trap application must not re-emit onTrapTrigger');
+
+  eng.receiveRemotePrank('fake_countdown', 'Bob');
+  assert.ok(eng.fakeCountdownVal > 0);
+  eng.receiveRemotePrank('hud_scramble', 'Bob');
+  assert.ok(eng.extraHudPrankTimer > 0 && eng.extraDeathFakeOffset > 0);
+  const beforeProj = eng.projectiles.length;
+  eng.receiveRemotePrank('missile', 'Bob');
+  assert.equal(eng.projectiles.length, beforeProj + 1);
+});
+
+check('Cloudflare Workers Free plan config uses SQLite DO migration and WebSocket Hibernation', () => {
+  const toml = fs.readFileSync(path.join(ROOT, 'multiplayer/wrangler.toml'), 'utf8');
+  const worker = fs.readFileSync(path.join(ROOT, 'multiplayer/src/index.js'), 'utf8');
+  const wf = fs.readFileSync(path.join(ROOT, '.github/workflows/deploy-multiplayer.yml'), 'utf8');
+  assert.ok(toml.includes('new_sqlite_classes = ["TrustRoom"]'), 'Free plan requires new_sqlite_classes');
+  assert.ok(worker.includes('this.ctx.acceptWebSocket('), 'Must use WebSocket Hibernation API');
+  assert.ok(wf.includes('CLOUDFLARE_API_TOKEN') && wf.includes('CLOUDFLARE_ACCOUNT_ID'));
 });
 
 console.log(`\nALL ${passed} VERIFICATION CHECKS PASSED!`);

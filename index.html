@@ -141,11 +141,29 @@
     .tn-tile-brush { display: flex; gap: 4px; align-items: center; font-size: 11px; }
     .tn-insp-grid select, .tn-insp-grid input[type="text"] { width: 100%; background: var(--surface-2); color: #fff; border: 1px solid var(--border); border-radius: 4px; padding: 2px 4px; font-size: 11px; }
     .tn-insp-check { display: flex; align-items: center; gap: 4px; color: var(--muted); grid-column: span 2; }
+    .tn-btn-mp { grid-column: 1 / -1; background: linear-gradient(135deg, rgba(16,185,129,0.22), rgba(56,189,248,0.22)); border-color: #2dd4bf; }
+    .tn-btn-mp:hover:not(:disabled) { background: linear-gradient(135deg, rgba(16,185,129,0.38), rgba(56,189,248,0.35)); border-color: #5eead4; }
+    .tn-mp-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 14px; max-width: 960px; width: 100%; margin: 0 auto; }
+    .tn-mp-card { background: var(--surface); border: 1.5px solid var(--border); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+    .tn-mp-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .tn-mp-row .tn-input, .tn-mp-row .tn-select { flex: 1; min-width: 120px; }
+    .tn-color-swatches { display: flex; flex-wrap: wrap; gap: 6px; }
+    .tn-swatch { width: 24px; height: 24px; border-radius: 999px; border: 2px solid transparent; cursor: pointer; }
+    .tn-swatch.active { border-color: #fff; transform: scale(1.12); box-shadow: 0 0 0 2px rgba(56,189,248,0.6); }
+    .tn-mp-status { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 8px; font-size: 12.5px; font-weight: 700; background: var(--surface-2); border: 1px solid var(--border); }
+    .tn-mp-status.connected { border-color: #22c55e; color: #86efac; background: rgba(20,83,45,0.3); }
+    .tn-mp-status.connecting { border-color: #f59e0b; color: #fde68a; }
+    .tn-mp-status.error { border-color: #ef4444; color: #fca5a5; }
+    .tn-mp-roster { display: flex; flex-direction: column; gap: 6px; max-height: 190px; overflow-y: auto; }
+    .tn-mp-player { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; border-radius: 8px; background: var(--surface-2); font-size: 13px; }
+    .tn-mp-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 3px 6px; margin-bottom: 4px; background: rgba(19, 26, 42, 0.92); border: 1px solid var(--border); border-radius: 8px; font-size: 12px; flex-wrap: wrap; }
+    .tn-mp-bar-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .tn-toast { position: fixed; top: 48px; right: 14px; max-width: 340px; pointer-events: none; background: rgba(15, 23, 42, 0.88); color: #fef08a; border: 1px solid rgba(250, 204, 21, 0.72); padding: 6px 12px; border-radius: 10px; font-size: 12px; font-weight: 700; z-index: 100; backdrop-filter: blur(4px); }
     @media (max-width: 720px) {
       .tn-editor-workspace { flex-direction: column; }
       .tn-editor-sidebar { width: 100%; max-height: 190px; }
       .tn-menu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .tn-mp-grid { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -315,6 +333,44 @@ const TRANSLATIONS = {
     allClearTitle: '恭喜通關《別相信任何東西》V3！',
     allClearDesc: '你識破了所有謊言與旁白的騙局。崩壞鏡像額外挑戰已解鎖！',
     controlsHelp: '鍵盤：A/D 或 ←/→ 移動｜W/↑/Space 跳躍（二段跳）｜R 重試｜Esc/P 暫停｜編輯器支援 Ctrl+Z/Y/C/V 與 Delete',
+    multiplayer: '多人聯機（小群）',
+    mpTitle: '多人聯機大廳 · Cloudflare Durable Objects',
+    mpSubtitle: '與好友共享房間：即時彩色幽靈、共踩陷阱與互相陷害！',
+    mpServerUrl: 'Cloudflare Worker 伺服器網址',
+    mpServerPlaceholder: 'https://trust-nothing-mp.你的帳號.workers.dev',
+    mpTestConn: '測試連線',
+    mpTesting: '測試中...',
+    mpTestOk: '連線成功',
+    mpTestFail: '無法連線至伺服器',
+    mpRoomCode: '房號（4~12碼）',
+    mpRandomCode: '隨機產生',
+    mpNickname: '玩家暱稱',
+    mpColor: '代表色',
+    mpMode: '房間模式',
+    mpModeCoop: '即時幽靈競速（共享座標＋通關榜）',
+    mpModeChaos: '命運陷害大亂鬥（共享陷阱＋互相使壞）',
+    mpConnect: '建立 / 加入房間',
+    mpDisconnect: '離開房間',
+    mpStatusDisconnected: '未連線（單人模式）',
+    mpStatusConnecting: '連線中...',
+    mpStatusConnected: '已連線',
+    mpStatusError: '連線失敗，請檢查 Worker 網址',
+    mpCopyInvite: '複製邀請連結',
+    mpInviteCopied: '已複製好友邀請連結！',
+    mpStartPlay: '進入關卡開玩',
+    mpSyncStage: '同步全員到此關',
+    mpPlayersHeading: '房內玩家',
+    mpRecordsHeading: '房間戰績榜',
+    mpNoRecords: '尚無通關紀錄，快去搶頭香！',
+    mpHostBadge: '房主',
+    mpPrankCharges: '使壞能量',
+    mpPrankCountdown: '💣假倒數',
+    mpPrankDeath: '💀假死亡',
+    mpPrankHud: '🎭亂碼',
+    mpPrankMissile: '🚀飛彈',
+    mpPrankSent: '已對好友施放惡作劇：',
+    mpPrankReceived: '對你使壞：',
+    mpSetupHint: '提示：在 GitHub Repo Secrets 設定 CLOUDFLARE_API_TOKEN 與 CLOUDFLARE_ACCOUNT_ID 後執行 Actions 即可免費部署！',
     chaptersList: [
       { id: 1, name: '第一章：虛假的樂園', desc: '建立安全感，再用第一道謊言擊碎它', color: '#84cc16' },
       { id: 2, name: '第二章：詭異森林', desc: '地形欺騙、追蹤荊棘與視覺盲點', color: '#2dd4bf' },
@@ -481,6 +537,44 @@ const TRANSLATIONS = {
     allClearTitle: 'You Beat Trust Nothing V3!',
     allClearDesc: 'You outsmarted every lie and silenced the narrator. Extra Challenge unlocked!',
     controlsHelp: 'Keys: A/D or ←/→ Move | W/↑/Space Jump (Double Jump) | R Restart | Esc/P Pause | Editor: Ctrl+Z/Y/C/V & Del',
+    multiplayer: 'Multiplayer (Friends)',
+    mpTitle: 'Multiplayer Lobby · Cloudflare Durable Objects',
+    mpSubtitle: 'Share a room for live colored ghosts, shared traps & friend pranks!',
+    mpServerUrl: 'Cloudflare Worker Server URL',
+    mpServerPlaceholder: 'https://trust-nothing-mp.yourname.workers.dev',
+    mpTestConn: 'Test Server',
+    mpTesting: 'Testing...',
+    mpTestOk: 'Connected',
+    mpTestFail: 'Server unreachable',
+    mpRoomCode: 'Room Code',
+    mpRandomCode: 'Random',
+    mpNickname: 'Nickname',
+    mpColor: 'Color',
+    mpMode: 'Room Mode',
+    mpModeCoop: 'Live Ghost Race (Ghosts + Leaderboard)',
+    mpModeChaos: 'Fate & Pranks (Shared Traps + Sabotage)',
+    mpConnect: 'Create / Join Room',
+    mpDisconnect: 'Leave Room',
+    mpStatusDisconnected: 'Offline (Solo)',
+    mpStatusConnecting: 'Connecting...',
+    mpStatusConnected: 'Connected',
+    mpStatusError: 'Connection failed — check Worker URL',
+    mpCopyInvite: 'Copy Invite Link',
+    mpInviteCopied: 'Friend invite link copied!',
+    mpStartPlay: 'Enter Stage & Play',
+    mpSyncStage: 'Sync Room to Stage',
+    mpPlayersHeading: 'Players in Room',
+    mpRecordsHeading: 'Room Clear Board',
+    mpNoRecords: 'No clears yet — claim first place!',
+    mpHostBadge: 'HOST',
+    mpPrankCharges: 'Pranks',
+    mpPrankCountdown: '💣Bluff',
+    mpPrankDeath: '💀FakeDie',
+    mpPrankHud: '🎭Glitch',
+    mpPrankMissile: '🚀Missile',
+    mpPrankSent: 'Sent prank to friends: ',
+    mpPrankReceived: 'pranked you: ',
+    mpSetupHint: 'Tip: Add CLOUDFLARE_API_TOKEN & CLOUDFLARE_ACCOUNT_ID in GitHub Repo Secrets and run the Actions workflow to deploy free!',
     chaptersList: [
       { id: 1, name: 'Ch.1: False Paradise', desc: 'Build trust, then shatter it', color: '#84cc16' },
       { id: 2, name: 'Ch.2: Eerie Forest', desc: 'Terrain lies, homing thorns & blind spots', color: '#2dd4bf' },
@@ -555,6 +649,9 @@ function createDefaultSettings() {
     cameraZoom: 1.55,
     touchSize: 1.0,
     touchOpacity: 0.85,
+    mpServerUrl: '',
+    mpName: 'Pipo',
+    mpColor: '#38bdf8',
     keybinds: {
       left: 'ArrowLeft',
       right: 'ArrowRight',
@@ -708,6 +805,9 @@ function validateAndMigrateSave(raw) {
     cameraZoom: clamp(sRaw.cameraZoom, 1.0, 2.0, 1.55),
     touchSize: clamp(sRaw.touchSize, 0.7, 1.4, 1.0),
     touchOpacity: clamp(sRaw.touchOpacity, 0.2, 1.0, 0.85),
+    mpServerUrl: typeof sRaw.mpServerUrl === 'string' ? sRaw.mpServerUrl.trim().slice(0, 200) : '',
+    mpName: typeof sRaw.mpName === 'string' && sRaw.mpName.trim() ? sRaw.mpName.trim().slice(0, 16) : 'Pipo',
+    mpColor: typeof sRaw.mpColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(sRaw.mpColor) ? sRaw.mpColor : '#38bdf8',
     keybinds: {
       left: typeof kbRaw.left === 'string' && kbRaw.left.length <= 24 ? kbRaw.left : def.settings.keybinds.left,
       right: typeof kbRaw.right === 'string' && kbRaw.right.length <= 24 ? kbRaw.right : def.settings.keybinds.right,
@@ -2079,6 +2179,7 @@ function updateTraps(engine, dt, rawInput = {}) {
       engine.emitNarrator('trap_outsmarted', { trapType: t.type });
     }
 
+    const wasTriggeredBeforeStep = t.triggered;
     switch (t.type) {
       // === TERRAIN ===
       case 'disappear_floor': {
@@ -3029,6 +3130,427 @@ function updateTraps(engine, dt, rawInput = {}) {
         break;
       }
     }
+
+    if (!wasTriggeredBeforeStep && t.triggered && !engine._applyingRemoteTrap && engine.onTrapTrigger) {
+      engine.onTrapTrigger(t.id, t.type);
+    }
+  }
+}
+
+// === MODULE: src/net/multiplayer.js ===
+// V3.1 Lightweight WebSocket Multiplayer Client for Cloudflare Durable Objects
+// 10 Hz throttled position relay + smooth client-side interpolation + auto-reconnect
+const MP_COLORS = [
+  '#38bdf8', '#f43f5e', '#22c55e', '#facc15', '#c084fc',
+  '#fb923c', '#2dd4bf', '#f472b6', '#a3e635', '#60a5fa'
+];
+
+function normalizeServerHttpUrl(raw) {
+  let u = String(raw || '').trim();
+  if (!u) return '';
+  if (u.startsWith('wss://')) u = 'https://' + u.slice(6);
+  else if (u.startsWith('ws://')) u = 'http://' + u.slice(5);
+  else if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+  return u.replace(/\/+$/, '');
+}
+
+function toWebSocketBaseUrl(raw) {
+  const http = normalizeServerHttpUrl(raw);
+  if (!http) return '';
+  if (http.startsWith('https://')) return 'wss://' + http.slice(8);
+  if (http.startsWith('http://')) return 'ws://' + http.slice(7);
+  return '';
+}
+
+function generateRoomCode(len = 4) {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let out = '';
+  for (let i = 0; i < len; i++) out += chars[Math.floor(Math.random() * chars.length)];
+  return out;
+}
+
+class MultiplayerClient {
+  constructor(opts = {}) {
+    this.ws = null;
+    this.status = 'disconnected'; // disconnected | connecting | connected | error
+    this.serverUrl = '';
+    this.roomCode = '';
+    this.mode = 'chaos';
+    this.roomLevelId = '1-1';
+    this.you = null;
+    this.players = [];
+    this.records = [];
+    this.remoteStates = new Map(); // id -> { x, y, targetX, targetY, facing, gravDir, anim, alive, levelId, name, color, bubble, bubbleTimer }
+    this.prankCharges = 1;
+    this.latencyMs = null;
+
+    this.lastPosSentAt = 0;
+    this.lastPosPayload = '';
+    this.manualClose = false;
+    this.reconnectAttempts = 0;
+    this.reconnectTimer = null;
+    this.pingTimer = null;
+
+    this.onStatus = opts.onStatus || (() => {});
+    this.onRoster = opts.onRoster || (() => {});
+    this.onSyncLevel = opts.onSyncLevel || (() => {});
+    this.onRemoteDeath = opts.onRemoteDeath || (() => {});
+    this.onRemoteClear = opts.onRemoteClear || (() => {});
+    this.onRemoteTrap = opts.onRemoteTrap || (() => {});
+    this.onRemotePrank = opts.onRemotePrank || (() => {});
+    this.onChat = opts.onChat || (() => {});
+  }
+
+  isConnected() {
+    return this.status === 'connected' && this.ws && this.ws.readyState === 1;
+  }
+
+  async testHealth(rawServerUrl) {
+    const base = normalizeServerHttpUrl(rawServerUrl);
+    if (!base) throw new Error('Missing URL');
+    const t0 = performance.now();
+    const res = await fetch(`${base}/health`, { method: 'GET' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    const ms = Math.round(performance.now() - t0);
+    return { ...data, ms, baseUrl: base };
+  }
+
+  connect({ serverUrl, roomCode, name, color, mode, levelId }) {
+    this.disconnect(true);
+    this.manualClose = false;
+    this.serverUrl = normalizeServerHttpUrl(serverUrl);
+    this.roomCode = String(roomCode || generateRoomCode()).toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 12) || 'ROOM';
+    this._connectParams = {
+      serverUrl: this.serverUrl,
+      roomCode: this.roomCode,
+      name: String(name || 'Pipo').trim().slice(0, 16) || 'Pipo',
+      color: color || MP_COLORS[0],
+      mode: mode === 'coop_ghost' ? 'coop_ghost' : 'chaos',
+      levelId: levelId || '1-1'
+    };
+    this._openSocket();
+  }
+
+  _openSocket() {
+    const p = this._connectParams;
+    const wsBase = toWebSocketBaseUrl(p.serverUrl);
+    if (!wsBase || typeof WebSocket === 'undefined') {
+      this._setStatus('error');
+      return;
+    }
+    this._setStatus('connecting');
+    const qs = new URLSearchParams({
+      name: p.name,
+      color: p.color,
+      mode: p.mode,
+      level: p.levelId
+    });
+    const url = `${wsBase}/room/${encodeURIComponent(p.roomCode)}?${qs.toString()}`;
+    try {
+      const ws = new WebSocket(url);
+      this.ws = ws;
+      ws.onopen = () => {
+        this.reconnectAttempts = 0;
+        this._startPing();
+      };
+      ws.onmessage = (ev) => this._handleMessage(ev.data);
+      ws.onerror = () => {
+        if (this.status !== 'connected') this._setStatus('error');
+      };
+      ws.onclose = () => {
+        this._stopPing();
+        this.ws = null;
+        if (this.manualClose) {
+          this._setStatus('disconnected');
+        } else {
+          this._setStatus('connecting');
+          const delay = Math.min(8000, 900 * Math.pow(1.6, this.reconnectAttempts++));
+          clearTimeout(this.reconnectTimer);
+          this.reconnectTimer = setTimeout(() => {
+            if (!this.manualClose && this._connectParams) this._openSocket();
+          }, delay);
+        }
+      };
+    } catch {
+      this._setStatus('error');
+    }
+  }
+
+  disconnect(silent = false) {
+    this.manualClose = true;
+    clearTimeout(this.reconnectTimer);
+    this._stopPing();
+    if (this.ws) {
+      try { this.ws.close(); } catch {}
+      this.ws = null;
+    }
+    this.you = null;
+    this.players = [];
+    this.remoteStates.clear();
+    if (!silent) this._setStatus('disconnected');
+    else this.status = 'disconnected';
+  }
+
+  _setStatus(next) {
+    this.status = next;
+    this.onStatus(next, this);
+  }
+
+  _startPing() {
+    this._stopPing();
+    this.pingTimer = setInterval(() => {
+      this._send({ t: 'ping', ts: Date.now() });
+    }, 20000);
+  }
+
+  _stopPing() {
+    if (this.pingTimer) {
+      clearInterval(this.pingTimer);
+      this.pingTimer = null;
+    }
+  }
+
+  _send(obj) {
+    if (!this.ws || this.ws.readyState !== 1) return false;
+    try {
+      this.ws.send(JSON.stringify(obj));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  _handleMessage(raw) {
+    let msg;
+    try { msg = JSON.parse(raw); } catch { return; }
+
+    switch (msg.t) {
+      case 'pong': {
+        if (msg.ts) this.latencyMs = Math.max(1, Date.now() - Number(msg.ts));
+        break;
+      }
+      case 'welcome': {
+        this.you = msg.you;
+        this.roomCode = msg.roomCode || this.roomCode;
+        this.mode = msg.mode || this.mode;
+        this.roomLevelId = msg.levelId || this.roomLevelId;
+        this.players = msg.players || [];
+        this.records = msg.records || [];
+        this.prankCharges = 1;
+        this._syncRemoteRosterMap();
+        this._setStatus('connected');
+        this.onRoster(this);
+        break;
+      }
+      case 'roster': {
+        this.mode = msg.mode || this.mode;
+        this.roomLevelId = msg.levelId || this.roomLevelId;
+        this.players = msg.players || [];
+        if (this.you) {
+          const self = this.players.find((p) => p.id === this.you.id);
+          if (self) this.you.isHost = !!self.isHost;
+        }
+        this._syncRemoteRosterMap();
+        this.onRoster(this);
+        break;
+      }
+      case 'pos': {
+        if (this.you && msg.id === this.you.id) return;
+        const prev = this.remoteStates.get(msg.id);
+        if (prev) {
+          prev.targetX = msg.x;
+          prev.targetY = msg.y;
+          prev.facing = msg.facing;
+          prev.gravDir = msg.gravDir;
+          prev.anim = msg.anim;
+          prev.alive = msg.alive;
+          prev.levelId = msg.levelId;
+          prev.name = msg.name;
+          prev.color = msg.color;
+        } else {
+          this.remoteStates.set(msg.id, {
+            id: msg.id,
+            name: msg.name,
+            color: msg.color,
+            levelId: msg.levelId,
+            x: msg.x,
+            y: msg.y,
+            targetX: msg.x,
+            targetY: msg.y,
+            facing: msg.facing || 1,
+            gravDir: msg.gravDir || 1,
+            anim: msg.anim || 'idle',
+            alive: msg.alive !== false,
+            bubble: '',
+            bubbleTimer: 0
+          });
+        }
+        break;
+      }
+      case 'sync_level': {
+        this.roomLevelId = msg.levelId;
+        this.onSyncLevel(msg.levelId, msg.by);
+        break;
+      }
+      case 'mode': {
+        this.mode = msg.mode;
+        this.onRoster(this);
+        break;
+      }
+      case 'death': {
+        const rs = this.remoteStates.get(msg.id);
+        if (rs) {
+          rs.alive = false;
+          rs.bubble = '💀';
+          rs.bubbleTimer = 1.6;
+        }
+        this.onRemoteDeath(msg);
+        break;
+      }
+      case 'clear': {
+        const rs = this.remoteStates.get(msg.id);
+        if (rs) {
+          rs.bubble = `🏁 ${msg.time}s`;
+          rs.bubbleTimer = 2.4;
+        }
+        this.records.unshift({
+          player_name: msg.name,
+          level_id: msg.levelId,
+          best_time: msg.time,
+          deaths: msg.deaths
+        });
+        if (this.records.length > 20) this.records.length = 20;
+        this.onRemoteClear(msg);
+        break;
+      }
+      case 'trap': {
+        this.onRemoteTrap(msg);
+        break;
+      }
+      case 'prank': {
+        this.onRemotePrank(msg);
+        break;
+      }
+      case 'chat': {
+        const rs = this.remoteStates.get(msg.id);
+        if (rs) {
+          rs.bubble = msg.text;
+          rs.bubbleTimer = 2.8;
+        }
+        this.onChat(msg);
+        break;
+      }
+    }
+  }
+
+  _syncRemoteRosterMap() {
+    const activeIds = new Set(this.players.map((p) => p.id));
+    for (const id of this.remoteStates.keys()) {
+      if (!activeIds.has(id)) this.remoteStates.delete(id);
+    }
+    for (const p of this.players) {
+      if (this.you && p.id === this.you.id) continue;
+      const rs = this.remoteStates.get(p.id);
+      if (rs) {
+        rs.name = p.name;
+        rs.color = p.color;
+        rs.levelId = p.levelId;
+      }
+    }
+  }
+
+  // Smooth client-side interpolation called every animation frame
+  stepInterpolation(dt) {
+    const k = Math.min(1, dt * 16);
+    for (const rs of this.remoteStates.values()) {
+      rs.x += (rs.targetX - rs.x) * k;
+      rs.y += (rs.targetY - rs.y) * k;
+      if (rs.bubbleTimer > 0) {
+        rs.bubbleTimer = Math.max(0, rs.bubbleTimer - dt);
+        if (rs.bubbleTimer === 0) rs.bubble = '';
+      }
+    }
+  }
+
+  sendPosition(engine, force = false) {
+    if (!this.isConnected() || !engine?.level) return;
+    const now = performance.now();
+    if (!force && now - this.lastPosSentAt < 95) return; // ~10 Hz throttle
+    const p = engine.player;
+    const payload = {
+      t: 'pos',
+      levelId: engine.level.id,
+      x: Math.round(p.x),
+      y: Math.round(p.y),
+      facing: p.facing,
+      gravDir: engine.gravityDir,
+      anim: p.animState,
+      alive: p.alive
+    };
+    const key = `${payload.levelId}|${payload.x}|${payload.y}|${payload.facing}|${payload.gravDir}|${payload.anim}|${payload.alive}`;
+    if (!force && key === this.lastPosPayload && now - this.lastPosSentAt < 800) return;
+    this.lastPosPayload = key;
+    this.lastPosSentAt = now;
+    this._send(payload);
+  }
+
+  sendLevelChange(levelId, syncAll = false) {
+    if (!this.isConnected()) return;
+    this._send({ t: 'level', levelId, syncAll: !!syncAll });
+  }
+
+  sendModeChange(mode) {
+    if (!this.isConnected()) return;
+    this._send({ t: 'mode', mode });
+  }
+
+  sendDeath(levelId, cause, x, y) {
+    if (!this.isConnected()) return;
+    this.prankCharges = Math.min(3, this.prankCharges + 1);
+    this._send({ t: 'death', levelId, cause, x, y });
+  }
+
+  sendClear(levelId, timeSec, deaths) {
+    if (!this.isConnected()) return;
+    this.prankCharges = Math.min(3, this.prankCharges + 1);
+    this._send({ t: 'clear', levelId, time: timeSec, deaths });
+  }
+
+  sendTrapTrigger(levelId, trapId) {
+    if (!this.isConnected() || this.mode !== 'chaos') return;
+    this._send({ t: 'trap', levelId, trapId });
+  }
+
+  sendPrank(kind, targetId = null) {
+    if (!this.isConnected() || this.mode !== 'chaos' || this.prankCharges <= 0) return false;
+    if (this._send({ t: 'prank', kind, targetId })) {
+      this.prankCharges -= 1;
+      return true;
+    }
+    return false;
+  }
+
+  sendChat(text) {
+    if (!this.isConnected()) return false;
+    return this._send({ t: 'chat', text });
+  }
+
+  getSameLevelPeers(levelId) {
+    const list = [];
+    for (const rs of this.remoteStates.values()) {
+      if (rs.levelId === levelId) list.push(rs);
+    }
+    return list;
+  }
+
+  buildInviteUrl(baseHref = '') {
+    const cleanBase = String(baseHref || '').split('#')[0];
+    const params = new URLSearchParams({
+      room: this.roomCode || 'ROOM',
+      ws: this.serverUrl || ''
+    });
+    return `${cleanBase}#${params.toString()}`;
   }
 }
 
@@ -3059,6 +3581,9 @@ class GameEngine {
     this.onSecret = options.onSecret || null;
     this.onFakeStarDeath = options.onFakeStarDeath || null;
     this.onPatienceGate = options.onPatienceGate || null;
+    this.onTrapTrigger = options.onTrapTrigger || null;
+    this._applyingRemoteTrap = false;
+    this.remotePeers = [];
 
     this.level = null;
     this.cameraZoom = 1.55;
@@ -3301,6 +3826,75 @@ class GameEngine {
       if (t.id === targetId || t.triggerId === targetId) {
         triggerTrap(t, this);
       }
+    }
+  }
+
+  fireRemoteTrap(trapId) {
+    const t = this.traps.find((x) => x.id === trapId && x.active && !x.triggered);
+    if (!t) return;
+    this._applyingRemoteTrap = true;
+    try {
+      if (t.type === 'flee_exit') {
+        t.triggered = true;
+        this.exitPos.x = t.props.destX ?? this.level.spawn.x + 120;
+        this.exitPos.y = t.props.destY ?? this.level.exit.y;
+        this.emitSfx('spring');
+      } else if (t.type === 'exit_to_start') {
+        t.triggered = true;
+        this.exitPos.x = this.level.spawn.x;
+        this.exitPos.y = this.level.exit.y;
+        this.emitSfx('glitch');
+      } else if (t.type === 'fake_countdown') {
+        t.triggered = true;
+        t.timer = t.props.seconds ?? 5.0;
+        t.props._lastSec = Math.ceil(t.timer);
+        if (this.sound) this.sound.setTension(true);
+      } else if (t.type === 'fake_victory') {
+        t.triggered = true;
+        this.fakeVictoryTotal = 2.6;
+        this.fakeVictoryTimer = 2.6;
+        this.emitSfx('fake_clear');
+      } else {
+        triggerTrap(t, this);
+      }
+    } finally {
+      this._applyingRemoteTrap = false;
+    }
+  }
+
+  receiveRemotePrank(kind, fromName = 'Friend') {
+    if (!this.level || !this.player.alive || this.cleared) return;
+    if (kind === 'fake_countdown') {
+      this.fakeCountdownVal = 4.0;
+      this.emitSfx('countdown');
+      this.showBanner(`💣 ${fromName}: ${this.lang === 'zh-TW' ? '送你一個假倒數！' : 'Fake countdown!'}`, 1.5);
+    } else if (kind === 'fake_death') {
+      this.fakeDeathTotal = 2.2;
+      this.fakeDeathTimer = 2.2;
+      if (this.sound) this.sound.cutMusicBrief(1200);
+      this.emitSfx('death');
+    } else if (kind === 'hud_scramble') {
+      this.extraHudPrankTimer = 3.2;
+      this.extraDeathFakeOffset = 42 + Math.floor(Math.random() * 57);
+      this.extraGlitchTimer = 0.5;
+      this.emitSfx('glitch');
+      this.showBanner(`🎭 ${fromName}: ${this.lang === 'zh-TW' ? '竄改了你的介面！' : 'Scrambled your HUD!'}`, 1.5);
+    } else if (kind === 'missile') {
+      const fromRight = this.player.x < (this.level.width * TILE_SIZE) * 0.5;
+      const sx = fromRight ? this.cameraX + VIEW_W / this.cameraZoom + 24 : this.cameraX - 24;
+      const vx = fromRight ? -260 : 260;
+      this.spawnProjectile({
+        x: sx,
+        y: this.player.y + 4,
+        w: 24,
+        h: 14,
+        vx,
+        vy: 0,
+        color: '#f43f5e',
+        life: 4.5
+      });
+      this.emitSfx('angry');
+      this.showBanner(`🚀 ${fromName}: ${this.lang === 'zh-TW' ? '畫外突襲飛彈！' : 'Incoming prank missile!'}`, 1.4);
     }
   }
 
@@ -5571,6 +6165,35 @@ class GameRenderer {
       ctx.restore();
     }
 
+    // Multiplayer Live Colored Friend Ghosts
+    if (engine.remotePeers && engine.remotePeers.length) {
+      for (const peer of engine.remotePeers) {
+        ctx.save();
+        ctx.globalAlpha = peer.alive === false ? 0.32 : 0.72;
+        const pFrame = peer.anim === 'run'
+          ? (Math.floor(this.time * 10) % 2 === 0 ? 'run1' : 'run2')
+          : (PIPO_FRAMES[peer.anim] ? peer.anim : 'idle');
+        this._drawPipo(ctx, peer.x - 2, peer.y - 2, peer.facing || 1, peer.gravDir || 1, pFrame, 1, 1, 1, 0, peer.color || '#38bdf8');
+        ctx.globalAlpha = 0.92;
+        ctx.font = 'bold 9.5px sans-serif';
+        ctx.textAlign = 'center';
+        const label = peer.name || 'Friend';
+        const lw = ctx.measureText(label).width + 8;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+        ctx.fillRect(peer.x + 10 - lw / 2, peer.y - 16, lw, 12);
+        ctx.fillStyle = peer.color || '#38bdf8';
+        ctx.fillText(label, peer.x + 10, peer.y - 7);
+        if (peer.bubble) {
+          const bw = ctx.measureText(peer.bubble).width + 10;
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+          ctx.fillRect(peer.x + 10 - bw / 2, peer.y - 31, bw, 13);
+          ctx.fillStyle = '#0f172a';
+          ctx.fillText(peer.bubble, peer.x + 10, peer.y - 21);
+        }
+        ctx.restore();
+      }
+    }
+
     // Shadow Clone
     if (engine.shadowActive && engine.shadowPos) {
       ctx.globalAlpha = 0.62;
@@ -6725,7 +7348,11 @@ class GameRenderer {
       for (let c = 0; c < row.length; c++) {
         const ch = row[c];
         if (ch === '.') continue;
-        ctx.fillStyle = isShadow === 'ghost' ? '#22d3ee' : isShadow ? '#0f172a' : (PIPO_COLORS[ch] || '#fff');
+        ctx.fillStyle =
+          isShadow === 'ghost' ? '#22d3ee'
+            : typeof isShadow === 'string' && isShadow.startsWith('#')
+              ? (ch === 'E' || ch === 'D' ? (PIPO_COLORS[ch] || '#0f172a') : isShadow)
+              : isShadow ? '#0f172a' : (PIPO_COLORS[ch] || '#fff');
         ctx.fillRect(-w / 2 + c * pxSize, -h / 2 + r * pxSize, Math.ceil(pxSize), Math.ceil(pxSize));
       }
     }
@@ -7378,8 +8005,55 @@ class TrustNothingApp {
       onClear: (levelElapsed, ghostFrames) => this._onLevelClear(levelElapsed, ghostFrames),
       onSecret: (lvId) => this._onSecretFound(lvId),
       onFakeStarDeath: () => this.save.recordFakeStarDeath(),
-      onPatienceGate: () => this.save.recordPatienceGate()
+      onPatienceGate: () => this.save.recordPatienceGate(),
+      onTrapTrigger: (trapId) => {
+        if (this.mp.isConnected() && this.engine.level) {
+          this.mp.sendTrapTrigger(this.engine.level.id, trapId);
+        }
+      }
     });
+
+    this.mp = new MultiplayerClient({
+      onStatus: () => {
+        if (this.screen === 'multiplayer') this._renderMultiplayer();
+        this._updateMpInGameBar();
+      },
+      onRoster: () => {
+        if (this.screen === 'multiplayer') this._renderMultiplayer();
+        this._updateMpInGameBar();
+      },
+      onSyncLevel: (lvId, byName) => {
+        const idx = ALL_LEVELS.findIndex((l) => l.id === lvId);
+        if (idx >= 0) {
+          this.showToast(`🧭 ${byName} → ${lvId}`);
+          this.startLevel(idx, this.playMode === 'playtest' ? 'normal' : this.playMode);
+        }
+      },
+      onRemoteDeath: (msg) => {
+        if (this.screen === 'play' && msg.id !== this.mp.you?.id && this.engine.level?.id === msg.levelId) {
+          this.showToast(`💀 ${msg.name} (${msg.levelId})`);
+        }
+        if (this.screen === 'multiplayer') this._renderMultiplayer();
+      },
+      onRemoteClear: (msg) => {
+        if (msg.id !== this.mp.you?.id) {
+          this.showToast(`🏁 ${msg.name} ${msg.levelId} · ${msg.time}s`);
+        }
+        if (this.screen === 'multiplayer') this._renderMultiplayer();
+      },
+      onRemoteTrap: (msg) => {
+        if (this.screen === 'play' && this.engine.level?.id === msg.levelId) {
+          this.engine.fireRemoteTrap(msg.trapId);
+        }
+      },
+      onRemotePrank: (msg) => {
+        if (this.screen === 'play') {
+          this.engine.receiveRemotePrank(msg.kind, msg.fromName);
+        }
+      }
+    });
+    this.mpDraftRoom = generateRoomCode(4);
+    this.mpDraftMode = 'chaos';
 
     this.screen = 'menu';
     this.playMode = 'normal';
@@ -7491,6 +8165,7 @@ class TrustNothingApp {
               <button id="btn-editor" class="tn-btn"></button>
               <button id="btn-achievements" class="tn-btn"></button>
               <button id="btn-settings" class="tn-btn"></button>
+              <button id="btn-multiplayer" class="tn-btn tn-btn-mp"></button>
             </div>
             <div id="menu-stats-bar" class="tn-stats-bar"></div>
             <div id="menu-controls-help" class="tn-help-line"></div>
@@ -7531,6 +8206,16 @@ class TrustNothingApp {
           <div id="ach-grid" class="tn-ach-grid"></div>
         </section>
 
+        <!-- MULTIPLAYER LOBBY -->
+        <section id="screen-multiplayer" class="tn-screen hidden">
+          <div class="tn-topbar">
+            <button data-nav="menu" class="tn-btn tn-btn-sm" id="mp-back"></button>
+            <h2 id="mp-heading"></h2>
+            <span id="mp-status-pill" class="tn-mp-status"></span>
+          </div>
+          <div id="mp-body"></div>
+        </section>
+
         <!-- SETTINGS -->
         <section id="screen-settings" class="tn-screen hidden">
           <div class="tn-topbar">
@@ -7562,6 +8247,7 @@ class TrustNothingApp {
             </div>
           </div>
 
+          <div id="mp-ingame-bar" class="tn-mp-bar hidden"></div>
           <div class="tn-stage-wrap">
             <canvas id="game-canvas" width="${VIEW_W}" height="${VIEW_H}"></canvas>
 
@@ -7693,6 +8379,7 @@ class TrustNothingApp {
     $('#btn-modes').addEventListener('click', () => { this.sound.unlock(); this.sound.play('ui'); this.showScreen('modes'); });
     $('#btn-editor').addEventListener('click', () => { this.sound.unlock(); this.sound.play('ui'); this.showScreen('editor'); });
     $('#btn-achievements').addEventListener('click', () => { this.sound.unlock(); this.sound.play('ui'); this.showScreen('achievements'); });
+    $('#btn-multiplayer').addEventListener('click', () => { this.sound.unlock(); this.sound.play('ui'); this.showScreen('multiplayer'); });
     $('#btn-settings').addEventListener('click', () => {
       this.sound.unlock();
       this.sound.play('ui');
@@ -7948,6 +8635,7 @@ class TrustNothingApp {
     if (name === 'chapters') this._renderChapters();
     else if (name === 'modes') this._renderModes();
     else if (name === 'achievements') this._renderAchievements();
+    else if (name === 'multiplayer') this._renderMultiplayer();
     else if (name === 'settings') this._renderSettings();
     else if (name === 'editor') this._renderEditorUI();
   }
@@ -7964,6 +8652,15 @@ class TrustNothingApp {
     $('#btn-editor').textContent = this.t('editor');
     $('#btn-achievements').textContent = this.t('achievements');
     $('#btn-settings').textContent = this.t('settings');
+    const mpBtn = $('#btn-multiplayer');
+    if (mpBtn) {
+      const cnt = this.mp.isConnected() ? ` (${this.mp.roomCode} · ${this.mp.players.length}👥)` : '';
+      mpBtn.textContent = `🌐 ${this.t('multiplayer')}${cnt}`;
+    }
+    const mpBack = $('#mp-back');
+    if (mpBack) mpBack.textContent = '← ' + this.t('back');
+    const mpHead = $('#mp-heading');
+    if (mpHead) mpHead.textContent = this.t('mpTitle');
     $('#menu-controls-help').textContent = this.t('controlsHelp');
 
     const clearedCount = Object.keys(this.save.data.clearedLevels).length;
@@ -8492,6 +9189,11 @@ class TrustNothingApp {
     this.root.querySelector('#overlay-pause').classList.add('hidden');
     this.root.querySelector('#overlay-clear').classList.add('hidden');
     this.root.querySelector('#btn-stop-test').classList.add('hidden');
+    if (this.mp.isConnected()) {
+      this.mp.sendLevelChange(lv.id, false);
+      this.mp.sendPosition(this.engine, true);
+    }
+    this._updateMpInGameBar();
     this._updateHUD();
   }
 
@@ -8535,6 +9237,10 @@ class TrustNothingApp {
     if (this.playMode !== 'playtest') {
       this.save.recordDeath(cause);
     }
+    if (this.mp.isConnected() && this.engine.level) {
+      this.mp.sendDeath(this.engine.level.id, cause, this.engine.player.x, this.engine.player.y);
+      this._updateMpInGameBar();
+    }
     // V2 FIX: Complete Zero-Death reset logic (even on first level of chapter, no timer race!)
     if (this.playMode === 'zero_death') {
       if (this.zeroDeathTimer) clearTimeout(this.zeroDeathTimer);
@@ -8563,6 +9269,10 @@ class TrustNothingApp {
     const rank = GameEngine.computeRank(levelElapsed, this.sessionDeaths, noHint);
     if (this.playMode === 'speedrun') {
       this.speedrunTotal += levelElapsed;
+    }
+    if (this.mp.isConnected()) {
+      this.mp.sendClear(lv.id, levelElapsed, this.sessionDeaths);
+      this._updateMpInGameBar();
     }
     if (this.playMode !== 'playtest') {
       if (this.sessionDeaths === 0 && ghostFrames.length > 0) {
@@ -8636,6 +9346,13 @@ class TrustNothingApp {
           const inp = this.input.sample();
           this.engine.step(inp, FIXED_DT);
           this.accumulator -= FIXED_DT;
+        }
+        if (this.mp.isConnected() && this.engine.level) {
+          this.mp.stepInterpolation(dt);
+          this.engine.remotePeers = this.mp.getSameLevelPeers(this.engine.level.id);
+          this.mp.sendPosition(this.engine, false);
+        } else {
+          this.engine.remotePeers = [];
         }
         this.renderer.render(this.engine, dt);
         this._updateHUD();
@@ -8828,16 +9545,254 @@ class TrustNothingApp {
     });
   }
 
+  _renderMultiplayer() {
+    const s = this.save.data.settings;
+    const body = this.root.querySelector('#mp-body');
+    const pill = this.root.querySelector('#mp-status-pill');
+    if (!body || !pill) return;
+
+    const statusMap = {
+      disconnected: this.t('mpStatusDisconnected'),
+      connecting: this.t('mpStatusConnecting'),
+      connected: `${this.t('mpStatusConnected')} · ${this.mp.roomCode}${this.mp.latencyMs ? ` (${this.mp.latencyMs}ms)` : ''}`,
+      error: this.t('mpStatusError')
+    };
+    pill.className = `tn-mp-status ${this.mp.status}`;
+    pill.textContent = statusMap[this.mp.status] || statusMap.disconnected;
+
+    const connected = this.mp.isConnected();
+    const curRoom = connected ? this.mp.roomCode : this.mpDraftRoom;
+    const curMode = connected ? this.mp.mode : this.mpDraftMode;
+
+    const rosterHtml = this.mp.players.length
+      ? this.mp.players.map((p) => {
+          const isMe = this.mp.you && p.id === this.mp.you.id;
+          return `
+            <div class="tn-mp-player">
+              <span><span class="tn-dot" style="display:inline-block;margin-right:6px;background:${p.color}"></span><b>${p.name}</b>${isMe ? ' (You)' : ''}${p.isHost ? ` <span class="tn-rank-badge tn-rank-S">${this.t('mpHostBadge')}</span>` : ''}</span>
+              <span style="color:var(--muted)">${p.levelId} · 💀${p.deaths} · 🏆${p.clears}</span>
+            </div>
+          `;
+        }).join('')
+      : `<div class="tn-help-line">${this.t('mpStatusDisconnected')}</div>`;
+
+    const recHtml = this.mp.records.length
+      ? this.mp.records.slice(0, 8).map((r) =>
+          `<div class="tn-mp-player"><span><b>${r.player_name}</b> · ${r.level_id}</span><span>⏱ ${Number(r.best_time).toFixed(2)}s · 💀${r.deaths}</span></div>`
+        ).join('')
+      : `<div class="tn-help-line">${this.t('mpNoRecords')}</div>`;
+
+    body.innerHTML = `
+      <p class="tn-ch-desc" style="text-align:center">${this.t('mpSubtitle')}</p>
+      <div class="tn-mp-grid">
+        <div class="tn-mp-card">
+          <div class="tn-set-group">
+            <label>${this.t('mpServerUrl')}</label>
+            <div class="tn-mp-row">
+              <input id="mp-server-url" class="tn-input" type="text" placeholder="${this.t('mpServerPlaceholder')}" value="${s.mpServerUrl || ''}" ${connected ? 'disabled' : ''} />
+              <button id="mp-test-btn" class="tn-btn tn-btn-xs">${this.t('mpTestConn')}</button>
+            </div>
+          </div>
+          <div class="tn-set-group">
+            <label>${this.t('mpNickname')}</label>
+            <input id="mp-name" class="tn-input" type="text" maxlength="16" value="${s.mpName || 'Pipo'}" ${connected ? 'disabled' : ''} />
+          </div>
+          <div class="tn-set-group">
+            <label>${this.t('mpColor')}</label>
+            <div class="tn-color-swatches">
+              ${MP_COLORS.map((c) => `<button class="tn-swatch ${s.mpColor === c ? 'active' : ''}" data-mpcol="${c}" style="background:${c}" ${connected ? 'disabled' : ''}></button>`).join('')}
+            </div>
+          </div>
+          <div class="tn-set-group">
+            <label>${this.t('mpRoomCode')}</label>
+            <div class="tn-mp-row">
+              <input id="mp-room-code" class="tn-input" type="text" maxlength="12" value="${curRoom}" ${connected ? 'disabled' : ''} />
+              <button id="mp-rand-code" class="tn-btn tn-btn-xs" ${connected ? 'disabled' : ''}>${this.t('mpRandomCode')}</button>
+            </div>
+          </div>
+          <div class="tn-set-group">
+            <label>${this.t('mpMode')}</label>
+            <select id="mp-mode" class="tn-select" ${connected && !this.mp.you?.isHost ? 'disabled' : ''}>
+              <option value="chaos" ${curMode === 'chaos' ? 'selected' : ''}>${this.t('mpModeChaos')}</option>
+              <option value="coop_ghost" ${curMode === 'coop_ghost' ? 'selected' : ''}>${this.t('mpModeCoop')}</option>
+            </select>
+          </div>
+          <div class="tn-mp-row">
+            ${connected
+              ? `<button id="mp-disconnect" class="tn-btn tn-btn-sm tn-btn-danger">${this.t('mpDisconnect')}</button>
+                 <button id="mp-invite" class="tn-btn tn-btn-sm">${this.t('mpCopyInvite')}</button>
+                 <button id="mp-play" class="tn-btn tn-btn-sm tn-btn-primary">${this.t('mpStartPlay')}</button>`
+              : `<button id="mp-connect" class="tn-btn tn-btn-sm tn-btn-primary" style="flex:1">${this.t('mpConnect')}</button>`}
+          </div>
+          <div class="tn-help-line">${this.t('mpSetupHint')}</div>
+        </div>
+
+        <div class="tn-mp-card">
+          <h3>👥 ${this.t('mpPlayersHeading')} (${this.mp.players.length}/10)</h3>
+          <div class="tn-mp-roster">${rosterHtml}</div>
+          <h3 style="margin-top:6px">🏆 ${this.t('mpRecordsHeading')}</h3>
+          <div class="tn-mp-roster">${recHtml}</div>
+        </div>
+      </div>
+    `;
+
+    const urlInp = body.querySelector('#mp-server-url');
+    const nameInp = body.querySelector('#mp-name');
+    const codeInp = body.querySelector('#mp-room-code');
+    const modeSel = body.querySelector('#mp-mode');
+
+    urlInp?.addEventListener('change', () => { s.mpServerUrl = urlInp.value.trim(); this.save.save(); });
+    nameInp?.addEventListener('change', () => { s.mpName = nameInp.value.trim() || 'Pipo'; this.save.save(); });
+    codeInp?.addEventListener('input', () => { this.mpDraftRoom = codeInp.value.toUpperCase(); });
+    modeSel?.addEventListener('change', () => {
+      this.mpDraftMode = modeSel.value;
+      if (connected && this.mp.you?.isHost) this.mp.sendModeChange(modeSel.value);
+    });
+    body.querySelectorAll('[data-mpcol]').forEach((b) => {
+      b.addEventListener('click', () => {
+        s.mpColor = b.getAttribute('data-mpcol');
+        this.save.save();
+        this._renderMultiplayer();
+      });
+    });
+    body.querySelector('#mp-rand-code')?.addEventListener('click', () => {
+      this.mpDraftRoom = generateRoomCode(4);
+      if (codeInp) codeInp.value = this.mpDraftRoom;
+    });
+    body.querySelector('#mp-test-btn')?.addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      const rawUrl = urlInp?.value || s.mpServerUrl;
+      btn.textContent = this.t('mpTesting');
+      try {
+        const res = await this.mp.testHealth(rawUrl);
+        s.mpServerUrl = res.baseUrl;
+        this.save.save();
+        if (urlInp) urlInp.value = res.baseUrl;
+        this.showToast(`✅ ${this.t('mpTestOk')} (${res.ms}ms)`);
+      } catch {
+        this.showToast(`❌ ${this.t('mpTestFail')}`);
+      } finally {
+        btn.textContent = this.t('mpTestConn');
+      }
+    });
+    body.querySelector('#mp-connect')?.addEventListener('click', () => {
+      s.mpServerUrl = normalizeServerHttpUrl(urlInp?.value || s.mpServerUrl);
+      s.mpName = (nameInp?.value || s.mpName || 'Pipo').trim().slice(0, 16) || 'Pipo';
+      this.mpDraftRoom = (codeInp?.value || this.mpDraftRoom || generateRoomCode(4)).toUpperCase();
+      this.save.save();
+      if (!s.mpServerUrl) {
+        this.showToast(this.t('mpTestFail'));
+        return;
+      }
+      const curLv = ALL_LEVELS[Math.min(ALL_LEVELS.length - 1, Math.max(0, this.save.data.unlockedLevel - 1))]?.id || '1-1';
+      this.mp.connect({
+        serverUrl: s.mpServerUrl,
+        roomCode: this.mpDraftRoom,
+        name: s.mpName,
+        color: s.mpColor,
+        mode: this.mpDraftMode,
+        levelId: curLv
+      });
+    });
+    body.querySelector('#mp-disconnect')?.addEventListener('click', () => {
+      this.mp.disconnect();
+      this._renderMultiplayer();
+    });
+    body.querySelector('#mp-invite')?.addEventListener('click', () => {
+      const invite = this.mp.buildInviteUrl(location.href);
+      this._copyText(invite);
+      this.showToast(this.t('mpInviteCopied'));
+    });
+    body.querySelector('#mp-play')?.addEventListener('click', () => {
+      const targetId = this.mp.roomLevelId || '1-1';
+      const idx = Math.max(0, ALL_LEVELS.findIndex((l) => l.id === targetId));
+      this.startLevel(idx, 'normal');
+    });
+  }
+
+  _updateMpInGameBar() {
+    const bar = this.root.querySelector('#mp-ingame-bar');
+    if (!bar) return;
+    if (!this.mp.isConnected()) {
+      bar.classList.add('hidden');
+      return;
+    }
+    bar.classList.remove('hidden');
+    const peersHtml = this.mp.players.map((p) =>
+      `<span title="${p.levelId}"><span class="tn-dot" style="display:inline-block;margin-right:3px;background:${p.color}"></span>${p.name}(${p.levelId})</span>`
+    ).join('');
+
+    const isHost = !!this.mp.you?.isHost;
+    const syncBtn = isHost ? `<button id="mp-bar-sync" class="tn-btn tn-btn-xs">${this.t('mpSyncStage')}</button>` : '';
+    const chaosHtml = this.mp.mode === 'chaos' ? `
+      <div class="tn-mp-bar-group">
+        <span>😈 ${this.t('mpPrankCharges')}: <b>${this.mp.prankCharges}/3</b></span>
+        <button class="tn-btn tn-btn-xs tn-btn-warn" data-prank="fake_countdown" ${this.mp.prankCharges <= 0 ? 'disabled' : ''}>${this.t('mpPrankCountdown')}</button>
+        <button class="tn-btn tn-btn-xs tn-btn-danger" data-prank="fake_death" ${this.mp.prankCharges <= 0 ? 'disabled' : ''}>${this.t('mpPrankDeath')}</button>
+        <button class="tn-btn tn-btn-xs" data-prank="hud_scramble" ${this.mp.prankCharges <= 0 ? 'disabled' : ''}>${this.t('mpPrankHud')}</button>
+        <button class="tn-btn tn-btn-xs tn-btn-danger" data-prank="missile" ${this.mp.prankCharges <= 0 ? 'disabled' : ''}>${this.t('mpPrankMissile')}</button>
+      </div>` : '';
+
+    bar.innerHTML = `
+      <div class="tn-mp-bar-group">
+        <span>🌐 <b>${this.mp.roomCode}</b></span>
+        ${peersHtml}
+        ${syncBtn}
+      </div>
+      ${chaosHtml}
+    `;
+    bar.querySelector('#mp-bar-sync')?.addEventListener('click', () => {
+      if (this.engine.level) {
+        this.mp.sendLevelChange(this.engine.level.id, true);
+        this.showToast(`🧭 ${this.engine.level.id}`);
+      }
+    });
+    bar.querySelectorAll('[data-prank]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const kind = b.getAttribute('data-prank');
+        if (this.mp.sendPrank(kind)) {
+          this.showToast(this.t('mpPrankSent') + kind);
+          this._updateMpInGameBar();
+        }
+      });
+    });
+  }
+
   _checkUrlHashLevel() {
     try {
       const h = location.hash || '';
-      if (!h.startsWith('#level=')) return;
-      const code = decodeURIComponent(h.slice(7));
-      const parsed = decodeShareCode(code);
-      const check = validateLevel(parsed, false);
-      if (check.valid) {
-        this.playCustomLevel(parsed, true);
-        this.showToast(this.t('customLevels') + ': ' + (parsed.nameZh || 'Shared'));
+      if (h.startsWith('#level=')) {
+        const code = decodeURIComponent(h.slice(7));
+        const parsed = decodeShareCode(code);
+        const check = validateLevel(parsed, false);
+        if (check.valid) {
+          this.playCustomLevel(parsed, true);
+          this.showToast(this.t('customLevels') + ': ' + (parsed.nameZh || 'Shared'));
+        }
+        return;
+      }
+      if (h.includes('room=')) {
+        const params = new URLSearchParams(h.slice(1));
+        const room = params.get('room');
+        const ws = params.get('ws');
+        if (ws) {
+          this.save.data.settings.mpServerUrl = normalizeServerHttpUrl(ws);
+          this.save.save();
+        }
+        if (room) {
+          this.mpDraftRoom = room.toUpperCase();
+          this.showScreen('multiplayer');
+          if (this.save.data.settings.mpServerUrl) {
+            this.mp.connect({
+              serverUrl: this.save.data.settings.mpServerUrl,
+              roomCode: this.mpDraftRoom,
+              name: this.save.data.settings.mpName || 'Pipo',
+              color: this.save.data.settings.mpColor || '#38bdf8',
+              mode: 'chaos',
+              levelId: '1-1'
+            });
+          }
+        }
       }
     } catch { /* ignore invalid hash */ }
   }

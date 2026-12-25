@@ -12,6 +12,7 @@ export const MODULE_ORDER = [
   'src/narrator/narrator.js',
   'src/traps/registry.js',
   'src/traps/behaviors.js',
+  'src/net/multiplayer.js',
   'src/physics/engine.js',
   'src/levels/builder.js',
   'src/levels/ch1.js',

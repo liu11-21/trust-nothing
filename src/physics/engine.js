@@ -24,6 +24,9 @@ class GameEngine {
     this.onSecret = options.onSecret || null;
     this.onFakeStarDeath = options.onFakeStarDeath || null;
     this.onPatienceGate = options.onPatienceGate || null;
+    this.onTrapTrigger = options.onTrapTrigger || null;
+    this._applyingRemoteTrap = false;
+    this.remotePeers = [];
 
     this.level = null;
     this.cameraZoom = 1.55;
@@ -266,6 +269,75 @@ class GameEngine {
       if (t.id === targetId || t.triggerId === targetId) {
         triggerTrap(t, this);
       }
+    }
+  }
+
+  fireRemoteTrap(trapId) {
+    const t = this.traps.find((x) => x.id === trapId && x.active && !x.triggered);
+    if (!t) return;
+    this._applyingRemoteTrap = true;
+    try {
+      if (t.type === 'flee_exit') {
+        t.triggered = true;
+        this.exitPos.x = t.props.destX ?? this.level.spawn.x + 120;
+        this.exitPos.y = t.props.destY ?? this.level.exit.y;
+        this.emitSfx('spring');
+      } else if (t.type === 'exit_to_start') {
+        t.triggered = true;
+        this.exitPos.x = this.level.spawn.x;
+        this.exitPos.y = this.level.exit.y;
+        this.emitSfx('glitch');
+      } else if (t.type === 'fake_countdown') {
+        t.triggered = true;
+        t.timer = t.props.seconds ?? 5.0;
+        t.props._lastSec = Math.ceil(t.timer);
+        if (this.sound) this.sound.setTension(true);
+      } else if (t.type === 'fake_victory') {
+        t.triggered = true;
+        this.fakeVictoryTotal = 2.6;
+        this.fakeVictoryTimer = 2.6;
+        this.emitSfx('fake_clear');
+      } else {
+        triggerTrap(t, this);
+      }
+    } finally {
+      this._applyingRemoteTrap = false;
+    }
+  }
+
+  receiveRemotePrank(kind, fromName = 'Friend') {
+    if (!this.level || !this.player.alive || this.cleared) return;
+    if (kind === 'fake_countdown') {
+      this.fakeCountdownVal = 4.0;
+      this.emitSfx('countdown');
+      this.showBanner(`💣 ${fromName}: ${this.lang === 'zh-TW' ? '送你一個假倒數！' : 'Fake countdown!'}`, 1.5);
+    } else if (kind === 'fake_death') {
+      this.fakeDeathTotal = 2.2;
+      this.fakeDeathTimer = 2.2;
+      if (this.sound) this.sound.cutMusicBrief(1200);
+      this.emitSfx('death');
+    } else if (kind === 'hud_scramble') {
+      this.extraHudPrankTimer = 3.2;
+      this.extraDeathFakeOffset = 42 + Math.floor(Math.random() * 57);
+      this.extraGlitchTimer = 0.5;
+      this.emitSfx('glitch');
+      this.showBanner(`🎭 ${fromName}: ${this.lang === 'zh-TW' ? '竄改了你的介面！' : 'Scrambled your HUD!'}`, 1.5);
+    } else if (kind === 'missile') {
+      const fromRight = this.player.x < (this.level.width * TILE_SIZE) * 0.5;
+      const sx = fromRight ? this.cameraX + VIEW_W / this.cameraZoom + 24 : this.cameraX - 24;
+      const vx = fromRight ? -260 : 260;
+      this.spawnProjectile({
+        x: sx,
+        y: this.player.y + 4,
+        w: 24,
+        h: 14,
+        vx,
+        vy: 0,
+        color: '#f43f5e',
+        life: 4.5
+      });
+      this.emitSfx('angry');
+      this.showBanner(`🚀 ${fromName}: ${this.lang === 'zh-TW' ? '畫外突襲飛彈！' : 'Incoming prank missile!'}`, 1.4);
     }
   }
 

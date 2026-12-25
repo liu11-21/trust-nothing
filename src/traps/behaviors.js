@@ -130,6 +130,7 @@ function updateTraps(engine, dt, rawInput = {}) {
       engine.emitNarrator('trap_outsmarted', { trapType: t.type });
     }
 
+    const wasTriggeredBeforeStep = t.triggered;
     switch (t.type) {
       // === TERRAIN ===
       case 'disappear_floor': {
@@ -1079,6 +1080,10 @@ function updateTraps(engine, dt, rawInput = {}) {
         }
         break;
       }
+    }
+
+    if (!wasTriggeredBeforeStep && t.triggered && !engine._applyingRemoteTrap && engine.onTrapTrigger) {
+      engine.onTrapTrigger(t.id, t.type);
     }
   }
 }

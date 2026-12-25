@@ -143,15 +143,50 @@ trust-nothing/
 │   │   ├── builder.js
 │   │   ├── ch1.js ~ ch6.js
 │   │   └── index.js
+│   ├── net/multiplayer.js  # 小群多人聯機 WebSocket 客戶端
 │   ├── render/renderer.js
 │   ├── editor/editor.js
 │   └── ui/app.js
+├── multiplayer/            # Cloudflare Workers Free 聯機後端（SQLite DO + Hibernation）
+│   ├── wrangler.toml
+│   ├── package.json
+│   └── src/index.js
+├── .github/workflows/
+│   └── deploy-multiplayer.yml
 └── README.md
 ```
 
 ---
 
+## 小群多人聯機（Cloudflare 免費版）
+
+無需租用 VPS！本專案使用 **Cloudflare Workers Free + SQLite Durable Objects + WebSocket Hibernation API** 實作小群聯機（每房最多 10 人，待機 0 時長計費，每日免費額度足以讓 4 人遊玩超過 13 小時）。
+
+### 透過 GitHub Actions 自動部署（3 步驟）
+1. 登入 Cloudflare Dashboard → 右側取得你的 **Account ID**。
+2. 前往 **My Profile → API Tokens → Create Token**，選擇 **Edit Cloudflare Workers** 模板建立 Token。
+3. 回到本 GitHub Repo 的 **Settings → Secrets and variables → Actions**，新增兩個 Repository Secrets：
+   - `CLOUDFLARE_API_TOKEN`
+   - `CLOUDFLARE_ACCOUNT_ID`
+4. 到 Repo 的 **Actions → Deploy Multiplayer Worker (Cloudflare)** 點擊 **Run workflow**（之後只要修改 `multiplayer/` 並推送也會自動部署），於執行摘要複製產生的 `https://trust-nothing-mp.<帳號>.workers.dev` 網址，貼進遊戲內的 **🌐 多人聯機 → Cloudflare Worker 伺服器網址** 即可建立房間並複製好友邀請連結！
+
+### 兩種聯機模式
+- **即時幽靈競速 (`coop_ghost`)**：即時看到朋友的彩色 Pipo 幽靈、名稱、死亡/通關氣泡與房間通關戰績榜。
+- **命運陷害大亂鬥 (`chaos`)**：同關卡共享陷阱觸發（誰踩雷全隊一起爆），且每次死亡或通關可累積「使壞能量」，直接朝朋友丟出 **💣假倒數、💀假死亡、🎭按鈕亂碼、🚀畫外突襲飛彈**。
+
+---
+
 ## 版本歷程（Changelog）
+
+### V3.1（2026-12-25）— Cloudflare 免費版小群多人聯機
+- **後端與自動化部署**：
+  - 新增 `multiplayer/`（`wrangler.toml`、`src/index.js`），使用 Cloudflare Workers Free 相容的 `new_sqlite_classes` Durable Objects 與 WebSocket Hibernation API（`ctx.acceptWebSocket`），閒置自動休眠不扣 Duration 額度，並於內建 SQLite 紀錄房間通關榜。
+  - 新增 `.github/workflows/deploy-multiplayer.yml`，支援透過 GitHub Secrets (`CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID`) 自動或手動部署 Worker。
+- **前端聯機與遊戲整合**：
+  - 新增 `src/net/multiplayer.js`：10 Hz 位置節流廣播、線性內插平滑移動、自動斷線重連、健康檢查 `/health` 與 `#room=房號&ws=網址` 邀請連結一鍵加入。
+  - 主選單新增「🌐 多人聯機（小群）」大廳介面，支援自訂暱稱、代表色、房號、模式切換、房主同步全員關卡與房間戰績榜。
+  - 支援**即時彩色朋友幽靈**（含名字與死亡/通關氣泡）、`chaos` 模式**共享陷阱**與**互相陷害快捷列**。
+  - `scripts/verify.mjs` 擴充至 17 項自動化驗證全數通過。
 
 ### V3.0（2026-12-24）— 全面升級與模組化重構
 - **工程架構**：

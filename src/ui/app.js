@@ -13,8 +13,55 @@ class TrustNothingApp {
       onClear: (levelElapsed, ghostFrames) => this._onLevelClear(levelElapsed, ghostFrames),
       onSecret: (lvId) => this._onSecretFound(lvId),
       onFakeStarDeath: () => this.save.recordFakeStarDeath(),
-      onPatienceGate: () => this.save.recordPatienceGate()
+      onPatienceGate: () => this.save.recordPatienceGate(),
+      onTrapTrigger: (trapId) => {
+        if (this.mp.isConnected() && this.engine.level) {
+          this.mp.sendTrapTrigger(this.engine.level.id, trapId);
+        }
+      }
     });
+
+    this.mp = new MultiplayerClient({
+      onStatus: () => {
+        if (this.screen === 'multiplayer') this._renderMultiplayer();
+        this._updateMpInGameBar();
+      },
+      onRoster: () => {
+        if (this.screen === 'multiplayer') this._renderMultiplayer();
+        this._updateMpInGameBar();
+      },
+      onSyncLevel: (lvId, byName) => {
+        const idx = ALL_LEVELS.findIndex((l) => l.id === lvId);
+        if (idx >= 0) {
+          this.showToast(`🧭 ${byName} → ${lvId}`);
+          this.startLevel(idx, this.playMode === 'playtest' ? 'normal' : this.playMode);
+        }
+      },
+      onRemoteDeath: (msg) => {
+        if (this.screen === 'play' && msg.id !== this.mp.you?.id && this.engine.level?.id === msg.levelId) {
+          this.showToast(`💀 ${msg.name} (${msg.levelId})`);
+        }
+        if (this.screen === 'multiplayer') this._renderMultiplayer();
+      },
+      onRemoteClear: (msg) => {
+        if (msg.id !== this.mp.you?.id) {
+          this.showToast(`🏁 ${msg.name} ${msg.levelId} · ${msg.time}s`);
+        }
+        if (this.screen === 'multiplayer') this._renderMultiplayer();
+      },
+      onRemoteTrap: (msg) => {
+        if (this.screen === 'play' && this.engine.level?.id === msg.levelId) {
+          this.engine.fireRemoteTrap(msg.trapId);
+        }
+      },
+      onRemotePrank: (msg) => {
+        if (this.screen === 'play') {
+          this.engine.receiveRemotePrank(msg.kind, msg.fromName);
+        }
+      }
+    });
+    this.mpDraftRoom = generateRoomCode(4);
+    this.mpDraftMode = 'chaos';
 
     this.screen = 'menu';
     this.playMode = 'normal';
@@ -126,6 +173,7 @@ class TrustNothingApp {
               <button id="btn-editor" class="tn-btn"></button>
               <button id="btn-achievements" class="tn-btn"></button>
               <button id="btn-settings" class="tn-btn"></button>
+              <button id="btn-multiplayer" class="tn-btn tn-btn-mp"></button>
             </div>
             <div id="menu-stats-bar" class="tn-stats-bar"></div>
             <div id="menu-controls-help" class="tn-help-line"></div>
@@ -166,6 +214,16 @@ class TrustNothingApp {
           <div id="ach-grid" class="tn-ach-grid"></div>
         </section>
 
+        <!-- MULTIPLAYER LOBBY -->
+        <section id="screen-multiplayer" class="tn-screen hidden">
+          <div class="tn-topbar">
+            <button data-nav="menu" class="tn-btn tn-btn-sm" id="mp-back"></button>
+            <h2 id="mp-heading"></h2>
+            <span id="mp-status-pill" class="tn-mp-status"></span>
+          </div>
+          <div id="mp-body"></div>
+        </section>
+
         <!-- SETTINGS -->
         <section id="screen-settings" class="tn-screen hidden">
           <div class="tn-topbar">
@@ -197,6 +255,7 @@ class TrustNothingApp {
             </div>
           </div>
 
+          <div id="mp-ingame-bar" class="tn-mp-bar hidden"></div>
           <div class="tn-stage-wrap">
             <canvas id="game-canvas" width="${VIEW_W}" height="${VIEW_H}"></canvas>
 
@@ -328,6 +387,7 @@ class TrustNothingApp {
     $('#btn-modes').addEventListener('click', () => { this.sound.unlock(); this.sound.play('ui'); this.showScreen('modes'); });
     $('#btn-editor').addEventListener('click', () => { this.sound.unlock(); this.sound.play('ui'); this.showScreen('editor'); });
     $('#btn-achievements').addEventListener('click', () => { this.sound.unlock(); this.sound.play('ui'); this.showScreen('achievements'); });
+    $('#btn-multiplayer').addEventListener('click', () => { this.sound.unlock(); this.sound.play('ui'); this.showScreen('multiplayer'); });
     $('#btn-settings').addEventListener('click', () => {
       this.sound.unlock();
       this.sound.play('ui');
@@ -583,6 +643,7 @@ class TrustNothingApp {
     if (name === 'chapters') this._renderChapters();
     else if (name === 'modes') this._renderModes();
     else if (name === 'achievements') this._renderAchievements();
+    else if (name === 'multiplayer') this._renderMultiplayer();
     else if (name === 'settings') this._renderSettings();
     else if (name === 'editor') this._renderEditorUI();
   }
@@ -599,6 +660,15 @@ class TrustNothingApp {
     $('#btn-editor').textContent = this.t('editor');
     $('#btn-achievements').textContent = this.t('achievements');
     $('#btn-settings').textContent = this.t('settings');
+    const mpBtn = $('#btn-multiplayer');
+    if (mpBtn) {
+      const cnt = this.mp.isConnected() ? ` (${this.mp.roomCode} · ${this.mp.players.length}👥)` : '';
+      mpBtn.textContent = `🌐 ${this.t('multiplayer')}${cnt}`;
+    }
+    const mpBack = $('#mp-back');
+    if (mpBack) mpBack.textContent = '← ' + this.t('back');
+    const mpHead = $('#mp-heading');
+    if (mpHead) mpHead.textContent = this.t('mpTitle');
     $('#menu-controls-help').textContent = this.t('controlsHelp');
 
     const clearedCount = Object.keys(this.save.data.clearedLevels).length;
@@ -1127,6 +1197,11 @@ class TrustNothingApp {
     this.root.querySelector('#overlay-pause').classList.add('hidden');
     this.root.querySelector('#overlay-clear').classList.add('hidden');
     this.root.querySelector('#btn-stop-test').classList.add('hidden');
+    if (this.mp.isConnected()) {
+      this.mp.sendLevelChange(lv.id, false);
+      this.mp.sendPosition(this.engine, true);
+    }
+    this._updateMpInGameBar();
     this._updateHUD();
   }
 
@@ -1170,6 +1245,10 @@ class TrustNothingApp {
     if (this.playMode !== 'playtest') {
       this.save.recordDeath(cause);
     }
+    if (this.mp.isConnected() && this.engine.level) {
+      this.mp.sendDeath(this.engine.level.id, cause, this.engine.player.x, this.engine.player.y);
+      this._updateMpInGameBar();
+    }
     // V2 FIX: Complete Zero-Death reset logic (even on first level of chapter, no timer race!)
     if (this.playMode === 'zero_death') {
       if (this.zeroDeathTimer) clearTimeout(this.zeroDeathTimer);
@@ -1198,6 +1277,10 @@ class TrustNothingApp {
     const rank = GameEngine.computeRank(levelElapsed, this.sessionDeaths, noHint);
     if (this.playMode === 'speedrun') {
       this.speedrunTotal += levelElapsed;
+    }
+    if (this.mp.isConnected()) {
+      this.mp.sendClear(lv.id, levelElapsed, this.sessionDeaths);
+      this._updateMpInGameBar();
     }
     if (this.playMode !== 'playtest') {
       if (this.sessionDeaths === 0 && ghostFrames.length > 0) {
@@ -1271,6 +1354,13 @@ class TrustNothingApp {
           const inp = this.input.sample();
           this.engine.step(inp, FIXED_DT);
           this.accumulator -= FIXED_DT;
+        }
+        if (this.mp.isConnected() && this.engine.level) {
+          this.mp.stepInterpolation(dt);
+          this.engine.remotePeers = this.mp.getSameLevelPeers(this.engine.level.id);
+          this.mp.sendPosition(this.engine, false);
+        } else {
+          this.engine.remotePeers = [];
         }
         this.renderer.render(this.engine, dt);
         this._updateHUD();
@@ -1463,16 +1553,254 @@ class TrustNothingApp {
     });
   }
 
+  _renderMultiplayer() {
+    const s = this.save.data.settings;
+    const body = this.root.querySelector('#mp-body');
+    const pill = this.root.querySelector('#mp-status-pill');
+    if (!body || !pill) return;
+
+    const statusMap = {
+      disconnected: this.t('mpStatusDisconnected'),
+      connecting: this.t('mpStatusConnecting'),
+      connected: `${this.t('mpStatusConnected')} · ${this.mp.roomCode}${this.mp.latencyMs ? ` (${this.mp.latencyMs}ms)` : ''}`,
+      error: this.t('mpStatusError')
+    };
+    pill.className = `tn-mp-status ${this.mp.status}`;
+    pill.textContent = statusMap[this.mp.status] || statusMap.disconnected;
+
+    const connected = this.mp.isConnected();
+    const curRoom = connected ? this.mp.roomCode : this.mpDraftRoom;
+    const curMode = connected ? this.mp.mode : this.mpDraftMode;
+
+    const rosterHtml = this.mp.players.length
+      ? this.mp.players.map((p) => {
+          const isMe = this.mp.you && p.id === this.mp.you.id;
+          return `
+            <div class="tn-mp-player">
+              <span><span class="tn-dot" style="display:inline-block;margin-right:6px;background:${p.color}"></span><b>${p.name}</b>${isMe ? ' (You)' : ''}${p.isHost ? ` <span class="tn-rank-badge tn-rank-S">${this.t('mpHostBadge')}</span>` : ''}</span>
+              <span style="color:var(--muted)">${p.levelId} · 💀${p.deaths} · 🏆${p.clears}</span>
+            </div>
+          `;
+        }).join('')
+      : `<div class="tn-help-line">${this.t('mpStatusDisconnected')}</div>`;
+
+    const recHtml = this.mp.records.length
+      ? this.mp.records.slice(0, 8).map((r) =>
+          `<div class="tn-mp-player"><span><b>${r.player_name}</b> · ${r.level_id}</span><span>⏱ ${Number(r.best_time).toFixed(2)}s · 💀${r.deaths}</span></div>`
+        ).join('')
+      : `<div class="tn-help-line">${this.t('mpNoRecords')}</div>`;
+
+    body.innerHTML = `
+      <p class="tn-ch-desc" style="text-align:center">${this.t('mpSubtitle')}</p>
+      <div class="tn-mp-grid">
+        <div class="tn-mp-card">
+          <div class="tn-set-group">
+            <label>${this.t('mpServerUrl')}</label>
+            <div class="tn-mp-row">
+              <input id="mp-server-url" class="tn-input" type="text" placeholder="${this.t('mpServerPlaceholder')}" value="${s.mpServerUrl || ''}" ${connected ? 'disabled' : ''} />
+              <button id="mp-test-btn" class="tn-btn tn-btn-xs">${this.t('mpTestConn')}</button>
+            </div>
+          </div>
+          <div class="tn-set-group">
+            <label>${this.t('mpNickname')}</label>
+            <input id="mp-name" class="tn-input" type="text" maxlength="16" value="${s.mpName || 'Pipo'}" ${connected ? 'disabled' : ''} />
+          </div>
+          <div class="tn-set-group">
+            <label>${this.t('mpColor')}</label>
+            <div class="tn-color-swatches">
+              ${MP_COLORS.map((c) => `<button class="tn-swatch ${s.mpColor === c ? 'active' : ''}" data-mpcol="${c}" style="background:${c}" ${connected ? 'disabled' : ''}></button>`).join('')}
+            </div>
+          </div>
+          <div class="tn-set-group">
+            <label>${this.t('mpRoomCode')}</label>
+            <div class="tn-mp-row">
+              <input id="mp-room-code" class="tn-input" type="text" maxlength="12" value="${curRoom}" ${connected ? 'disabled' : ''} />
+              <button id="mp-rand-code" class="tn-btn tn-btn-xs" ${connected ? 'disabled' : ''}>${this.t('mpRandomCode')}</button>
+            </div>
+          </div>
+          <div class="tn-set-group">
+            <label>${this.t('mpMode')}</label>
+            <select id="mp-mode" class="tn-select" ${connected && !this.mp.you?.isHost ? 'disabled' : ''}>
+              <option value="chaos" ${curMode === 'chaos' ? 'selected' : ''}>${this.t('mpModeChaos')}</option>
+              <option value="coop_ghost" ${curMode === 'coop_ghost' ? 'selected' : ''}>${this.t('mpModeCoop')}</option>
+            </select>
+          </div>
+          <div class="tn-mp-row">
+            ${connected
+              ? `<button id="mp-disconnect" class="tn-btn tn-btn-sm tn-btn-danger">${this.t('mpDisconnect')}</button>
+                 <button id="mp-invite" class="tn-btn tn-btn-sm">${this.t('mpCopyInvite')}</button>
+                 <button id="mp-play" class="tn-btn tn-btn-sm tn-btn-primary">${this.t('mpStartPlay')}</button>`
+              : `<button id="mp-connect" class="tn-btn tn-btn-sm tn-btn-primary" style="flex:1">${this.t('mpConnect')}</button>`}
+          </div>
+          <div class="tn-help-line">${this.t('mpSetupHint')}</div>
+        </div>
+
+        <div class="tn-mp-card">
+          <h3>👥 ${this.t('mpPlayersHeading')} (${this.mp.players.length}/10)</h3>
+          <div class="tn-mp-roster">${rosterHtml}</div>
+          <h3 style="margin-top:6px">🏆 ${this.t('mpRecordsHeading')}</h3>
+          <div class="tn-mp-roster">${recHtml}</div>
+        </div>
+      </div>
+    `;
+
+    const urlInp = body.querySelector('#mp-server-url');
+    const nameInp = body.querySelector('#mp-name');
+    const codeInp = body.querySelector('#mp-room-code');
+    const modeSel = body.querySelector('#mp-mode');
+
+    urlInp?.addEventListener('change', () => { s.mpServerUrl = urlInp.value.trim(); this.save.save(); });
+    nameInp?.addEventListener('change', () => { s.mpName = nameInp.value.trim() || 'Pipo'; this.save.save(); });
+    codeInp?.addEventListener('input', () => { this.mpDraftRoom = codeInp.value.toUpperCase(); });
+    modeSel?.addEventListener('change', () => {
+      this.mpDraftMode = modeSel.value;
+      if (connected && this.mp.you?.isHost) this.mp.sendModeChange(modeSel.value);
+    });
+    body.querySelectorAll('[data-mpcol]').forEach((b) => {
+      b.addEventListener('click', () => {
+        s.mpColor = b.getAttribute('data-mpcol');
+        this.save.save();
+        this._renderMultiplayer();
+      });
+    });
+    body.querySelector('#mp-rand-code')?.addEventListener('click', () => {
+      this.mpDraftRoom = generateRoomCode(4);
+      if (codeInp) codeInp.value = this.mpDraftRoom;
+    });
+    body.querySelector('#mp-test-btn')?.addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      const rawUrl = urlInp?.value || s.mpServerUrl;
+      btn.textContent = this.t('mpTesting');
+      try {
+        const res = await this.mp.testHealth(rawUrl);
+        s.mpServerUrl = res.baseUrl;
+        this.save.save();
+        if (urlInp) urlInp.value = res.baseUrl;
+        this.showToast(`✅ ${this.t('mpTestOk')} (${res.ms}ms)`);
+      } catch {
+        this.showToast(`❌ ${this.t('mpTestFail')}`);
+      } finally {
+        btn.textContent = this.t('mpTestConn');
+      }
+    });
+    body.querySelector('#mp-connect')?.addEventListener('click', () => {
+      s.mpServerUrl = normalizeServerHttpUrl(urlInp?.value || s.mpServerUrl);
+      s.mpName = (nameInp?.value || s.mpName || 'Pipo').trim().slice(0, 16) || 'Pipo';
+      this.mpDraftRoom = (codeInp?.value || this.mpDraftRoom || generateRoomCode(4)).toUpperCase();
+      this.save.save();
+      if (!s.mpServerUrl) {
+        this.showToast(this.t('mpTestFail'));
+        return;
+      }
+      const curLv = ALL_LEVELS[Math.min(ALL_LEVELS.length - 1, Math.max(0, this.save.data.unlockedLevel - 1))]?.id || '1-1';
+      this.mp.connect({
+        serverUrl: s.mpServerUrl,
+        roomCode: this.mpDraftRoom,
+        name: s.mpName,
+        color: s.mpColor,
+        mode: this.mpDraftMode,
+        levelId: curLv
+      });
+    });
+    body.querySelector('#mp-disconnect')?.addEventListener('click', () => {
+      this.mp.disconnect();
+      this._renderMultiplayer();
+    });
+    body.querySelector('#mp-invite')?.addEventListener('click', () => {
+      const invite = this.mp.buildInviteUrl(location.href);
+      this._copyText(invite);
+      this.showToast(this.t('mpInviteCopied'));
+    });
+    body.querySelector('#mp-play')?.addEventListener('click', () => {
+      const targetId = this.mp.roomLevelId || '1-1';
+      const idx = Math.max(0, ALL_LEVELS.findIndex((l) => l.id === targetId));
+      this.startLevel(idx, 'normal');
+    });
+  }
+
+  _updateMpInGameBar() {
+    const bar = this.root.querySelector('#mp-ingame-bar');
+    if (!bar) return;
+    if (!this.mp.isConnected()) {
+      bar.classList.add('hidden');
+      return;
+    }
+    bar.classList.remove('hidden');
+    const peersHtml = this.mp.players.map((p) =>
+      `<span title="${p.levelId}"><span class="tn-dot" style="display:inline-block;margin-right:3px;background:${p.color}"></span>${p.name}(${p.levelId})</span>`
+    ).join('');
+
+    const isHost = !!this.mp.you?.isHost;
+    const syncBtn = isHost ? `<button id="mp-bar-sync" class="tn-btn tn-btn-xs">${this.t('mpSyncStage')}</button>` : '';
+    const chaosHtml = this.mp.mode === 'chaos' ? `
+      <div class="tn-mp-bar-group">
+        <span>😈 ${this.t('mpPrankCharges')}: <b>${this.mp.prankCharges}/3</b></span>
+        <button class="tn-btn tn-btn-xs tn-btn-warn" data-prank="fake_countdown" ${this.mp.prankCharges <= 0 ? 'disabled' : ''}>${this.t('mpPrankCountdown')}</button>
+        <button class="tn-btn tn-btn-xs tn-btn-danger" data-prank="fake_death" ${this.mp.prankCharges <= 0 ? 'disabled' : ''}>${this.t('mpPrankDeath')}</button>
+        <button class="tn-btn tn-btn-xs" data-prank="hud_scramble" ${this.mp.prankCharges <= 0 ? 'disabled' : ''}>${this.t('mpPrankHud')}</button>
+        <button class="tn-btn tn-btn-xs tn-btn-danger" data-prank="missile" ${this.mp.prankCharges <= 0 ? 'disabled' : ''}>${this.t('mpPrankMissile')}</button>
+      </div>` : '';
+
+    bar.innerHTML = `
+      <div class="tn-mp-bar-group">
+        <span>🌐 <b>${this.mp.roomCode}</b></span>
+        ${peersHtml}
+        ${syncBtn}
+      </div>
+      ${chaosHtml}
+    `;
+    bar.querySelector('#mp-bar-sync')?.addEventListener('click', () => {
+      if (this.engine.level) {
+        this.mp.sendLevelChange(this.engine.level.id, true);
+        this.showToast(`🧭 ${this.engine.level.id}`);
+      }
+    });
+    bar.querySelectorAll('[data-prank]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const kind = b.getAttribute('data-prank');
+        if (this.mp.sendPrank(kind)) {
+          this.showToast(this.t('mpPrankSent') + kind);
+          this._updateMpInGameBar();
+        }
+      });
+    });
+  }
+
   _checkUrlHashLevel() {
     try {
       const h = location.hash || '';
-      if (!h.startsWith('#level=')) return;
-      const code = decodeURIComponent(h.slice(7));
-      const parsed = decodeShareCode(code);
-      const check = validateLevel(parsed, false);
-      if (check.valid) {
-        this.playCustomLevel(parsed, true);
-        this.showToast(this.t('customLevels') + ': ' + (parsed.nameZh || 'Shared'));
+      if (h.startsWith('#level=')) {
+        const code = decodeURIComponent(h.slice(7));
+        const parsed = decodeShareCode(code);
+        const check = validateLevel(parsed, false);
+        if (check.valid) {
+          this.playCustomLevel(parsed, true);
+          this.showToast(this.t('customLevels') + ': ' + (parsed.nameZh || 'Shared'));
+        }
+        return;
+      }
+      if (h.includes('room=')) {
+        const params = new URLSearchParams(h.slice(1));
+        const room = params.get('room');
+        const ws = params.get('ws');
+        if (ws) {
+          this.save.data.settings.mpServerUrl = normalizeServerHttpUrl(ws);
+          this.save.save();
+        }
+        if (room) {
+          this.mpDraftRoom = room.toUpperCase();
+          this.showScreen('multiplayer');
+          if (this.save.data.settings.mpServerUrl) {
+            this.mp.connect({
+              serverUrl: this.save.data.settings.mpServerUrl,
+              roomCode: this.mpDraftRoom,
+              name: this.save.data.settings.mpName || 'Pipo',
+              color: this.save.data.settings.mpColor || '#38bdf8',
+              mode: 'chaos',
+              levelId: '1-1'
+            });
+          }
+        }
       }
     } catch { /* ignore invalid hash */ }
   }
