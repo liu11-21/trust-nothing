@@ -314,13 +314,11 @@ class TrustNothingApp {
           <div id="settings-body" class="tn-settings-body"></div>
         </section>
 
-        <!-- GAMEPLAY (Full-Bleed Canvas + Independent DOM Overlay Layers) -->
+        <!-- GAMEPLAY (CSS Grid: Slim HUD + Unobstructed Stage + Non-Overlapping Handheld Controls) -->
         <section id="screen-play" class="tn-screen tn-play-screen hidden">
-          <div id="game-root" class="tn-stage-wrap">
-            <canvas id="game-canvas" width="${VIEW_W}" height="${VIEW_H}"></canvas>
-
-            <!-- Top Floating HUD Overlay Layer -->
-            <div id="hud-layer" class="overlay-layer">
+          <div id="game-root" class="tn-stage-wrap layout-docked">
+            <!-- Slim Top HUD Bar (Outside Canvas) -->
+            <header id="hud-layer" class="tn-hud-area">
               <div class="tn-hud">
                 <div class="tn-hud-left">
                   <span id="hud-level" class="tn-hud-pill">1-1</span>
@@ -335,37 +333,47 @@ class TrustNothingApp {
                     <button id="btn-hud-more" class="tn-btn tn-btn-xs tn-more-btn" aria-label="More">⋯</button>
                     <div id="hud-more-menu" class="tn-hud-more-menu">
                       <button id="btn-touch-style" class="tn-btn tn-btn-xs"></button>
+                      <button id="btn-touch-layout" class="tn-btn tn-btn-xs"></button>
                       <button id="btn-zoom" class="tn-btn tn-btn-xs">🔍 1.6x</button>
-                      <button id="btn-toggle-dock" class="tn-btn tn-btn-xs" title="Touch Dock">🎮</button>
+                      <button id="btn-toggle-dock" class="tn-btn tn-btn-xs" title="Touch Dock" aria-label="Toggle Touch Controls">🎮</button>
                       <button id="btn-hint" class="tn-btn tn-btn-xs"></button>
-                      <button id="btn-quick-restart" class="tn-btn tn-btn-xs">↻</button>
+                      <button id="btn-quick-restart" class="tn-btn tn-btn-xs" aria-label="Restart">↻</button>
                     </div>
                   </div>
                   <button id="btn-stop-test" class="tn-btn tn-btn-xs tn-btn-warn hidden"></button>
-                  <button id="btn-pause" class="tn-btn tn-btn-xs">⏸</button>
+                  <button id="btn-pause" class="tn-btn tn-btn-xs" aria-label="Pause">⏸</button>
                 </div>
               </div>
               <div id="mp-ingame-bar" class="tn-mp-bar hidden"></div>
+            </header>
+
+            <!-- Dedicated Unobstructed Game Stage -->
+            <div id="game-stage" class="tn-game-stage">
+              <canvas id="game-canvas" width="${VIEW_W}" height="${VIEW_H}"></canvas>
             </div>
 
-            <!-- Bottom Floating Multi-Touch Control Layer (strictly @media (pointer: coarse)) -->
-            <div id="touch-layer" class="overlay-layer">
-              <div class="tn-touch-left">
-                <div id="joystick-zone" class="touch-control" aria-label="Joystick">
-                  <div class="joystick-base">
-                    <span class="joy-arrow-l">◀</span>
-                    <span class="joy-arrow-r">▶</span>
-                    <div id="tc-joystick-knob" class="joystick-knob"></div>
-                  </div>
-                </div>
-                <div id="tc-dpad" class="touch-control hidden">
-                  <button id="tc-left" class="tn-tc-btn" aria-label="Left">◀</button>
-                  <button id="tc-right" class="tn-tc-btn" aria-label="Right">▶</button>
+            <!-- Left Control Dock (Joystick / D-Pad) -->
+            <div id="touch-left-dock" class="tn-touch-dock tn-touch-dock-left">
+              <div id="joystick-zone" class="touch-control" aria-label="Joystick">
+                <div class="joystick-base">
+                  <span class="joy-arrow-l" aria-hidden="true">◀</span>
+                  <span class="joy-arrow-r" aria-hidden="true">▶</span>
+                  <div id="tc-joystick-knob" class="joystick-knob"></div>
                 </div>
               </div>
+              <div id="tc-dpad" class="touch-control hidden">
+                <button id="tc-left" class="tn-tc-btn" aria-label="Left">◀</button>
+                <button id="tc-right" class="tn-tc-btn" aria-label="Right">▶</button>
+              </div>
+            </div>
+
+            <!-- Right Control Dock (Emote/Restart + Jump) -->
+            <div id="touch-right-dock" class="tn-touch-dock tn-touch-dock-right">
               <div id="action-cluster" class="touch-control">
-                <button id="tc-mini-emote" class="action-btn hidden" aria-label="Emote">😀</button>
-                <button id="tc-mini-restart" class="action-btn" aria-label="Restart">↻</button>
+                <div class="tn-action-aux">
+                  <button id="tc-mini-emote" class="action-btn hidden" aria-label="Emote">😀</button>
+                  <button id="tc-mini-restart" class="action-btn" aria-label="Restart">↻</button>
+                </div>
                 <button id="tc-jump" class="action-btn primary" aria-label="Jump">▲</button>
               </div>
             </div>
@@ -552,6 +560,18 @@ class TrustNothingApp {
       $('#hud-more-menu')?.classList.remove('open');
       this._refreshTexts();
     });
+    $('#btn-touch-layout')?.addEventListener('click', () => {
+      const s = this.save.data.settings;
+      s.touchLayout = s.touchLayout === 'floating' ? 'docked' : 'floating';
+      this.save.save();
+      this.hudMoreOpen = false;
+      $('#hud-more-menu')?.classList.remove('open');
+      this._refreshTexts();
+      requestAnimationFrame(() => {
+        this.gameViewport?.resize();
+        this._syncViewportMetrics();
+      });
+    });
     $('#btn-dismiss-rotate')?.addEventListener('click', () => {
       this._rotateDismissed = true;
       $('#rotate-overlay')?.classList.remove('enforce-landscape');
@@ -596,7 +616,10 @@ class TrustNothingApp {
       }
       this.save.save();
       this._refreshTexts();
-      this._syncViewportMetrics();
+      requestAnimationFrame(() => {
+        this.gameViewport?.resize();
+        this._syncViewportMetrics();
+      });
     });
     $('#btn-quick-restart').addEventListener('click', () => {
       if (!this.paused && !this.modalPaused) this._handleManualRestart();
@@ -834,17 +857,13 @@ class TrustNothingApp {
   _syncViewportMetrics() {
     if (!this.gameViewport || !this.engine || !this.renderer) return;
     const vp = this.gameViewport;
-    const hudEl = this.root?.querySelector('#hud-layer .tn-hud');
-    const mpEl = this.root?.querySelector('#mp-ingame-bar');
-    const hudH = (hudEl?.getBoundingClientRect?.().height || 44)
-      + (mpEl && !mpEl.classList.contains('hidden') ? (mpEl.getBoundingClientRect?.().height || 0) + 6 : 0);
-    const touchLayer = this.root?.querySelector('#touch-layer');
-    const touchVisible = touchLayer && typeof getComputedStyle === 'function'
-      ? getComputedStyle(touchLayer).display !== 'none'
+    const leftDock = this.root?.querySelector('#touch-left-dock');
+    const touchVisible = leftDock && typeof getComputedStyle === 'function'
+      ? getComputedStyle(leftDock).display !== 'none'
       : false;
-    const safeTopLogical = (hudH + 10) / Math.max(0.25, vp.scale);
-    const safeBottomLogical = (vp.isPortrait && touchVisible) ? (148 / Math.max(0.25, vp.scale)) : 0;
-    this.renderer.safeTopLogical = safeTopLogical;
+    const isFloating = !!this.root?.querySelector('#game-root')?.classList.contains('layout-floating');
+    this.renderer.safeTopLogical = 0;
+    const safeBottomLogical = (isFloating && vp.isPortrait && touchVisible) ? (152 / Math.max(0.25, vp.scale)) : 0;
     this.engine.setViewport(vp.worldWidth, vp.worldHeight, safeBottomLogical);
   }
 
@@ -983,15 +1002,23 @@ class TrustNothingApp {
       }
     }
 
-    const tc = $('#touch-layer');
+    const gameRoot = $('#game-root');
     const mode = this.save.data.settings.touchControlMode === 'dpad' ? 'dpad' : 'joystick';
+    const layout = this.save.data.settings.touchLayout === 'floating' ? 'floating' : 'docked';
     const tsBtn = $('#btn-touch-style');
     if (tsBtn) tsBtn.textContent = mode === 'joystick' ? this.t('switchToDpad') : this.t('switchToJoystick');
-    if (tc) {
-      tc.classList.toggle('user-hidden', this.save.data.settings.showTouchDock === false);
-      tc.classList.toggle('user-forced', !!this._touchForced);
-      tc.style.opacity = String(this.save.data.settings.touchOpacity ?? 0.9);
-      tc.style.setProperty('--tc-scale', String(this.save.data.settings.touchSize ?? 1.0));
+    const tlBtn = $('#btn-touch-layout');
+    if (tlBtn) tlBtn.textContent = layout === 'floating' ? this.t('switchToDocked') : this.t('switchToFloating');
+    if (gameRoot) {
+      const rawScale = this.save.data.settings.touchSize ?? 1.0;
+      gameRoot.classList.toggle('layout-docked', layout !== 'floating');
+      gameRoot.classList.toggle('layout-floating', layout === 'floating');
+      gameRoot.classList.toggle('touch-hidden', this.save.data.settings.showTouchDock === false);
+      gameRoot.classList.toggle('touch-forced', !!this._touchForced);
+      gameRoot.style.setProperty('--tc-scale', String(rawScale));
+      gameRoot.style.setProperty('--tc-dock-scale', String(Math.max(0.85, Math.min(1.22, rawScale))));
+      gameRoot.style.setProperty('--tc-ctrl-scale', String(Math.max(0.75, Math.min(1.18, rawScale))));
+      gameRoot.style.setProperty('--tc-opacity', String(this.save.data.settings.touchOpacity ?? 0.9));
       $('#tc-dpad')?.classList.toggle('hidden', mode === 'joystick');
       $('#joystick-zone')?.classList.toggle('hidden', mode !== 'joystick');
       $('#tc-mini-emote')?.classList.toggle('hidden', !this.mp.isConnected());
@@ -1173,6 +1200,13 @@ class TrustNothingApp {
         </select>
       </div>
       <div class="tn-set-group">
+        <label>${this.t('touchLayout')}</label>
+        <select id="set-tclayout" class="tn-select">
+          <option value="docked" ${s.touchLayout !== 'floating' ? 'selected' : ''}>${this.t('touchLayoutDocked')}</option>
+          <option value="floating" ${s.touchLayout === 'floating' ? 'selected' : ''}>${this.t('touchLayoutFloating')}</option>
+        </select>
+      </div>
+      <div class="tn-set-group">
         <label>${this.t('quality')}</label>
         <select id="set-qual" class="tn-select">
           <option value="high" ${s.quality === 'high' ? 'selected' : ''}>${this.t('qHigh')}</option>
@@ -1210,6 +1244,10 @@ class TrustNothingApp {
     `;
 
     const bind = (id, fn) => body.querySelector(id)?.addEventListener('change', fn);
+    const syncViewportLater = () => requestAnimationFrame(() => {
+      this.gameViewport?.resize();
+      this._syncViewportMetrics();
+    });
     bind('#set-lang', (e) => { s.lang = e.target.value; this.engine.lang = s.lang; this.save.save(); this._refreshTexts(); this._renderSettings(); });
     bind('#set-mvol', (e) => { s.masterVol = Number(e.target.value); this.save.save(); this._renderSettings(); });
     bind('#set-bgmvol', (e) => { s.musicVol = Number(e.target.value); this.save.save(); this._renderSettings(); });
@@ -1219,17 +1257,18 @@ class TrustNothingApp {
     bind('#set-shake', (e) => { s.screenShake = e.target.checked; this.save.save(); });
     bind('#set-motion', (e) => { s.reduceMotion = e.target.checked; this.save.save(); });
     bind('#set-flash', (e) => { s.antiFlash = e.target.checked; this.save.save(); });
-    bind('#set-dock', (e) => { s.showTouchDock = e.target.checked; this.save.save(); this._refreshTexts(); });
+    bind('#set-dock', (e) => { s.showTouchDock = e.target.checked; this.save.save(); this._refreshTexts(); syncViewportLater(); });
     bind('#set-dmarkers', (e) => { s.deathMarkers = e.target.checked; this.save.save(); });
     bind('#set-ghost', (e) => { s.ghostReplay = e.target.checked; this.save.save(); });
     bind('#set-haptics', (e) => { s.haptics = e.target.checked; this.save.save(); });
     bind('#set-wakelock', (e) => { s.wakeLock = e.target.checked; this.save.save(); });
     bind('#set-landscape', (e) => { s.enforceLandscape = e.target.checked; this._rotateDismissed = false; this.save.save(); this._refreshTexts(); });
     bind('#set-tcmode', (e) => { s.touchControlMode = e.target.value; this.save.save(); this._refreshTexts(); });
+    bind('#set-tclayout', (e) => { s.touchLayout = e.target.value === 'floating' ? 'floating' : 'docked'; this.save.save(); this._refreshTexts(); syncViewportLater(); });
     body.querySelector('#set-install')?.addEventListener('click', () => this._openInstallModal());
     bind('#set-qual', (e) => { s.quality = e.target.value; this.save.save(); });
     bind('#set-zoom', (e) => { s.cameraZoom = Number(e.target.value); this.engine.cameraZoom = s.cameraZoom; this._syncViewportMetrics(); this.save.save(); this._refreshTexts(); this._renderSettings(); });
-    bind('#set-tsize', (e) => { s.touchSize = Number(e.target.value); this.save.save(); this._refreshTexts(); this._renderSettings(); });
+    bind('#set-tsize', (e) => { s.touchSize = Number(e.target.value); this.save.save(); this._refreshTexts(); syncViewportLater(); this._renderSettings(); });
     bind('#set-topac', (e) => { s.touchOpacity = Number(e.target.value); this.save.save(); this._refreshTexts(); this._renderSettings(); });
 
     body.querySelectorAll('[data-rebind]').forEach((btn) => {

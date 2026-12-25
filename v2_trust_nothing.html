@@ -175,7 +175,7 @@
     .tn-tabbar-btn .ico { font-size: 18px; line-height: 1.1; }
     .tn-tabbar-btn.active { color: var(--primary); background: rgba(56, 189, 248, 0.14); }
 
-    /* FULL-BLEED PLAY SCREEN + INDEPENDENT DOM OVERLAY LAYERS */
+    /* PLAY SCREEN: CSS GRID (Slim HUD + Unobstructed Stage + Non-Overlapping Handheld Control Docks) */
     .tn-play-screen {
       padding: 0;
       overflow: hidden;
@@ -189,6 +189,41 @@
       min-height: 0;
       overflow: hidden;
       background: #0b0f19;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr);
+      grid-template-areas:
+        "hud"
+        "stage";
+      --tc-scale: 1;
+      --tc-dock-scale: 1;
+      --tc-ctrl-scale: 1;
+      --tc-opacity: 0.9;
+    }
+    #hud-layer.tn-hud-area {
+      grid-area: hud;
+      position: relative;
+      z-index: 30;
+      overflow: visible;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      background: rgba(11, 15, 25, 0.96);
+      border-bottom: 1px solid rgba(56, 189, 248, 0.2);
+      padding:
+        max(6px, var(--safe-top))
+        max(10px, var(--safe-right))
+        6px
+        max(10px, var(--safe-left));
+    }
+    #game-stage.tn-game-stage {
+      grid-area: stage;
+      position: relative;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+      background: #0b0f19;
+      z-index: 1;
     }
     #game-canvas, #editor-canvas {
       display: block;
@@ -196,25 +231,6 @@
       height: 100%;
       image-rendering: pixelated;
       touch-action: none;
-    }
-    .overlay-layer {
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      padding:
-        calc(8px + var(--safe-top))
-        calc(12px + var(--safe-right))
-        calc(14px + var(--safe-bottom))
-        calc(12px + var(--safe-left));
-      box-sizing: border-box;
-      z-index: 20;
-    }
-    #hud-layer {
-      display: flex;
-      flex-direction: column;
-      justify-content: flex-start;
-      gap: 6px;
-      z-index: 25;
     }
     .tn-hud {
       display: flex;
@@ -229,56 +245,325 @@
     .tn-hud-left { flex: 1; overflow: hidden; }
     .tn-hud-pill {
       pointer-events: auto;
-      background: rgba(11, 15, 25, 0.72);
-      backdrop-filter: blur(4px);
-      border: 1.5px solid rgba(148, 163, 184, 0.35);
-      border-radius: 10px;
-      padding: 5px 9px;
+      background: rgba(19, 26, 42, 0.92);
+      border: 1.5px solid rgba(148, 163, 184, 0.32);
+      border-radius: 9px;
+      padding: 4px 9px;
       font-size: 12.5px;
       font-weight: 700;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    .tn-pill-accent { background: rgba(244,63,94,0.3); border-color: var(--accent); color: #fecdd3; }
+    .tn-pill-accent { background: rgba(244,63,94,0.28); border-color: var(--accent); color: #fecdd3; }
     .tn-hud .tn-btn, .tn-hud-more-wrap, .tn-mp-bar, .tn-mp-bar * { pointer-events: auto; }
-    .tn-hud .tn-btn { background: rgba(15, 23, 42, 0.72); backdrop-filter: blur(4px); border-color: rgba(148, 163, 184, 0.38); }
+    .tn-hud .tn-btn { background: rgba(28, 38, 59, 0.92); border-color: rgba(148, 163, 184, 0.34); }
     .tn-hud-more-wrap { position: relative; display: flex; align-items: center; gap: 4px; }
     .tn-hud-more-menu { display: flex; align-items: center; gap: 4px; }
     .tn-more-btn { display: none; }
 
-    /* TOUCH CONTROL OVERLAY LAYER (strictly @media (pointer: coarse) — never max-width!) */
-    #touch-layer {
+    /* TOUCH CONTROL DOCKS (hidden on desktop unless forced; strictly @media (pointer: coarse)) */
+    .tn-touch-dock {
       display: none;
-      justify-content: space-between;
-      align-items: flex-end;
-      z-index: 22;
-      --tc-scale: 1;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      position: relative;
+      z-index: 20;
+      min-width: 0;
+      min-height: 0;
+      background: linear-gradient(180deg, #101727 0%, #090d18 100%);
     }
-    @media (pointer: coarse) {
-      #touch-layer:not(.user-hidden) { display: flex; }
+    .tn-touch-dock-left { grid-area: left; }
+    .tn-touch-dock-right { grid-area: right; }
+    .tn-touch-dock > .touch-control {
+      opacity: var(--tc-opacity, 0.9);
+      touch-action: none;
     }
-    #touch-layer.user-forced:not(.user-hidden) { display: flex; }
     .touch-control, .action-btn, .tn-tc-btn {
       pointer-events: auto;
       touch-action: none;
     }
-    .tn-touch-left {
+    .tn-action-aux {
       display: flex;
-      align-items: flex-end;
+      align-items: center;
+      justify-content: center;
       gap: 10px;
-      touch-action: none;
     }
+
+    /* DOCKED PORTRAIT (GameBoy-style bottom console deck — 0px overlap with #game-stage) */
+    @media (pointer: coarse) and (orientation: portrait) {
+      #game-root.layout-docked:not(.touch-hidden) {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr) auto;
+        grid-template-areas:
+          "hud hud"
+          "stage stage"
+          "left right";
+      }
+      #game-root.layout-docked:not(.touch-hidden) .tn-touch-dock {
+        display: flex;
+        align-items: center;
+        min-height: calc(clamp(144px, 21.5dvh, 186px) * var(--tc-dock-scale, 1) + var(--safe-bottom));
+        border-top: 1px solid rgba(56, 189, 248, 0.22);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+      }
+      #game-root.layout-docked:not(.touch-hidden) .tn-touch-dock-left {
+        justify-content: flex-start;
+        padding: 10px 8px calc(14px + var(--safe-bottom)) calc(14px + var(--safe-left));
+      }
+      #game-root.layout-docked:not(.touch-hidden) .tn-touch-dock-right {
+        justify-content: flex-end;
+        padding: 10px calc(14px + var(--safe-right)) calc(14px + var(--safe-bottom)) 8px;
+      }
+      #game-root.layout-docked:not(.touch-hidden) #joystick-zone {
+        width: clamp(112px, 27vmin, 146px);
+        height: clamp(112px, 27vmin, 146px);
+        transform: scale(var(--tc-ctrl-scale, 1));
+        transform-origin: left center;
+      }
+      #game-root.layout-docked:not(.touch-hidden) #tc-dpad {
+        transform: scale(var(--tc-ctrl-scale, 1));
+        transform-origin: left center;
+      }
+      #game-root.layout-docked:not(.touch-hidden) #action-cluster {
+        flex-direction: row;
+        align-items: center;
+        transform: scale(var(--tc-ctrl-scale, 1));
+        transform-origin: right center;
+      }
+    }
+    @media (orientation: portrait) {
+      #game-root.layout-docked.touch-forced:not(.touch-hidden) {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr) auto;
+        grid-template-areas:
+          "hud hud"
+          "stage stage"
+          "left right";
+      }
+      #game-root.layout-docked.touch-forced:not(.touch-hidden) .tn-touch-dock {
+        display: flex;
+        align-items: center;
+        min-height: calc(clamp(144px, 21.5dvh, 186px) * var(--tc-dock-scale, 1) + var(--safe-bottom));
+        border-top: 1px solid rgba(56, 189, 248, 0.22);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+      }
+      #game-root.layout-docked.touch-forced:not(.touch-hidden) .tn-touch-dock-left {
+        justify-content: flex-start;
+        padding: 10px 8px calc(14px + var(--safe-bottom)) calc(14px + var(--safe-left));
+      }
+      #game-root.layout-docked.touch-forced:not(.touch-hidden) .tn-touch-dock-right {
+        justify-content: flex-end;
+        padding: 10px calc(14px + var(--safe-right)) calc(14px + var(--safe-bottom)) 8px;
+      }
+      #game-root.layout-docked.touch-forced:not(.touch-hidden) #joystick-zone {
+        width: clamp(112px, 27vmin, 146px);
+        height: clamp(112px, 27vmin, 146px);
+        transform: scale(var(--tc-ctrl-scale, 1));
+        transform-origin: left center;
+      }
+      #game-root.layout-docked.touch-forced:not(.touch-hidden) #tc-dpad {
+        transform: scale(var(--tc-ctrl-scale, 1));
+        transform-origin: left center;
+      }
+      #game-root.layout-docked.touch-forced:not(.touch-hidden) #action-cluster {
+        flex-direction: row;
+        align-items: center;
+        transform: scale(var(--tc-ctrl-scale, 1));
+        transform-origin: right center;
+      }
+    }
+
+    /* DOCKED LANDSCAPE (Switch-style left/right control wings — 0px overlap with #game-stage) */
+    @media (pointer: coarse) and (orientation: landscape) {
+      #game-root.layout-docked:not(.touch-hidden) {
+        grid-template-columns:
+          calc(clamp(124px, 16.5vw, 156px) * var(--tc-dock-scale, 1) + var(--safe-left))
+          minmax(0, 1fr)
+          calc(clamp(96px, 13vw, 134px) * var(--tc-dock-scale, 1) + var(--safe-right));
+        grid-template-rows: auto minmax(0, 1fr);
+        grid-template-areas:
+          "hud hud hud"
+          "left stage right";
+      }
+      #game-root.layout-docked:not(.touch-hidden) .tn-touch-dock {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-end;
+        padding-top: 10px;
+        padding-bottom: calc(clamp(18px, 8dvh, 64px) + var(--safe-bottom));
+      }
+      #game-root.layout-docked:not(.touch-hidden) .tn-touch-dock-left {
+        padding-left: max(6px, var(--safe-left));
+        padding-right: 6px;
+        border-right: 1px solid rgba(56, 189, 248, 0.22);
+      }
+      #game-root.layout-docked:not(.touch-hidden) .tn-touch-dock-right {
+        padding-left: 6px;
+        padding-right: max(6px, var(--safe-right));
+        border-left: 1px solid rgba(56, 189, 248, 0.22);
+      }
+      #game-root.layout-docked:not(.touch-hidden) #joystick-zone {
+        width: clamp(98px, 26vmin, 122px);
+        height: clamp(98px, 26vmin, 122px);
+        transform: scale(var(--tc-ctrl-scale, 1));
+        transform-origin: center bottom;
+      }
+      #game-root.layout-docked:not(.touch-hidden) #tc-dpad {
+        gap: 6px;
+        transform: scale(var(--tc-ctrl-scale, 1));
+        transform-origin: center bottom;
+      }
+      #game-root.layout-docked:not(.touch-hidden) .tn-tc-btn {
+        width: clamp(48px, 13.5vmin, 62px);
+        height: clamp(48px, 13.5vmin, 62px);
+        border-radius: 14px;
+        font-size: clamp(19px, 5vmin, 24px);
+      }
+      #game-root.layout-docked:not(.touch-hidden) #action-cluster {
+        flex-direction: column;
+        align-items: center;
+        gap: clamp(10px, 3vmin, 16px);
+        transform: scale(var(--tc-ctrl-scale, 1));
+        transform-origin: center bottom;
+      }
+      #game-root.layout-docked:not(.touch-hidden) .tn-action-aux {
+        flex-direction: column;
+        gap: 10px;
+      }
+      #game-root.layout-docked:not(.touch-hidden) .action-btn {
+        width: clamp(44px, 11vmin, 52px);
+        height: clamp(44px, 11vmin, 52px);
+        font-size: 18px;
+      }
+      #game-root.layout-docked:not(.touch-hidden) .action-btn.primary {
+        width: clamp(68px, 18vmin, 84px);
+        height: clamp(68px, 18vmin, 84px);
+        font-size: clamp(24px, 6.2vmin, 30px);
+      }
+    }
+    @media (orientation: landscape) {
+      #game-root.layout-docked.touch-forced:not(.touch-hidden) {
+        grid-template-columns:
+          calc(clamp(124px, 16.5vw, 156px) * var(--tc-dock-scale, 1) + var(--safe-left))
+          minmax(0, 1fr)
+          calc(clamp(96px, 13vw, 134px) * var(--tc-dock-scale, 1) + var(--safe-right));
+        grid-template-rows: auto minmax(0, 1fr);
+        grid-template-areas:
+          "hud hud hud"
+          "left stage right";
+      }
+      #game-root.layout-docked.touch-forced:not(.touch-hidden) .tn-touch-dock {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-end;
+        padding-top: 10px;
+        padding-bottom: calc(clamp(18px, 8dvh, 64px) + var(--safe-bottom));
+      }
+      #game-root.layout-docked.touch-forced:not(.touch-hidden) .tn-touch-dock-left {
+        padding-left: max(6px, var(--safe-left));
+        padding-right: 6px;
+        border-right: 1px solid rgba(56, 189, 248, 0.22);
+      }
+      #game-root.layout-docked.touch-forced:not(.touch-hidden) .tn-touch-dock-right {
+        padding-left: 6px;
+        padding-right: max(6px, var(--safe-right));
+        border-left: 1px solid rgba(56, 189, 248, 0.22);
+      }
+      #game-root.layout-docked.touch-forced:not(.touch-hidden) #joystick-zone {
+        width: clamp(98px, 26vmin, 122px);
+        height: clamp(98px, 26vmin, 122px);
+        transform: scale(var(--tc-ctrl-scale, 1));
+        transform-origin: center bottom;
+      }
+      #game-root.layout-docked.touch-forced:not(.touch-hidden) #tc-dpad {
+        gap: 6px;
+        transform: scale(var(--tc-ctrl-scale, 1));
+        transform-origin: center bottom;
+      }
+      #game-root.layout-docked.touch-forced:not(.touch-hidden) .tn-tc-btn {
+        width: clamp(48px, 13.5vmin, 62px);
+        height: clamp(48px, 13.5vmin, 62px);
+        border-radius: 14px;
+        font-size: clamp(19px, 5vmin, 24px);
+      }
+      #game-root.layout-docked.touch-forced:not(.touch-hidden) #action-cluster {
+        flex-direction: column;
+        align-items: center;
+        gap: clamp(10px, 3vmin, 16px);
+        transform: scale(var(--tc-ctrl-scale, 1));
+        transform-origin: center bottom;
+      }
+      #game-root.layout-docked.touch-forced:not(.touch-hidden) .tn-action-aux {
+        flex-direction: column;
+        gap: 10px;
+      }
+      #game-root.layout-docked.touch-forced:not(.touch-hidden) .action-btn {
+        width: clamp(44px, 11vmin, 52px);
+        height: clamp(44px, 11vmin, 52px);
+        font-size: 18px;
+      }
+      #game-root.layout-docked.touch-forced:not(.touch-hidden) .action-btn.primary {
+        width: clamp(68px, 18vmin, 84px);
+        height: clamp(68px, 18vmin, 84px);
+        font-size: clamp(24px, 6.2vmin, 30px);
+      }
+    }
+
+    /* OPTIONAL FLOATING OVERLAY MODE (full-width stage under slim HUD bar) */
+    @media (pointer: coarse) {
+      #game-root.layout-floating:not(.touch-hidden) .tn-touch-dock {
+        display: flex;
+        position: absolute;
+        bottom: calc(14px + var(--safe-bottom));
+        align-items: flex-end;
+        background: transparent;
+        border: none;
+        box-shadow: none;
+        pointer-events: none;
+        z-index: 22;
+      }
+      #game-root.layout-floating:not(.touch-hidden) .tn-touch-dock-left {
+        left: calc(12px + var(--safe-left));
+      }
+      #game-root.layout-floating:not(.touch-hidden) .tn-touch-dock-right {
+        right: calc(12px + var(--safe-right));
+      }
+    }
+    #game-root.layout-floating.touch-forced:not(.touch-hidden) .tn-touch-dock {
+      display: flex;
+      position: absolute;
+      bottom: calc(14px + var(--safe-bottom));
+      align-items: flex-end;
+      background: transparent;
+      border: none;
+      box-shadow: none;
+      pointer-events: none;
+      z-index: 22;
+    }
+    #game-root.layout-floating.touch-forced:not(.touch-hidden) .tn-touch-dock-left {
+      left: calc(12px + var(--safe-left));
+    }
+    #game-root.layout-floating.touch-forced:not(.touch-hidden) .tn-touch-dock-right {
+      right: calc(12px + var(--safe-right));
+    }
+    #game-root.layout-floating .joystick-base { background: rgba(15, 23, 42, 0.28); }
+    #game-root.layout-floating .tn-tc-btn,
+    #game-root.layout-floating .action-btn { background: rgba(15, 23, 42, 0.36); }
+    #game-root.layout-floating .action-btn.primary { background: rgba(190, 18, 60, 0.52); }
 
     /* VIRTUAL THUMB JOYSTICK */
     #joystick-zone {
-      width: clamp(118px, 26vmin, 156px);
-      height: clamp(118px, 26vmin, 156px);
+      width: clamp(114px, 26vmin, 148px);
+      height: clamp(114px, 26vmin, 148px);
       display: flex;
       align-items: center;
       justify-content: center;
       position: relative;
-      transform: scale(var(--tc-scale));
+      transform: scale(var(--tc-ctrl-scale, 1));
       transform-origin: left bottom;
     }
     .joystick-base {
@@ -286,21 +571,21 @@
       width: 100%;
       height: 100%;
       border-radius: 50%;
-      background: rgba(15, 23, 42, 0.42);
-      border: 2px solid rgba(56, 189, 248, 0.38);
-      backdrop-filter: blur(2px);
+      background: rgba(15, 23, 42, 0.56);
+      border: 2px solid rgba(56, 189, 248, 0.44);
+      box-shadow: inset 0 4px 12px rgba(0, 0, 0, 0.45);
       transition: border-color 0.1s, background 0.1s;
     }
     #joystick-zone.is-active .joystick-base {
-      background: rgba(15, 23, 42, 0.56);
-      border-color: rgba(125, 211, 252, 0.72);
+      background: rgba(15, 23, 42, 0.72);
+      border-color: rgba(125, 211, 252, 0.82);
     }
     .joy-arrow-l, .joy-arrow-r {
       position: absolute;
       top: 50%;
       transform: translateY(-50%);
       font-size: 13px;
-      color: rgba(226, 232, 240, 0.42);
+      color: rgba(226, 232, 240, 0.48);
       pointer-events: none;
       transition: color 0.08s;
     }
@@ -319,7 +604,7 @@
       transform: translate(-50%, -50%);
       border-radius: 50%;
       background: radial-gradient(circle at 35% 35%, #7dd3fc, #0284c7);
-      border: 2.5px solid rgba(224, 242, 254, 0.9);
+      border: 2.5px solid rgba(224, 242, 254, 0.92);
       box-shadow: 0 4px 16px rgba(2, 132, 199, 0.55);
       pointer-events: none;
       transition: transform 0.06s linear;
@@ -329,19 +614,19 @@
     /* SLIDE D-PAD */
     #tc-dpad {
       display: flex;
-      gap: clamp(10px, 2.5vmin, 16px);
+      gap: clamp(8px, 2.2vmin, 14px);
       align-items: center;
-      transform: scale(var(--tc-scale));
+      transform: scale(var(--tc-ctrl-scale, 1));
       transform-origin: left bottom;
     }
     .tn-tc-btn {
-      width: clamp(58px, 14vmin, 76px);
-      height: clamp(58px, 14vmin, 76px);
-      border-radius: 18px;
-      border: 2px solid rgba(148,163,184,0.45);
-      background: rgba(15, 23, 42, 0.58);
+      width: clamp(56px, 14vmin, 72px);
+      height: clamp(56px, 14vmin, 72px);
+      border-radius: 16px;
+      border: 2px solid rgba(148,163,184,0.48);
+      background: rgba(28, 38, 59, 0.78);
       color: #f8fafc;
-      font-size: clamp(22px, 5vmin, 28px);
+      font-size: clamp(21px, 5vmin, 26px);
       font-weight: 900;
       cursor: pointer;
       display: inline-flex;
@@ -351,24 +636,24 @@
     }
     .tn-tc-btn.is-pressed, .tn-tc-btn.active {
       transform: scale(0.92);
-      background: rgba(14, 165, 233, 0.72);
+      background: rgba(14, 165, 233, 0.8);
       border-color: #e0f2fe;
     }
 
     /* RIGHT CIRCULAR ACTION CLUSTER */
     #action-cluster {
       display: flex;
-      gap: clamp(10px, 2.5vmin, 18px);
+      gap: clamp(10px, 2.5vmin, 16px);
       align-items: flex-end;
-      transform: scale(var(--tc-scale));
+      transform: scale(var(--tc-ctrl-scale, 1));
       transform-origin: right bottom;
     }
     .action-btn {
-      width: clamp(50px, 12vmin, 66px);
-      height: clamp(50px, 12vmin, 66px);
+      width: clamp(48px, 12vmin, 62px);
+      height: clamp(48px, 12vmin, 62px);
       border-radius: 50%;
       border: 2px solid rgba(255,255,255,0.34);
-      background: rgba(15, 23, 42, 0.58);
+      background: rgba(28, 38, 59, 0.78);
       color: #f8fafc;
       font-size: clamp(18px, 4.5vmin, 22px);
       font-weight: 800;
@@ -378,18 +663,18 @@
       justify-content: center;
       transition: transform 0.05s, background 0.08s;
     }
-    .action-btn:active, .action-btn.is-pressed { transform: scale(0.92); background: rgba(14, 165, 233, 0.65); }
+    .action-btn:active, .action-btn.is-pressed { transform: scale(0.92); background: rgba(14, 165, 233, 0.72); }
     .action-btn.primary {
-      width: clamp(66px, 15.5vmin, 86px);
-      height: clamp(66px, 15.5vmin, 86px);
-      background: rgba(190, 18, 60, 0.78);
-      border-color: rgba(253, 164, 175, 0.72);
+      width: clamp(66px, 16vmin, 84px);
+      height: clamp(66px, 16vmin, 84px);
+      background: rgba(190, 18, 60, 0.86);
+      border-color: rgba(253, 164, 175, 0.76);
       font-size: clamp(24px, 6vmin, 30px);
       box-shadow: 0 6px 20px rgba(225, 29, 72, 0.35);
     }
     .action-btn.primary.is-pressed, .action-btn.primary.active {
       transform: scale(0.92);
-      background: rgba(244, 63, 94, 0.92);
+      background: rgba(244, 63, 94, 0.96);
       border-color: #fff;
     }
 
@@ -504,14 +789,16 @@
         right: 0;
         flex-direction: column;
         align-items: stretch;
+        gap: 4px;
         background: rgba(15, 23, 42, 0.96);
         border: 1.5px solid var(--border);
         border-radius: 12px;
         padding: 6px;
-        min-width: 156px;
+        min-width: 184px;
         box-shadow: 0 12px 28px rgba(0,0,0,0.6);
         z-index: 40;
       }
+      .tn-hud-more-menu .tn-btn-xs { white-space: nowrap; text-align: left; }
       .tn-hud-more-menu.open { display: flex; }
       .tn-hud-pill { padding: 4px 8px; font-size: 12px; }
       .tn-editor-bar {
@@ -542,8 +829,23 @@
       .tn-swatch { width: 32px; height: 32px; }
     }
 
-    /* COMPACT MODALS IN SHORT LANDSCAPE VIEWPORTS */
+    /* COMPACT HUD & MODALS IN SHORT LANDSCAPE VIEWPORTS */
     @media (max-height: 460px) {
+      #hud-layer.tn-hud-area {
+        padding-top: max(3px, var(--safe-top));
+        padding-bottom: 3px;
+      }
+      .tn-hud-area .tn-btn-xs {
+        min-block-size: 34px;
+        position: relative;
+      }
+      .tn-hud-area #btn-hud-more::after,
+      .tn-hud-area #btn-pause::after,
+      .tn-hud-area #btn-stop-test::after {
+        content: '';
+        position: absolute;
+        inset: -5px;
+      }
       .tn-modal { padding: 14px 18px; }
       .tn-modal h2, .tn-modal h3 { margin-bottom: 6px; font-size: 17px; }
       .tn-modal-sub { margin-bottom: 10px; font-size: 12.5px; }
@@ -793,9 +1095,14 @@ const TRANSLATIONS = {
     wakeLock: '遊玩時保持螢幕常亮',
     hudMore: '更多',
     edTogglePanel: '工具欄',
-    touchHelp: '觸控：左下搖桿／方向鍵移動｜右下跳躍（支援二段跳）｜上方「⋯」可切換操控方式',
+    touchHelp: '觸控：獨立不遮擋按鍵區（直向底部／橫向左右側翼）｜點上方「⋯」可切換搖桿／方向鍵與懸浮模式',
     switchToJoystick: '🕹️ 改用搖桿',
     switchToDpad: '🎮 改用方向鍵',
+    touchLayout: '按鍵位置配置',
+    touchLayoutDocked: '獨立按鍵區（不遮擋畫面）',
+    touchLayoutFloating: '畫面內透明懸浮',
+    switchToFloating: '🪟 切換透明懸浮',
+    switchToDocked: '🕹️ 獨立按鍵區（不遮擋）',
     enforceLandscape: '強制橫向遊玩提示遮罩',
     rotateTitle: '請將手機旋轉為橫向',
     rotateDesc: '橫向模式可獲得最寬廣的視野與雙手操作體驗（可在設定關閉此提示）',
@@ -1041,9 +1348,14 @@ const TRANSLATIONS = {
     wakeLock: 'Keep Screen Awake',
     hudMore: 'More',
     edTogglePanel: 'Tools',
-    touchHelp: 'Touch: Left stick/D-pad to move | Right button to jump (double jump) | Tap ⋯ to switch controls',
+    touchHelp: 'Touch: Dedicated non-overlapping pad (bottom in portrait / side wings in landscape) | Tap ⋯ to switch style or overlay',
     switchToJoystick: '🕹️ Use Joystick',
     switchToDpad: '🎮 Use D-Pad',
+    touchLayout: 'Touch Button Layout',
+    touchLayoutDocked: 'Dedicated Pad (No Overlap)',
+    touchLayoutFloating: 'Floating Overlay',
+    switchToFloating: '🪟 Floating Overlay',
+    switchToDocked: '🕹️ No-Overlap Pad',
     enforceLandscape: 'Landscape Orientation Prompt',
     rotateTitle: 'Please Rotate to Landscape',
     rotateDesc: 'Landscape gives the widest view and dual-thumb comfort (disable in Settings)',
@@ -1123,6 +1435,7 @@ function createDefaultSettings() {
     touchSize: 1.0,
     touchOpacity: 0.85,
     touchControlMode: 'joystick',
+    touchLayout: 'docked',
     enforceLandscape: false,
     haptics: true,
     wakeLock: true,
@@ -1283,6 +1596,7 @@ function validateAndMigrateSave(raw) {
     touchSize: clamp(sRaw.touchSize, 0.7, 1.4, 1.0),
     touchOpacity: clamp(sRaw.touchOpacity, 0.2, 1.0, 0.85),
     touchControlMode: sRaw.touchControlMode === 'dpad' ? 'dpad' : 'joystick',
+    touchLayout: sRaw.touchLayout === 'floating' ? 'floating' : 'docked',
     enforceLandscape: !!sRaw.enforceLandscape,
     haptics: sRaw.haptics !== undefined ? !!sRaw.haptics : true,
     wakeLock: sRaw.wakeLock !== undefined ? !!sRaw.wakeLock : true,
@@ -10029,13 +10343,11 @@ class TrustNothingApp {
           <div id="settings-body" class="tn-settings-body"></div>
         </section>
 
-        <!-- GAMEPLAY (Full-Bleed Canvas + Independent DOM Overlay Layers) -->
+        <!-- GAMEPLAY (CSS Grid: Slim HUD + Unobstructed Stage + Non-Overlapping Handheld Controls) -->
         <section id="screen-play" class="tn-screen tn-play-screen hidden">
-          <div id="game-root" class="tn-stage-wrap">
-            <canvas id="game-canvas" width="${VIEW_W}" height="${VIEW_H}"></canvas>
-
-            <!-- Top Floating HUD Overlay Layer -->
-            <div id="hud-layer" class="overlay-layer">
+          <div id="game-root" class="tn-stage-wrap layout-docked">
+            <!-- Slim Top HUD Bar (Outside Canvas) -->
+            <header id="hud-layer" class="tn-hud-area">
               <div class="tn-hud">
                 <div class="tn-hud-left">
                   <span id="hud-level" class="tn-hud-pill">1-1</span>
@@ -10050,37 +10362,47 @@ class TrustNothingApp {
                     <button id="btn-hud-more" class="tn-btn tn-btn-xs tn-more-btn" aria-label="More">⋯</button>
                     <div id="hud-more-menu" class="tn-hud-more-menu">
                       <button id="btn-touch-style" class="tn-btn tn-btn-xs"></button>
+                      <button id="btn-touch-layout" class="tn-btn tn-btn-xs"></button>
                       <button id="btn-zoom" class="tn-btn tn-btn-xs">🔍 1.6x</button>
-                      <button id="btn-toggle-dock" class="tn-btn tn-btn-xs" title="Touch Dock">🎮</button>
+                      <button id="btn-toggle-dock" class="tn-btn tn-btn-xs" title="Touch Dock" aria-label="Toggle Touch Controls">🎮</button>
                       <button id="btn-hint" class="tn-btn tn-btn-xs"></button>
-                      <button id="btn-quick-restart" class="tn-btn tn-btn-xs">↻</button>
+                      <button id="btn-quick-restart" class="tn-btn tn-btn-xs" aria-label="Restart">↻</button>
                     </div>
                   </div>
                   <button id="btn-stop-test" class="tn-btn tn-btn-xs tn-btn-warn hidden"></button>
-                  <button id="btn-pause" class="tn-btn tn-btn-xs">⏸</button>
+                  <button id="btn-pause" class="tn-btn tn-btn-xs" aria-label="Pause">⏸</button>
                 </div>
               </div>
               <div id="mp-ingame-bar" class="tn-mp-bar hidden"></div>
+            </header>
+
+            <!-- Dedicated Unobstructed Game Stage -->
+            <div id="game-stage" class="tn-game-stage">
+              <canvas id="game-canvas" width="${VIEW_W}" height="${VIEW_H}"></canvas>
             </div>
 
-            <!-- Bottom Floating Multi-Touch Control Layer (strictly @media (pointer: coarse)) -->
-            <div id="touch-layer" class="overlay-layer">
-              <div class="tn-touch-left">
-                <div id="joystick-zone" class="touch-control" aria-label="Joystick">
-                  <div class="joystick-base">
-                    <span class="joy-arrow-l">◀</span>
-                    <span class="joy-arrow-r">▶</span>
-                    <div id="tc-joystick-knob" class="joystick-knob"></div>
-                  </div>
-                </div>
-                <div id="tc-dpad" class="touch-control hidden">
-                  <button id="tc-left" class="tn-tc-btn" aria-label="Left">◀</button>
-                  <button id="tc-right" class="tn-tc-btn" aria-label="Right">▶</button>
+            <!-- Left Control Dock (Joystick / D-Pad) -->
+            <div id="touch-left-dock" class="tn-touch-dock tn-touch-dock-left">
+              <div id="joystick-zone" class="touch-control" aria-label="Joystick">
+                <div class="joystick-base">
+                  <span class="joy-arrow-l" aria-hidden="true">◀</span>
+                  <span class="joy-arrow-r" aria-hidden="true">▶</span>
+                  <div id="tc-joystick-knob" class="joystick-knob"></div>
                 </div>
               </div>
+              <div id="tc-dpad" class="touch-control hidden">
+                <button id="tc-left" class="tn-tc-btn" aria-label="Left">◀</button>
+                <button id="tc-right" class="tn-tc-btn" aria-label="Right">▶</button>
+              </div>
+            </div>
+
+            <!-- Right Control Dock (Emote/Restart + Jump) -->
+            <div id="touch-right-dock" class="tn-touch-dock tn-touch-dock-right">
               <div id="action-cluster" class="touch-control">
-                <button id="tc-mini-emote" class="action-btn hidden" aria-label="Emote">😀</button>
-                <button id="tc-mini-restart" class="action-btn" aria-label="Restart">↻</button>
+                <div class="tn-action-aux">
+                  <button id="tc-mini-emote" class="action-btn hidden" aria-label="Emote">😀</button>
+                  <button id="tc-mini-restart" class="action-btn" aria-label="Restart">↻</button>
+                </div>
                 <button id="tc-jump" class="action-btn primary" aria-label="Jump">▲</button>
               </div>
             </div>
@@ -10267,6 +10589,18 @@ class TrustNothingApp {
       $('#hud-more-menu')?.classList.remove('open');
       this._refreshTexts();
     });
+    $('#btn-touch-layout')?.addEventListener('click', () => {
+      const s = this.save.data.settings;
+      s.touchLayout = s.touchLayout === 'floating' ? 'docked' : 'floating';
+      this.save.save();
+      this.hudMoreOpen = false;
+      $('#hud-more-menu')?.classList.remove('open');
+      this._refreshTexts();
+      requestAnimationFrame(() => {
+        this.gameViewport?.resize();
+        this._syncViewportMetrics();
+      });
+    });
     $('#btn-dismiss-rotate')?.addEventListener('click', () => {
       this._rotateDismissed = true;
       $('#rotate-overlay')?.classList.remove('enforce-landscape');
@@ -10311,7 +10645,10 @@ class TrustNothingApp {
       }
       this.save.save();
       this._refreshTexts();
-      this._syncViewportMetrics();
+      requestAnimationFrame(() => {
+        this.gameViewport?.resize();
+        this._syncViewportMetrics();
+      });
     });
     $('#btn-quick-restart').addEventListener('click', () => {
       if (!this.paused && !this.modalPaused) this._handleManualRestart();
@@ -10549,17 +10886,13 @@ class TrustNothingApp {
   _syncViewportMetrics() {
     if (!this.gameViewport || !this.engine || !this.renderer) return;
     const vp = this.gameViewport;
-    const hudEl = this.root?.querySelector('#hud-layer .tn-hud');
-    const mpEl = this.root?.querySelector('#mp-ingame-bar');
-    const hudH = (hudEl?.getBoundingClientRect?.().height || 44)
-      + (mpEl && !mpEl.classList.contains('hidden') ? (mpEl.getBoundingClientRect?.().height || 0) + 6 : 0);
-    const touchLayer = this.root?.querySelector('#touch-layer');
-    const touchVisible = touchLayer && typeof getComputedStyle === 'function'
-      ? getComputedStyle(touchLayer).display !== 'none'
+    const leftDock = this.root?.querySelector('#touch-left-dock');
+    const touchVisible = leftDock && typeof getComputedStyle === 'function'
+      ? getComputedStyle(leftDock).display !== 'none'
       : false;
-    const safeTopLogical = (hudH + 10) / Math.max(0.25, vp.scale);
-    const safeBottomLogical = (vp.isPortrait && touchVisible) ? (148 / Math.max(0.25, vp.scale)) : 0;
-    this.renderer.safeTopLogical = safeTopLogical;
+    const isFloating = !!this.root?.querySelector('#game-root')?.classList.contains('layout-floating');
+    this.renderer.safeTopLogical = 0;
+    const safeBottomLogical = (isFloating && vp.isPortrait && touchVisible) ? (152 / Math.max(0.25, vp.scale)) : 0;
     this.engine.setViewport(vp.worldWidth, vp.worldHeight, safeBottomLogical);
   }
 
@@ -10698,15 +11031,23 @@ class TrustNothingApp {
       }
     }
 
-    const tc = $('#touch-layer');
+    const gameRoot = $('#game-root');
     const mode = this.save.data.settings.touchControlMode === 'dpad' ? 'dpad' : 'joystick';
+    const layout = this.save.data.settings.touchLayout === 'floating' ? 'floating' : 'docked';
     const tsBtn = $('#btn-touch-style');
     if (tsBtn) tsBtn.textContent = mode === 'joystick' ? this.t('switchToDpad') : this.t('switchToJoystick');
-    if (tc) {
-      tc.classList.toggle('user-hidden', this.save.data.settings.showTouchDock === false);
-      tc.classList.toggle('user-forced', !!this._touchForced);
-      tc.style.opacity = String(this.save.data.settings.touchOpacity ?? 0.9);
-      tc.style.setProperty('--tc-scale', String(this.save.data.settings.touchSize ?? 1.0));
+    const tlBtn = $('#btn-touch-layout');
+    if (tlBtn) tlBtn.textContent = layout === 'floating' ? this.t('switchToDocked') : this.t('switchToFloating');
+    if (gameRoot) {
+      const rawScale = this.save.data.settings.touchSize ?? 1.0;
+      gameRoot.classList.toggle('layout-docked', layout !== 'floating');
+      gameRoot.classList.toggle('layout-floating', layout === 'floating');
+      gameRoot.classList.toggle('touch-hidden', this.save.data.settings.showTouchDock === false);
+      gameRoot.classList.toggle('touch-forced', !!this._touchForced);
+      gameRoot.style.setProperty('--tc-scale', String(rawScale));
+      gameRoot.style.setProperty('--tc-dock-scale', String(Math.max(0.85, Math.min(1.22, rawScale))));
+      gameRoot.style.setProperty('--tc-ctrl-scale', String(Math.max(0.75, Math.min(1.18, rawScale))));
+      gameRoot.style.setProperty('--tc-opacity', String(this.save.data.settings.touchOpacity ?? 0.9));
       $('#tc-dpad')?.classList.toggle('hidden', mode === 'joystick');
       $('#joystick-zone')?.classList.toggle('hidden', mode !== 'joystick');
       $('#tc-mini-emote')?.classList.toggle('hidden', !this.mp.isConnected());
@@ -10888,6 +11229,13 @@ class TrustNothingApp {
         </select>
       </div>
       <div class="tn-set-group">
+        <label>${this.t('touchLayout')}</label>
+        <select id="set-tclayout" class="tn-select">
+          <option value="docked" ${s.touchLayout !== 'floating' ? 'selected' : ''}>${this.t('touchLayoutDocked')}</option>
+          <option value="floating" ${s.touchLayout === 'floating' ? 'selected' : ''}>${this.t('touchLayoutFloating')}</option>
+        </select>
+      </div>
+      <div class="tn-set-group">
         <label>${this.t('quality')}</label>
         <select id="set-qual" class="tn-select">
           <option value="high" ${s.quality === 'high' ? 'selected' : ''}>${this.t('qHigh')}</option>
@@ -10925,6 +11273,10 @@ class TrustNothingApp {
     `;
 
     const bind = (id, fn) => body.querySelector(id)?.addEventListener('change', fn);
+    const syncViewportLater = () => requestAnimationFrame(() => {
+      this.gameViewport?.resize();
+      this._syncViewportMetrics();
+    });
     bind('#set-lang', (e) => { s.lang = e.target.value; this.engine.lang = s.lang; this.save.save(); this._refreshTexts(); this._renderSettings(); });
     bind('#set-mvol', (e) => { s.masterVol = Number(e.target.value); this.save.save(); this._renderSettings(); });
     bind('#set-bgmvol', (e) => { s.musicVol = Number(e.target.value); this.save.save(); this._renderSettings(); });
@@ -10934,17 +11286,18 @@ class TrustNothingApp {
     bind('#set-shake', (e) => { s.screenShake = e.target.checked; this.save.save(); });
     bind('#set-motion', (e) => { s.reduceMotion = e.target.checked; this.save.save(); });
     bind('#set-flash', (e) => { s.antiFlash = e.target.checked; this.save.save(); });
-    bind('#set-dock', (e) => { s.showTouchDock = e.target.checked; this.save.save(); this._refreshTexts(); });
+    bind('#set-dock', (e) => { s.showTouchDock = e.target.checked; this.save.save(); this._refreshTexts(); syncViewportLater(); });
     bind('#set-dmarkers', (e) => { s.deathMarkers = e.target.checked; this.save.save(); });
     bind('#set-ghost', (e) => { s.ghostReplay = e.target.checked; this.save.save(); });
     bind('#set-haptics', (e) => { s.haptics = e.target.checked; this.save.save(); });
     bind('#set-wakelock', (e) => { s.wakeLock = e.target.checked; this.save.save(); });
     bind('#set-landscape', (e) => { s.enforceLandscape = e.target.checked; this._rotateDismissed = false; this.save.save(); this._refreshTexts(); });
     bind('#set-tcmode', (e) => { s.touchControlMode = e.target.value; this.save.save(); this._refreshTexts(); });
+    bind('#set-tclayout', (e) => { s.touchLayout = e.target.value === 'floating' ? 'floating' : 'docked'; this.save.save(); this._refreshTexts(); syncViewportLater(); });
     body.querySelector('#set-install')?.addEventListener('click', () => this._openInstallModal());
     bind('#set-qual', (e) => { s.quality = e.target.value; this.save.save(); });
     bind('#set-zoom', (e) => { s.cameraZoom = Number(e.target.value); this.engine.cameraZoom = s.cameraZoom; this._syncViewportMetrics(); this.save.save(); this._refreshTexts(); this._renderSettings(); });
-    bind('#set-tsize', (e) => { s.touchSize = Number(e.target.value); this.save.save(); this._refreshTexts(); this._renderSettings(); });
+    bind('#set-tsize', (e) => { s.touchSize = Number(e.target.value); this.save.save(); this._refreshTexts(); syncViewportLater(); this._renderSettings(); });
     bind('#set-topac', (e) => { s.touchOpacity = Number(e.target.value); this.save.save(); this._refreshTexts(); this._renderSettings(); });
 
     body.querySelectorAll('[data-rebind]').forEach((btn) => {

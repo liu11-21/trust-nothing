@@ -174,7 +174,7 @@ trust-nothing/
 本專案已內建 `manifest.webmanifest`、`sw.js` 離線快取與高解析圖示（`icon.svg`、`icon-192.png`、`icon-512.png`），並針對安全區域（Safe Area / 瀏海）、`100dvh` 全螢幕、底部 App 導覽列、返回鍵暫停、螢幕常亮、震動回饋與橫向全畫面觸控覆蓋進行適配：
 - **Android（Chrome / Edge）**：點擊首頁或設定中的 **「📲 安裝成 App」**，或透過瀏覽器選單「⋮ → 安裝應用程式／加到主畫面」即可全螢幕獨立執行。
 - **iPhone / iPad（Safari）**：點擊底部「分享」圖示 → **「加入主畫面」** →「新增」，即可像原生 App 一樣啟動並離線遊玩。
-- **觸控雙模式**：可於設定自由切換 **滑動方向鍵（D-Pad）** 或 **虛擬搖桿（Thumb Joystick）**。
+- **觸控雙模式與不遮擋配置**：預設採 **獨立不遮擋按鍵區**（直向底部掌機底座／橫向 Switch 雙側手把翼，HUD 置於畫布上方），可於設定或右上角「⋯」一鍵切換 **虛擬搖桿／滑動方向鍵（D-Pad）** 與 **透明懸浮覆蓋**。
 
 ### 四種聯機模式與 V3.2 新功能
 - **即時幽靈競速 (`coop_ghost`)**：即時看到朋友的彩色 Pipo 幽靈、頂端進度條、離屏方向指標與房間通關榜。
@@ -186,6 +186,17 @@ trust-nothing/
 ---
 
 ## 版本歷程（Changelog）
+
+### V3.3.1（2026-12-25）— 零遮擋掌機式觸控配置（Dock 模式＋橫向側翼）
+- **CSS Grid 獨立版面配置（[src/styles.css](src/styles.css)、[src/ui/app.js](src/ui/app.js)）**：
+  - 將 `#game-root` 由覆蓋式 Overlay 改構為 4 區 CSS Grid（`hud` / `stage` / `left` / `right`），讓 `#hud-layer` 精簡頂欄固定於畫布之外（`safeTopLogical = 0`），並由 `Viewport2D` 的 `ResizeObserver` 自動隨 `#game-stage` 空間等比縮放。
+  - **直向手機預設掌機底座**：底部雙欄專屬按鍵區（搖桿／方向鍵在左、重試／表情與主跳躍鍵在右），與遊戲畫布 **0px 重疊**。
+  - **橫向手機預設 Switch 式雙側翼**：左右專屬控制翼（左翼置中搖桿／D-Pad、右翼垂直排列輔助鍵與跳躍鍵），極短橫向視窗（`max-height: 460px`）自動啟用超薄 HUD 與延伸觸控熱區。
+- **一鍵切換懸浮模式與持久化（[src/save/saveManager.js](src/save/saveManager.js)、[src/i18n/translations.js](src/i18n/translations.js)）**：
+  - 新增 `touchLayout` 設定（預設 `'docked'`，可選 `'floating'` 透明懸浮覆蓋），並於 HUD「⋯」選單（`#btn-touch-layout`）與設定頁（`#set-tclayout`）提供即時切換與雙語文案。
+- **驗證（[scripts/verify.mjs](scripts/verify.mjs)）**：
+  - 新增 `touchLayout` 預設值、合法值保留與舊存檔遷移／無效值回退測試，自動化檢查擴充至 **26/26 全數通過**。
+  - 透過 Chrome DevTools MCP 實測 `390×844`、`375×667`、`844×390`、`667×375`、`768×1024`（觸控）與 `1280×720`（桌面），確認全視窗零重疊、零捲動溢出、多點觸控同步正常、HUD 下拉選單無裁切且主控台零錯誤／警告。
 
 ### V3.3（2026-12-25）— 全方位行動端適配（Viewport2D＋多點觸控隔離＋DOM Overlay）
 - **`Viewport2D` 統一 2D 畫布縮放管理**（[src/render/viewport2d.js](src/render/viewport2d.js)）：

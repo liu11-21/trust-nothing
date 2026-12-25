@@ -57,7 +57,7 @@ const js = assembleJS();
 const testJs = js.replace(
   /\}\)\(\);$/,
   `globalThis.__TN_TEST__ = {
-    TRANSLATIONS, ACHIEVEMENTS, SaveManager, validateAndMigrateSave,
+    TRANSLATIONS, ACHIEVEMENTS, SaveManager, createDefaultSettings, validateAndMigrateSave,
     encodeRLEInputs, decodeRLEInputs, encodeShareCode, decodeShareCode,
     NarratorSystem, EVENT_LINES, TRAP_REGISTRY, TRAP_MAP,
     MultiplayerClient, MP_COLORS, normalizeServerHttpUrl, toWebSocketBaseUrl, generateRoomCode,
@@ -595,6 +595,32 @@ check('InputManager isolates multi-touch joystick and jump pointers without inte
   joy.dispatch('pointerup', { pointerId: 1 });
   assert.equal(im.touchState.right, false, 'Releasing joystick finger 1 should clear right');
   assert.equal(knob.style.transform, 'translate(-50%, -50%)');
+});
+
+check('touchLayout defaults to docked and validateAndMigrateSave handles floating and invalid values', () => {
+  const defs = T.createDefaultSettings();
+  assert.equal(defs.touchLayout, 'docked', 'Default touchLayout should be docked');
+
+  const floatingSave = T.validateAndMigrateSave({
+    version: 3,
+    unlockedLevel: 1,
+    settings: { touchLayout: 'floating' }
+  });
+  assert.equal(floatingSave.settings.touchLayout, 'floating', 'Should preserve floating layout');
+
+  const invalidSave = T.validateAndMigrateSave({
+    version: 3,
+    unlockedLevel: 1,
+    settings: { touchLayout: 'nonsense' }
+  });
+  assert.equal(invalidSave.settings.touchLayout, 'docked', 'Should fall back invalid touchLayout to docked');
+
+  const missingSave = T.validateAndMigrateSave({
+    version: 2,
+    unlockedLevel: 2,
+    settings: {}
+  });
+  assert.equal(missingSave.settings.touchLayout, 'docked', 'Should migrate legacy save without touchLayout to docked');
 });
 
 console.log(`\nALL ${passed} VERIFICATION CHECKS PASSED!`);
