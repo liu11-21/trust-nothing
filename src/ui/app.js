@@ -943,6 +943,8 @@ class TrustNothingApp {
     this.renderer.safeTopLogical = 0;
     const safeBottomLogical = (isFloating && vp.isPortrait && touchVisible) ? (152 / Math.max(0.25, vp.scale)) : 0;
     this.engine.setViewport(vp.worldWidth, vp.worldHeight, safeBottomLogical);
+    const zb = this.root?.querySelector('#btn-zoom');
+    if (zb && this.engine.getEffectiveZoom) zb.textContent = `🔍 ${this.engine.getEffectiveZoom().toFixed(1)}x`;
     this._syncToastOffset();
   }
 

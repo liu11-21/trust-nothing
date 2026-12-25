@@ -99,6 +99,10 @@
       }
     }
     body.is-desktop .tn-app-tabbar { display: none !important; }
+    body.is-desktop #game-root:not(.touch-forced) #btn-touch-style,
+    body.is-desktop #game-root:not(.touch-forced) #btn-touch-layout {
+      display: none;
+    }
     .tn-screen * { touch-action: pan-y manipulation; }
     .tn-play-screen, .tn-play-screen *, .tn-editor-canvas-wrap, #game-canvas, #editor-canvas { touch-action: none; }
     .tn-center { align-items: center; justify-content: center; }
@@ -11270,6 +11274,8 @@ class TrustNothingApp {
     this.renderer.safeTopLogical = 0;
     const safeBottomLogical = (isFloating && vp.isPortrait && touchVisible) ? (152 / Math.max(0.25, vp.scale)) : 0;
     this.engine.setViewport(vp.worldWidth, vp.worldHeight, safeBottomLogical);
+    const zb = this.root?.querySelector('#btn-zoom');
+    if (zb && this.engine.getEffectiveZoom) zb.textContent = `🔍 ${this.engine.getEffectiveZoom().toFixed(1)}x`;
     this._syncToastOffset();
   }
 

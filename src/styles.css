@@ -84,6 +84,10 @@
       }
     }
     body.is-desktop .tn-app-tabbar { display: none !important; }
+    body.is-desktop #game-root:not(.touch-forced) #btn-touch-style,
+    body.is-desktop #game-root:not(.touch-forced) #btn-touch-layout {
+      display: none;
+    }
     .tn-screen * { touch-action: pan-y manipulation; }
     .tn-play-screen, .tn-play-screen *, .tn-editor-canvas-wrap, #game-canvas, #editor-canvas { touch-action: none; }
     .tn-center { align-items: center; justify-content: center; }
