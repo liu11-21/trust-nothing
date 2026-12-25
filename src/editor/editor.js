@@ -43,6 +43,15 @@ const EDITOR_PRESETS = [
       { id: 'p_' + Math.random().toString(36).slice(2, 6), type: 'betray_floor', x: x - 150, y: y + 48, w: 90, h: 30, props: {} },
       { id: 'p_' + Math.random().toString(36).slice(2, 6), type: 'flee_exit', x, y, w: 36, h: 48, props: { range: 80, destX: 120, destY: y } }
     ]
+  },
+  {
+    id: 'tracker_gauntlet',
+    nameZh: '追蹤無人機 + 感應地刺區',
+    nameEn: 'Seeker + Radar Spikes',
+    build: (x, y) => [
+      { id: 'p_' + Math.random().toString(36).slice(2, 6), type: 'proximity_seeker', x, y: Math.max(60, y - 90), w: 26, h: 26, props: { range: 160, speed: 135, duration: 3.0 } },
+      { id: 'p_' + Math.random().toString(36).slice(2, 6), type: 'radar_spike_zone', x: x - 60, y: y - 40, w: 180, h: 120, props: { lockTime: 0.6, spikeH: 48 } }
+    ]
   }
 ];
 function createBlankCustomLevel(w = 32, h = 18) {

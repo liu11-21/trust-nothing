@@ -128,7 +128,8 @@ function buildChapter4() {
       traps: [
         { id: 'pt1', type: 'predictive_turret', x: 20 * 30, y: 5 * 30, w: 30, h: 30, props: { interval: 1.6, projSpeed: 225 } },
         { id: 'jm1', type: 'jump_mod', x: 6 * 30, y: 9 * 30, w: 140, h: 180, props: { jumpScale: 1.32 } }
-        ,{ id: 'hs_45', type: 'hidden_spike', x: 24 * 30, y: 10 * 30, w: 30, h: 30, props: { range: 48 } }
+        ,{ id: 'hs_45', type: 'hidden_spike', x: 24 * 30, y: 10 * 30, w: 30, h: 30, props: { range: 48 } },
+        { id: 'tl_45', type: 'tracking_laser', x: 28 * 30, y: 4 * 30, w: 30, h: 30, props: { range: 250, chargeTime: 0.95, fireTime: 0.32 } }
       ]
     }));
   }

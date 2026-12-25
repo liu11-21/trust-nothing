@@ -221,7 +221,9 @@ function buildChapter6() {
         { id: 'inv1', type: 'invisible_platform', x: 34 * 30 + 15, y: 16 * 30, w: 65, h: 24 },
         { id: 'ls1', type: 'last_second_trap', x: 44 * 30, y: 15 * 30 + 12, w: 36, h: 48, chainTo: 'amb1', props: { range: 85 } },
         { id: 'amb1', type: 'falling_spike', x: 45 * 30 + 4, y: 3 * 30, w: 26, h: 34, props: { range: 1 } }
-        ,{ id: 'om_69', type: 'offscreen_missile', x: 49 * 30, y: 16 * 30 + 6, w: 32, h: 16, props: { triggerX: 780, telegraph: 0.35, vx: -440 } }
+        ,{ id: 'om_69', type: 'offscreen_missile', x: 49 * 30, y: 16 * 30 + 6, w: 32, h: 16, props: { triggerX: 780, telegraph: 0.35, vx: -440 } },
+        { id: 'ps_69', type: 'proximity_seeker', x: 22 * 30, y: 7 * 30, w: 26, h: 26, props: { range: 165, speed: 125 } },
+        { id: 'rsz_69', type: 'radar_spike_zone', x: 30 * 30, y: 13 * 30, w: 180, h: 120, props: { lockTime: 0.62 } }
       ]
     }));
   }

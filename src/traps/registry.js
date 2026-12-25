@@ -1,4 +1,4 @@
-// V2 Registry of 70 distinct trap mechanisms across 6 categories (64 V1 + 6 innovative V2 psychological/meta traps)
+// V3.2 Registry of 74 distinct trap mechanisms across 6 categories (64 V1 + 6 V2 psych/meta + 4 V3.2 range-tracking)
 const TRAP_REGISTRY = [
   // === 1. TERRAIN DECEPTION (13) ===
   { type: 'disappear_floor', category: 'terrain', nameZh: '消失地板', nameEn: 'Vanishing Floor', descZh: '角色靠近或踩上時瞬間消失', descEn: 'Vanishes when stepped on or approached', color: '#8d6e63', defaultW: 60, defaultH: 30, lethal: false, solid: true },
@@ -15,7 +15,7 @@ const TRAP_REGISTRY = [
   { type: 'elevator_trap', category: 'terrain', nameZh: '失控電梯', nameEn: 'Runaway Elevator', descZh: '搭乘後突然加速撞向頂部或驟降', descEn: 'Accelerates suddenly once boarded', color: '#ffb74d', defaultW: 90, defaultH: 20, lethal: false, solid: true },
   { type: 'offscreen_shift', category: 'terrain', nameZh: '視野外變形塊', nameEn: 'Offscreen Shifter', descZh: '僅在鏡頭視野外才會移動就位的奇異踏板', descEn: 'Shifts position only while outside the camera view', color: '#38bdf8', defaultW: 90, defaultH: 26, lethal: false, solid: true },
 
-  // === 2. ATTACK TRAPS (14) ===
+  // === 2. ATTACK TRAPS (17) ===
   { type: 'hidden_spike', category: 'attack', nameZh: '隱藏彈刺', nameEn: 'Hidden Spike', descZh: '靠近時從地面或牆面高速彈出', descEn: 'Pops out from surface when player nears', color: '#ef5350', defaultW: 30, defaultH: 30, lethal: true, solid: false },
   { type: 'homing_spike', category: 'attack', nameZh: '追蹤飛刺', nameEn: 'Homing Spike', descZh: '觸發後脫離牆面並追蹤角色移動', descEn: 'Detaches and homes toward the player', color: '#e53935', defaultW: 24, defaultH: 24, lethal: true, solid: false },
   { type: 'offscreen_missile', category: 'attack', nameZh: '畫外突襲彈', nameEn: 'Offscreen Missile', descZh: '帶邊緣紅標預警的高速突襲飛彈', descEn: 'High-speed projectile from off-screen edge', color: '#ff5252', defaultW: 32, defaultH: 16, lethal: true, solid: false },
@@ -30,6 +30,9 @@ const TRAP_REGISTRY = [
   { type: 'rising_hazard', category: 'attack', nameZh: '上漲熔岩', nameEn: 'Rising Lava', descZh: '觸發後從底部緩慢或快速淹沒關卡', descEn: 'Rises upward from bottom when triggered', color: '#ff6d00', defaultW: 960, defaultH: 60, lethal: true, solid: false },
   { type: 'jump_triggered_spike', category: 'attack', nameZh: '跳躍感應刺', nameEn: 'Jump-Triggered Spike', descZh: '走路完全安全，按下跳躍鍵瞬間才會彈出', descEn: 'Dormant while walking; pops up when Jump is pressed', color: '#f43f5e', defaultW: 30, defaultH: 30, lethal: false, solid: false },
   { type: 'weaponized_trap', category: 'attack', nameZh: '反殺機關球', nameEn: 'Weaponized Hazard', descZh: '引誘它撞擊阻擋牆可炸開真正的通關道路', descEn: 'Bait this hazard into a barrier to open the real path', color: '#fb923c', defaultW: 28, defaultH: 28, lethal: true, solid: false },
+  { type: 'proximity_seeker', category: 'attack', nameZh: '警戒追蹤無人機', nameEn: 'Proximity Seeker', descZh: '進入雷達偵測圈後鎖定追擊，逃出範圍後自動返航待機', descEn: 'Locks on and chases inside radar ring; returns to post when escaped', color: '#f43f5e', defaultW: 26, defaultH: 26, lethal: true, solid: false },
+  { type: 'tracking_laser', category: 'attack', nameZh: '鎖定追蹤雷射', nameEn: 'Tracking Laser', descZh: '範圍內持續瞄準追蹤角色，鎖定瞬間發射會被實心牆擋住的致命光束', descEn: 'Tracks player inside range, locks aim, then fires a wall-blocked beam', color: '#fb7185', defaultW: 30, defaultH: 30, lethal: false, solid: true },
+  { type: 'radar_spike_zone', category: 'attack', nameZh: '感應地刺區', nameEn: 'Radar Spike Zone', descZh: '進入偵測區後游標即時追蹤你的落點，蓄力後從腳下噴發尖刺', descEn: 'Tracks your X position inside zone and erupts spikes underneath', color: '#ef4444', defaultW: 180, defaultH: 100, lethal: false, solid: false },
 
   // === 3. PSYCHOLOGICAL DECEPTION (12) ===
   { type: 'lying_sign', category: 'psych', nameZh: '說謊指示牌', nameEn: 'Lying Signpost', descZh: '提供誤導性文字或箭頭指示', descEn: 'Displays misleading text or directional arrows', color: '#a1887f', defaultW: 34, defaultH: 36, lethal: false, solid: false },
@@ -57,7 +60,7 @@ const TRAP_REGISTRY = [
   { type: 'magnet_coin', category: 'item', nameZh: '磁力陷阱幣', nameEn: 'Magnet Trap Coin', descZh: '將角色強行吸向危險方向', descEn: 'Pulls player strongly toward nearby hazards', color: '#42a5f5', defaultW: 26, defaultH: 26, lethal: false, solid: false },
   { type: 'true_key', category: 'item', nameZh: '真鑰匙', nameEn: 'True Key', descZh: '用來解鎖上鎖出口的真正鑰匙', descEn: 'Genuine key that unlocks the real exit', color: '#ffca28', defaultW: 26, defaultH: 26, lethal: false, solid: false },
 
-  // === 5. PHYSICS & CONTROL DECEPTION (10) ===
+  // === 5. PHYSICS & CONTROL DECEPTION (11) ===
   { type: 'reverse_controls', category: 'physics', nameZh: '左右反轉區', nameEn: 'Reverse Controls Zone', descZh: '進入後左右方向互換（附紫色指示）', descEn: 'Swaps Left/Right inside glowing purple zone', color: '#ba68c8', defaultW: 120, defaultH: 120, lethal: false, solid: false },
   { type: 'gravity_flip', category: 'physics', nameZh: '重力反轉場', nameEn: 'Gravity Flip Pad', descZh: '翻轉重力方向使角色貼天花板行走', descEn: 'Inverts gravity so player walks on ceiling', color: '#4fc3f7', defaultW: 60, defaultH: 30, lethal: false, solid: false },
   { type: 'jump_mod', category: 'physics', nameZh: '跳躍增減區', nameEn: 'Jump Modifier Zone', descZh: '改變區域內跳躍高度（月球跳或微跳）', descEn: 'Alters jump power (moon jump or low hop)', color: '#81c784', defaultW: 120, defaultH: 90, lethal: false, solid: false },
@@ -68,6 +71,7 @@ const TRAP_REGISTRY = [
   { type: 'camera_rotate', category: 'physics', nameZh: '視角翻轉器', nameEn: 'Camera Flipper', descZh: '將畫面旋轉180度（視覺安全模式改為提示）', descEn: 'Rotates camera 180 deg (safe mode uses HUD)', color: '#9575cd', defaultW: 60, defaultH: 60, lethal: false, solid: false },
   { type: 'shadow_split', category: 'physics', nameZh: '影子分離器', nameEn: 'Shadow Splitter', descZh: '分離出延遲影子，影子會追擊角色或觸發機關', descEn: 'Spawns lagging shadow clone that trails player', color: '#37474f', defaultW: 40, defaultH: 40, lethal: false, solid: false },
   { type: 'input_delay_zone', category: 'physics', nameZh: '訊號延遲區', nameEn: 'Input Echo Zone', descZh: '具明顯故障邊框的可預期 160ms 操作延遲區', descEn: 'Telegraphed glitch zone with 160ms input echo', color: '#00e5ff', defaultW: 150, defaultH: 120, lethal: false, solid: false },
+  { type: 'vortex_tracker', category: 'physics', nameZh: '重力漩渦追蹤場', nameEn: 'Vortex Tracker', descZh: '範圍內自動逼近並產生徑向吸力將角色捲向核心', descEn: 'Drifts toward nearby player while pulling radially into its core', color: '#a855f7', defaultW: 36, defaultH: 36, lethal: false, solid: false },
 
   // === 6. GOAL & 4TH-WALL / UI DECEPTION (11) ===
   { type: 'flee_exit', category: 'goal_ui', nameZh: '逃跑出口', nameEn: 'Fleeing Exit', descZh: '靠近時出口長腳逃跑至新位置', descEn: 'Exit door runs away to another spot', color: '#66bb6a', defaultW: 36, defaultH: 48, lethal: false, solid: false },

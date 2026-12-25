@@ -175,9 +175,10 @@ function buildChapter3() {
       traps: [
         { id: 'fi1', type: 'fake_invincible', x: 8 * 30, y: 13 * 30, w: 26, h: 26 },
         { id: 'sb1', type: 'sawblade_track', x: 18 * 30, y: 14 * 30 - 6, w: 36, h: 36, props: { moveX: 140, speed: 115 } },
-        { id: 'hs1', type: 'hidden_spike', x: 31 * 30, y: 14 * 30, w: 30, h: 30, props: { range: 48 } }
-        ,{ id: 'jt_37', type: 'jump_triggered_spike', x: 15 * 30, y: 12 * 30, w: 30, h: 30, props: { range: 70 } },
-        { id: 'fs_37', type: 'falling_spike', x: 26 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 52 } }
+        { id: 'hs1', type: 'hidden_spike', x: 31 * 30, y: 14 * 30, w: 30, h: 30, props: { range: 48 } },
+        { id: 'jt_37', type: 'jump_triggered_spike', x: 15 * 30, y: 12 * 30, w: 30, h: 30, props: { range: 70 } },
+        { id: 'fs_37', type: 'falling_spike', x: 26 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 52 } },
+        { id: 'rsz_37', type: 'radar_spike_zone', x: 12 * 30, y: 11 * 30, w: 240, h: 120, props: { lockTime: 0.65, spikeH: 44 } }
       ]
     }));
   }

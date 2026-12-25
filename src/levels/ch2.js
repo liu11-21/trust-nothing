@@ -180,7 +180,8 @@ function buildChapter2() {
         { id: 'fcd1', type: 'fake_countdown', x: 6 * 30, y: 11 * 30, w: 36, h: 36, props: { triggerX: 130, seconds: 5 } },
         { id: 'om1', type: 'offscreen_missile', x: 43 * 30, y: 14 * 30 + 6, w: 32, h: 16, props: { triggerX: 250, telegraph: 0.45, vx: -390 } },
         { id: 'fs1', type: 'falling_spike', x: 19 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 44 } },
-        { id: 'fs2', type: 'falling_spike', x: 29 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 44 } }
+        { id: 'fs2', type: 'falling_spike', x: 29 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 44 } },
+        { id: 'ps_27', type: 'proximity_seeker', x: 24 * 30, y: 7 * 30, w: 26, h: 26, props: { range: 155, speed: 118, duration: 2.8 } }
       ]
     }));
   }

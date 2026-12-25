@@ -1,6 +1,58 @@
-// V2 Deterministic runtime simulation for all 70 trap types, passive zone pre-pass, and event chaining
+// V3.2 Deterministic runtime simulation for all 74 trap types, range-tracking helpers, passive zone pre-pass, and event chaining
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+function moveToward(cur, target, maxStep) {
+  const delta = target - cur;
+  if (Math.abs(delta) <= maxStep) return target;
+  return cur + Math.sign(delta) * maxStep;
+}
+function normalizeAngleDiff(a) {
+  while (a > Math.PI) a -= Math.PI * 2;
+  while (a < -Math.PI) a += Math.PI * 2;
+  return a;
+}
+function raycastTiles(engine, x1, y1, dirX, dirY, maxDist) {
+  const step = 8;
+  const maxSteps = Math.ceil(maxDist / step);
+  for (let i = 1; i <= maxSteps; i++) {
+    const d = Math.min(maxDist, i * step);
+    const rx = x1 + dirX * d;
+    const ry = y1 + dirY * d;
+    const tx = Math.floor(rx / TILE_SIZE);
+    const ty = Math.floor(ry / TILE_SIZE);
+    if (engine.isTileSolid(tx, ty)) {
+      return { x: rx, y: ry, dist: d, hitSolid: true };
+    }
+  }
+  return { x: x1 + dirX * maxDist, y: y1 + dirY * maxDist, dist: maxDist, hitSolid: false };
+}
+function segmentIntersectsRect(x1, y1, x2, y2, r) {
+  let t0 = 0;
+  let t1 = 1;
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const checks = [
+    [-dx, x1 - r.x],
+    [dx, r.x + r.w - x1],
+    [-dy, y1 - r.y],
+    [dy, r.y + r.h - y1]
+  ];
+  for (const [p, q] of checks) {
+    if (Math.abs(p) < 1e-8) {
+      if (q < 0) return false;
+    } else {
+      const t = q / p;
+      if (p < 0) {
+        if (t > t1) return false;
+        if (t > t0) t0 = t;
+      } else {
+        if (t < t0) return false;
+        if (t < t1) t1 = t;
+      }
+    }
+  }
+  return t0 <= t1;
 }
 function initTrapState(spec) {
   const def = TRAP_MAP[spec.type] || { solid: false, lethal: false };
@@ -123,7 +175,7 @@ function updateTraps(engine, dt, rawInput = {}) {
     const outsmartType = t.lethal || [
       'disappear_floor', 'crumble_floor', 'flip_platform', 'flee_platform',
       'decoy_danger', 'fake_checkpoint', 'fake_countdown', 'fake_victory',
-      'fake_death_screen', 'jump_triggered_spike', 'offscreen_missile'
+      'fake_death_screen', 'jump_triggered_spike', 'offscreen_missile', 'proximity_seeker', 'tracking_laser', 'radar_spike_zone', 'vortex_tracker'
     ].includes(t.type);
     if (t.triggered && !t.outsmarted && outsmartPast && outsmartType) {
       t.outsmarted = true;
@@ -165,7 +217,7 @@ function updateTraps(engine, dt, rawInput = {}) {
             t.vy = 320;
             t.y += t.vy * dt;
             t.solid = false;
-            if (t.y > engine.level.height * 30 + 100) t.active = false;
+            if (t.y > engine.level.height * TILE_SIZE + 100) t.active = false;
           }
         }
         break;
@@ -198,12 +250,9 @@ function updateTraps(engine, dt, rawInput = {}) {
         if (t.triggered) {
           const targetX = t.ox + (p.moveX ?? 95);
           const speed = p.speed ?? 260;
-          if (Math.abs(targetX - t.x) > 2) {
-            t.vx = Math.sign(targetX - t.x) * speed;
-            t.x += t.vx * dt;
-          } else {
-            t.x = targetX;
-          }
+          const nextX = moveToward(t.x, targetX, speed * dt);
+          t.vx = dt > 0 ? (nextX - t.x) / dt : 0;
+          t.x = nextX;
         }
         break;
       }
@@ -219,14 +268,12 @@ function updateTraps(engine, dt, rawInput = {}) {
           const targetX = t.ox + (p.moveX ?? 0);
           const targetY = t.oy + (p.moveY ?? -70);
           const spd = p.speed ?? 320;
-          if (Math.abs(targetX - t.x) > 2) {
-            t.vx = Math.sign(targetX - t.x) * spd;
-            t.x += t.vx * dt;
-          }
-          if (Math.abs(targetY - t.y) > 2) {
-            t.vy = Math.sign(targetY - t.y) * spd;
-            t.y += t.vy * dt;
-          }
+          const nextX = moveToward(t.x, targetX, spd * dt);
+          const nextY = moveToward(t.y, targetY, spd * dt);
+          t.vx = dt > 0 ? (nextX - t.x) / dt : 0;
+          t.vy = dt > 0 ? (nextY - t.y) / dt : 0;
+          t.x = nextX;
+          t.y = nextY;
         }
         break;
       }
@@ -241,10 +288,9 @@ function updateTraps(engine, dt, rawInput = {}) {
         if (t.triggered) {
           const targetX = t.ox + (p.moveX ?? 65);
           const spd = p.speed ?? 120;
-          if (Math.abs(targetX - t.x) > 2) {
-            t.vx = Math.sign(targetX - t.x) * spd;
-            t.x += t.vx * dt;
-          }
+          const nextX = moveToward(t.x, targetX, spd * dt);
+          t.vx = dt > 0 ? (nextX - t.x) / dt : 0;
+          t.x = nextX;
         }
         break;
       }
@@ -326,12 +372,9 @@ function updateTraps(engine, dt, rawInput = {}) {
         if (t.triggered) {
           const targetY = t.oy + (p.moveY ?? -150);
           const spd = p.speed ?? 240;
-          if (Math.abs(targetY - t.y) > 2) {
-            t.vy = Math.sign(targetY - t.y) * spd;
-            t.y += t.vy * dt;
-          } else {
-            t.y = targetY;
-          }
+          const nextY = moveToward(t.y, targetY, spd * dt);
+          t.vy = dt > 0 ? (nextY - t.y) / dt : 0;
+          t.y = nextY;
         }
         break;
       }
@@ -409,29 +452,276 @@ function updateTraps(engine, dt, rawInput = {}) {
               fireChain(t, engine);
             }
           }
-          if (t.x < -80 || t.x > engine.level.width * 30 + 80) t.active = false;
+          if (t.x < -80 || t.x > engine.level.width * TILE_SIZE + 80) t.active = false;
+        }
+        break;
+      }
+
+      case 'proximity_seeker': {
+        const range = p.range ?? 160;
+        const leash = p.leashRange ?? range * 1.85;
+        const speed = p.speed ?? 145;
+        const lockTime = p.lockTime ?? 0.32;
+        const chaseDur = p.duration ?? 3.4;
+        const homeDist = Math.hypot(px - (t.ox + t.w * 0.5), py - (t.oy + t.h * 0.5));
+        if (t.phase === 0) {
+          t.y = t.oy + Math.sin(engine.elapsed * 3.2 + (t.ox * 0.02)) * 4;
+          t.lethal = true;
+          if (dist < range) {
+            t.phase = 1;
+            t.timer = 0;
+            t.triggered = true;
+            t.angle = Math.atan2(dy, dx);
+            engine.emitSfx('countdown');
+            fireChain(t, engine);
+          }
+        } else if (t.phase === 1) {
+          t.timer += dt;
+          t.angle = Math.atan2(dy, dx);
+          if (t.timer >= lockTime) {
+            t.phase = 2;
+            t.timer = 0;
+            const len = Math.max(1, dist);
+            p._vx = (dx / len) * speed * 0.6;
+            p._vy = (dy / len) * speed * 0.6;
+            engine.emitSfx('angry');
+          }
+        } else if (t.phase === 2) {
+          t.timer += dt;
+          const len = Math.max(1, dist);
+          const steer = Math.min(1, dt * (p.turnSpeed ?? 5.5));
+          p._vx = (p._vx ?? 0) + ((dx / len) * speed - (p._vx ?? 0)) * steer;
+          p._vy = (p._vy ?? 0) + ((dy / len) * speed - (p._vy ?? 0)) * steer;
+          t.vx = p._vx;
+          t.vy = p._vy;
+          t.x += t.vx * dt;
+          t.y += t.vy * dt;
+          t.angle = Math.atan2(t.vy, t.vx);
+          if (t.timer >= chaseDur || homeDist > leash) {
+            t.phase = 3;
+            t.timer = 0;
+          }
+        } else {
+          const rdx = t.ox - t.x;
+          const rdy = t.oy - t.y;
+          const rd = Math.hypot(rdx, rdy);
+          if (rd <= 3) {
+            t.x = t.ox;
+            t.y = t.oy;
+            t.phase = 0;
+            t.timer = 0;
+            t.triggered = false;
+            t.angle = 0;
+          } else {
+            const retSpd = speed * 0.85;
+            t.vx = (rdx / rd) * retSpd;
+            t.vy = (rdy / rd) * retSpd;
+            t.x = moveToward(t.x, t.ox, Math.abs(t.vx) * dt);
+            t.y = moveToward(t.y, t.oy, Math.abs(t.vy) * dt);
+            t.angle = Math.atan2(t.vy, t.vx);
+          }
+        }
+        break;
+      }
+
+      case 'tracking_laser': {
+        const range = p.range ?? 240;
+        const chargeTime = p.chargeTime ?? 0.85;
+        const lockWindow = 0.22;
+        const fireTime = p.fireTime ?? 0.35;
+        const cooldown = p.cooldown ?? 1.1;
+        const turnSpeed = p.turnSpeed ?? 2.8;
+        if (t.phase === 0) {
+          if (dist < range) {
+            t.phase = 1;
+            t.timer = 0;
+            t.triggered = true;
+            t.angle = Math.atan2(dy, dx);
+            engine.emitSfx('switch');
+            fireChain(t, engine);
+          }
+        } else if (t.phase === 1) {
+          t.timer += dt;
+          if (t.timer < chargeTime - lockWindow) {
+            const targetAng = Math.atan2(dy, dx);
+            const diff = normalizeAngleDiff(targetAng - t.angle);
+            t.angle += Math.max(-turnSpeed * dt, Math.min(turnSpeed * dt, diff));
+          }
+          const end = raycastTiles(engine, tx, ty, Math.cos(t.angle), Math.sin(t.angle), range * 1.25);
+          p._endX = end.x;
+          p._endY = end.y;
+          p._locked = t.timer >= chargeTime - lockWindow;
+          if (t.timer >= chargeTime) {
+            t.phase = 2;
+            t.timer = 0;
+            engine.emitSfx('laser');
+            engine.shakeTimer = Math.max(engine.shakeTimer, 0.14);
+            engine.shakeMag = Math.max(engine.shakeMag, 4);
+          }
+        } else if (t.phase === 2) {
+          t.timer += dt;
+          const end = raycastTiles(engine, tx, ty, Math.cos(t.angle), Math.sin(t.angle), range * 1.25);
+          p._endX = end.x;
+          p._endY = end.y;
+          const hurt = { x: pBox.x + 3, y: pBox.y + 3, w: Math.max(4, pBox.w - 6), h: Math.max(4, pBox.h - 6) };
+          if (segmentIntersectsRect(tx, ty, end.x, end.y, hurt)) {
+            engine.killPlayer('spike');
+          }
+          if (t.timer >= fireTime) {
+            t.phase = 3;
+            t.timer = 0;
+            p._locked = false;
+          }
+        } else {
+          t.timer += dt;
+          if (t.timer >= cooldown) {
+            t.phase = 0;
+            t.timer = 0;
+          }
+        }
+        break;
+      }
+
+      case 'radar_spike_zone': {
+        const lockTime = p.lockTime ?? 0.58;
+        const eruptTime = p.eruptTime ?? 0.34;
+        const cooldown = p.cooldown ?? 0.7;
+        const trackSpeed = p.trackSpeed ?? 165;
+        const spikeW = p.spikeW ?? 30;
+        const spikeH = p.spikeH ?? 48;
+        const minX = t.x + spikeW * 0.5;
+        const maxX = t.x + t.w - spikeW * 0.5;
+        if (p._trackX === undefined) p._trackX = t.x + t.w * 0.5;
+        if (t.phase === 0) {
+          if (rectsOverlap(pBox, t)) {
+            t.phase = 1;
+            t.timer = 0;
+            t.triggered = true;
+            p._trackX = Math.max(minX, Math.min(maxX, px));
+            engine.emitSfx('countdown');
+            fireChain(t, engine);
+          }
+        } else if (t.phase === 1) {
+          t.timer += dt;
+          if (t.timer < lockTime - 0.15) {
+            const clampedPx = Math.max(minX, Math.min(maxX, px));
+            p._trackX = moveToward(p._trackX, clampedPx, trackSpeed * dt);
+          }
+          if (t.timer >= lockTime) {
+            t.phase = 2;
+            t.timer = 0;
+            engine.emitSfx('spike');
+          }
+        } else if (t.phase === 2) {
+          t.timer += dt;
+          const spBox = { x: p._trackX - spikeW * 0.5, y: t.y + t.h - spikeH, w: spikeW, h: spikeH };
+          const hurt = { x: pBox.x + 3, y: pBox.y + 3, w: Math.max(4, pBox.w - 6), h: Math.max(4, pBox.h - 6) };
+          if (rectsOverlap(hurt, spBox)) {
+            engine.killPlayer('spike');
+          }
+          if (t.timer >= eruptTime) {
+            t.phase = 3;
+            t.timer = 0;
+          }
+        } else {
+          t.timer += dt;
+          if (t.timer >= cooldown) {
+            t.phase = 0;
+            t.timer = 0;
+          }
+        }
+        break;
+      }
+
+      case 'vortex_tracker': {
+        const range = p.range ?? 145;
+        const pull = p.pull ?? 220;
+        const speed = p.speed ?? 42;
+        const maxDrift = p.maxDrift ?? 90;
+        const coreRadius = p.coreRadius ?? 14;
+        const lethalCore = p.lethalCore !== false;
+        if (dist < range) {
+          t.triggered = true;
+          t.angle += dt * 6;
+          const desiredX = Math.max(t.ox - maxDrift, Math.min(t.ox + maxDrift, px - t.w * 0.5));
+          const desiredY = Math.max(t.oy - maxDrift, Math.min(t.oy + maxDrift, py - t.h * 0.5));
+          const nextX = moveToward(t.x, desiredX, speed * dt);
+          const nextY = moveToward(t.y, desiredY, speed * dt);
+          t.vx = dt > 0 ? (nextX - t.x) / dt : 0;
+          t.vy = dt > 0 ? (nextY - t.y) / dt : 0;
+          t.x = nextX;
+          t.y = nextY;
+          const len = Math.max(1, dist);
+          const pullFrac = 0.45 + 0.55 * (1 - dist / range);
+          const strength = pull * pullFrac;
+          const nx = dx / len;
+          const ny = dy / len;
+          // Collision-safe drift so idle ground/air friction cannot nullify the vortex pull
+          const drag = strength * 0.28 * dt;
+          const hb = engine.getPlayerHitbox();
+          if (!engine.isSolidAt(hb.x - nx * drag, hb.y, hb.w, hb.h)) {
+            player.x -= nx * drag;
+          }
+          if (!engine.isSolidAt(player.x, hb.y - ny * drag * 0.6, hb.w, hb.h)) {
+            player.y -= ny * drag * 0.6;
+          }
+          player.vx -= nx * strength * dt;
+          player.vy -= ny * strength * 0.65 * dt;
+          if (lethalCore && dist < coreRadius) {
+            engine.killPlayer('generic');
+          }
+        } else {
+          t.angle += dt * 2;
+          const nextX = moveToward(t.x, t.ox, speed * 0.8 * dt);
+          const nextY = moveToward(t.y, t.oy, speed * 0.8 * dt);
+          t.vx = dt > 0 ? (nextX - t.x) / dt : 0;
+          t.vy = dt > 0 ? (nextY - t.y) / dt : 0;
+          t.x = nextX;
+          t.y = nextY;
         }
         break;
       }
 
       case 'homing_spike': {
         const range = p.range ?? 190;
+        const telegraph = p.telegraph ?? 0.18;
         if (!t.triggered && dist < range) {
           t.triggered = true;
-          engine.emitSfx('spike');
+          t.phase = 1;
+          t.timer = 0;
+          t.lethal = false;
+          engine.emitSfx('countdown');
           fireChain(t, engine);
         }
         if (t.triggered) {
           t.timer += dt;
-          const spd = p.speed ?? 125;
-          if (t.timer < (p.duration ?? 2.6)) {
-            const len = Math.max(1, dist);
-            t.vx = (dx / len) * spd;
-            t.vy = (dy / len) * spd;
-            t.x += t.vx * dt;
-            t.y += t.vy * dt;
+          t.angle = Math.atan2(dy, dx);
+          if (t.phase === 1) {
+            if (t.timer >= telegraph) {
+              t.phase = 2;
+              t.timer = 0;
+              t.lethal = true;
+              const spd = p.speed ?? 125;
+              const len = Math.max(1, dist);
+              p._vx = (dx / len) * spd;
+              p._vy = (dy / len) * spd;
+              engine.emitSfx('spike');
+            }
           } else {
-            t.active = false;
+            const spd = p.speed ?? 125;
+            if (t.timer < (p.duration ?? 2.6)) {
+              const len = Math.max(1, dist);
+              const steer = Math.min(1, dt * (p.turnSpeed ?? 6.5));
+              p._vx = (p._vx ?? 0) + ((dx / len) * spd - (p._vx ?? 0)) * steer;
+              p._vy = (p._vy ?? 0) + ((dy / len) * spd - (p._vy ?? 0)) * steer;
+              t.vx = p._vx;
+              t.vy = p._vy;
+              t.x += t.vx * dt;
+              t.y += t.vy * dt;
+              t.angle = Math.atan2(t.vy, t.vx);
+            } else {
+              t.active = false;
+            }
           }
         }
         break;
@@ -453,22 +743,28 @@ function updateTraps(engine, dt, rawInput = {}) {
             t.vy = p.vy ?? 0;
             t.x += t.vx * dt;
             t.y += t.vy * dt;
-            if (t.x < -120 || t.x > engine.level.width * 30 + 120) t.active = false;
+            if (t.x < -120 || t.x > engine.level.width * TILE_SIZE + 120) t.active = false;
           }
         }
         break;
       }
 
       case 'predictive_turret': {
-        t.timer += dt;
+        const range = p.range ?? 380;
         const interval = p.interval ?? 1.6;
-        if (t.timer >= interval && dist < 380) {
+        const spd = p.projSpeed ?? 260;
+        const leadTime = Math.max(0.08, Math.min(0.45, dist / Math.max(60, spd)));
+        const aimX = px + player.vx * leadTime - tx;
+        const aimY = py + player.vy * leadTime - ty;
+        if (dist < range) {
+          t.angle = Math.atan2(aimY, aimX);
+        }
+        t.timer += dt;
+        t.phase = (interval - t.timer < 0.3 && dist < range) ? 1 : 0;
+        if (t.timer >= interval && dist < range) {
           t.timer = 0;
-          const leadTime = 0.28;
-          const aimX = px + player.vx * leadTime - tx;
-          const aimY = py + player.vy * leadTime - ty;
+          t.phase = 0;
           const len = Math.max(1, Math.hypot(aimX, aimY));
-          const spd = p.projSpeed ?? 260;
           engine.spawnProjectile({
             x: tx - 6, y: ty - 6, w: 12, h: 12,
             vx: (aimX / len) * spd, vy: (aimY / len) * spd,
@@ -513,7 +809,7 @@ function updateTraps(engine, dt, rawInput = {}) {
         if (t.triggered) {
           t.vy = Math.min(620, (t.vy || 250) + 1650 * dt);
           t.y += t.vy * dt;
-          if (t.y > engine.level.height * 30 + 60) t.active = false;
+          if (t.y > engine.level.height * TILE_SIZE + 60) t.active = false;
         }
         break;
       }
@@ -541,11 +837,17 @@ function updateTraps(engine, dt, rawInput = {}) {
       }
 
       case 'laser_beam': {
+        const prevPhase = t.phase;
         t.timer += dt;
         const period = p.period ?? 2.4;
         const phase = t.timer % period;
         t.phase = phase < 1.2 ? 0 : phase < 1.65 ? 1 : 2;
         t.lethal = t.phase === 2;
+        if (prevPhase !== 2 && t.phase === 2) {
+          engine.emitSfx('laser');
+          engine.shakeTimer = Math.max(engine.shakeTimer, 0.1);
+          engine.shakeMag = Math.max(engine.shakeMag, 3);
+        }
         break;
       }
 
@@ -569,16 +871,23 @@ function updateTraps(engine, dt, rawInput = {}) {
           t.props._vx = p.vx ?? 150;
           t.props._vy = p.vy ?? -150;
         }
-        t.x += t.props._vx * dt;
-        if (engine.isSolidAt(t.x, t.y, t.w, t.h)) {
-          t.x -= t.props._vx * dt;
-          t.props._vx *= -1;
+        const spdStep = Math.max(Math.abs(t.props._vx * dt), Math.abs(t.props._vy * dt));
+        const sub = spdStep > 4 ? 2 : 1;
+        const sdt = dt / sub;
+        for (let i = 0; i < sub; i++) {
+          t.x += t.props._vx * sdt;
+          if (engine.isSolidAt(t.x, t.y, t.w, t.h)) {
+            t.x -= t.props._vx * sdt;
+            t.props._vx *= -1;
+          }
+          t.y += t.props._vy * sdt;
+          if (engine.isSolidAt(t.x, t.y, t.w, t.h)) {
+            t.y -= t.props._vy * sdt;
+            t.props._vy *= -1;
+          }
         }
-        t.y += t.props._vy * dt;
-        if (engine.isSolidAt(t.x, t.y, t.w, t.h)) {
-          t.y -= t.props._vy * dt;
-          t.props._vy *= -1;
-        }
+        t.vx = t.props._vx;
+        t.vy = t.props._vy;
         break;
       }
 
@@ -631,8 +940,8 @@ function updateTraps(engine, dt, rawInput = {}) {
         // V2: Adapts based on player's previous death coordinates in this level!
         if (!t.triggered && engine.lastDeathPos) {
           t.triggered = true;
-          t.x = Math.max(60, Math.min(engine.level.width * 30 - 120, engine.lastDeathPos.x - t.w * 0.5));
-          t.y = Math.max(90, Math.min(engine.level.height * 30 - 90, engine.lastDeathPos.y + 18));
+          t.x = Math.max(60, Math.min(engine.level.width * TILE_SIZE - 120, engine.lastDeathPos.x - t.w * 0.5));
+          t.y = Math.max(90, Math.min(engine.level.height * TILE_SIZE - 90, engine.lastDeathPos.y + 18));
         }
         break;
       }
@@ -725,9 +1034,9 @@ function updateTraps(engine, dt, rawInput = {}) {
         }
         if (t.triggered) {
           const stopX = t.ox + (p.moveX ?? -90);
-          if (Math.abs(stopX - t.x) > 3) {
-            t.x += Math.sign(stopX - t.x) * 340 * dt;
-          }
+          const nextX = moveToward(t.x, stopX, 340 * dt);
+          t.vx = dt > 0 ? (nextX - t.x) / dt : 0;
+          t.x = nextX;
         }
         break;
       }
@@ -736,16 +1045,32 @@ function updateTraps(engine, dt, rawInput = {}) {
       case 'attack_coin': {
         if (!t.triggered && dist < (p.range ?? 110)) {
           t.triggered = true;
+          t.phase = 1;
+          t.timer = 0;
           engine.emitSfx('angry');
           fireChain(t, engine);
         }
         if (t.triggered) {
           t.timer += dt;
-          if (t.timer < (p.duration ?? 1.5)) {
+          if (t.phase === 1) {
+            if (t.timer >= 0.12) {
+              t.phase = 2;
+              t.timer = 0;
+              const len = Math.max(1, dist);
+              const spd = p.speed ?? 195;
+              p._vx = (dx / len) * spd;
+              p._vy = (dy / len) * spd;
+            }
+          } else if (t.timer < (p.duration ?? 1.5)) {
             const len = Math.max(1, dist);
             const spd = p.speed ?? 195;
-            t.x += (dx / len) * spd * dt;
-            t.y += (dy / len) * spd * dt;
+            const steer = Math.min(1, dt * 7.5);
+            p._vx = (p._vx ?? 0) + ((dx / len) * spd - (p._vx ?? 0)) * steer;
+            p._vy = (p._vy ?? 0) + ((dy / len) * spd - (p._vy ?? 0)) * steer;
+            t.vx = p._vx;
+            t.vy = p._vy;
+            t.x += t.vx * dt;
+            t.y += t.vy * dt;
           } else {
             t.active = false;
           }
@@ -856,9 +1181,13 @@ function updateTraps(engine, dt, rawInput = {}) {
       }
 
       case 'magnet_coin': {
-        if (dist < (p.range ?? 130)) {
+        const range = p.range ?? 130;
+        if (dist < range) {
           const len = Math.max(1, dist);
-          player.vx -= (dx / len) * (p.pull ?? 380) * dt;
+          const pull = p.pull ?? 380;
+          const cap = 235 * 1.45;
+          player.vx = Math.max(-cap, Math.min(cap, player.vx - (dx / len) * pull * dt));
+          player.vy = Math.max(-520, Math.min(520, player.vy - (dy / len) * pull * 0.35 * dt));
         }
         if (rectsOverlap(pBox, t)) {
           t.active = false;
@@ -960,7 +1289,7 @@ function updateTraps(engine, dt, rawInput = {}) {
 
       case 'multi_fake_exit': {
         // V2: Relocates through multiple waypoints before settling!
-        const stops = p.stops || [{ x: 18 * 30, y: engine.level.exit.y }, { x: 6 * 30, y: engine.level.exit.y }];
+        const stops = p.stops || [{ x: 18 * TILE_SIZE, y: engine.level.exit.y }, { x: 6 * TILE_SIZE, y: engine.level.exit.y }];
         if (t.phase < stops.length && Math.hypot(px - (engine.exitPos.x + 18), py - (engine.exitPos.y + 24)) < (p.range ?? 78)) {
           const next = stops[t.phase];
           t.phase++;

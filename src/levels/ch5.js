@@ -67,7 +67,8 @@ function buildChapter5() {
       traps: [
         { id: 'tw1', type: 'time_warp', x: 9 * 30, y: 6 * 30, w: 620, h: 270, props: { timeScale: 0.55 } },
         { id: 'lb1', type: 'laser_beam', x: 19 * 30, y: 6 * 30, w: 30, h: 270, props: { period: 2.2 } },
-        { id: 'sb1', type: 'sawblade_track', x: 24 * 30, y: 12 * 30 - 6, w: 36, h: 36, props: { moveX: 160, speed: 120 } }
+        { id: 'sb1', type: 'sawblade_track', x: 24 * 30, y: 12 * 30 - 6, w: 36, h: 36, props: { moveX: 160, speed: 120 } },
+        { id: 'vt_53', type: 'vortex_tracker', x: 31 * 30, y: 9 * 30, w: 36, h: 36, props: { range: 135, pull: 205, speed: 36, lethalCore: true } }
       ]
     }));
   }

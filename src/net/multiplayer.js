@@ -1,9 +1,13 @@
-// V3.1 Lightweight WebSocket Multiplayer Client for Cloudflare Durable Objects
-// 10 Hz throttled position relay + smooth client-side interpolation + auto-reconnect
+// V3.2 Lightweight WebSocket Multiplayer Client for Cloudflare Durable Objects
+// 10 Hz throttled position + progress relay, smooth interpolation, 4 modes, race countdown, tournament & emotes
 const MP_COLORS = [
   '#38bdf8', '#f43f5e', '#22c55e', '#facc15', '#c084fc',
   '#fb923c', '#2dd4bf', '#f472b6', '#a3e635', '#60a5fa'
 ];
+
+const MP_MODES = ['coop_ghost', 'chaos', 'shared_fate', 'tournament'];
+
+const MP_EMOTES = ['😂 笑死', '💀 救命', '👀 陷阱!', '🔥 衝啊', '😈 接招', '👏 太神'];
 
 function normalizeServerHttpUrl(raw) {
   let u = String(raw || '').trim();
@@ -37,10 +41,14 @@ class MultiplayerClient {
     this.roomCode = '';
     this.mode = 'chaos';
     this.roomLevelId = '1-1';
+    this.tournament = null;
+    this.prankTarget = 'leader'; // 'leader' | 'all'
+    this.ready = false;
     this.you = null;
     this.players = [];
     this.records = [];
-    this.remoteStates = new Map(); // id -> { x, y, targetX, targetY, facing, gravDir, anim, alive, levelId, name, color, bubble, bubbleTimer }
+    this.chatLog = [];
+    this.remoteStates = new Map(); // id -> { x, y, targetX, targetY, facing, gravDir, anim, alive, levelId, name, color, progress, bubble, bubbleTimer }
     this.prankCharges = 1;
     this.latencyMs = null;
 
@@ -54,6 +62,10 @@ class MultiplayerClient {
     this.onStatus = opts.onStatus || (() => {});
     this.onRoster = opts.onRoster || (() => {});
     this.onSyncLevel = opts.onSyncLevel || (() => {});
+    this.onRaceStart = opts.onRaceStart || (() => {});
+    this.onTeamWipe = opts.onTeamWipe || (() => {});
+    this.onPrankFeed = opts.onPrankFeed || (() => {});
+    this.onTournamentEnd = opts.onTournamentEnd || (() => {});
     this.onRemoteDeath = opts.onRemoteDeath || (() => {});
     this.onRemoteClear = opts.onRemoteClear || (() => {});
     this.onRemoteTrap = opts.onRemoteTrap || (() => {});
@@ -63,6 +75,10 @@ class MultiplayerClient {
 
   isConnected() {
     return this.status === 'connected' && this.ws && this.ws.readyState === 1;
+  }
+
+  canPrankMode() {
+    return this.mode === 'chaos' || this.mode === 'tournament';
   }
 
   async testHealth(rawServerUrl) {
@@ -86,7 +102,7 @@ class MultiplayerClient {
       roomCode: this.roomCode,
       name: String(name || 'Pipo').trim().slice(0, 16) || 'Pipo',
       color: color || MP_COLORS[0],
-      mode: mode === 'coop_ghost' ? 'coop_ghost' : 'chaos',
+      mode: MP_MODES.includes(mode) ? mode : 'chaos',
       levelId: levelId || '1-1'
     };
     this._openSocket();
@@ -147,6 +163,8 @@ class MultiplayerClient {
     }
     this.you = null;
     this.players = [];
+    this.tournament = null;
+    this.ready = false;
     this.remoteStates.clear();
     if (!silent) this._setStatus('disconnected');
     else this.status = 'disconnected';
@@ -195,9 +213,11 @@ class MultiplayerClient {
         this.roomCode = msg.roomCode || this.roomCode;
         this.mode = msg.mode || this.mode;
         this.roomLevelId = msg.levelId || this.roomLevelId;
+        this.tournament = msg.tourney || null;
         this.players = msg.players || [];
         this.records = msg.records || [];
         this.prankCharges = 1;
+        this.ready = false;
         this._syncRemoteRosterMap();
         this._setStatus('connected');
         this.onRoster(this);
@@ -206,10 +226,14 @@ class MultiplayerClient {
       case 'roster': {
         this.mode = msg.mode || this.mode;
         this.roomLevelId = msg.levelId || this.roomLevelId;
+        if (msg.tourney !== undefined) this.tournament = msg.tourney;
         this.players = msg.players || [];
         if (this.you) {
           const self = this.players.find((p) => p.id === this.you.id);
-          if (self) this.you.isHost = !!self.isHost;
+          if (self) {
+            this.you.isHost = !!self.isHost;
+            this.ready = !!self.ready;
+          }
         }
         this._syncRemoteRosterMap();
         this.onRoster(this);
@@ -217,6 +241,7 @@ class MultiplayerClient {
       }
       case 'pos': {
         if (this.you && msg.id === this.you.id) return;
+        const prog = typeof msg.progress === 'number' ? msg.progress : 0;
         const prev = this.remoteStates.get(msg.id);
         if (prev) {
           prev.targetX = msg.x;
@@ -228,6 +253,7 @@ class MultiplayerClient {
           prev.levelId = msg.levelId;
           prev.name = msg.name;
           prev.color = msg.color;
+          prev.progress = prog;
         } else {
           this.remoteStates.set(msg.id, {
             id: msg.id,
@@ -242,6 +268,7 @@ class MultiplayerClient {
             gravDir: msg.gravDir || 1,
             anim: msg.anim || 'idle',
             alive: msg.alive !== false,
+            progress: prog,
             bubble: '',
             bubbleTimer: 0
           });
@@ -251,6 +278,29 @@ class MultiplayerClient {
       case 'sync_level': {
         this.roomLevelId = msg.levelId;
         this.onSyncLevel(msg.levelId, msg.by);
+        break;
+      }
+      case 'race_start': {
+        this.roomLevelId = msg.levelId || this.roomLevelId;
+        this.ready = false;
+        this.onRaceStart(msg);
+        break;
+      }
+      case 'tournament_start': {
+        this.mode = 'tournament';
+        this.tournament = { active: true, stages: msg.stages || [], idx: msg.idx || 0 };
+        this.roomLevelId = msg.levelId || this.roomLevelId;
+        this.onRoster(this);
+        break;
+      }
+      case 'tournament_end': {
+        if (this.tournament) this.tournament.active = false;
+        this.onTournamentEnd(msg.standings || []);
+        this.onRoster(this);
+        break;
+      }
+      case 'team_wipe': {
+        this.onTeamWipe(msg);
         break;
       }
       case 'mode': {
@@ -271,8 +321,9 @@ class MultiplayerClient {
       case 'clear': {
         const rs = this.remoteStates.get(msg.id);
         if (rs) {
-          rs.bubble = `🏁 ${msg.time}s`;
-          rs.bubbleTimer = 2.4;
+          rs.progress = 100;
+          rs.bubble = msg.place ? `#${msg.place} 🏁 ${msg.time}s` : `🏁 ${msg.time}s`;
+          rs.bubbleTimer = 2.6;
         }
         this.records.unshift({
           player_name: msg.name,
@@ -292,12 +343,18 @@ class MultiplayerClient {
         this.onRemotePrank(msg);
         break;
       }
+      case 'prank_feed': {
+        this.onPrankFeed(msg);
+        break;
+      }
       case 'chat': {
         const rs = this.remoteStates.get(msg.id);
         if (rs) {
           rs.bubble = msg.text;
           rs.bubbleTimer = 2.8;
         }
+        this.chatLog.push({ name: msg.name, color: msg.color, text: msg.text });
+        if (this.chatLog.length > 24) this.chatLog.shift();
         this.onChat(msg);
         break;
       }
@@ -316,6 +373,7 @@ class MultiplayerClient {
         rs.name = p.name;
         rs.color = p.color;
         rs.levelId = p.levelId;
+        if (typeof p.progress === 'number' && !rs.progress) rs.progress = p.progress;
       }
     }
   }
@@ -338,17 +396,21 @@ class MultiplayerClient {
     const now = performance.now();
     if (!force && now - this.lastPosSentAt < 95) return; // ~10 Hz throttle
     const p = engine.player;
+    const lv = engine.level;
+    const span = Math.max(30, Math.abs(lv.exit.x - lv.spawn.x));
+    const progress = Math.max(0, Math.min(100, Math.round((1 - Math.abs(lv.exit.x - p.x) / span) * 100)));
     const payload = {
       t: 'pos',
-      levelId: engine.level.id,
+      levelId: lv.id,
       x: Math.round(p.x),
       y: Math.round(p.y),
       facing: p.facing,
       gravDir: engine.gravityDir,
       anim: p.animState,
-      alive: p.alive
+      alive: p.alive,
+      progress
     };
-    const key = `${payload.levelId}|${payload.x}|${payload.y}|${payload.facing}|${payload.gravDir}|${payload.anim}|${payload.alive}`;
+    const key = `${payload.levelId}|${payload.x}|${payload.y}|${payload.facing}|${payload.gravDir}|${payload.anim}|${payload.alive}|${Math.floor(progress / 2)}`;
     if (!force && key === this.lastPosPayload && now - this.lastPosSentAt < 800) return;
     this.lastPosPayload = key;
     this.lastPosSentAt = now;
@@ -365,6 +427,27 @@ class MultiplayerClient {
     this._send({ t: 'mode', mode });
   }
 
+  sendReady(val) {
+    if (!this.isConnected()) return false;
+    this.ready = !!val;
+    return this._send({ t: 'ready', ready: this.ready });
+  }
+
+  sendRaceStart(levelId) {
+    if (!this.isConnected()) return false;
+    return this._send({ t: 'race_start', levelId });
+  }
+
+  sendTournamentStart(stages = ['1-2', '2-5', '3-7']) {
+    if (!this.isConnected()) return false;
+    return this._send({ t: 'tournament_start', stages });
+  }
+
+  sendTournamentNext() {
+    if (!this.isConnected()) return false;
+    return this._send({ t: 'tournament_next' });
+  }
+
   sendDeath(levelId, cause, x, y) {
     if (!this.isConnected()) return;
     this.prankCharges = Math.min(3, this.prankCharges + 1);
@@ -378,17 +461,25 @@ class MultiplayerClient {
   }
 
   sendTrapTrigger(levelId, trapId) {
-    if (!this.isConnected() || this.mode !== 'chaos') return;
+    if (!this.isConnected() || !this.canPrankMode()) return;
     this._send({ t: 'trap', levelId, trapId });
   }
 
-  sendPrank(kind, targetId = null) {
-    if (!this.isConnected() || this.mode !== 'chaos' || this.prankCharges <= 0) return false;
-    if (this._send({ t: 'prank', kind, targetId })) {
+  sendPrank(kind, targetMode = null) {
+    if (!this.isConnected() || !this.canPrankMode() || this.prankCharges <= 0) return false;
+    const chosen = targetMode || this.prankTarget || 'leader';
+    const payload = { t: 'prank', kind };
+    if (chosen === 'leader' || chosen === 'all') payload.targetMode = chosen;
+    else payload.targetId = chosen;
+    if (this._send(payload)) {
       this.prankCharges -= 1;
       return true;
     }
     return false;
+  }
+
+  sendEmote(text) {
+    return this.sendChat(text);
   }
 
   sendChat(text) {

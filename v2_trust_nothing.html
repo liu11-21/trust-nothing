@@ -2,8 +2,16 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>別相信任何東西 V3 | Trust Nothing</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0f19" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="TrustNothing" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <title>別相信任何東西 V3.2 | Trust Nothing</title>
   <style>
     :root {
       --bg: #0b0f19;
@@ -17,22 +25,59 @@
       --accent: #f43f5e;
       --good: #22c55e;
       --warn: #f59e0b;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+      --tabbar-h: 62px;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
-    html, body, #app { width: 100%; height: 100%; background: var(--bg); color: var(--text); font-family: 'Inter', 'Noto Sans TC', system-ui, -apple-system, sans-serif; overflow: hidden; }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+    html, body, #app {
+      width: 100%;
+      height: 100dvh;
+      min-height: 100dvh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
+    h1, h2, h3 { text-wrap: balance; }
+    p { text-wrap: pretty; }
     .hidden { display: none !important; }
     .tn-app { width: 100%; height: 100%; display: flex; flex-direction: column; position: relative; }
-    .tn-screen { width: 100%; height: 100%; display: flex; flex-direction: column; padding: 14px; overflow-y: auto; position: relative; }
+    .tn-screen {
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      padding: max(12px, var(--safe-top)) max(14px, var(--safe-right)) calc(14px + var(--tabbar-h) + var(--safe-bottom)) max(14px, var(--safe-left));
+      scroll-padding-bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 16px);
+      overflow-y: auto;
+      overscroll-behavior-y: contain;
+      -webkit-overflow-scrolling: touch;
+      position: relative;
+    }
     .tn-center { align-items: center; justify-content: center; }
-    .tn-menu-screen { overflow: hidden; }
-    .tn-menu-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; opacity: 0.72; image-rendering: pixelated; }
-    .tn-hero-card { position: relative; z-index: 2; width: 100%; max-width: 980px; background: rgba(13, 19, 34, 0.88); backdrop-filter: blur(8px); border: 1.5px solid rgba(56,189,248,0.28); border-radius: 20px; padding: 26px 32px; text-align: center; box-shadow: 0 24px 60px rgba(0,0,0,0.65); }
-    .tn-badge { display: inline-block; padding: 4px 14px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: 0.1em; background: rgba(244,63,94,0.2); color: #fda4af; border: 1px solid rgba(244,63,94,0.45); margin-bottom: 10px; }
-    .tn-title { font-size: clamp(30px, 5vw, 48px); font-weight: 900; letter-spacing: 0.05em; background: linear-gradient(135deg, #f8fafc 0%, #38bdf8 52%, #f43f5e 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-    .tn-subtitle { font-size: 13px; letter-spacing: 0.28em; color: var(--muted); margin-top: 2px; font-weight: 800; }
-    .tn-tagline { color: #cbd5e1; font-size: 14px; margin: 10px 0 18px; }
-    .tn-menu-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-    .tn-btn { background: var(--surface-2); color: var(--text); border: 1.5px solid var(--border); border-radius: 12px; padding: 15px 20px; font-size: 16px; font-weight: 700; cursor: pointer; min-height: 50px; transition: transform 0.08s, background 0.15s, border-color 0.15s; }
+    .tn-menu-screen { overflow-y: auto; }
+    .tn-menu-bg { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; opacity: 0.72; image-rendering: pixelated; pointer-events: none; }
+    .tn-hero-card { position: relative; z-index: 2; width: 100%; max-width: 980px; background: rgba(13, 19, 34, 0.88); backdrop-filter: blur(8px); border: 1.5px solid rgba(56,189,248,0.28); border-radius: 20px; padding: 24px 28px; text-align: center; box-shadow: 0 24px 60px rgba(0,0,0,0.65); }
+    .tn-badge { display: inline-block; padding: 4px 14px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: 0.08em; background: rgba(244,63,94,0.2); color: #fda4af; border: 1px solid rgba(244,63,94,0.45); margin-bottom: 10px; }
+    .tn-title { font-size: clamp(28px, 5vw, 48px); font-weight: 900; letter-spacing: 0.05em; background: linear-gradient(135deg, #f8fafc 0%, #38bdf8 52%, #f43f5e 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .tn-subtitle { font-size: 13px; letter-spacing: 0.24em; color: var(--muted); margin-top: 2px; font-weight: 800; }
+    .tn-tagline { color: #cbd5e1; font-size: 14px; margin: 10px 0 16px; }
+    .tn-menu-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .tn-btn { background: var(--surface-2); color: var(--text); border: 1.5px solid var(--border); border-radius: 12px; padding: 13px 18px; font-size: 15.5px; font-weight: 700; cursor: pointer; min-height: 46px; transition: transform 0.08s, background 0.15s, border-color 0.15s; }
     .tn-btn:hover:not(:disabled) { background: #263452; border-color: var(--primary); }
     .tn-btn:active:not(:disabled) { transform: scale(0.97); }
     .tn-btn:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -40,18 +85,20 @@
     .tn-btn-primary:hover:not(:disabled) { background: linear-gradient(135deg, #0ea5e9, #3b82f6); }
     .tn-btn-danger { background: rgba(239,68,68,0.2); border-color: #ef4444; color: #fca5a5; }
     .tn-btn-warn { background: rgba(245,158,11,0.22); border-color: #f59e0b; color: #fde68a; }
-    .tn-btn-sm { padding: 10px 16px; font-size: 14.5px; min-height: 42px; }
-    .tn-btn-xs { padding: 7px 11px; font-size: 13px; border-radius: 8px; min-height: 34px; }
-    .tn-stats-bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 13px; color: var(--muted); }
+    .tn-btn-good { background: rgba(34,197,94,0.22); border-color: #22c55e; color: #86efac; }
+    .tn-btn-install { margin-top: 10px; width: 100%; background: linear-gradient(135deg, rgba(56,189,248,0.18), rgba(168,85,247,0.22)); border-color: #818cf8; color: #e0e7ff; }
+    .tn-btn-sm { padding: 9px 14px; font-size: 14px; min-height: 40px; }
+    .tn-btn-xs { padding: 6px 10px; font-size: 12.5px; border-radius: 8px; min-height: 32px; }
+    .tn-stats-bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 13px; color: var(--muted); }
     .tn-stats-bar b { color: var(--text); }
-    .tn-help-line { margin-top: 10px; font-size: 11.5px; color: #64748b; }
-    .tn-topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
-    .tn-topbar h2 { font-size: 20px; font-weight: 800; }
+    .tn-help-line { margin-top: 10px; font-size: 11.5px; color: #64748b; line-height: 1.4; }
+    .tn-topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; flex-shrink: 0; }
+    .tn-topbar h2 { font-size: 19px; font-weight: 800; }
     .tn-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-    .tn-tab { background: var(--surface); color: var(--muted); border: 1.5px solid var(--border); border-left: 4px solid var(--ch-col, var(--primary)); border-radius: 10px; padding: 10px 14px; font-size: 13.5px; font-weight: 700; cursor: pointer; }
+    .tn-tab { background: var(--surface); color: var(--muted); border: 1.5px solid var(--border); border-left: 4px solid var(--ch-col, var(--primary)); border-radius: 10px; padding: 9px 13px; font-size: 13.5px; font-weight: 700; cursor: pointer; }
     .tn-tab.active { background: var(--primary); color: #0b0f19; border-color: var(--primary); }
-    .tn-ch-desc { font-size: 13px; color: #94a3b8; margin-bottom: 12px; }
-    .tn-levels-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 10px; }
+    .tn-ch-desc { font-size: 13px; color: #94a3b8; margin-bottom: 10px; }
+    .tn-levels-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 10px; }
     .tn-level-card { background: var(--surface); border: 1.5px solid var(--border); border-radius: 12px; padding: 13px; text-align: left; color: var(--text); cursor: pointer; transition: border-color 0.15s, transform 0.1s; }
     .tn-level-card:hover:not(.locked) { border-color: var(--primary); transform: translateY(-2px); }
     .tn-level-card.cleared { border-color: rgba(34,197,94,0.55); background: rgba(20, 83, 45, 0.2); }
@@ -72,64 +119,160 @@
     .tn-ach-desc { font-size: 12px; color: var(--muted); }
     .tn-settings-body { max-width: 720px; width: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px; }
     .tn-set-group { display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; }
-    .tn-set-row { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13.5px; padding: 6px 0; }
+    .tn-set-row { display: flex; flex-wrap: wrap; gap: 12px 16px; font-size: 13.5px; padding: 6px 0; }
     .tn-set-row label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
     .tn-keybind-grid { display: flex; flex-wrap: wrap; gap: 6px; }
     .tn-set-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
-    .tn-select, .tn-input { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font-size: 13px; }
+    .tn-select, .tn-input { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 14px; user-select: text; -webkit-user-select: text; }
     .tn-input-sm { width: 130px; }
 
-    /* PLAY SCREEN */
-    .tn-play-screen { padding: 4px 6px; overflow: hidden; }
-    .tn-hud { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 2px 4px 5px; flex-wrap: wrap; }
-    .tn-hud-left, .tn-hud-center, .tn-hud-right { display: flex; align-items: center; gap: 6px; }
-    .tn-hud-pill { background: var(--surface); border: 1.5px solid var(--border); border-radius: 9px; padding: 6px 11px; font-size: 13.5px; font-weight: 700; }
+    /* NATIVE APP-LIKE BOTTOM TABBAR (hidden during gameplay & editor) */
+    .tn-app-tabbar {
+      flex-shrink: 0;
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 30;
+      height: calc(var(--tabbar-h) + var(--safe-bottom));
+      padding: 6px max(8px, var(--safe-right)) var(--safe-bottom) max(8px, var(--safe-left));
+      background: rgba(11, 15, 25, 0.94);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid rgba(56, 189, 248, 0.22);
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 4px;
+    }
+    .tn-tabbar-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      border: none;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 10.5px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 4px 2px;
+      transition: background 0.15s, color 0.15s;
+    }
+    .tn-tabbar-btn .ico { font-size: 18px; line-height: 1.1; }
+    .tn-tabbar-btn.active { color: var(--primary); background: rgba(56, 189, 248, 0.14); }
+
+    /* PLAY SCREEN (full bleed, zero tabbar) */
+    .tn-play-screen {
+      padding: max(4px, var(--safe-top)) max(6px, var(--safe-right)) max(4px, var(--safe-bottom)) max(6px, var(--safe-left));
+      overflow: hidden;
+    }
+    .tn-hud { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 2px 4px 4px; flex-wrap: nowrap; flex-shrink: 0; position: relative; z-index: 25; }
+    .tn-hud-left, .tn-hud-center, .tn-hud-right { display: flex; align-items: center; gap: 4px; min-width: 0; }
+    .tn-hud-left { flex: 1; overflow: hidden; }
+    .tn-hud-pill { background: var(--surface); border: 1.5px solid var(--border); border-radius: 9px; padding: 5px 9px; font-size: 12.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .tn-pill-accent { background: rgba(244,63,94,0.2); border-color: var(--accent); color: #fda4af; }
+    .tn-hud-more-wrap { position: relative; display: flex; align-items: center; gap: 4px; }
+    .tn-hud-more-menu { display: flex; align-items: center; gap: 4px; }
+    .tn-more-btn { display: none; }
     .tn-stage-wrap { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; background: #000; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); }
     #game-canvas, #editor-canvas { width: 100%; height: 100%; max-width: 100%; max-height: 100%; object-fit: contain; display: block; image-rendering: pixelated; }
 
-    /* DEDICATED NON-OVERLAPPING TOUCH DOCK */
-    .tn-touch-dock { flex-shrink: 0; display: flex; justify-content: space-between; align-items: center; padding: 6px 16px 3px; gap: 16px; background: rgba(11, 15, 25, 0.96); --tc-scale: 1; touch-action: none; }
-    .tn-touch-left, .tn-touch-right { display: flex; gap: 14px; align-items: center; touch-action: none; }
-    .tn-tc-btn { width: calc(74px * var(--tc-scale)); height: calc(54px * var(--tc-scale)); border-radius: 14px; border: 2px solid rgba(148,163,184,0.45); background: #1c263b; color: #f8fafc; font-size: calc(25px * var(--tc-scale)); font-weight: 900; cursor: pointer; touch-action: none; transition: transform 0.04s, background 0.05s; }
+    /* DEDICATED NON-OVERLAPPING TOUCH DOCK (D-pad OR Virtual Thumb Joystick) */
+    .tn-touch-dock {
+      flex-shrink: 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px max(14px, var(--safe-right)) max(4px, var(--safe-bottom)) max(14px, var(--safe-left));
+      gap: 12px;
+      background: rgba(11, 15, 25, 0.96);
+      --tc-scale: 1;
+      touch-action: none;
+    }
+    .tn-touch-left, .tn-touch-right { display: flex; gap: 10px; align-items: center; touch-action: none; }
+    .tn-tc-btn { width: calc(74px * var(--tc-scale)); height: calc(56px * var(--tc-scale)); border-radius: 14px; border: 2px solid rgba(148,163,184,0.45); background: #1c263b; color: #f8fafc; font-size: calc(24px * var(--tc-scale)); font-weight: 900; cursor: pointer; touch-action: none; transition: transform 0.04s, background 0.05s; }
     .tn-tc-btn.active { background: #0ea5e9; border-color: #e0f2fe; transform: scale(0.95); }
-    .tn-tc-jump { width: calc(116px * var(--tc-scale)); height: calc(54px * var(--tc-scale)); font-size: calc(27px * var(--tc-scale)); background: #be123c; border-color: rgba(253,164,175,0.6); }
+    .tn-tc-jump { width: calc(108px * var(--tc-scale)); height: calc(58px * var(--tc-scale)); font-size: calc(26px * var(--tc-scale)); background: #be123c; border-color: rgba(253,164,175,0.65); border-radius: 18px; }
     .tn-tc-jump.active { background: #f43f5e; border-color: #fff; }
+    .tn-tc-mini-stack { display: flex; flex-direction: column; gap: 5px; }
+    .tn-tc-mini { width: 44px; height: 34px; border-radius: 10px; border: 1.5px solid rgba(148,163,184,0.4); background: rgba(28,38,59,0.9); color: #e2e8f0; font-size: 16px; font-weight: 800; cursor: pointer; touch-action: none; }
+    .tn-tc-mini:active { background: #0ea5e9; transform: scale(0.94); }
+
+    /* VIRTUAL THUMB JOYSTICK */
+    .tn-joystick-base {
+      position: relative;
+      width: calc(116px * var(--tc-scale));
+      height: calc(116px * var(--tc-scale));
+      border-radius: 999px;
+      background: radial-gradient(circle, rgba(56,189,248,0.14) 0%, rgba(19,26,42,0.86) 72%);
+      border: 2px solid rgba(56,189,248,0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
+    }
+    .tn-joystick-base::before {
+      content: '◀  ▶';
+      position: absolute;
+      font-size: 11px;
+      color: rgba(148,163,184,0.55);
+      letter-spacing: 38px;
+      padding-left: 38px;
+      pointer-events: none;
+    }
+    .tn-joystick-knob {
+      width: calc(50px * var(--tc-scale));
+      height: calc(50px * var(--tc-scale));
+      border-radius: 999px;
+      background: linear-gradient(145deg, #38bdf8, #0284c7);
+      border: 2.5px solid #e0f2fe;
+      box-shadow: 0 4px 14px rgba(2,132,199,0.55);
+      transform: translate3d(0, 0, 0);
+      pointer-events: none;
+      transition: transform 0.05s linear;
+    }
+    .tn-joystick-knob.dragging { transition: none; background: linear-gradient(145deg, #7dd3fc, #0ea5e9); }
 
     /* OVERLAYS & MODALS */
-    .tn-overlay { position: absolute; inset: 0; background: rgba(9, 13, 24, 0.78); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; z-index: 40; padding: 16px; }
-    .tn-modal { background: var(--surface); border: 1.5px solid var(--border); border-radius: 18px; padding: 24px 28px; width: 100%; max-width: 560px; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.6); }
+    .tn-overlay { position: fixed; inset: 0; background: rgba(9, 13, 24, 0.8); backdrop-filter: blur(5px); display: flex; align-items: center; justify-content: center; z-index: 50; padding: max(14px, var(--safe-top)) max(14px, var(--safe-right)) max(14px, var(--safe-bottom)) max(14px, var(--safe-left)); }
+    .tn-modal { background: var(--surface); border: 1.5px solid var(--border); border-radius: 18px; padding: 22px 24px; width: 100%; max-width: 540px; max-height: 90dvh; overflow-y: auto; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.65); }
     .tn-modal-wide { max-width: 580px; }
     .tn-modal h2, .tn-modal h3 { margin-bottom: 10px; }
-    .tn-modal-sub { font-size: 13.5px; color: #cbd5e1; margin-bottom: 16px; line-height: 1.5; }
-    .tn-modal-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-    .tn-modal-row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
-    .tn-textarea { width: 100%; background: #0b0f19; color: #e2e8f0; border: 1px solid var(--border); border-radius: 8px; padding: 8px; font-family: monospace; font-size: 12px; user-select: text; }
+    .tn-modal-sub { font-size: 13.5px; color: #cbd5e1; margin-bottom: 14px; line-height: 1.55; white-space: pre-line; }
+    .tn-modal-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .tn-modal-row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+    .tn-textarea { width: 100%; background: #0b0f19; color: #e2e8f0; border: 1px solid var(--border); border-radius: 8px; padding: 8px; font-family: monospace; font-size: 13px; user-select: text; -webkit-user-select: text; }
     .tn-list-box { display: flex; flex-direction: column; gap: 6px; max-height: 240px; overflow-y: auto; }
     .tn-thumb-btn { display: flex; align-items: center; gap: 10px; text-align: left; }
     .tn-thumb-img { width: 64px; height: 36px; border-radius: 4px; border: 1px solid var(--border); object-fit: cover; }
 
-    /* V2 EDITOR */
-    .tn-editor-screen { padding: 6px; overflow: hidden; }
-    .tn-editor-bar { margin-bottom: 6px; justify-content: flex-start; gap: 5px; }
+    /* V3.2 EDITOR */
+    .tn-editor-screen {
+      padding: max(6px, var(--safe-top)) max(6px, var(--safe-right)) max(6px, var(--safe-bottom)) max(6px, var(--safe-left));
+      overflow: hidden;
+    }
+    .tn-editor-bar { margin-bottom: 6px; justify-content: flex-start; gap: 4px; }
+    .tn-ed-toggle { display: none; }
     .tn-editor-workspace { flex: 1; display: flex; gap: 8px; min-height: 0; }
-    .tn-editor-sidebar { width: 250px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 7px; overflow-y: auto; }
+    .tn-editor-sidebar { width: 256px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 7px; overflow-y: auto; flex-shrink: 0; }
     .tn-tool-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
     .tn-layer-row, .tn-preset-row { display: flex; flex-wrap: wrap; gap: 4px; font-size: 11px; }
-    .tn-layer-chip { display: flex; align-items: center; gap: 3px; background: var(--surface-2); padding: 3px 6px; border-radius: 6px; cursor: pointer; }
+    .tn-layer-chip { display: flex; align-items: center; gap: 3px; background: var(--surface-2); padding: 4px 7px; border-radius: 6px; cursor: pointer; }
     .tn-inspector { background: #0b0f19; border: 1px solid var(--border); border-radius: 8px; padding: 6px; font-size: 11px; }
     .tn-insp-title { margin-bottom: 4px; color: var(--primary); }
     .tn-insp-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; }
     .tn-insp-grid label { display: flex; flex-direction: column; gap: 2px; color: var(--muted); }
-    .tn-insp-grid input { width: 100%; background: var(--surface-2); color: #fff; border: 1px solid var(--border); border-radius: 4px; padding: 2px 4px; font-size: 11px; }
+    .tn-insp-grid input, .tn-insp-grid select, .tn-insp-grid input[type="text"] { width: 100%; background: var(--surface-2); color: #fff; border: 1px solid var(--border); border-radius: 4px; padding: 3px 5px; font-size: 11.5px; user-select: text; -webkit-user-select: text; }
+    .tn-insp-check { display: flex; align-items: center; gap: 4px; color: var(--muted); grid-column: span 2; }
     .tn-cat-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
-    .tn-cat-btn { background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px; font-size: 11px; cursor: pointer; }
+    .tn-cat-btn { background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); border-radius: 6px; padding: 5px 7px; font-size: 11.5px; cursor: pointer; }
     .tn-cat-btn.active { background: var(--primary); color: #0b0f19; font-weight: 700; }
     .tn-trap-list { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; flex: 1; }
-    .tn-trap-item { display: flex; align-items: center; gap: 6px; background: var(--surface-2); color: var(--text); border: 1px solid transparent; border-radius: 6px; padding: 5px 7px; font-size: 12px; cursor: pointer; text-align: left; }
+    .tn-trap-item { display: flex; align-items: center; gap: 6px; background: var(--surface-2); color: var(--text); border: 1px solid transparent; border-radius: 6px; padding: 6px 8px; font-size: 12px; cursor: pointer; text-align: left; }
     .tn-trap-item.active { border-color: var(--primary); background: rgba(56,189,248,0.18); }
     .tn-dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
-    .tn-editor-canvas-wrap { flex: 1; background: #000; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+    .tn-editor-canvas-wrap { flex: 1; background: #000; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; display: flex; align-items: center; justify-content: center; min-height: 0; }
 
     .tn-rank-badge { display: inline-block; padding: 1px 6px; border-radius: 6px; font-size: 11px; font-weight: 900; margin-left: 4px; }
     .tn-rank-S { background: rgba(250,204,21,0.22); color: #fde047; border: 1px solid #facc15; }
@@ -139,31 +282,87 @@
     .tn-custom-row { display: flex; align-items: center; gap: 8px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; }
     .tn-custom-row-main { flex: 1; display: flex; align-items: center; gap: 10px; text-align: left; background: none; border: none; color: var(--text); cursor: pointer; font-weight: 600; font-size: 13px; }
     .tn-tile-brush { display: flex; gap: 4px; align-items: center; font-size: 11px; }
-    .tn-insp-grid select, .tn-insp-grid input[type="text"] { width: 100%; background: var(--surface-2); color: #fff; border: 1px solid var(--border); border-radius: 4px; padding: 2px 4px; font-size: 11px; }
-    .tn-insp-check { display: flex; align-items: center; gap: 4px; color: var(--muted); grid-column: span 2; }
+
+    /* MULTIPLAYER V3.2 */
     .tn-btn-mp { grid-column: 1 / -1; background: linear-gradient(135deg, rgba(16,185,129,0.22), rgba(56,189,248,0.22)); border-color: #2dd4bf; }
     .tn-btn-mp:hover:not(:disabled) { background: linear-gradient(135deg, rgba(16,185,129,0.38), rgba(56,189,248,0.35)); border-color: #5eead4; }
-    .tn-mp-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 14px; max-width: 960px; width: 100%; margin: 0 auto; }
+    .tn-mp-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 14px; max-width: 980px; width: 100%; margin: 0 auto; }
     .tn-mp-card { background: var(--surface); border: 1.5px solid var(--border); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
     .tn-mp-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
     .tn-mp-row .tn-input, .tn-mp-row .tn-select { flex: 1; min-width: 120px; }
-    .tn-color-swatches { display: flex; flex-wrap: wrap; gap: 6px; }
-    .tn-swatch { width: 24px; height: 24px; border-radius: 999px; border: 2px solid transparent; cursor: pointer; }
+    .tn-color-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+    .tn-swatch { width: 28px; height: 28px; border-radius: 999px; border: 2px solid transparent; cursor: pointer; }
     .tn-swatch.active { border-color: #fff; transform: scale(1.12); box-shadow: 0 0 0 2px rgba(56,189,248,0.6); }
-    .tn-mp-status { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 8px; font-size: 12.5px; font-weight: 700; background: var(--surface-2); border: 1px solid var(--border); }
+    .tn-mp-status { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 8px; font-size: 12px; font-weight: 700; background: var(--surface-2); border: 1px solid var(--border); }
     .tn-mp-status.connected { border-color: #22c55e; color: #86efac; background: rgba(20,83,45,0.3); }
     .tn-mp-status.connecting { border-color: #f59e0b; color: #fde68a; }
     .tn-mp-status.error { border-color: #ef4444; color: #fca5a5; }
-    .tn-mp-roster { display: flex; flex-direction: column; gap: 6px; max-height: 190px; overflow-y: auto; }
-    .tn-mp-player { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; border-radius: 8px; background: var(--surface-2); font-size: 13px; }
-    .tn-mp-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 3px 6px; margin-bottom: 4px; background: rgba(19, 26, 42, 0.92); border: 1px solid var(--border); border-radius: 8px; font-size: 12px; flex-wrap: wrap; }
-    .tn-mp-bar-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-    .tn-toast { position: fixed; top: 48px; right: 14px; max-width: 340px; pointer-events: none; background: rgba(15, 23, 42, 0.88); color: #fef08a; border: 1px solid rgba(250, 204, 21, 0.72); padding: 6px 12px; border-radius: 10px; font-size: 12px; font-weight: 700; z-index: 100; backdrop-filter: blur(4px); }
+    .tn-mp-roster { display: flex; flex-direction: column; gap: 6px; max-height: 200px; overflow-y: auto; }
+    .tn-mp-player { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px; border-radius: 8px; background: var(--surface-2); font-size: 12.5px; }
+    .tn-mp-bar { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 3px 6px; margin-bottom: 3px; background: rgba(19, 26, 42, 0.94); border: 1px solid var(--border); border-radius: 8px; font-size: 11.5px; flex-wrap: wrap; flex-shrink: 0; position: relative; z-index: 20; }
+    .tn-mp-bar-group { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+    .tn-mp-strip { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; padding: 4px 6px; background: rgba(11, 15, 25, 0.92); border: 1px solid rgba(56,189,248,0.28); border-radius: 8px; width: 100%; }
+    .tn-mp-chat-box { display: flex; gap: 6px; }
+    .tn-mp-chat-log { max-height: 92px; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: #cbd5e1; background: rgba(11,15,25,0.6); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; }
+    .tn-podium-list { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 14px; text-align: left; }
+    .tn-toast { position: fixed; top: calc(50px + var(--safe-top)); right: max(12px, var(--safe-right)); max-width: min(340px, calc(100vw - 24px)); pointer-events: none; background: rgba(15, 23, 42, 0.9); color: #fef08a; border: 1px solid rgba(250, 204, 21, 0.72); padding: 7px 12px; border-radius: 10px; font-size: 12px; font-weight: 700; z-index: 100; backdrop-filter: blur(4px); }
+
+    /* TOUCH TARGETS & PREVENT iOS AUTO-ZOOM */
+    @media (pointer: coarse) {
+      .tn-btn, .tn-tab, .tn-tabbar-btn, .tn-tc-mini { min-block-size: 44px; min-inline-size: 44px; }
+      .tn-btn-xs { min-block-size: 38px; padding: 6px 10px; }
+      input, select, textarea, .tn-input, .tn-select, .tn-textarea { font-size: 16px; }
+      .tn-ed-toggle { display: inline-flex; align-items: center; justify-content: center; }
+    }
+
+    /* COMPACT MOBILE PORTRAIT */
     @media (max-width: 720px) {
-      .tn-editor-workspace { flex-direction: column; }
-      .tn-editor-sidebar { width: 100%; max-height: 190px; }
-      .tn-menu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .tn-hero-card { padding: 18px 16px; border-radius: 16px; }
+      .tn-menu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
       .tn-mp-grid { grid-template-columns: 1fr; }
+      .tn-editor-workspace { flex-direction: column; }
+      .tn-editor-sidebar { width: 100%; max-height: 210px; }
+      .tn-editor-sidebar.collapsed { display: none; }
+      .tn-more-btn { display: inline-flex; align-items: center; justify-content: center; }
+      .tn-hud-more-menu {
+        display: none;
+        position: absolute;
+        top: calc(100% + 4px);
+        right: 0;
+        flex-direction: column;
+        align-items: stretch;
+        background: rgba(15, 23, 42, 0.96);
+        border: 1.5px solid var(--border);
+        border-radius: 12px;
+        padding: 6px;
+        min-width: 148px;
+        box-shadow: 0 12px 28px rgba(0,0,0,0.55);
+        z-index: 40;
+      }
+      .tn-hud-more-menu.open { display: flex; }
+      .tn-hud-pill { padding: 4px 7px; font-size: 11.5px; }
+      .tn-modal-actions { grid-template-columns: 1fr; }
+    }
+
+    /* MOBILE LANDSCAPE FULL-BLEED OVERLAY CONTROLS */
+    @media (max-height: 520px) and (pointer: coarse) {
+      .tn-hud { padding: 1px 4px 2px; }
+      .tn-touch-dock {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: transparent;
+        pointer-events: none;
+        padding: 4px max(12px, var(--safe-right)) max(8px, var(--safe-bottom)) max(12px, var(--safe-left));
+        z-index: 22;
+      }
+      .tn-touch-left, .tn-touch-right { pointer-events: auto; opacity: 0.78; }
+      .tn-tc-btn { height: calc(50px * var(--tc-scale)); width: calc(68px * var(--tc-scale)); }
+      .tn-tc-jump { height: calc(56px * var(--tc-scale)); width: calc(96px * var(--tc-scale)); }
+      .tn-joystick-base { width: calc(104px * var(--tc-scale)); height: calc(104px * var(--tc-scale)); }
+      .tn-joystick-knob { width: calc(44px * var(--tc-scale)); height: calc(44px * var(--tc-scale)); }
+      .tn-mp-bar { font-size: 10.5px; padding: 2px 6px; }
     }
   </style>
 </head>
@@ -178,7 +377,7 @@
 const TRANSLATIONS = {
   'zh-TW': {
     title: '別相信任何東西',
-    subtitle: 'TRUST NOTHING · V3',
+    subtitle: 'TRUST NOTHING · V3.2',
     tagline: '每一塊地板都在說謊，連旁白也在等你犯錯',
     play: '開始遊戲',
     continue: '繼續遊戲',
@@ -370,7 +569,45 @@ const TRANSLATIONS = {
     mpPrankMissile: '🚀飛彈',
     mpPrankSent: '已對好友施放惡作劇：',
     mpPrankReceived: '對你使壞：',
-    mpSetupHint: '提示：在 GitHub Repo Secrets 設定 CLOUDFLARE_API_TOKEN 與 CLOUDFLARE_ACCOUNT_ID 後執行 Actions 即可免費部署！',
+    mpModeSharedFate: '命運共同體（一人死全員團滅＋戰犯統計）',
+    mpModeTournament: '三關積分錦標賽（倒數開跑＋惡作劇幹擾）',
+    mpReady: '準備開戰',
+    mpReadyOn: '已準備 ✓',
+    mpRaceStart: '🏁 3-2-1 同步開跑',
+    mpTourneyStart: '🏆 開啟三關錦標賽',
+    mpTourneyNext: '下一回合 ▶',
+    mpTourneyRound: '錦標賽',
+    mpTourneyEndTitle: '🏆 錦標賽最終名次',
+    mpPrankReverse: '🔄反轉',
+    mpPrankIce: '🧊結冰',
+    mpTargetLeader: '👑 領先者',
+    mpTargetAll: '🌐 全員',
+    mpEmoteBtn: '😀 表情',
+    mpPrankBtn: '😈 惡作劇',
+    mpChatPlaceholder: '輸入短訊息...',
+    mpSend: '送出',
+    mpBlameLabel: '戰犯',
+    mpScoreLabel: '積分',
+    mpPrankFeed: '惡作劇',
+    mpTeamWipeMsg: '拖全員下水了！',
+    navHome: '首頁',
+    navChapters: '關卡',
+    navMp: '聯機',
+    navModes: '挑戰',
+    navSettings: '設定',
+    installApp: '📲 安裝成 App（離線遊玩）',
+    installTitle: '安裝《別相信任何東西》App',
+    installIosSteps: 'iPhone / iPad（Safari）：\n1. 點擊底部「分享」圖示（方框向上箭頭）\n2. 下滑選擇「加入主畫面」→ 點「新增」\n\n完成後即可像原生 App 一樣全螢幕離線啟動！',
+    installAndroidHint: 'Android（Chrome / Edge）：\n點擊瀏覽器右上角選單「⋮」→「安裝應用程式」或「加到主畫面」，即可全螢幕獨立執行。',
+    installedBadge: '✓ 已安裝為 App 模式',
+    touchControlMode: '手機操控方式',
+    touchDpad: '滑動方向鍵（D-Pad）',
+    touchJoystick: '虛擬搖桿（Thumb Joystick）',
+    haptics: '觸控震動回饋',
+    wakeLock: '遊玩時保持螢幕常亮',
+    hudMore: '更多',
+    edTogglePanel: '工具欄',
+    mpSetupHint: '預設已填入免費 Cloudflare Worker 聯機伺服器，開房即可直接與好友同樂！',
     chaptersList: [
       { id: 1, name: '第一章：虛假的樂園', desc: '建立安全感，再用第一道謊言擊碎它', color: '#84cc16' },
       { id: 2, name: '第二章：詭異森林', desc: '地形欺騙、追蹤荊棘與視覺盲點', color: '#2dd4bf' },
@@ -382,7 +619,7 @@ const TRANSLATIONS = {
   },
   en: {
     title: 'Trust Nothing',
-    subtitle: '別相信任何東西 · V3',
+    subtitle: '別相信任何東西 · V3.2',
     tagline: 'Every floor lies — and the narrator is rooting against you.',
     play: 'Play Game',
     continue: 'Continue',
@@ -574,7 +811,45 @@ const TRANSLATIONS = {
     mpPrankMissile: '🚀Missile',
     mpPrankSent: 'Sent prank to friends: ',
     mpPrankReceived: 'pranked you: ',
-    mpSetupHint: 'Tip: Add CLOUDFLARE_API_TOKEN & CLOUDFLARE_ACCOUNT_ID in GitHub Repo Secrets and run the Actions workflow to deploy free!',
+    mpModeSharedFate: 'Shared Fate (One Dies = Team Wipe)',
+    mpModeTournament: '3-Stage Tournament (Scored + Pranks)',
+    mpReady: 'Ready Up',
+    mpReadyOn: 'Ready ✓',
+    mpRaceStart: '🏁 3-2-1 Race Start',
+    mpTourneyStart: '🏆 Start 3-Stage Cup',
+    mpTourneyNext: 'Next Round ▶',
+    mpTourneyRound: 'Cup',
+    mpTourneyEndTitle: '🏆 Tournament Standings',
+    mpPrankReverse: '🔄Invert',
+    mpPrankIce: '🧊IceFeet',
+    mpTargetLeader: '👑 Leader',
+    mpTargetAll: '🌐 All',
+    mpEmoteBtn: '😀 Emote',
+    mpPrankBtn: '😈 Prank',
+    mpChatPlaceholder: 'Short message...',
+    mpSend: 'Send',
+    mpBlameLabel: 'Wipes',
+    mpScoreLabel: 'Pts',
+    mpPrankFeed: 'Prank',
+    mpTeamWipeMsg: 'wiped the team!',
+    navHome: 'Home',
+    navChapters: 'Stages',
+    navMp: 'Online',
+    navModes: 'Modes',
+    navSettings: 'Settings',
+    installApp: '📲 Install as App (Offline Ready)',
+    installTitle: 'Install Trust Nothing App',
+    installIosSteps: 'iPhone / iPad (Safari):\n1. Tap the Share icon (box with arrow up)\n2. Choose "Add to Home Screen" → tap "Add"\n\nLaunch fullscreen like a native app anytime!',
+    installAndroidHint: 'Android (Chrome / Edge):\nOpen the browser menu "⋮" → "Install app" or "Add to Home screen" for fullscreen standalone play.',
+    installedBadge: '✓ Running as Installed App',
+    touchControlMode: 'Touch Control Style',
+    touchDpad: 'Slide D-Pad',
+    touchJoystick: 'Virtual Thumb Joystick',
+    haptics: 'Haptic Vibration',
+    wakeLock: 'Keep Screen Awake',
+    hudMore: 'More',
+    edTogglePanel: 'Tools',
+    mpSetupHint: 'Pre-configured with the live Cloudflare Worker backend — create a room and invite friends!',
     chaptersList: [
       { id: 1, name: 'Ch.1: False Paradise', desc: 'Build trust, then shatter it', color: '#84cc16' },
       { id: 2, name: 'Ch.2: Eerie Forest', desc: 'Terrain lies, homing thorns & blind spots', color: '#2dd4bf' },
@@ -649,6 +924,9 @@ function createDefaultSettings() {
     cameraZoom: 1.55,
     touchSize: 1.0,
     touchOpacity: 0.85,
+    touchControlMode: 'dpad',
+    haptics: true,
+    wakeLock: true,
     mpServerUrl: 'https://trust-nothing-mp.liuzhongxuan1121.workers.dev',
     mpName: 'Pipo',
     mpColor: '#38bdf8',
@@ -805,6 +1083,9 @@ function validateAndMigrateSave(raw) {
     cameraZoom: clamp(sRaw.cameraZoom, 1.0, 2.0, 1.55),
     touchSize: clamp(sRaw.touchSize, 0.7, 1.4, 1.0),
     touchOpacity: clamp(sRaw.touchOpacity, 0.2, 1.0, 0.85),
+    touchControlMode: sRaw.touchControlMode === 'joystick' ? 'joystick' : 'dpad',
+    haptics: sRaw.haptics !== undefined ? !!sRaw.haptics : true,
+    wakeLock: sRaw.wakeLock !== undefined ? !!sRaw.wakeLock : true,
     mpServerUrl: typeof sRaw.mpServerUrl === 'string' && sRaw.mpServerUrl.trim() ? sRaw.mpServerUrl.trim().slice(0, 200) : def.settings.mpServerUrl,
     mpName: typeof sRaw.mpName === 'string' && sRaw.mpName.trim() ? sRaw.mpName.trim().slice(0, 16) : 'Pipo',
     mpColor: typeof sRaw.mpColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(sRaw.mpColor) ? sRaw.mpColor : '#38bdf8',
@@ -1960,7 +2241,7 @@ class NarratorSystem {
 }
 
 // === MODULE: src/traps/registry.js ===
-// V2 Registry of 70 distinct trap mechanisms across 6 categories (64 V1 + 6 innovative V2 psychological/meta traps)
+// V3.2 Registry of 74 distinct trap mechanisms across 6 categories (64 V1 + 6 V2 psych/meta + 4 V3.2 range-tracking)
 const TRAP_REGISTRY = [
   // === 1. TERRAIN DECEPTION (13) ===
   { type: 'disappear_floor', category: 'terrain', nameZh: '消失地板', nameEn: 'Vanishing Floor', descZh: '角色靠近或踩上時瞬間消失', descEn: 'Vanishes when stepped on or approached', color: '#8d6e63', defaultW: 60, defaultH: 30, lethal: false, solid: true },
@@ -1977,7 +2258,7 @@ const TRAP_REGISTRY = [
   { type: 'elevator_trap', category: 'terrain', nameZh: '失控電梯', nameEn: 'Runaway Elevator', descZh: '搭乘後突然加速撞向頂部或驟降', descEn: 'Accelerates suddenly once boarded', color: '#ffb74d', defaultW: 90, defaultH: 20, lethal: false, solid: true },
   { type: 'offscreen_shift', category: 'terrain', nameZh: '視野外變形塊', nameEn: 'Offscreen Shifter', descZh: '僅在鏡頭視野外才會移動就位的奇異踏板', descEn: 'Shifts position only while outside the camera view', color: '#38bdf8', defaultW: 90, defaultH: 26, lethal: false, solid: true },
 
-  // === 2. ATTACK TRAPS (14) ===
+  // === 2. ATTACK TRAPS (17) ===
   { type: 'hidden_spike', category: 'attack', nameZh: '隱藏彈刺', nameEn: 'Hidden Spike', descZh: '靠近時從地面或牆面高速彈出', descEn: 'Pops out from surface when player nears', color: '#ef5350', defaultW: 30, defaultH: 30, lethal: true, solid: false },
   { type: 'homing_spike', category: 'attack', nameZh: '追蹤飛刺', nameEn: 'Homing Spike', descZh: '觸發後脫離牆面並追蹤角色移動', descEn: 'Detaches and homes toward the player', color: '#e53935', defaultW: 24, defaultH: 24, lethal: true, solid: false },
   { type: 'offscreen_missile', category: 'attack', nameZh: '畫外突襲彈', nameEn: 'Offscreen Missile', descZh: '帶邊緣紅標預警的高速突襲飛彈', descEn: 'High-speed projectile from off-screen edge', color: '#ff5252', defaultW: 32, defaultH: 16, lethal: true, solid: false },
@@ -1992,6 +2273,9 @@ const TRAP_REGISTRY = [
   { type: 'rising_hazard', category: 'attack', nameZh: '上漲熔岩', nameEn: 'Rising Lava', descZh: '觸發後從底部緩慢或快速淹沒關卡', descEn: 'Rises upward from bottom when triggered', color: '#ff6d00', defaultW: 960, defaultH: 60, lethal: true, solid: false },
   { type: 'jump_triggered_spike', category: 'attack', nameZh: '跳躍感應刺', nameEn: 'Jump-Triggered Spike', descZh: '走路完全安全，按下跳躍鍵瞬間才會彈出', descEn: 'Dormant while walking; pops up when Jump is pressed', color: '#f43f5e', defaultW: 30, defaultH: 30, lethal: false, solid: false },
   { type: 'weaponized_trap', category: 'attack', nameZh: '反殺機關球', nameEn: 'Weaponized Hazard', descZh: '引誘它撞擊阻擋牆可炸開真正的通關道路', descEn: 'Bait this hazard into a barrier to open the real path', color: '#fb923c', defaultW: 28, defaultH: 28, lethal: true, solid: false },
+  { type: 'proximity_seeker', category: 'attack', nameZh: '警戒追蹤無人機', nameEn: 'Proximity Seeker', descZh: '進入雷達偵測圈後鎖定追擊，逃出範圍後自動返航待機', descEn: 'Locks on and chases inside radar ring; returns to post when escaped', color: '#f43f5e', defaultW: 26, defaultH: 26, lethal: true, solid: false },
+  { type: 'tracking_laser', category: 'attack', nameZh: '鎖定追蹤雷射', nameEn: 'Tracking Laser', descZh: '範圍內持續瞄準追蹤角色，鎖定瞬間發射會被實心牆擋住的致命光束', descEn: 'Tracks player inside range, locks aim, then fires a wall-blocked beam', color: '#fb7185', defaultW: 30, defaultH: 30, lethal: false, solid: true },
+  { type: 'radar_spike_zone', category: 'attack', nameZh: '感應地刺區', nameEn: 'Radar Spike Zone', descZh: '進入偵測區後游標即時追蹤你的落點，蓄力後從腳下噴發尖刺', descEn: 'Tracks your X position inside zone and erupts spikes underneath', color: '#ef4444', defaultW: 180, defaultH: 100, lethal: false, solid: false },
 
   // === 3. PSYCHOLOGICAL DECEPTION (12) ===
   { type: 'lying_sign', category: 'psych', nameZh: '說謊指示牌', nameEn: 'Lying Signpost', descZh: '提供誤導性文字或箭頭指示', descEn: 'Displays misleading text or directional arrows', color: '#a1887f', defaultW: 34, defaultH: 36, lethal: false, solid: false },
@@ -2019,7 +2303,7 @@ const TRAP_REGISTRY = [
   { type: 'magnet_coin', category: 'item', nameZh: '磁力陷阱幣', nameEn: 'Magnet Trap Coin', descZh: '將角色強行吸向危險方向', descEn: 'Pulls player strongly toward nearby hazards', color: '#42a5f5', defaultW: 26, defaultH: 26, lethal: false, solid: false },
   { type: 'true_key', category: 'item', nameZh: '真鑰匙', nameEn: 'True Key', descZh: '用來解鎖上鎖出口的真正鑰匙', descEn: 'Genuine key that unlocks the real exit', color: '#ffca28', defaultW: 26, defaultH: 26, lethal: false, solid: false },
 
-  // === 5. PHYSICS & CONTROL DECEPTION (10) ===
+  // === 5. PHYSICS & CONTROL DECEPTION (11) ===
   { type: 'reverse_controls', category: 'physics', nameZh: '左右反轉區', nameEn: 'Reverse Controls Zone', descZh: '進入後左右方向互換（附紫色指示）', descEn: 'Swaps Left/Right inside glowing purple zone', color: '#ba68c8', defaultW: 120, defaultH: 120, lethal: false, solid: false },
   { type: 'gravity_flip', category: 'physics', nameZh: '重力反轉場', nameEn: 'Gravity Flip Pad', descZh: '翻轉重力方向使角色貼天花板行走', descEn: 'Inverts gravity so player walks on ceiling', color: '#4fc3f7', defaultW: 60, defaultH: 30, lethal: false, solid: false },
   { type: 'jump_mod', category: 'physics', nameZh: '跳躍增減區', nameEn: 'Jump Modifier Zone', descZh: '改變區域內跳躍高度（月球跳或微跳）', descEn: 'Alters jump power (moon jump or low hop)', color: '#81c784', defaultW: 120, defaultH: 90, lethal: false, solid: false },
@@ -2030,6 +2314,7 @@ const TRAP_REGISTRY = [
   { type: 'camera_rotate', category: 'physics', nameZh: '視角翻轉器', nameEn: 'Camera Flipper', descZh: '將畫面旋轉180度（視覺安全模式改為提示）', descEn: 'Rotates camera 180 deg (safe mode uses HUD)', color: '#9575cd', defaultW: 60, defaultH: 60, lethal: false, solid: false },
   { type: 'shadow_split', category: 'physics', nameZh: '影子分離器', nameEn: 'Shadow Splitter', descZh: '分離出延遲影子，影子會追擊角色或觸發機關', descEn: 'Spawns lagging shadow clone that trails player', color: '#37474f', defaultW: 40, defaultH: 40, lethal: false, solid: false },
   { type: 'input_delay_zone', category: 'physics', nameZh: '訊號延遲區', nameEn: 'Input Echo Zone', descZh: '具明顯故障邊框的可預期 160ms 操作延遲區', descEn: 'Telegraphed glitch zone with 160ms input echo', color: '#00e5ff', defaultW: 150, defaultH: 120, lethal: false, solid: false },
+  { type: 'vortex_tracker', category: 'physics', nameZh: '重力漩渦追蹤場', nameEn: 'Vortex Tracker', descZh: '範圍內自動逼近並產生徑向吸力將角色捲向核心', descEn: 'Drifts toward nearby player while pulling radially into its core', color: '#a855f7', defaultW: 36, defaultH: 36, lethal: false, solid: false },
 
   // === 6. GOAL & 4TH-WALL / UI DECEPTION (11) ===
   { type: 'flee_exit', category: 'goal_ui', nameZh: '逃跑出口', nameEn: 'Fleeing Exit', descZh: '靠近時出口長腳逃跑至新位置', descEn: 'Exit door runs away to another spot', color: '#66bb6a', defaultW: 36, defaultH: 48, lethal: false, solid: false },
@@ -2047,9 +2332,61 @@ const TRAP_REGISTRY = [
 const TRAP_MAP = Object.fromEntries(TRAP_REGISTRY.map((t) => [t.type, t]));
 
 // === MODULE: src/traps/behaviors.js ===
-// V2 Deterministic runtime simulation for all 70 trap types, passive zone pre-pass, and event chaining
+// V3.2 Deterministic runtime simulation for all 74 trap types, range-tracking helpers, passive zone pre-pass, and event chaining
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+function moveToward(cur, target, maxStep) {
+  const delta = target - cur;
+  if (Math.abs(delta) <= maxStep) return target;
+  return cur + Math.sign(delta) * maxStep;
+}
+function normalizeAngleDiff(a) {
+  while (a > Math.PI) a -= Math.PI * 2;
+  while (a < -Math.PI) a += Math.PI * 2;
+  return a;
+}
+function raycastTiles(engine, x1, y1, dirX, dirY, maxDist) {
+  const step = 8;
+  const maxSteps = Math.ceil(maxDist / step);
+  for (let i = 1; i <= maxSteps; i++) {
+    const d = Math.min(maxDist, i * step);
+    const rx = x1 + dirX * d;
+    const ry = y1 + dirY * d;
+    const tx = Math.floor(rx / TILE_SIZE);
+    const ty = Math.floor(ry / TILE_SIZE);
+    if (engine.isTileSolid(tx, ty)) {
+      return { x: rx, y: ry, dist: d, hitSolid: true };
+    }
+  }
+  return { x: x1 + dirX * maxDist, y: y1 + dirY * maxDist, dist: maxDist, hitSolid: false };
+}
+function segmentIntersectsRect(x1, y1, x2, y2, r) {
+  let t0 = 0;
+  let t1 = 1;
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const checks = [
+    [-dx, x1 - r.x],
+    [dx, r.x + r.w - x1],
+    [-dy, y1 - r.y],
+    [dy, r.y + r.h - y1]
+  ];
+  for (const [p, q] of checks) {
+    if (Math.abs(p) < 1e-8) {
+      if (q < 0) return false;
+    } else {
+      const t = q / p;
+      if (p < 0) {
+        if (t > t1) return false;
+        if (t > t0) t0 = t;
+      } else {
+        if (t < t0) return false;
+        if (t < t1) t1 = t;
+      }
+    }
+  }
+  return t0 <= t1;
 }
 function initTrapState(spec) {
   const def = TRAP_MAP[spec.type] || { solid: false, lethal: false };
@@ -2172,7 +2509,7 @@ function updateTraps(engine, dt, rawInput = {}) {
     const outsmartType = t.lethal || [
       'disappear_floor', 'crumble_floor', 'flip_platform', 'flee_platform',
       'decoy_danger', 'fake_checkpoint', 'fake_countdown', 'fake_victory',
-      'fake_death_screen', 'jump_triggered_spike', 'offscreen_missile'
+      'fake_death_screen', 'jump_triggered_spike', 'offscreen_missile', 'proximity_seeker', 'tracking_laser', 'radar_spike_zone', 'vortex_tracker'
     ].includes(t.type);
     if (t.triggered && !t.outsmarted && outsmartPast && outsmartType) {
       t.outsmarted = true;
@@ -2214,7 +2551,7 @@ function updateTraps(engine, dt, rawInput = {}) {
             t.vy = 320;
             t.y += t.vy * dt;
             t.solid = false;
-            if (t.y > engine.level.height * 30 + 100) t.active = false;
+            if (t.y > engine.level.height * TILE_SIZE + 100) t.active = false;
           }
         }
         break;
@@ -2247,12 +2584,9 @@ function updateTraps(engine, dt, rawInput = {}) {
         if (t.triggered) {
           const targetX = t.ox + (p.moveX ?? 95);
           const speed = p.speed ?? 260;
-          if (Math.abs(targetX - t.x) > 2) {
-            t.vx = Math.sign(targetX - t.x) * speed;
-            t.x += t.vx * dt;
-          } else {
-            t.x = targetX;
-          }
+          const nextX = moveToward(t.x, targetX, speed * dt);
+          t.vx = dt > 0 ? (nextX - t.x) / dt : 0;
+          t.x = nextX;
         }
         break;
       }
@@ -2268,14 +2602,12 @@ function updateTraps(engine, dt, rawInput = {}) {
           const targetX = t.ox + (p.moveX ?? 0);
           const targetY = t.oy + (p.moveY ?? -70);
           const spd = p.speed ?? 320;
-          if (Math.abs(targetX - t.x) > 2) {
-            t.vx = Math.sign(targetX - t.x) * spd;
-            t.x += t.vx * dt;
-          }
-          if (Math.abs(targetY - t.y) > 2) {
-            t.vy = Math.sign(targetY - t.y) * spd;
-            t.y += t.vy * dt;
-          }
+          const nextX = moveToward(t.x, targetX, spd * dt);
+          const nextY = moveToward(t.y, targetY, spd * dt);
+          t.vx = dt > 0 ? (nextX - t.x) / dt : 0;
+          t.vy = dt > 0 ? (nextY - t.y) / dt : 0;
+          t.x = nextX;
+          t.y = nextY;
         }
         break;
       }
@@ -2290,10 +2622,9 @@ function updateTraps(engine, dt, rawInput = {}) {
         if (t.triggered) {
           const targetX = t.ox + (p.moveX ?? 65);
           const spd = p.speed ?? 120;
-          if (Math.abs(targetX - t.x) > 2) {
-            t.vx = Math.sign(targetX - t.x) * spd;
-            t.x += t.vx * dt;
-          }
+          const nextX = moveToward(t.x, targetX, spd * dt);
+          t.vx = dt > 0 ? (nextX - t.x) / dt : 0;
+          t.x = nextX;
         }
         break;
       }
@@ -2375,12 +2706,9 @@ function updateTraps(engine, dt, rawInput = {}) {
         if (t.triggered) {
           const targetY = t.oy + (p.moveY ?? -150);
           const spd = p.speed ?? 240;
-          if (Math.abs(targetY - t.y) > 2) {
-            t.vy = Math.sign(targetY - t.y) * spd;
-            t.y += t.vy * dt;
-          } else {
-            t.y = targetY;
-          }
+          const nextY = moveToward(t.y, targetY, spd * dt);
+          t.vy = dt > 0 ? (nextY - t.y) / dt : 0;
+          t.y = nextY;
         }
         break;
       }
@@ -2458,29 +2786,276 @@ function updateTraps(engine, dt, rawInput = {}) {
               fireChain(t, engine);
             }
           }
-          if (t.x < -80 || t.x > engine.level.width * 30 + 80) t.active = false;
+          if (t.x < -80 || t.x > engine.level.width * TILE_SIZE + 80) t.active = false;
+        }
+        break;
+      }
+
+      case 'proximity_seeker': {
+        const range = p.range ?? 160;
+        const leash = p.leashRange ?? range * 1.85;
+        const speed = p.speed ?? 145;
+        const lockTime = p.lockTime ?? 0.32;
+        const chaseDur = p.duration ?? 3.4;
+        const homeDist = Math.hypot(px - (t.ox + t.w * 0.5), py - (t.oy + t.h * 0.5));
+        if (t.phase === 0) {
+          t.y = t.oy + Math.sin(engine.elapsed * 3.2 + (t.ox * 0.02)) * 4;
+          t.lethal = true;
+          if (dist < range) {
+            t.phase = 1;
+            t.timer = 0;
+            t.triggered = true;
+            t.angle = Math.atan2(dy, dx);
+            engine.emitSfx('countdown');
+            fireChain(t, engine);
+          }
+        } else if (t.phase === 1) {
+          t.timer += dt;
+          t.angle = Math.atan2(dy, dx);
+          if (t.timer >= lockTime) {
+            t.phase = 2;
+            t.timer = 0;
+            const len = Math.max(1, dist);
+            p._vx = (dx / len) * speed * 0.6;
+            p._vy = (dy / len) * speed * 0.6;
+            engine.emitSfx('angry');
+          }
+        } else if (t.phase === 2) {
+          t.timer += dt;
+          const len = Math.max(1, dist);
+          const steer = Math.min(1, dt * (p.turnSpeed ?? 5.5));
+          p._vx = (p._vx ?? 0) + ((dx / len) * speed - (p._vx ?? 0)) * steer;
+          p._vy = (p._vy ?? 0) + ((dy / len) * speed - (p._vy ?? 0)) * steer;
+          t.vx = p._vx;
+          t.vy = p._vy;
+          t.x += t.vx * dt;
+          t.y += t.vy * dt;
+          t.angle = Math.atan2(t.vy, t.vx);
+          if (t.timer >= chaseDur || homeDist > leash) {
+            t.phase = 3;
+            t.timer = 0;
+          }
+        } else {
+          const rdx = t.ox - t.x;
+          const rdy = t.oy - t.y;
+          const rd = Math.hypot(rdx, rdy);
+          if (rd <= 3) {
+            t.x = t.ox;
+            t.y = t.oy;
+            t.phase = 0;
+            t.timer = 0;
+            t.triggered = false;
+            t.angle = 0;
+          } else {
+            const retSpd = speed * 0.85;
+            t.vx = (rdx / rd) * retSpd;
+            t.vy = (rdy / rd) * retSpd;
+            t.x = moveToward(t.x, t.ox, Math.abs(t.vx) * dt);
+            t.y = moveToward(t.y, t.oy, Math.abs(t.vy) * dt);
+            t.angle = Math.atan2(t.vy, t.vx);
+          }
+        }
+        break;
+      }
+
+      case 'tracking_laser': {
+        const range = p.range ?? 240;
+        const chargeTime = p.chargeTime ?? 0.85;
+        const lockWindow = 0.22;
+        const fireTime = p.fireTime ?? 0.35;
+        const cooldown = p.cooldown ?? 1.1;
+        const turnSpeed = p.turnSpeed ?? 2.8;
+        if (t.phase === 0) {
+          if (dist < range) {
+            t.phase = 1;
+            t.timer = 0;
+            t.triggered = true;
+            t.angle = Math.atan2(dy, dx);
+            engine.emitSfx('switch');
+            fireChain(t, engine);
+          }
+        } else if (t.phase === 1) {
+          t.timer += dt;
+          if (t.timer < chargeTime - lockWindow) {
+            const targetAng = Math.atan2(dy, dx);
+            const diff = normalizeAngleDiff(targetAng - t.angle);
+            t.angle += Math.max(-turnSpeed * dt, Math.min(turnSpeed * dt, diff));
+          }
+          const end = raycastTiles(engine, tx, ty, Math.cos(t.angle), Math.sin(t.angle), range * 1.25);
+          p._endX = end.x;
+          p._endY = end.y;
+          p._locked = t.timer >= chargeTime - lockWindow;
+          if (t.timer >= chargeTime) {
+            t.phase = 2;
+            t.timer = 0;
+            engine.emitSfx('laser');
+            engine.shakeTimer = Math.max(engine.shakeTimer, 0.14);
+            engine.shakeMag = Math.max(engine.shakeMag, 4);
+          }
+        } else if (t.phase === 2) {
+          t.timer += dt;
+          const end = raycastTiles(engine, tx, ty, Math.cos(t.angle), Math.sin(t.angle), range * 1.25);
+          p._endX = end.x;
+          p._endY = end.y;
+          const hurt = { x: pBox.x + 3, y: pBox.y + 3, w: Math.max(4, pBox.w - 6), h: Math.max(4, pBox.h - 6) };
+          if (segmentIntersectsRect(tx, ty, end.x, end.y, hurt)) {
+            engine.killPlayer('spike');
+          }
+          if (t.timer >= fireTime) {
+            t.phase = 3;
+            t.timer = 0;
+            p._locked = false;
+          }
+        } else {
+          t.timer += dt;
+          if (t.timer >= cooldown) {
+            t.phase = 0;
+            t.timer = 0;
+          }
+        }
+        break;
+      }
+
+      case 'radar_spike_zone': {
+        const lockTime = p.lockTime ?? 0.58;
+        const eruptTime = p.eruptTime ?? 0.34;
+        const cooldown = p.cooldown ?? 0.7;
+        const trackSpeed = p.trackSpeed ?? 165;
+        const spikeW = p.spikeW ?? 30;
+        const spikeH = p.spikeH ?? 48;
+        const minX = t.x + spikeW * 0.5;
+        const maxX = t.x + t.w - spikeW * 0.5;
+        if (p._trackX === undefined) p._trackX = t.x + t.w * 0.5;
+        if (t.phase === 0) {
+          if (rectsOverlap(pBox, t)) {
+            t.phase = 1;
+            t.timer = 0;
+            t.triggered = true;
+            p._trackX = Math.max(minX, Math.min(maxX, px));
+            engine.emitSfx('countdown');
+            fireChain(t, engine);
+          }
+        } else if (t.phase === 1) {
+          t.timer += dt;
+          if (t.timer < lockTime - 0.15) {
+            const clampedPx = Math.max(minX, Math.min(maxX, px));
+            p._trackX = moveToward(p._trackX, clampedPx, trackSpeed * dt);
+          }
+          if (t.timer >= lockTime) {
+            t.phase = 2;
+            t.timer = 0;
+            engine.emitSfx('spike');
+          }
+        } else if (t.phase === 2) {
+          t.timer += dt;
+          const spBox = { x: p._trackX - spikeW * 0.5, y: t.y + t.h - spikeH, w: spikeW, h: spikeH };
+          const hurt = { x: pBox.x + 3, y: pBox.y + 3, w: Math.max(4, pBox.w - 6), h: Math.max(4, pBox.h - 6) };
+          if (rectsOverlap(hurt, spBox)) {
+            engine.killPlayer('spike');
+          }
+          if (t.timer >= eruptTime) {
+            t.phase = 3;
+            t.timer = 0;
+          }
+        } else {
+          t.timer += dt;
+          if (t.timer >= cooldown) {
+            t.phase = 0;
+            t.timer = 0;
+          }
+        }
+        break;
+      }
+
+      case 'vortex_tracker': {
+        const range = p.range ?? 145;
+        const pull = p.pull ?? 220;
+        const speed = p.speed ?? 42;
+        const maxDrift = p.maxDrift ?? 90;
+        const coreRadius = p.coreRadius ?? 14;
+        const lethalCore = p.lethalCore !== false;
+        if (dist < range) {
+          t.triggered = true;
+          t.angle += dt * 6;
+          const desiredX = Math.max(t.ox - maxDrift, Math.min(t.ox + maxDrift, px - t.w * 0.5));
+          const desiredY = Math.max(t.oy - maxDrift, Math.min(t.oy + maxDrift, py - t.h * 0.5));
+          const nextX = moveToward(t.x, desiredX, speed * dt);
+          const nextY = moveToward(t.y, desiredY, speed * dt);
+          t.vx = dt > 0 ? (nextX - t.x) / dt : 0;
+          t.vy = dt > 0 ? (nextY - t.y) / dt : 0;
+          t.x = nextX;
+          t.y = nextY;
+          const len = Math.max(1, dist);
+          const pullFrac = 0.45 + 0.55 * (1 - dist / range);
+          const strength = pull * pullFrac;
+          const nx = dx / len;
+          const ny = dy / len;
+          // Collision-safe drift so idle ground/air friction cannot nullify the vortex pull
+          const drag = strength * 0.28 * dt;
+          const hb = engine.getPlayerHitbox();
+          if (!engine.isSolidAt(hb.x - nx * drag, hb.y, hb.w, hb.h)) {
+            player.x -= nx * drag;
+          }
+          if (!engine.isSolidAt(player.x, hb.y - ny * drag * 0.6, hb.w, hb.h)) {
+            player.y -= ny * drag * 0.6;
+          }
+          player.vx -= nx * strength * dt;
+          player.vy -= ny * strength * 0.65 * dt;
+          if (lethalCore && dist < coreRadius) {
+            engine.killPlayer('generic');
+          }
+        } else {
+          t.angle += dt * 2;
+          const nextX = moveToward(t.x, t.ox, speed * 0.8 * dt);
+          const nextY = moveToward(t.y, t.oy, speed * 0.8 * dt);
+          t.vx = dt > 0 ? (nextX - t.x) / dt : 0;
+          t.vy = dt > 0 ? (nextY - t.y) / dt : 0;
+          t.x = nextX;
+          t.y = nextY;
         }
         break;
       }
 
       case 'homing_spike': {
         const range = p.range ?? 190;
+        const telegraph = p.telegraph ?? 0.18;
         if (!t.triggered && dist < range) {
           t.triggered = true;
-          engine.emitSfx('spike');
+          t.phase = 1;
+          t.timer = 0;
+          t.lethal = false;
+          engine.emitSfx('countdown');
           fireChain(t, engine);
         }
         if (t.triggered) {
           t.timer += dt;
-          const spd = p.speed ?? 125;
-          if (t.timer < (p.duration ?? 2.6)) {
-            const len = Math.max(1, dist);
-            t.vx = (dx / len) * spd;
-            t.vy = (dy / len) * spd;
-            t.x += t.vx * dt;
-            t.y += t.vy * dt;
+          t.angle = Math.atan2(dy, dx);
+          if (t.phase === 1) {
+            if (t.timer >= telegraph) {
+              t.phase = 2;
+              t.timer = 0;
+              t.lethal = true;
+              const spd = p.speed ?? 125;
+              const len = Math.max(1, dist);
+              p._vx = (dx / len) * spd;
+              p._vy = (dy / len) * spd;
+              engine.emitSfx('spike');
+            }
           } else {
-            t.active = false;
+            const spd = p.speed ?? 125;
+            if (t.timer < (p.duration ?? 2.6)) {
+              const len = Math.max(1, dist);
+              const steer = Math.min(1, dt * (p.turnSpeed ?? 6.5));
+              p._vx = (p._vx ?? 0) + ((dx / len) * spd - (p._vx ?? 0)) * steer;
+              p._vy = (p._vy ?? 0) + ((dy / len) * spd - (p._vy ?? 0)) * steer;
+              t.vx = p._vx;
+              t.vy = p._vy;
+              t.x += t.vx * dt;
+              t.y += t.vy * dt;
+              t.angle = Math.atan2(t.vy, t.vx);
+            } else {
+              t.active = false;
+            }
           }
         }
         break;
@@ -2502,22 +3077,28 @@ function updateTraps(engine, dt, rawInput = {}) {
             t.vy = p.vy ?? 0;
             t.x += t.vx * dt;
             t.y += t.vy * dt;
-            if (t.x < -120 || t.x > engine.level.width * 30 + 120) t.active = false;
+            if (t.x < -120 || t.x > engine.level.width * TILE_SIZE + 120) t.active = false;
           }
         }
         break;
       }
 
       case 'predictive_turret': {
-        t.timer += dt;
+        const range = p.range ?? 380;
         const interval = p.interval ?? 1.6;
-        if (t.timer >= interval && dist < 380) {
+        const spd = p.projSpeed ?? 260;
+        const leadTime = Math.max(0.08, Math.min(0.45, dist / Math.max(60, spd)));
+        const aimX = px + player.vx * leadTime - tx;
+        const aimY = py + player.vy * leadTime - ty;
+        if (dist < range) {
+          t.angle = Math.atan2(aimY, aimX);
+        }
+        t.timer += dt;
+        t.phase = (interval - t.timer < 0.3 && dist < range) ? 1 : 0;
+        if (t.timer >= interval && dist < range) {
           t.timer = 0;
-          const leadTime = 0.28;
-          const aimX = px + player.vx * leadTime - tx;
-          const aimY = py + player.vy * leadTime - ty;
+          t.phase = 0;
           const len = Math.max(1, Math.hypot(aimX, aimY));
-          const spd = p.projSpeed ?? 260;
           engine.spawnProjectile({
             x: tx - 6, y: ty - 6, w: 12, h: 12,
             vx: (aimX / len) * spd, vy: (aimY / len) * spd,
@@ -2562,7 +3143,7 @@ function updateTraps(engine, dt, rawInput = {}) {
         if (t.triggered) {
           t.vy = Math.min(620, (t.vy || 250) + 1650 * dt);
           t.y += t.vy * dt;
-          if (t.y > engine.level.height * 30 + 60) t.active = false;
+          if (t.y > engine.level.height * TILE_SIZE + 60) t.active = false;
         }
         break;
       }
@@ -2590,11 +3171,17 @@ function updateTraps(engine, dt, rawInput = {}) {
       }
 
       case 'laser_beam': {
+        const prevPhase = t.phase;
         t.timer += dt;
         const period = p.period ?? 2.4;
         const phase = t.timer % period;
         t.phase = phase < 1.2 ? 0 : phase < 1.65 ? 1 : 2;
         t.lethal = t.phase === 2;
+        if (prevPhase !== 2 && t.phase === 2) {
+          engine.emitSfx('laser');
+          engine.shakeTimer = Math.max(engine.shakeTimer, 0.1);
+          engine.shakeMag = Math.max(engine.shakeMag, 3);
+        }
         break;
       }
 
@@ -2618,16 +3205,23 @@ function updateTraps(engine, dt, rawInput = {}) {
           t.props._vx = p.vx ?? 150;
           t.props._vy = p.vy ?? -150;
         }
-        t.x += t.props._vx * dt;
-        if (engine.isSolidAt(t.x, t.y, t.w, t.h)) {
-          t.x -= t.props._vx * dt;
-          t.props._vx *= -1;
+        const spdStep = Math.max(Math.abs(t.props._vx * dt), Math.abs(t.props._vy * dt));
+        const sub = spdStep > 4 ? 2 : 1;
+        const sdt = dt / sub;
+        for (let i = 0; i < sub; i++) {
+          t.x += t.props._vx * sdt;
+          if (engine.isSolidAt(t.x, t.y, t.w, t.h)) {
+            t.x -= t.props._vx * sdt;
+            t.props._vx *= -1;
+          }
+          t.y += t.props._vy * sdt;
+          if (engine.isSolidAt(t.x, t.y, t.w, t.h)) {
+            t.y -= t.props._vy * sdt;
+            t.props._vy *= -1;
+          }
         }
-        t.y += t.props._vy * dt;
-        if (engine.isSolidAt(t.x, t.y, t.w, t.h)) {
-          t.y -= t.props._vy * dt;
-          t.props._vy *= -1;
-        }
+        t.vx = t.props._vx;
+        t.vy = t.props._vy;
         break;
       }
 
@@ -2680,8 +3274,8 @@ function updateTraps(engine, dt, rawInput = {}) {
         // V2: Adapts based on player's previous death coordinates in this level!
         if (!t.triggered && engine.lastDeathPos) {
           t.triggered = true;
-          t.x = Math.max(60, Math.min(engine.level.width * 30 - 120, engine.lastDeathPos.x - t.w * 0.5));
-          t.y = Math.max(90, Math.min(engine.level.height * 30 - 90, engine.lastDeathPos.y + 18));
+          t.x = Math.max(60, Math.min(engine.level.width * TILE_SIZE - 120, engine.lastDeathPos.x - t.w * 0.5));
+          t.y = Math.max(90, Math.min(engine.level.height * TILE_SIZE - 90, engine.lastDeathPos.y + 18));
         }
         break;
       }
@@ -2774,9 +3368,9 @@ function updateTraps(engine, dt, rawInput = {}) {
         }
         if (t.triggered) {
           const stopX = t.ox + (p.moveX ?? -90);
-          if (Math.abs(stopX - t.x) > 3) {
-            t.x += Math.sign(stopX - t.x) * 340 * dt;
-          }
+          const nextX = moveToward(t.x, stopX, 340 * dt);
+          t.vx = dt > 0 ? (nextX - t.x) / dt : 0;
+          t.x = nextX;
         }
         break;
       }
@@ -2785,16 +3379,32 @@ function updateTraps(engine, dt, rawInput = {}) {
       case 'attack_coin': {
         if (!t.triggered && dist < (p.range ?? 110)) {
           t.triggered = true;
+          t.phase = 1;
+          t.timer = 0;
           engine.emitSfx('angry');
           fireChain(t, engine);
         }
         if (t.triggered) {
           t.timer += dt;
-          if (t.timer < (p.duration ?? 1.5)) {
+          if (t.phase === 1) {
+            if (t.timer >= 0.12) {
+              t.phase = 2;
+              t.timer = 0;
+              const len = Math.max(1, dist);
+              const spd = p.speed ?? 195;
+              p._vx = (dx / len) * spd;
+              p._vy = (dy / len) * spd;
+            }
+          } else if (t.timer < (p.duration ?? 1.5)) {
             const len = Math.max(1, dist);
             const spd = p.speed ?? 195;
-            t.x += (dx / len) * spd * dt;
-            t.y += (dy / len) * spd * dt;
+            const steer = Math.min(1, dt * 7.5);
+            p._vx = (p._vx ?? 0) + ((dx / len) * spd - (p._vx ?? 0)) * steer;
+            p._vy = (p._vy ?? 0) + ((dy / len) * spd - (p._vy ?? 0)) * steer;
+            t.vx = p._vx;
+            t.vy = p._vy;
+            t.x += t.vx * dt;
+            t.y += t.vy * dt;
           } else {
             t.active = false;
           }
@@ -2905,9 +3515,13 @@ function updateTraps(engine, dt, rawInput = {}) {
       }
 
       case 'magnet_coin': {
-        if (dist < (p.range ?? 130)) {
+        const range = p.range ?? 130;
+        if (dist < range) {
           const len = Math.max(1, dist);
-          player.vx -= (dx / len) * (p.pull ?? 380) * dt;
+          const pull = p.pull ?? 380;
+          const cap = 235 * 1.45;
+          player.vx = Math.max(-cap, Math.min(cap, player.vx - (dx / len) * pull * dt));
+          player.vy = Math.max(-520, Math.min(520, player.vy - (dy / len) * pull * 0.35 * dt));
         }
         if (rectsOverlap(pBox, t)) {
           t.active = false;
@@ -3009,7 +3623,7 @@ function updateTraps(engine, dt, rawInput = {}) {
 
       case 'multi_fake_exit': {
         // V2: Relocates through multiple waypoints before settling!
-        const stops = p.stops || [{ x: 18 * 30, y: engine.level.exit.y }, { x: 6 * 30, y: engine.level.exit.y }];
+        const stops = p.stops || [{ x: 18 * TILE_SIZE, y: engine.level.exit.y }, { x: 6 * TILE_SIZE, y: engine.level.exit.y }];
         if (t.phase < stops.length && Math.hypot(px - (engine.exitPos.x + 18), py - (engine.exitPos.y + 24)) < (p.range ?? 78)) {
           const next = stops[t.phase];
           t.phase++;
@@ -3138,12 +3752,16 @@ function updateTraps(engine, dt, rawInput = {}) {
 }
 
 // === MODULE: src/net/multiplayer.js ===
-// V3.1 Lightweight WebSocket Multiplayer Client for Cloudflare Durable Objects
-// 10 Hz throttled position relay + smooth client-side interpolation + auto-reconnect
+// V3.2 Lightweight WebSocket Multiplayer Client for Cloudflare Durable Objects
+// 10 Hz throttled position + progress relay, smooth interpolation, 4 modes, race countdown, tournament & emotes
 const MP_COLORS = [
   '#38bdf8', '#f43f5e', '#22c55e', '#facc15', '#c084fc',
   '#fb923c', '#2dd4bf', '#f472b6', '#a3e635', '#60a5fa'
 ];
+
+const MP_MODES = ['coop_ghost', 'chaos', 'shared_fate', 'tournament'];
+
+const MP_EMOTES = ['😂 笑死', '💀 救命', '👀 陷阱!', '🔥 衝啊', '😈 接招', '👏 太神'];
 
 function normalizeServerHttpUrl(raw) {
   let u = String(raw || '').trim();
@@ -3177,10 +3795,14 @@ class MultiplayerClient {
     this.roomCode = '';
     this.mode = 'chaos';
     this.roomLevelId = '1-1';
+    this.tournament = null;
+    this.prankTarget = 'leader'; // 'leader' | 'all'
+    this.ready = false;
     this.you = null;
     this.players = [];
     this.records = [];
-    this.remoteStates = new Map(); // id -> { x, y, targetX, targetY, facing, gravDir, anim, alive, levelId, name, color, bubble, bubbleTimer }
+    this.chatLog = [];
+    this.remoteStates = new Map(); // id -> { x, y, targetX, targetY, facing, gravDir, anim, alive, levelId, name, color, progress, bubble, bubbleTimer }
     this.prankCharges = 1;
     this.latencyMs = null;
 
@@ -3194,6 +3816,10 @@ class MultiplayerClient {
     this.onStatus = opts.onStatus || (() => {});
     this.onRoster = opts.onRoster || (() => {});
     this.onSyncLevel = opts.onSyncLevel || (() => {});
+    this.onRaceStart = opts.onRaceStart || (() => {});
+    this.onTeamWipe = opts.onTeamWipe || (() => {});
+    this.onPrankFeed = opts.onPrankFeed || (() => {});
+    this.onTournamentEnd = opts.onTournamentEnd || (() => {});
     this.onRemoteDeath = opts.onRemoteDeath || (() => {});
     this.onRemoteClear = opts.onRemoteClear || (() => {});
     this.onRemoteTrap = opts.onRemoteTrap || (() => {});
@@ -3203,6 +3829,10 @@ class MultiplayerClient {
 
   isConnected() {
     return this.status === 'connected' && this.ws && this.ws.readyState === 1;
+  }
+
+  canPrankMode() {
+    return this.mode === 'chaos' || this.mode === 'tournament';
   }
 
   async testHealth(rawServerUrl) {
@@ -3226,7 +3856,7 @@ class MultiplayerClient {
       roomCode: this.roomCode,
       name: String(name || 'Pipo').trim().slice(0, 16) || 'Pipo',
       color: color || MP_COLORS[0],
-      mode: mode === 'coop_ghost' ? 'coop_ghost' : 'chaos',
+      mode: MP_MODES.includes(mode) ? mode : 'chaos',
       levelId: levelId || '1-1'
     };
     this._openSocket();
@@ -3287,6 +3917,8 @@ class MultiplayerClient {
     }
     this.you = null;
     this.players = [];
+    this.tournament = null;
+    this.ready = false;
     this.remoteStates.clear();
     if (!silent) this._setStatus('disconnected');
     else this.status = 'disconnected';
@@ -3335,9 +3967,11 @@ class MultiplayerClient {
         this.roomCode = msg.roomCode || this.roomCode;
         this.mode = msg.mode || this.mode;
         this.roomLevelId = msg.levelId || this.roomLevelId;
+        this.tournament = msg.tourney || null;
         this.players = msg.players || [];
         this.records = msg.records || [];
         this.prankCharges = 1;
+        this.ready = false;
         this._syncRemoteRosterMap();
         this._setStatus('connected');
         this.onRoster(this);
@@ -3346,10 +3980,14 @@ class MultiplayerClient {
       case 'roster': {
         this.mode = msg.mode || this.mode;
         this.roomLevelId = msg.levelId || this.roomLevelId;
+        if (msg.tourney !== undefined) this.tournament = msg.tourney;
         this.players = msg.players || [];
         if (this.you) {
           const self = this.players.find((p) => p.id === this.you.id);
-          if (self) this.you.isHost = !!self.isHost;
+          if (self) {
+            this.you.isHost = !!self.isHost;
+            this.ready = !!self.ready;
+          }
         }
         this._syncRemoteRosterMap();
         this.onRoster(this);
@@ -3357,6 +3995,7 @@ class MultiplayerClient {
       }
       case 'pos': {
         if (this.you && msg.id === this.you.id) return;
+        const prog = typeof msg.progress === 'number' ? msg.progress : 0;
         const prev = this.remoteStates.get(msg.id);
         if (prev) {
           prev.targetX = msg.x;
@@ -3368,6 +4007,7 @@ class MultiplayerClient {
           prev.levelId = msg.levelId;
           prev.name = msg.name;
           prev.color = msg.color;
+          prev.progress = prog;
         } else {
           this.remoteStates.set(msg.id, {
             id: msg.id,
@@ -3382,6 +4022,7 @@ class MultiplayerClient {
             gravDir: msg.gravDir || 1,
             anim: msg.anim || 'idle',
             alive: msg.alive !== false,
+            progress: prog,
             bubble: '',
             bubbleTimer: 0
           });
@@ -3391,6 +4032,29 @@ class MultiplayerClient {
       case 'sync_level': {
         this.roomLevelId = msg.levelId;
         this.onSyncLevel(msg.levelId, msg.by);
+        break;
+      }
+      case 'race_start': {
+        this.roomLevelId = msg.levelId || this.roomLevelId;
+        this.ready = false;
+        this.onRaceStart(msg);
+        break;
+      }
+      case 'tournament_start': {
+        this.mode = 'tournament';
+        this.tournament = { active: true, stages: msg.stages || [], idx: msg.idx || 0 };
+        this.roomLevelId = msg.levelId || this.roomLevelId;
+        this.onRoster(this);
+        break;
+      }
+      case 'tournament_end': {
+        if (this.tournament) this.tournament.active = false;
+        this.onTournamentEnd(msg.standings || []);
+        this.onRoster(this);
+        break;
+      }
+      case 'team_wipe': {
+        this.onTeamWipe(msg);
         break;
       }
       case 'mode': {
@@ -3411,8 +4075,9 @@ class MultiplayerClient {
       case 'clear': {
         const rs = this.remoteStates.get(msg.id);
         if (rs) {
-          rs.bubble = `🏁 ${msg.time}s`;
-          rs.bubbleTimer = 2.4;
+          rs.progress = 100;
+          rs.bubble = msg.place ? `#${msg.place} 🏁 ${msg.time}s` : `🏁 ${msg.time}s`;
+          rs.bubbleTimer = 2.6;
         }
         this.records.unshift({
           player_name: msg.name,
@@ -3432,12 +4097,18 @@ class MultiplayerClient {
         this.onRemotePrank(msg);
         break;
       }
+      case 'prank_feed': {
+        this.onPrankFeed(msg);
+        break;
+      }
       case 'chat': {
         const rs = this.remoteStates.get(msg.id);
         if (rs) {
           rs.bubble = msg.text;
           rs.bubbleTimer = 2.8;
         }
+        this.chatLog.push({ name: msg.name, color: msg.color, text: msg.text });
+        if (this.chatLog.length > 24) this.chatLog.shift();
         this.onChat(msg);
         break;
       }
@@ -3456,6 +4127,7 @@ class MultiplayerClient {
         rs.name = p.name;
         rs.color = p.color;
         rs.levelId = p.levelId;
+        if (typeof p.progress === 'number' && !rs.progress) rs.progress = p.progress;
       }
     }
   }
@@ -3478,17 +4150,21 @@ class MultiplayerClient {
     const now = performance.now();
     if (!force && now - this.lastPosSentAt < 95) return; // ~10 Hz throttle
     const p = engine.player;
+    const lv = engine.level;
+    const span = Math.max(30, Math.abs(lv.exit.x - lv.spawn.x));
+    const progress = Math.max(0, Math.min(100, Math.round((1 - Math.abs(lv.exit.x - p.x) / span) * 100)));
     const payload = {
       t: 'pos',
-      levelId: engine.level.id,
+      levelId: lv.id,
       x: Math.round(p.x),
       y: Math.round(p.y),
       facing: p.facing,
       gravDir: engine.gravityDir,
       anim: p.animState,
-      alive: p.alive
+      alive: p.alive,
+      progress
     };
-    const key = `${payload.levelId}|${payload.x}|${payload.y}|${payload.facing}|${payload.gravDir}|${payload.anim}|${payload.alive}`;
+    const key = `${payload.levelId}|${payload.x}|${payload.y}|${payload.facing}|${payload.gravDir}|${payload.anim}|${payload.alive}|${Math.floor(progress / 2)}`;
     if (!force && key === this.lastPosPayload && now - this.lastPosSentAt < 800) return;
     this.lastPosPayload = key;
     this.lastPosSentAt = now;
@@ -3505,6 +4181,27 @@ class MultiplayerClient {
     this._send({ t: 'mode', mode });
   }
 
+  sendReady(val) {
+    if (!this.isConnected()) return false;
+    this.ready = !!val;
+    return this._send({ t: 'ready', ready: this.ready });
+  }
+
+  sendRaceStart(levelId) {
+    if (!this.isConnected()) return false;
+    return this._send({ t: 'race_start', levelId });
+  }
+
+  sendTournamentStart(stages = ['1-2', '2-5', '3-7']) {
+    if (!this.isConnected()) return false;
+    return this._send({ t: 'tournament_start', stages });
+  }
+
+  sendTournamentNext() {
+    if (!this.isConnected()) return false;
+    return this._send({ t: 'tournament_next' });
+  }
+
   sendDeath(levelId, cause, x, y) {
     if (!this.isConnected()) return;
     this.prankCharges = Math.min(3, this.prankCharges + 1);
@@ -3518,17 +4215,25 @@ class MultiplayerClient {
   }
 
   sendTrapTrigger(levelId, trapId) {
-    if (!this.isConnected() || this.mode !== 'chaos') return;
+    if (!this.isConnected() || !this.canPrankMode()) return;
     this._send({ t: 'trap', levelId, trapId });
   }
 
-  sendPrank(kind, targetId = null) {
-    if (!this.isConnected() || this.mode !== 'chaos' || this.prankCharges <= 0) return false;
-    if (this._send({ t: 'prank', kind, targetId })) {
+  sendPrank(kind, targetMode = null) {
+    if (!this.isConnected() || !this.canPrankMode() || this.prankCharges <= 0) return false;
+    const chosen = targetMode || this.prankTarget || 'leader';
+    const payload = { t: 'prank', kind };
+    if (chosen === 'leader' || chosen === 'all') payload.targetMode = chosen;
+    else payload.targetId = chosen;
+    if (this._send(payload)) {
       this.prankCharges -= 1;
       return true;
     }
     return false;
+  }
+
+  sendEmote(text) {
+    return this.sendChat(text);
   }
 
   sendChat(text) {
@@ -3582,6 +4287,7 @@ class GameEngine {
     this.onFakeStarDeath = options.onFakeStarDeath || null;
     this.onPatienceGate = options.onPatienceGate || null;
     this.onTrapTrigger = options.onTrapTrigger || null;
+    this.onHaptic = options.onHaptic || null;
     this._applyingRemoteTrap = false;
     this.remotePeers = [];
 
@@ -3663,6 +4369,13 @@ class GameEngine {
     this.extraDeathFakeOffset = 0;
     this.extraHudPrankTimer = 0;
 
+    // V3.2 Multiplayer prank debuffs, race countdown & local emote bubble
+    this.tempReverseTimer = 0;
+    this.tempIceTimer = 0;
+    this.raceCountdownTimer = 0;
+    this.localBubble = '';
+    this.localBubbleTimer = 0;
+
     this.frameReverseControls = false;
     this.frameJumpScale = 1.0;
     this.frameFrictionMode = 'normal';
@@ -3723,6 +4436,11 @@ class GameEngine {
     copy.extraGlitchTimer = this.extraGlitchTimer;
     copy.extraDeathFakeOffset = this.extraDeathFakeOffset;
     copy.extraHudPrankTimer = this.extraHudPrankTimer;
+    copy.tempReverseTimer = this.tempReverseTimer;
+    copy.tempIceTimer = this.tempIceTimer;
+    copy.raceCountdownTimer = this.raceCountdownTimer;
+    copy.localBubble = this.localBubble;
+    copy.localBubbleTimer = this.localBubbleTimer;
     return copy;
   }
 
@@ -3895,7 +4613,26 @@ class GameEngine {
       });
       this.emitSfx('angry');
       this.showBanner(`🚀 ${fromName}: ${this.lang === 'zh-TW' ? '畫外突襲飛彈！' : 'Incoming prank missile!'}`, 1.4);
+    } else if (kind === 'reverse_brief') {
+      this.tempReverseTimer = 2.5;
+      this.emitSfx('glitch');
+      this.showBanner(`🔄 ${fromName}: ${this.lang === 'zh-TW' ? '2.5秒操作反轉！' : 'Controls reversed 2.5s!'}`, 1.6);
+    } else if (kind === 'ice_feet') {
+      this.tempIceTimer = 3.0;
+      this.emitSfx('gravity');
+      this.showBanner(`🧊 ${fromName}: ${this.lang === 'zh-TW' ? '3秒腳底結冰！' : 'Icy feet 3s!'}`, 1.6);
     }
+  }
+
+  triggerTeamWipe(byName = 'Friend') {
+    if (!this.level || !this.player.alive || this.cleared) return;
+    this.showBanner(`🔗 ${byName} ${this.lang === 'zh-TW' ? '拖全員下水了！' : 'triggered a team wipe!'}`, 1.8);
+    this.killPlayer('team_wipe');
+  }
+
+  showLocalBubble(text, dur = 2.6) {
+    this.localBubble = String(text || '').slice(0, 48);
+    this.localBubbleTimer = dur;
   }
 
   spawnProjectile(pr) {
@@ -3976,6 +4713,7 @@ class GameEngine {
     this.shakeTimer = 0.22;
     this.shakeMag = 7;
     this.emitSfx('death');
+    if (!this._isGhost) this.onHaptic?.('death');
 
     const pColor = cause === 'lava' ? '#fb923c' : cause === 'crush' ? '#94a3b8' : '#f43f5e';
     this.spawnParticles(this.player.x + 10, this.player.y + 13, pColor, 18);
@@ -4037,6 +4775,26 @@ class GameEngine {
     if (this.fakeVictoryTimer > 0) this.fakeVictoryTimer = Math.max(0, this.fakeVictoryTimer - dt);
     if (this.fakeDeathTimer > 0) this.fakeDeathTimer = Math.max(0, this.fakeDeathTimer - dt);
     if (this.fakeInvincibleTimer > 0) this.fakeInvincibleTimer = Math.max(0, this.fakeInvincibleTimer - dt);
+    if (this.localBubbleTimer > 0) {
+      this.localBubbleTimer = Math.max(0, this.localBubbleTimer - dt);
+      if (this.localBubbleTimer === 0) this.localBubble = '';
+    }
+    if (this.tempReverseTimer > 0) this.tempReverseTimer = Math.max(0, this.tempReverseTimer - dt);
+    if (this.tempIceTimer > 0) this.tempIceTimer = Math.max(0, this.tempIceTimer - dt);
+
+    // Synchronized multiplayer 3-2-1 race countdown freeze
+    if (this.raceCountdownTimer > 0) {
+      const prevSec = Math.ceil(this.raceCountdownTimer);
+      this.raceCountdownTimer = Math.max(0, this.raceCountdownTimer - dt);
+      const nextSec = Math.ceil(this.raceCountdownTimer);
+      if (this.raceCountdownTimer === 0) {
+        this.emitSfx('clear');
+        this.showBanner('🚀 GO!', 0.8);
+      } else if (nextSec < prevSec) {
+        this.emitSfx('countdown');
+      }
+      return;
+    }
 
     // Hitstop freeze frame (keeps particles/shakes alive for punchy impact!)
     if (this.hitstopTimer > 0) {
@@ -4111,6 +4869,8 @@ class GameEngine {
     this.frameInputDelay = false;
 
     evaluatePassiveZones(this);
+    if (this.tempReverseTimer > 0) this.frameReverseControls = true;
+    if (this.tempIceTimer > 0) this.frameFrictionMode = 'ice';
     if (this.sound && !this._isGhost) {
       this.sound.setDynamicState({
         timeScale: this.frameTimeScale,
@@ -4225,6 +4985,7 @@ class GameEngine {
       p.squashX = 0.8;
       p.squashY = 1.24;
       this.emitSfx('jump');
+      if (!this._isGhost) this.onHaptic?.('jump');
       this.spawnParticles(p.x + 10, p.y + (this.gravityDir > 0 ? p.h : 0), '#e0f7fa', 6);
     } else if (input.jumpPressed && p.coyoteTimer <= 0 && p.airJumpsLeft > 0) {
       p.airJumpsLeft -= 1;
@@ -4237,6 +4998,7 @@ class GameEngine {
         p.vx = moveDir * Math.max(175, Math.abs(p.vx) * 0.85);
       }
       this.emitSfx('double_jump');
+      if (!this._isGhost) this.onHaptic?.('jump');
       this.spawnParticles(p.x + 10, p.y + (this.gravityDir > 0 ? p.h : 0), '#38bdf8', 10);
       this.spawnParticles(p.x + 10, p.y + (this.gravityDir > 0 ? p.h : 0), '#ffffff', 5);
     }
@@ -4411,6 +5173,7 @@ class GameEngine {
         this.sound.setDynamicState({ timeScale: 1.0, gravityDir: 1, reversed: false });
       }
       this.emitSfx('clear');
+      if (!this._isGhost) this.onHaptic?.('clear');
       this.spawnParticles(this.exitPos.x + 18, this.exitPos.y + 24, '#69f0ae', 24);
       if (this.levelElapsed < 7) this.emitNarrator('fast_clear');
       else this.emitNarrator('true_exit', { isFinal: this.level.id === '6-10' });
@@ -4887,7 +5650,8 @@ function buildChapter2() {
         { id: 'fcd1', type: 'fake_countdown', x: 6 * 30, y: 11 * 30, w: 36, h: 36, props: { triggerX: 130, seconds: 5 } },
         { id: 'om1', type: 'offscreen_missile', x: 43 * 30, y: 14 * 30 + 6, w: 32, h: 16, props: { triggerX: 250, telegraph: 0.45, vx: -390 } },
         { id: 'fs1', type: 'falling_spike', x: 19 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 44 } },
-        { id: 'fs2', type: 'falling_spike', x: 29 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 44 } }
+        { id: 'fs2', type: 'falling_spike', x: 29 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 44 } },
+        { id: 'ps_27', type: 'proximity_seeker', x: 24 * 30, y: 7 * 30, w: 26, h: 26, props: { range: 155, speed: 118, duration: 2.8 } }
       ]
     }));
   }
@@ -5099,9 +5863,10 @@ function buildChapter3() {
       traps: [
         { id: 'fi1', type: 'fake_invincible', x: 8 * 30, y: 13 * 30, w: 26, h: 26 },
         { id: 'sb1', type: 'sawblade_track', x: 18 * 30, y: 14 * 30 - 6, w: 36, h: 36, props: { moveX: 140, speed: 115 } },
-        { id: 'hs1', type: 'hidden_spike', x: 31 * 30, y: 14 * 30, w: 30, h: 30, props: { range: 48 } }
-        ,{ id: 'jt_37', type: 'jump_triggered_spike', x: 15 * 30, y: 12 * 30, w: 30, h: 30, props: { range: 70 } },
-        { id: 'fs_37', type: 'falling_spike', x: 26 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 52 } }
+        { id: 'hs1', type: 'hidden_spike', x: 31 * 30, y: 14 * 30, w: 30, h: 30, props: { range: 48 } },
+        { id: 'jt_37', type: 'jump_triggered_spike', x: 15 * 30, y: 12 * 30, w: 30, h: 30, props: { range: 70 } },
+        { id: 'fs_37', type: 'falling_spike', x: 26 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 52 } },
+        { id: 'rsz_37', type: 'radar_spike_zone', x: 12 * 30, y: 11 * 30, w: 240, h: 120, props: { lockTime: 0.65, spikeH: 44 } }
       ]
     }));
   }
@@ -5270,7 +6035,8 @@ function buildChapter4() {
       traps: [
         { id: 'pt1', type: 'predictive_turret', x: 20 * 30, y: 5 * 30, w: 30, h: 30, props: { interval: 1.6, projSpeed: 225 } },
         { id: 'jm1', type: 'jump_mod', x: 6 * 30, y: 9 * 30, w: 140, h: 180, props: { jumpScale: 1.32 } }
-        ,{ id: 'hs_45', type: 'hidden_spike', x: 24 * 30, y: 10 * 30, w: 30, h: 30, props: { range: 48 } }
+        ,{ id: 'hs_45', type: 'hidden_spike', x: 24 * 30, y: 10 * 30, w: 30, h: 30, props: { range: 48 } },
+        { id: 'tl_45', type: 'tracking_laser', x: 28 * 30, y: 4 * 30, w: 30, h: 30, props: { range: 250, chargeTime: 0.95, fireTime: 0.32 } }
       ]
     }));
   }
@@ -5417,7 +6183,8 @@ function buildChapter5() {
       traps: [
         { id: 'tw1', type: 'time_warp', x: 9 * 30, y: 6 * 30, w: 620, h: 270, props: { timeScale: 0.55 } },
         { id: 'lb1', type: 'laser_beam', x: 19 * 30, y: 6 * 30, w: 30, h: 270, props: { period: 2.2 } },
-        { id: 'sb1', type: 'sawblade_track', x: 24 * 30, y: 12 * 30 - 6, w: 36, h: 36, props: { moveX: 160, speed: 120 } }
+        { id: 'sb1', type: 'sawblade_track', x: 24 * 30, y: 12 * 30 - 6, w: 36, h: 36, props: { moveX: 160, speed: 120 } },
+        { id: 'vt_53', type: 'vortex_tracker', x: 31 * 30, y: 9 * 30, w: 36, h: 36, props: { range: 135, pull: 205, speed: 36, lethalCore: true } }
       ]
     }));
   }
@@ -5766,7 +6533,9 @@ function buildChapter6() {
         { id: 'inv1', type: 'invisible_platform', x: 34 * 30 + 15, y: 16 * 30, w: 65, h: 24 },
         { id: 'ls1', type: 'last_second_trap', x: 44 * 30, y: 15 * 30 + 12, w: 36, h: 48, chainTo: 'amb1', props: { range: 85 } },
         { id: 'amb1', type: 'falling_spike', x: 45 * 30 + 4, y: 3 * 30, w: 26, h: 34, props: { range: 1 } }
-        ,{ id: 'om_69', type: 'offscreen_missile', x: 49 * 30, y: 16 * 30 + 6, w: 32, h: 16, props: { triggerX: 780, telegraph: 0.35, vx: -440 } }
+        ,{ id: 'om_69', type: 'offscreen_missile', x: 49 * 30, y: 16 * 30 + 6, w: 32, h: 16, props: { triggerX: 780, telegraph: 0.35, vx: -440 } },
+        { id: 'ps_69', type: 'proximity_seeker', x: 22 * 30, y: 7 * 30, w: 26, h: 26, props: { range: 165, speed: 125 } },
+        { id: 'rsz_69', type: 'radar_spike_zone', x: 30 * 30, y: 13 * 30, w: 180, h: 120, props: { lockTime: 0.62 } }
       ]
     }));
   }
@@ -6126,7 +6895,7 @@ class GameRenderer {
     // Real Exit Portal
     this._drawExit(ctx, engine.exitPos, engine.exitLocked, pal);
 
-    // Traps (all 70 types!)
+    // Traps (all 74 types!)
     this._drawTraps(ctx, engine, pal, antiFlash);
 
     // Projectiles
@@ -6229,6 +6998,23 @@ class GameRenderer {
         ctx.font = 'bold 14px monospace';
         ctx.fillText('!', hb.x + hb.w * 0.5 - 3, hb.y - 6);
       }
+      // Local multiplayer emote speech bubble
+      if (engine.localBubbleTimer > 0 && engine.localBubble) {
+        ctx.save();
+        ctx.font = 'bold 9.5px sans-serif';
+        ctx.textAlign = 'center';
+        const bw = ctx.measureText(engine.localBubble).width + 10;
+        const bx = hb.x + hb.w * 0.5;
+        const by = hb.y - (engine.player.emotion === 'surprised' ? 30 : 20);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+        ctx.fillRect(bx - bw / 2, by - 10, bw, 13);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(bx - bw / 2, by - 10, bw, 13);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillText(engine.localBubble, bx, by);
+        ctx.restore();
+      }
     } else {
       const prog = 1 - engine.player.deathTimer / 0.28;
       ctx.save();
@@ -6288,9 +7074,70 @@ class GameRenderer {
       ctx.fillText(`💣 ${engine.fakeCountdownVal.toFixed(1)}s`, VIEW_W - 134, 35);
     }
 
+    // Offscreen Friend Edge Indicators
+    if (engine.remotePeers && engine.remotePeers.length) {
+      for (const peer of engine.remotePeers) {
+        const sx = (peer.x + 10 - engine.cameraX) * zoom;
+        const sy = Math.max(54, Math.min(VIEW_H - 36, (peer.y + 12 - engine.cameraY) * zoom));
+        if (sx < -10 || sx > VIEW_W + 10) {
+          const onRight = sx > VIEW_W;
+          const ax = onRight ? VIEW_W - 18 : 18;
+          ctx.save();
+          ctx.fillStyle = peer.color || '#38bdf8';
+          ctx.beginPath();
+          ctx.moveTo(onRight ? ax + 11 : ax - 11, sy);
+          ctx.lineTo(onRight ? ax - 2 : ax + 2, sy - 8);
+          ctx.lineTo(onRight ? ax - 2 : ax + 2, sy + 8);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = 'rgba(11,15,25,0.86)';
+          ctx.fillRect(onRight ? ax - 24 : ax + 4, sy - 8, 20, 16);
+          ctx.fillStyle = peer.color || '#38bdf8';
+          ctx.font = 'bold 10px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(String(peer.name || '?').slice(0, 1).toUpperCase(), onRight ? ax - 14 : ax + 14, sy + 4);
+          ctx.restore();
+        }
+      }
+
+      // Slim Multiplayer Live Progress Bar (top-center)
+      const totalSpan = Math.max(30, Math.abs(lv.exit.x - lv.spawn.x));
+      const localProg = Math.max(0, Math.min(1, 1 - Math.abs(lv.exit.x - engine.player.x) / totalSpan));
+      const barW = 240;
+      const barX = (VIEW_W - barW) * 0.5;
+      const barY = (engine.narrator && engine.narrator.timer > 0 && engine.narrator.currentText) ? 44 : 10;
+      ctx.save();
+      ctx.fillStyle = 'rgba(11, 15, 25, 0.74)';
+      ctx.fillRect(barX - 8, barY, barW + 16, 14);
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+      ctx.strokeRect(barX - 8, barY, barW + 16, 14);
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(barX, barY + 6, barW, 2);
+      ctx.fillStyle = '#22c55e';
+      ctx.fillRect(barX + barW - 3, barY + 3, 3, 8);
+      for (const peer of engine.remotePeers) {
+        const pp = typeof peer.progress === 'number'
+          ? Math.max(0, Math.min(1, peer.progress / 100))
+          : Math.max(0, Math.min(1, 1 - Math.abs(lv.exit.x - peer.x) / totalSpan));
+        ctx.fillStyle = peer.color || '#f43f5e';
+        ctx.beginPath();
+        ctx.arc(barX + pp * barW, barY + 7, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(barX + localProg * barW, barY + 7, 4.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // Status Badges
     const badges = [];
     if (engine.frameReverseControls) badges.push(engine.lang === 'zh-TW' ? '⇄ 操作反轉' : '⇄ REVERSED');
+    if (engine.tempIceTimer > 0) badges.push(engine.lang === 'zh-TW' ? '🧊 冰面' : '🧊 ICE');
     if (engine.frameInputDelay) badges.push(engine.lang === 'zh-TW' ? '⌛ 訊號延遲' : '⌛ INPUT ECHO');
     if (engine.frameTimeScale < 0.9) badges.push(engine.lang === 'zh-TW' ? '⏱ 時間減速' : '⏱ SLOW-MO');
     if (engine.cameraFlipped && reduceMotion) badges.push(engine.lang === 'zh-TW' ? '↻ 顛倒視界(安全)' : '↻ INVERTED');
@@ -6428,6 +7275,27 @@ class GameRenderer {
         ctx.font = '13px monospace';
         ctx.fillText(engine.lang === 'zh-TW' ? '剛才的死亡畫面是假的' : 'That death screen was a bluff', VIEW_W / 2 + jx, VIEW_H / 2 + 30);
       }
+      ctx.restore();
+    }
+
+    // Synchronized 3-2-1 Race Countdown Overlay
+    if (engine.raceCountdownTimer > 0) {
+      const num = Math.ceil(engine.raceCountdownTimer);
+      const frac = engine.raceCountdownTimer - Math.floor(engine.raceCountdownTimer);
+      ctx.save();
+      ctx.fillStyle = 'rgba(9, 13, 24, 0.48)';
+      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+      ctx.translate(VIEW_W / 2, VIEW_H / 2);
+      const sc = 0.85 + frac * 0.45;
+      ctx.scale(sc, sc);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '900 108px sans-serif';
+      ctx.fillStyle = num === 1 ? '#4ade80' : num === 2 ? '#facc15' : '#f43f5e';
+      ctx.strokeStyle = '#0b0f19';
+      ctx.lineWidth = 10;
+      ctx.strokeText(String(num), 0, 0);
+      ctx.fillText(String(num), 0, 0);
       ctx.restore();
     }
 
@@ -6670,6 +7538,62 @@ class GameRenderer {
         ctx.fillStyle = '#a5f3fc';
         ctx.font = 'bold 12px monospace';
         ctx.fillText('LAG 160ms', t.x + 8, t.y + 18);
+      } else if (t.type === 'proximity_seeker') {
+        const range = t.props.range ?? 160;
+        const locked = t.phase === 1 || t.phase === 2;
+        ctx.save();
+        ctx.strokeStyle = locked ? 'rgba(244, 63, 94, 0.55)' : 'rgba(56, 189, 248, 0.34)';
+        ctx.fillStyle = locked ? 'rgba(244, 63, 94, 0.08)' : 'rgba(56, 189, 248, 0.04)';
+        ctx.lineWidth = locked ? 2 : 1;
+        if (!locked) ctx.setLineDash([6, 5]);
+        ctx.beginPath();
+        ctx.arc(t.ox + t.w * 0.5, t.oy + t.h * 0.5, range, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      } else if (t.type === 'tracking_laser') {
+        const range = t.props.range ?? 240;
+        ctx.save();
+        ctx.strokeStyle = t.phase === 1 || t.phase === 2 ? 'rgba(251, 113, 133, 0.42)' : 'rgba(148, 163, 184, 0.24)';
+        ctx.setLineDash([5, 6]);
+        ctx.beginPath();
+        ctx.arc(t.x + t.w * 0.5, t.y + t.h * 0.5, range, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      } else if (t.type === 'radar_spike_zone') {
+        ctx.save();
+        ctx.fillStyle = t.phase === 1 || t.phase === 2 ? 'rgba(239, 68, 68, 0.14)' : 'rgba(239, 68, 68, 0.06)';
+        ctx.fillRect(t.x, t.y, t.w, t.h);
+        ctx.strokeStyle = t.phase === 1 || t.phase === 2 ? 'rgba(248, 113, 113, 0.72)' : 'rgba(248, 113, 113, 0.35)';
+        ctx.setLineDash([6, 4]);
+        ctx.strokeRect(t.x, t.y, t.w, t.h);
+        ctx.setLineDash([]);
+        if (!antiFlash) {
+          const scanX = t.x + ((this.time * 90) % Math.max(10, t.w));
+          ctx.fillStyle = 'rgba(248, 113, 113, 0.18)';
+          ctx.fillRect(scanX, t.y, 6, t.h);
+        }
+        ctx.restore();
+      } else if (t.type === 'vortex_tracker') {
+        const range = t.props.range ?? 145;
+        const cx = t.x + t.w * 0.5;
+        const cy = t.y + t.h * 0.5;
+        ctx.save();
+        ctx.fillStyle = 'rgba(168, 85, 247, 0.08)';
+        ctx.beginPath();
+        ctx.arc(cx, cy, range, 0, Math.PI * 2);
+        ctx.fill();
+        for (let r = 0; r < 3; r++) {
+          const frac = ((r / 3) + (1 - (this.time * 0.9) % 1)) % 1;
+          ctx.strokeStyle = `rgba(192, 132, 252, ${0.18 + (1 - frac) * 0.38})`;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(cx, cy, Math.max(12, frac * range), 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
       }
     }
   }
@@ -7027,6 +7951,15 @@ class GameRenderer {
         }
         case 'homing_spike':
         case 'offscreen_missile': {
+          if (t.type === 'homing_spike' && t.phase === 1) {
+            ctx.save();
+            ctx.strokeStyle = antiFlash ? '#facc15' : (Math.floor(this.time * 20) % 2 ? '#f43f5e' : '#facc15');
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(t.x + t.w / 2, t.y + t.h / 2, t.w * 0.85, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
           const dir = t.vx < 0 ? -1 : 1;
           const cx = t.x + t.w / 2;
           const cy = t.y + t.h / 2;
@@ -7054,12 +7987,151 @@ class GameRenderer {
           break;
         }
         case 'predictive_turret': {
+          const cx = t.x + t.w / 2;
+          const cy = t.y + t.h / 2;
           ctx.fillStyle = '#334155';
           ctx.fillRect(t.x, t.y, t.w, t.h);
-          ctx.fillStyle = '#ef4444';
+          ctx.strokeStyle = '#64748b';
+          ctx.strokeRect(t.x + 1, t.y + 1, t.w - 2, t.h - 2);
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(t.angle || 0);
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(0, -4, 18, 8);
+          ctx.fillStyle = t.phase === 1 ? '#fde047' : '#94a3b8';
+          ctx.fillRect(14, -3, 5, 6);
+          ctx.restore();
+          ctx.fillStyle = t.phase === 1 ? '#fde047' : '#ef4444';
           ctx.beginPath();
-          ctx.arc(t.x + t.w / 2, t.y + t.h / 2, 7, 0, Math.PI * 2);
+          ctx.arc(cx, cy, t.phase === 1 ? 8 : 6, 0, Math.PI * 2);
           ctx.fill();
+          break;
+        }
+        case 'proximity_seeker': {
+          const cx = t.x + t.w * 0.5;
+          const cy = t.y + t.h * 0.5;
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(t.angle || 0);
+          ctx.fillStyle = t.phase === 2 ? '#e11d48' : t.phase === 1 ? '#f59e0b' : '#1e293b';
+          ctx.beginPath();
+          ctx.moveTo(t.w * 0.56, 0);
+          ctx.lineTo(-t.w * 0.42, -t.h * 0.48);
+          ctx.lineTo(-t.w * 0.22, 0);
+          ctx.lineTo(-t.w * 0.42, t.h * 0.48);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = t.phase === 0 ? '#38bdf8' : '#fff';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          ctx.fillStyle = t.phase === 0 ? '#38bdf8' : '#fde047';
+          ctx.beginPath();
+          ctx.arc(3, 0, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+          if (t.phase === 1 || t.phase === 2) {
+            ctx.save();
+            ctx.strokeStyle = t.phase === 1 ? '#facc15' : '#f43f5e';
+            ctx.lineWidth = 1.5;
+            const b = t.w * 0.7;
+            ctx.strokeRect(cx - b, cy - b, 5, 1); ctx.strokeRect(cx - b, cy - b, 1, 5);
+            ctx.strokeRect(cx + b - 5, cy - b, 5, 1); ctx.strokeRect(cx + b - 1, cy - b, 1, 5);
+            ctx.strokeRect(cx - b, cy + b - 1, 5, 1); ctx.strokeRect(cx - b, cy + b - 5, 1, 5);
+            ctx.strokeRect(cx + b - 5, cy + b - 1, 5, 1); ctx.strokeRect(cx + b - 1, cy + b - 5, 1, 5);
+            ctx.restore();
+          }
+          break;
+        }
+        case 'tracking_laser': {
+          const cx = t.x + t.w * 0.5;
+          const cy = t.y + t.h * 0.5;
+          const ex = t.props._endX ?? cx;
+          const ey = t.props._endY ?? cy;
+          if (t.phase === 1) {
+            ctx.save();
+            ctx.strokeStyle = t.props._locked ? '#facc15' : 'rgba(248, 113, 113, 0.75)';
+            ctx.lineWidth = t.props._locked ? 2.5 : 1.5;
+            if (!t.props._locked) ctx.setLineDash([6, 4]);
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            ctx.lineTo(ex, ey);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.restore();
+          } else if (t.phase === 2) {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(239, 68, 68, 0.9)';
+            ctx.lineWidth = 10;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            ctx.lineTo(ex, ey);
+            ctx.stroke();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 3.5;
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            ctx.lineTo(ex, ey);
+            ctx.stroke();
+            ctx.restore();
+          }
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(t.x, t.y, t.w, t.h);
+          ctx.strokeStyle = t.phase === 2 ? '#f87171' : '#64748b';
+          ctx.strokeRect(t.x + 1, t.y + 1, t.w - 2, t.h - 2);
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(t.angle || 0);
+          ctx.fillStyle = '#475569';
+          ctx.fillRect(-4, -5, 22, 10);
+          ctx.fillStyle = t.phase === 2 ? '#ffffff' : t.props._locked ? '#facc15' : '#f43f5e';
+          ctx.fillRect(14, -3, 5, 6);
+          ctx.restore();
+          break;
+        }
+        case 'radar_spike_zone': {
+          const spikeW = t.props.spikeW ?? 30;
+          const spikeH = t.props.spikeH ?? 48;
+          const tx = t.props._trackX ?? (t.x + t.w * 0.5);
+          if (t.phase === 1) {
+            const pct = Math.min(1, t.timer / Math.max(0.1, t.props.lockTime ?? 0.58));
+            ctx.fillStyle = 'rgba(250, 204, 21, 0.28)';
+            ctx.fillRect(tx - spikeW * 0.5, t.y + t.h - 10, spikeW, 10);
+            ctx.fillStyle = pct > 0.72 ? '#ef4444' : '#facc15';
+            ctx.fillRect(tx - spikeW * 0.5, t.y + t.h - 6, spikeW * pct, 6);
+            ctx.strokeStyle = pct > 0.72 ? '#f87171' : '#facc15';
+            ctx.beginPath();
+            ctx.moveTo(tx, t.y + t.h - spikeH);
+            ctx.lineTo(tx, t.y + t.h - 6);
+            ctx.stroke();
+          } else if (t.phase === 2) {
+            this._drawSpikeSet(ctx, tx - spikeW * 0.5, t.y + t.h - spikeH, spikeW, spikeH, '#fecdd3', '#e11d48');
+          }
+          break;
+        }
+        case 'vortex_tracker': {
+          const cx = t.x + t.w * 0.5;
+          const cy = t.y + t.h * 0.5;
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(t.angle || 0);
+          ctx.fillStyle = '#3b0764';
+          ctx.beginPath();
+          ctx.arc(0, 0, t.w * 0.52, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#e879f9';
+          ctx.lineWidth = 2;
+          for (let i = 0; i < 4; i++) {
+            ctx.rotate(Math.PI * 0.5);
+            ctx.beginPath();
+            ctx.arc(t.w * 0.16, 0, t.w * 0.24, 0, Math.PI * 0.9);
+            ctx.stroke();
+          }
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(0, 0, 5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
           break;
         }
         case 'sawblade_track': {
@@ -7405,6 +8477,15 @@ const EDITOR_PRESETS = [
     build: (x, y) => [
       { id: 'p_' + Math.random().toString(36).slice(2, 6), type: 'betray_floor', x: x - 150, y: y + 48, w: 90, h: 30, props: {} },
       { id: 'p_' + Math.random().toString(36).slice(2, 6), type: 'flee_exit', x, y, w: 36, h: 48, props: { range: 80, destX: 120, destY: y } }
+    ]
+  },
+  {
+    id: 'tracker_gauntlet',
+    nameZh: '追蹤無人機 + 感應地刺區',
+    nameEn: 'Seeker + Radar Spikes',
+    build: (x, y) => [
+      { id: 'p_' + Math.random().toString(36).slice(2, 6), type: 'proximity_seeker', x, y: Math.max(60, y - 90), w: 26, h: 26, props: { range: 160, speed: 135, duration: 3.0 } },
+      { id: 'p_' + Math.random().toString(36).slice(2, 6), type: 'radar_spike_zone', x: x - 60, y: y - 40, w: 180, h: 120, props: { lockTime: 0.6, spikeH: 48 } }
     ]
   }
 ];
@@ -8010,7 +9091,8 @@ class TrustNothingApp {
         if (this.mp.isConnected() && this.engine.level) {
           this.mp.sendTrapTrigger(this.engine.level.id, trapId);
         }
-      }
+      },
+      onHaptic: (kind) => this._triggerHaptic(kind)
     });
 
     this.mp = new MultiplayerClient({
@@ -8029,6 +9111,34 @@ class TrustNothingApp {
           this.startLevel(idx, this.playMode === 'playtest' ? 'normal' : this.playMode);
         }
       },
+      onRaceStart: (msg) => {
+        const idx = ALL_LEVELS.findIndex((l) => l.id === msg.levelId);
+        if (idx >= 0) {
+          this.startLevel(idx, 'normal');
+          this.engine.raceCountdownTimer = (msg.countdownMs || 3000) / 1000;
+          this.engine.emitSfx('countdown');
+          this.showToast(`🏁 ${msg.by || 'Host'} → ${msg.levelId}`);
+          this._updateMpInGameBar();
+        }
+      },
+      onTeamWipe: (msg) => {
+        if (this.screen === 'play' && this.engine.level?.id === msg.levelId && msg.byId !== this.mp.you?.id) {
+          this.engine.triggerTeamWipe(msg.byName);
+        }
+      },
+      onPrankFeed: (msg) => {
+        this.showToast(`😈 ${msg.fromName} → ${msg.targetName}: ${msg.kind}`);
+      },
+      onTournamentEnd: (standings) => {
+        const medals = ['🥇', '🥈', '🥉'];
+        const lines = (standings || []).map((p, i) =>
+          `${medals[i] || `#${i + 1}`} ${p.name}  ·  ${p.score || 0} ${this.t('mpScoreLabel')}  ·  💀${p.deaths || 0}`
+        ).join('\n');
+        this.openModal(this.t('mpTourneyEndTitle'), lines || '—', { onlyOk: true });
+      },
+      onChat: () => {
+        if (this.screen === 'multiplayer') this._renderMultiplayer();
+      },
       onRemoteDeath: (msg) => {
         if (this.screen === 'play' && msg.id !== this.mp.you?.id && this.engine.level?.id === msg.levelId) {
           this.showToast(`💀 ${msg.name} (${msg.levelId})`);
@@ -8037,7 +9147,8 @@ class TrustNothingApp {
       },
       onRemoteClear: (msg) => {
         if (msg.id !== this.mp.you?.id) {
-          this.showToast(`🏁 ${msg.name} ${msg.levelId} · ${msg.time}s`);
+          const placeTxt = msg.place ? ` #${msg.place}` : '';
+          this.showToast(`🏁${placeTxt} ${msg.name} ${msg.levelId} · ${msg.time}s`);
         }
         if (this.screen === 'multiplayer') this._renderMultiplayer();
       },
@@ -8073,6 +9184,13 @@ class TrustNothingApp {
     this.editor = null;
     this.selectedChapterTab = 1;
     this.selectedTrapCat = 'terrain';
+    this.installPromptEvent = null;
+    this.wakeLockSentinel = null;
+    this.mpEmoteOpen = false;
+    this.mpPrankOpen = false;
+    this.hudMoreOpen = false;
+    this.editorPanelCollapsed = false;
+    this._popHandling = false;
 
     this.narrator.onOutsmartMilestone = () => {
       this.save.unlockAchievement('outsmart_narrator');
@@ -8112,12 +9230,14 @@ class TrustNothingApp {
         this.input.clearAll();
         this.save.flush();
         this.sound.suspend();
+        this._syncWakeLock(false);
         if (this.screen === 'play' && !this.paused && !this.engine.cleared) {
           this.togglePause(true);
         }
       } else {
         this.lastTime = performance.now();
         this.sound.resume();
+        this._syncWakeLock(this.screen === 'play' && !this.paused);
       }
     };
   }
@@ -8135,6 +9255,31 @@ class TrustNothingApp {
     this.input.attach();
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', this._onVisibilityChange);
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        this.installPromptEvent = e;
+        this._refreshTexts();
+      });
+      window.addEventListener('appinstalled', () => {
+        this.installPromptEvent = null;
+        this._refreshTexts();
+      });
+      window.addEventListener('popstate', () => {
+        this._popHandling = true;
+        try {
+          if (this.screen === 'play' && !this.paused && !this.engine.cleared) {
+            this.togglePause(true);
+          } else if (this.screen !== 'menu') {
+            this.paused = false;
+            this.sound.stopMusic();
+            this.showScreen('menu');
+          }
+        } finally {
+          this._popHandling = false;
+        }
+      });
     }
     this._renderShell();
     this._bindGlobalUI();
@@ -8154,7 +9299,7 @@ class TrustNothingApp {
         <section id="screen-menu" class="tn-screen tn-center tn-menu-screen">
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
-            <div class="tn-badge">V3.0 • 50 STAGES • 70 TRAPS • GHOST REPLAY</div>
+            <div class="tn-badge">V3.2 • 50 STAGES • 74 TRAPS • PWA & MULTIPLAYER</div>
             <h1 id="menu-title" class="tn-title"></h1>
             <div id="menu-subtitle" class="tn-subtitle"></div>
             <p id="menu-tagline" class="tn-tagline"></p>
@@ -8167,6 +9312,7 @@ class TrustNothingApp {
               <button id="btn-settings" class="tn-btn"></button>
               <button id="btn-multiplayer" class="tn-btn tn-btn-mp"></button>
             </div>
+            <button id="btn-install-app" class="tn-btn tn-btn-sm tn-btn-install"></button>
             <div id="menu-stats-bar" class="tn-stats-bar"></div>
             <div id="menu-controls-help" class="tn-help-line"></div>
           </div>
@@ -8238,10 +9384,15 @@ class TrustNothingApp {
               <span id="hud-timer" class="tn-hud-pill">⏱ 0.0s</span>
             </div>
             <div class="tn-hud-right">
-              <button id="btn-zoom" class="tn-btn tn-btn-xs">🔍 1.6x</button>
-              <button id="btn-toggle-dock" class="tn-btn tn-btn-xs" title="Touch Dock">🎮</button>
-              <button id="btn-hint" class="tn-btn tn-btn-xs"></button>
-              <button id="btn-quick-restart" class="tn-btn tn-btn-xs">↻</button>
+              <div class="tn-hud-more-wrap">
+                <button id="btn-hud-more" class="tn-btn tn-btn-xs tn-more-btn" aria-label="More">⋯</button>
+                <div id="hud-more-menu" class="tn-hud-more-menu">
+                  <button id="btn-zoom" class="tn-btn tn-btn-xs">🔍 1.6x</button>
+                  <button id="btn-toggle-dock" class="tn-btn tn-btn-xs" title="Touch Dock">🎮</button>
+                  <button id="btn-hint" class="tn-btn tn-btn-xs"></button>
+                  <button id="btn-quick-restart" class="tn-btn tn-btn-xs">↻</button>
+                </div>
+              </div>
               <button id="btn-stop-test" class="tn-btn tn-btn-xs tn-btn-warn hidden"></button>
               <button id="btn-pause" class="tn-btn tn-btn-xs">⏸</button>
             </div>
@@ -8278,13 +9429,22 @@ class TrustNothingApp {
             </div>
           </div>
 
-          <!-- Dedicated Non-Overlapping Touch Dock -->
+          <!-- Dedicated Non-Overlapping Touch Dock (D-Pad OR Virtual Joystick) -->
           <div id="touch-controls" class="tn-touch-dock">
-            <div id="tc-dpad" class="tn-touch-left">
-              <button id="tc-left" class="tn-tc-btn" aria-label="Left">◀</button>
-              <button id="tc-right" class="tn-tc-btn" aria-label="Right">▶</button>
+            <div class="tn-touch-left">
+              <div id="tc-dpad" class="tn-touch-left">
+                <button id="tc-left" class="tn-tc-btn" aria-label="Left">◀</button>
+                <button id="tc-right" class="tn-tc-btn" aria-label="Right">▶</button>
+              </div>
+              <div id="tc-joystick" class="tn-joystick-base hidden" aria-label="Joystick">
+                <div id="tc-joystick-knob" class="tn-joystick-knob"></div>
+              </div>
             </div>
             <div class="tn-touch-right">
+              <div class="tn-tc-mini-stack">
+                <button id="tc-mini-restart" class="tn-tc-mini" aria-label="Restart">↻</button>
+                <button id="tc-mini-emote" class="tn-tc-mini hidden" aria-label="Emote">😀</button>
+              </div>
               <button id="tc-jump" class="tn-tc-btn tn-tc-jump" aria-label="Jump">▲</button>
             </div>
           </div>
@@ -8294,6 +9454,7 @@ class TrustNothingApp {
         <section id="screen-editor" class="tn-screen tn-editor-screen hidden">
           <div class="tn-topbar tn-editor-bar">
             <button data-nav="menu" class="tn-btn tn-btn-xs" id="ed-back"></button>
+            <button id="ed-toggle-panel" class="tn-btn tn-btn-xs tn-ed-toggle"></button>
             <input id="ed-name" class="tn-input tn-input-sm" type="text" value="我的惡意關卡" />
             <select id="ed-chapter" class="tn-select">
               <option value="1">Ch.1</option><option value="2">Ch.2</option><option value="3">Ch.3</option>
@@ -8333,6 +9494,15 @@ class TrustNothingApp {
             </div>
           </div>
         </section>
+
+        <!-- NATIVE APP-LIKE BOTTOM TABBAR -->
+        <nav id="app-tabbar" class="tn-app-tabbar" aria-label="Main navigation">
+          <button class="tn-tabbar-btn" data-tab="menu"><span class="ico">🏠</span><span id="tab-home"></span></button>
+          <button class="tn-tabbar-btn" data-tab="chapters"><span class="ico">🗺️</span><span id="tab-chapters"></span></button>
+          <button class="tn-tabbar-btn" data-tab="multiplayer"><span class="ico">🌐</span><span id="tab-mp"></span></button>
+          <button class="tn-tabbar-btn" data-tab="modes"><span class="ico">⚡</span><span id="tab-modes"></span></button>
+          <button class="tn-tabbar-btn" data-tab="settings"><span class="ico">⚙️</span><span id="tab-settings"></span></button>
+        </nav>
 
         <!-- GENERIC IN-PAGE MODAL -->
         <div id="modal-generic" class="tn-overlay hidden">
@@ -8380,6 +9550,26 @@ class TrustNothingApp {
     $('#btn-editor').addEventListener('click', () => { this.sound.unlock(); this.sound.play('ui'); this.showScreen('editor'); });
     $('#btn-achievements').addEventListener('click', () => { this.sound.unlock(); this.sound.play('ui'); this.showScreen('achievements'); });
     $('#btn-multiplayer').addEventListener('click', () => { this.sound.unlock(); this.sound.play('ui'); this.showScreen('multiplayer'); });
+    $('#btn-install-app')?.addEventListener('click', () => this._openInstallModal());
+    this.root.querySelectorAll('[data-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.sound.unlock();
+        this.sound.play('ui');
+        this._triggerHaptic('ui');
+        const tab = btn.getAttribute('data-tab');
+        if (tab === 'settings') this._returnFromSettings = 'menu';
+        this.showScreen(tab);
+      });
+    });
+    $('#btn-hud-more')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.hudMoreOpen = !this.hudMoreOpen;
+      $('#hud-more-menu')?.classList.toggle('open', this.hudMoreOpen);
+    });
+    $('#ed-toggle-panel')?.addEventListener('click', () => {
+      this.editorPanelCollapsed = !this.editorPanelCollapsed;
+      this.root.querySelector('.tn-editor-sidebar')?.classList.toggle('collapsed', this.editorPanelCollapsed);
+    });
     $('#btn-settings').addEventListener('click', () => {
       this.sound.unlock();
       this.sound.play('ui');
@@ -8540,6 +9730,54 @@ class TrustNothingApp {
     jumpBtn.addEventListener('pointerup', clearJump);
     jumpBtn.addEventListener('pointercancel', clearJump);
 
+    // Virtual Thumb Joystick handler (alternative to D-pad)
+    const joyBase = $('#tc-joystick');
+    const joyKnob = $('#tc-joystick-knob');
+    let joyPointerId = null;
+    const updateJoy = (clientX, clientY) => {
+      const rect = joyBase.getBoundingClientRect();
+      const cx = rect.left + rect.width * 0.5;
+      const cy = rect.top + rect.height * 0.5;
+      const maxR = 36;
+      const dx = Math.max(-maxR, Math.min(maxR, clientX - cx));
+      const dy = Math.max(-10, Math.min(10, clientY - cy));
+      joyKnob.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+      this.input.setTouch('left', dx < -12);
+      this.input.setTouch('right', dx > 12);
+    };
+    const clearJoy = () => {
+      joyPointerId = null;
+      joyKnob.classList.remove('dragging');
+      joyKnob.style.transform = 'translate3d(0, 0, 0)';
+      this.input.setTouch('left', false);
+      this.input.setTouch('right', false);
+    };
+    joyBase.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      joyPointerId = e.pointerId;
+      joyKnob.classList.add('dragging');
+      try { joyBase.setPointerCapture(e.pointerId); } catch {}
+      updateJoy(e.clientX, e.clientY);
+    });
+    joyBase.addEventListener('pointermove', (e) => {
+      if (joyPointerId !== e.pointerId) return;
+      e.preventDefault();
+      updateJoy(e.clientX, e.clientY);
+    });
+    joyBase.addEventListener('pointerup', (e) => { if (joyPointerId === e.pointerId) clearJoy(); });
+    joyBase.addEventListener('pointercancel', (e) => { if (joyPointerId === e.pointerId) clearJoy(); });
+
+    $('#tc-mini-restart')?.addEventListener('click', () => {
+      this._triggerHaptic('ui');
+      if (!this.paused && !this.modalPaused) this._handleManualRestart();
+    });
+    $('#tc-mini-emote')?.addEventListener('click', () => {
+      this._triggerHaptic('ui');
+      this.mpEmoteOpen = !this.mpEmoteOpen;
+      this.mpPrankOpen = false;
+      this._updateMpInGameBar();
+    });
+
     // Editor toolbar
     $('#ed-name').addEventListener('input', (e) => {
       this.editor.level.nameZh = e.target.value;
@@ -8627,9 +9865,23 @@ class TrustNothingApp {
 
   showScreen(name) {
     this.screen = name;
+    this.hudMoreOpen = false;
+    this.root.querySelector('#hud-more-menu')?.classList.remove('open');
     this.root.querySelectorAll('.tn-screen').forEach((el) => el.classList.add('hidden'));
     const target = this.root.querySelector(`#screen-${name}`);
     if (target) target.classList.remove('hidden');
+
+    const tabbar = this.root.querySelector('#app-tabbar');
+    if (tabbar) {
+      tabbar.classList.toggle('hidden', name === 'play' || name === 'editor');
+      tabbar.querySelectorAll('[data-tab]').forEach((b) => {
+        b.classList.toggle('active', b.getAttribute('data-tab') === name);
+      });
+    }
+    this._syncWakeLock(name === 'play' && !this.paused);
+    if (!this._popHandling && name !== 'menu' && typeof history !== 'undefined' && history.pushState) {
+      try { history.pushState({ screen: name }, ''); } catch {}
+    }
 
     this._refreshTexts();
     if (name === 'chapters') this._renderChapters();
@@ -8638,6 +9890,54 @@ class TrustNothingApp {
     else if (name === 'multiplayer') this._renderMultiplayer();
     else if (name === 'settings') this._renderSettings();
     else if (name === 'editor') this._renderEditorUI();
+  }
+
+  _isStandaloneApp() {
+    try {
+      return (typeof window !== 'undefined' && window.matchMedia?.('(display-mode: standalone)')?.matches)
+        || (typeof navigator !== 'undefined' && navigator.standalone === true);
+    } catch {
+      return false;
+    }
+  }
+
+  async _openInstallModal() {
+    if (this.installPromptEvent) {
+      try {
+        await this.installPromptEvent.prompt();
+        this.installPromptEvent = null;
+        this._refreshTexts();
+        return;
+      } catch { /* fall back to instructions */ }
+    }
+    const isIos = typeof navigator !== 'undefined' && /iPad|iPhone|iPod/i.test(navigator.userAgent || '');
+    const body = isIos ? this.t('installIosSteps') : this.t('installAndroidHint') + '\n\n' + this.t('installIosSteps');
+    this.openModal(this.t('installTitle'), body, { onlyOk: true });
+  }
+
+  _triggerHaptic(kind) {
+    if (this.save.data.settings.haptics === false) return;
+    if (typeof navigator === 'undefined' || !navigator.vibrate) return;
+    try {
+      if (kind === 'death') navigator.vibrate([30, 20, 45]);
+      else if (kind === 'clear') navigator.vibrate([18, 25, 18, 25, 40]);
+      else if (kind === 'jump') navigator.vibrate(12);
+      else navigator.vibrate(8);
+    } catch {}
+  }
+
+  async _syncWakeLock(active) {
+    if (typeof navigator === 'undefined' || !navigator.wakeLock?.request) return;
+    if (active && this.save.data.settings.wakeLock !== false && !document.hidden) {
+      if (this.wakeLockSentinel) return;
+      try {
+        this.wakeLockSentinel = await navigator.wakeLock.request('screen');
+        this.wakeLockSentinel.addEventListener?.('release', () => { this.wakeLockSentinel = null; });
+      } catch {}
+    } else if (this.wakeLockSentinel) {
+      try { await this.wakeLockSentinel.release(); } catch {}
+      this.wakeLockSentinel = null;
+    }
   }
 
   _refreshTexts() {
@@ -8709,11 +10009,32 @@ class TrustNothingApp {
     $('#ed-clear').textContent = this.t('clearMap');
     $('#ed-playtest').textContent = '▶ ' + this.t('playtest');
 
+    const th = $('#tab-home'); if (th) th.textContent = this.t('navHome');
+    const tch = $('#tab-chapters'); if (tch) tch.textContent = this.t('navChapters');
+    const tmp = $('#tab-mp'); if (tmp) tmp.textContent = this.t('navMp');
+    const tm = $('#tab-modes'); if (tm) tm.textContent = this.t('navModes');
+    const ts = $('#tab-settings'); if (ts) ts.textContent = this.t('navSettings');
+    const edTog = $('#ed-toggle-panel'); if (edTog) edTog.textContent = '🛠️ ' + this.t('edTogglePanel');
+
+    const instBtn = $('#btn-install-app');
+    if (instBtn) {
+      if (this._isStandaloneApp()) {
+        instBtn.classList.add('hidden');
+      } else {
+        instBtn.classList.remove('hidden');
+        instBtn.textContent = this.t('installApp');
+      }
+    }
+
     const tc = $('#touch-controls');
     if (tc) {
+      const mode = this.save.data.settings.touchControlMode === 'joystick' ? 'joystick' : 'dpad';
       tc.classList.toggle('hidden', this.save.data.settings.showTouchDock === false);
       tc.style.opacity = String(this.save.data.settings.touchOpacity ?? 0.85);
       tc.style.setProperty('--tc-scale', String(this.save.data.settings.touchSize ?? 1.0));
+      $('#tc-dpad')?.classList.toggle('hidden', mode === 'joystick');
+      $('#tc-joystick')?.classList.toggle('hidden', mode !== 'joystick');
+      $('#tc-mini-emote')?.classList.toggle('hidden', !this.mp.isConnected());
     }
   }
 
@@ -8870,6 +10191,15 @@ class TrustNothingApp {
         <label><input id="set-dock" type="checkbox" ${s.showTouchDock !== false ? 'checked' : ''} /> ${this.t('showTouchDock')}</label>
         <label><input id="set-dmarkers" type="checkbox" ${s.deathMarkers !== false ? 'checked' : ''} /> ${this.t('deathMarkers')}</label>
         <label><input id="set-ghost" type="checkbox" ${s.ghostReplay !== false ? 'checked' : ''} /> ${this.t('ghostReplay')}</label>
+        <label><input id="set-haptics" type="checkbox" ${s.haptics !== false ? 'checked' : ''} /> ${this.t('haptics')}</label>
+        <label><input id="set-wakelock" type="checkbox" ${s.wakeLock !== false ? 'checked' : ''} /> ${this.t('wakeLock')}</label>
+      </div>
+      <div class="tn-set-group">
+        <label>${this.t('touchControlMode')}</label>
+        <select id="set-tcmode" class="tn-select">
+          <option value="dpad" ${s.touchControlMode !== 'joystick' ? 'selected' : ''}>${this.t('touchDpad')}</option>
+          <option value="joystick" ${s.touchControlMode === 'joystick' ? 'selected' : ''}>${this.t('touchJoystick')}</option>
+        </select>
       </div>
       <div class="tn-set-group">
         <label>${this.t('quality')}</label>
@@ -8900,6 +10230,7 @@ class TrustNothingApp {
         </div>
       </div>
       <div class="tn-set-actions">
+        <button id="set-install" class="tn-btn tn-btn-sm">${this._isStandaloneApp() ? this.t('installedBadge') : this.t('installApp')}</button>
         <button id="set-fullscreen" class="tn-btn tn-btn-sm">${this.t('fullscreen')}</button>
         <button id="set-export" class="tn-btn tn-btn-sm">${this.t('exportSave')}</button>
         <button id="set-import" class="tn-btn tn-btn-sm">${this.t('importSave')}</button>
@@ -8920,6 +10251,10 @@ class TrustNothingApp {
     bind('#set-dock', (e) => { s.showTouchDock = e.target.checked; this.save.save(); this._refreshTexts(); });
     bind('#set-dmarkers', (e) => { s.deathMarkers = e.target.checked; this.save.save(); });
     bind('#set-ghost', (e) => { s.ghostReplay = e.target.checked; this.save.save(); });
+    bind('#set-haptics', (e) => { s.haptics = e.target.checked; this.save.save(); });
+    bind('#set-wakelock', (e) => { s.wakeLock = e.target.checked; this.save.save(); });
+    bind('#set-tcmode', (e) => { s.touchControlMode = e.target.value; this.save.save(); this._refreshTexts(); });
+    body.querySelector('#set-install')?.addEventListener('click', () => this._openInstallModal());
     bind('#set-qual', (e) => { s.quality = e.target.value; this.save.save(); });
     bind('#set-zoom', (e) => { s.cameraZoom = Number(e.target.value); this.engine.cameraZoom = s.cameraZoom; this.save.save(); this._refreshTexts(); this._renderSettings(); });
     bind('#set-tsize', (e) => { s.touchSize = Number(e.target.value); this.save.save(); this._refreshTexts(); this._renderSettings(); });
@@ -9027,6 +10362,24 @@ class TrustNothingApp {
     if (obj.type === 'weaponized_trap') extras.push(`<label>breakId <input type="text" data-prop="breakId" value="${p.breakId ?? ''}" /></label>`);
     if (obj.type === 'bait_switch' || obj.type === 'world_shift_item') {
       extras.push(`<label class="tn-insp-check"><input type="checkbox" data-prop="unlockExit" ${p.unlockExit ? 'checked' : ''} /> unlockExit</label>`);
+    }
+    if (obj.type === 'tracking_laser') {
+      extras.push(`<label>chargeTime <input type="number" step="0.05" data-prop="chargeTime" value="${p.chargeTime ?? 0.85}" /></label>`);
+      extras.push(`<label>cooldown <input type="number" step="0.1" data-prop="cooldown" value="${p.cooldown ?? 1.1}" /></label>`);
+      extras.push(`<label>turnSpeed <input type="number" step="0.2" data-prop="turnSpeed" value="${p.turnSpeed ?? 2.8}" /></label>`);
+    }
+    if (obj.type === 'radar_spike_zone') {
+      extras.push(`<label>lockTime <input type="number" step="0.05" data-prop="lockTime" value="${p.lockTime ?? 0.58}" /></label>`);
+      extras.push(`<label>cooldown <input type="number" step="0.1" data-prop="cooldown" value="${p.cooldown ?? 0.7}" /></label>`);
+    }
+    if (obj.type === 'proximity_seeker') {
+      extras.push(`<label>lockTime <input type="number" step="0.05" data-prop="lockTime" value="${p.lockTime ?? 0.32}" /></label>`);
+      extras.push(`<label>duration <input type="number" step="0.2" data-prop="duration" value="${p.duration ?? 3.4}" /></label>`);
+      extras.push(`<label>turnSpeed <input type="number" step="0.5" data-prop="turnSpeed" value="${p.turnSpeed ?? 5.5}" /></label>`);
+      extras.push(`<label>leashRange <input type="number" data-prop="leashRange" value="${p.leashRange ?? Math.round((p.range ?? 160) * 1.85)}" /></label>`);
+    }
+    if (obj.type === 'vortex_tracker') {
+      extras.push(`<label>pull <input type="number" data-prop="pull" value="${p.pull ?? 220}" /></label>`);
     }
 
     insp.innerHTML = `
@@ -9230,6 +10583,7 @@ class TrustNothingApp {
   togglePause(force) {
     this.paused = force !== undefined ? force : !this.paused;
     this.root.querySelector('#overlay-pause').classList.toggle('hidden', !this.paused);
+    this._syncWakeLock(this.screen === 'play' && !this.paused);
   }
 
   _onPlayerDeath(cause) {
@@ -9561,16 +10915,20 @@ class TrustNothingApp {
     pill.textContent = statusMap[this.mp.status] || statusMap.disconnected;
 
     const connected = this.mp.isConnected();
+    const isHost = !!this.mp.you?.isHost;
     const curRoom = connected ? this.mp.roomCode : this.mpDraftRoom;
     const curMode = connected ? this.mp.mode : this.mpDraftMode;
 
     const rosterHtml = this.mp.players.length
       ? this.mp.players.map((p) => {
           const isMe = this.mp.you && p.id === this.mp.you.id;
+          const rdy = p.ready ? ` <span class="tn-rank-badge tn-rank-A">✓</span>` : '';
+          const scoreTxt = curMode === 'tournament' ? ` · ⭐${p.score || 0}` : '';
+          const blameTxt = curMode === 'shared_fate' && p.blame ? ` · 💥${p.blame}` : '';
           return `
             <div class="tn-mp-player">
-              <span><span class="tn-dot" style="display:inline-block;margin-right:6px;background:${p.color}"></span><b>${p.name}</b>${isMe ? ' (You)' : ''}${p.isHost ? ` <span class="tn-rank-badge tn-rank-S">${this.t('mpHostBadge')}</span>` : ''}</span>
-              <span style="color:var(--muted)">${p.levelId} · 💀${p.deaths} · 🏆${p.clears}</span>
+              <span><span class="tn-dot" style="display:inline-block;margin-right:6px;background:${p.color}"></span><b>${p.name}</b>${isMe ? ' (You)' : ''}${p.isHost ? ` <span class="tn-rank-badge tn-rank-S">${this.t('mpHostBadge')}</span>` : ''}${rdy}</span>
+              <span style="color:var(--muted)">${p.levelId} · ${p.progress || 0}% · 💀${p.deaths} · 🏆${p.clears}${scoreTxt}${blameTxt}</span>
             </div>
           `;
         }).join('')
@@ -9581,6 +10939,12 @@ class TrustNothingApp {
           `<div class="tn-mp-player"><span><b>${r.player_name}</b> · ${r.level_id}</span><span>⏱ ${Number(r.best_time).toFixed(2)}s · 💀${r.deaths}</span></div>`
         ).join('')
       : `<div class="tn-help-line">${this.t('mpNoRecords')}</div>`;
+
+    const chatHtml = this.mp.chatLog.length
+      ? this.mp.chatLog.slice(-10).map((c) =>
+          `<div><b style="color:${c.color}">${c.name}:</b> ${c.text}</div>`
+        ).join('')
+      : `<div class="tn-help-line" style="margin:0">—</div>`;
 
     body.innerHTML = `
       <p class="tn-ch-desc" style="text-align:center">${this.t('mpSubtitle')}</p>
@@ -9612,25 +10976,42 @@ class TrustNothingApp {
           </div>
           <div class="tn-set-group">
             <label>${this.t('mpMode')}</label>
-            <select id="mp-mode" class="tn-select" ${connected && !this.mp.you?.isHost ? 'disabled' : ''}>
+            <select id="mp-mode" class="tn-select" ${connected && !isHost ? 'disabled' : ''}>
               <option value="chaos" ${curMode === 'chaos' ? 'selected' : ''}>${this.t('mpModeChaos')}</option>
               <option value="coop_ghost" ${curMode === 'coop_ghost' ? 'selected' : ''}>${this.t('mpModeCoop')}</option>
+              <option value="shared_fate" ${curMode === 'shared_fate' ? 'selected' : ''}>${this.t('mpModeSharedFate')}</option>
+              <option value="tournament" ${curMode === 'tournament' ? 'selected' : ''}>${this.t('mpModeTournament')}</option>
             </select>
           </div>
           <div class="tn-mp-row">
             ${connected
               ? `<button id="mp-disconnect" class="tn-btn tn-btn-sm tn-btn-danger">${this.t('mpDisconnect')}</button>
                  <button id="mp-invite" class="tn-btn tn-btn-sm">${this.t('mpCopyInvite')}</button>
+                 <button id="mp-ready" class="tn-btn tn-btn-sm ${this.mp.ready ? 'tn-btn-good' : ''}">${this.mp.ready ? this.t('mpReadyOn') : this.t('mpReady')}</button>
                  <button id="mp-play" class="tn-btn tn-btn-sm tn-btn-primary">${this.t('mpStartPlay')}</button>`
               : `<button id="mp-connect" class="tn-btn tn-btn-sm tn-btn-primary" style="flex:1">${this.t('mpConnect')}</button>`}
           </div>
+          ${connected && isHost ? `
+            <div class="tn-mp-row">
+              <button id="mp-race-start" class="tn-btn tn-btn-xs tn-btn-warn" style="flex:1">${this.t('mpRaceStart')}</button>
+              <button id="mp-tourney-start" class="tn-btn tn-btn-xs tn-btn-primary" style="flex:1">${this.t('mpTourneyStart')}</button>
+            </div>` : ''}
           <div class="tn-help-line">${this.t('mpSetupHint')}</div>
         </div>
 
         <div class="tn-mp-card">
           <h3>👥 ${this.t('mpPlayersHeading')} (${this.mp.players.length}/10)</h3>
           <div class="tn-mp-roster">${rosterHtml}</div>
-          <h3 style="margin-top:6px">🏆 ${this.t('mpRecordsHeading')}</h3>
+          ${connected ? `
+            <div class="tn-mp-chat-log">${chatHtml}</div>
+            <div class="tn-mp-bar-group">
+              ${MP_EMOTES.map((em) => `<button class="tn-btn tn-btn-xs" data-lobby-em="${em}">${em}</button>`).join('')}
+            </div>
+            <div class="tn-mp-chat-box">
+              <input id="mp-chat-inp" class="tn-input" type="text" maxlength="48" placeholder="${this.t('mpChatPlaceholder')}" style="flex:1" />
+              <button id="mp-chat-send" class="tn-btn tn-btn-xs tn-btn-primary">${this.t('mpSend')}</button>
+            </div>` : ''}
+          <h3 style="margin-top:4px">🏆 ${this.t('mpRecordsHeading')}</h3>
           <div class="tn-mp-roster">${recHtml}</div>
         </div>
       </div>
@@ -9646,7 +11027,7 @@ class TrustNothingApp {
     codeInp?.addEventListener('input', () => { this.mpDraftRoom = codeInp.value.toUpperCase(); });
     modeSel?.addEventListener('change', () => {
       this.mpDraftMode = modeSel.value;
-      if (connected && this.mp.you?.isHost) this.mp.sendModeChange(modeSel.value);
+      if (connected && isHost) this.mp.sendModeChange(modeSel.value);
     });
     body.querySelectorAll('[data-mpcol]').forEach((b) => {
       b.addEventListener('click', () => {
@@ -9703,43 +11084,94 @@ class TrustNothingApp {
       this._copyText(invite);
       this.showToast(this.t('mpInviteCopied'));
     });
+    body.querySelector('#mp-ready')?.addEventListener('click', () => {
+      this.mp.sendReady(!this.mp.ready);
+      this._renderMultiplayer();
+    });
     body.querySelector('#mp-play')?.addEventListener('click', () => {
       const targetId = this.mp.roomLevelId || '1-1';
       const idx = Math.max(0, ALL_LEVELS.findIndex((l) => l.id === targetId));
       this.startLevel(idx, 'normal');
     });
+    body.querySelector('#mp-race-start')?.addEventListener('click', () => {
+      const targetId = this.mp.roomLevelId || '1-1';
+      this.mp.sendRaceStart(targetId);
+    });
+    body.querySelector('#mp-tourney-start')?.addEventListener('click', () => {
+      this.mp.sendTournamentStart(['1-2', '2-5', '3-7']);
+    });
+    body.querySelectorAll('[data-lobby-em]').forEach((b) => {
+      b.addEventListener('click', () => {
+        this.mp.sendEmote(b.getAttribute('data-lobby-em'));
+      });
+    });
+    const sendChat = () => {
+      const inp = body.querySelector('#mp-chat-inp');
+      const txt = inp?.value.trim();
+      if (txt && this.mp.sendChat(txt)) inp.value = '';
+    };
+    body.querySelector('#mp-chat-send')?.addEventListener('click', sendChat);
+    body.querySelector('#mp-chat-inp')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendChat(); });
   }
 
   _updateMpInGameBar() {
     const bar = this.root.querySelector('#mp-ingame-bar');
+    const miniEm = this.root.querySelector('#tc-mini-emote');
+    if (miniEm) miniEm.classList.toggle('hidden', !this.mp.isConnected());
     if (!bar) return;
     if (!this.mp.isConnected()) {
       bar.classList.add('hidden');
       return;
     }
     bar.classList.remove('hidden');
-    const peersHtml = this.mp.players.map((p) =>
-      `<span title="${p.levelId}"><span class="tn-dot" style="display:inline-block;margin-right:3px;background:${p.color}"></span>${p.name}(${p.levelId})</span>`
+    const peersHtml = this.mp.players.slice(0, 5).map((p) =>
+      `<span title="${p.levelId}"><span class="tn-dot" style="display:inline-block;margin-right:3px;background:${p.color}"></span>${p.name}${p.progress ? ` ${p.progress}%` : ''}</span>`
     ).join('');
 
     const isHost = !!this.mp.you?.isHost;
-    const syncBtn = isHost ? `<button id="mp-bar-sync" class="tn-btn tn-btn-xs">${this.t('mpSyncStage')}</button>` : '';
-    const chaosHtml = this.mp.mode === 'chaos' ? `
-      <div class="tn-mp-bar-group">
-        <span>😈 ${this.t('mpPrankCharges')}: <b>${this.mp.prankCharges}/3</b></span>
+    const tour = this.mp.tournament;
+    const tourChip = tour?.active
+      ? `<span class="tn-rank-badge tn-rank-S">🏆 ${(tour.idx || 0) + 1}/${tour.stages.length}</span>`
+      : '';
+    const hostBtns = isHost ? `
+      <button id="mp-bar-sync" class="tn-btn tn-btn-xs">${this.t('mpSyncStage')}</button>
+      <button id="mp-bar-race" class="tn-btn tn-btn-xs tn-btn-warn">3-2-1</button>
+      ${tour?.active ? `<button id="mp-bar-tnext" class="tn-btn tn-btn-xs tn-btn-primary">${this.t('mpTourneyNext')}</button>` : ''}` : '';
+
+    const canPrank = this.mp.canPrankMode();
+    const prankToggle = canPrank
+      ? `<button id="mp-bar-prank-tog" class="tn-btn tn-btn-xs tn-btn-danger">${this.t('mpPrankBtn')} (${this.mp.prankCharges}/3)</button>`
+      : '';
+
+    const emoteStrip = this.mpEmoteOpen ? `
+      <div class="tn-mp-strip">
+        ${MP_EMOTES.map((em) => `<button class="tn-btn tn-btn-xs" data-em="${em}">${em}</button>`).join('')}
+      </div>` : '';
+
+    const prankStrip = canPrank && this.mpPrankOpen ? `
+      <div class="tn-mp-strip">
+        <button id="mp-target-tog" class="tn-btn tn-btn-xs">${this.mp.prankTarget === 'leader' ? this.t('mpTargetLeader') : this.t('mpTargetAll')}</button>
         <button class="tn-btn tn-btn-xs tn-btn-warn" data-prank="fake_countdown" ${this.mp.prankCharges <= 0 ? 'disabled' : ''}>${this.t('mpPrankCountdown')}</button>
         <button class="tn-btn tn-btn-xs tn-btn-danger" data-prank="fake_death" ${this.mp.prankCharges <= 0 ? 'disabled' : ''}>${this.t('mpPrankDeath')}</button>
         <button class="tn-btn tn-btn-xs" data-prank="hud_scramble" ${this.mp.prankCharges <= 0 ? 'disabled' : ''}>${this.t('mpPrankHud')}</button>
         <button class="tn-btn tn-btn-xs tn-btn-danger" data-prank="missile" ${this.mp.prankCharges <= 0 ? 'disabled' : ''}>${this.t('mpPrankMissile')}</button>
+        <button class="tn-btn tn-btn-xs tn-btn-warn" data-prank="reverse_brief" ${this.mp.prankCharges <= 0 ? 'disabled' : ''}>${this.t('mpPrankReverse')}</button>
+        <button class="tn-btn tn-btn-xs" data-prank="ice_feet" ${this.mp.prankCharges <= 0 ? 'disabled' : ''}>${this.t('mpPrankIce')}</button>
       </div>` : '';
 
     bar.innerHTML = `
       <div class="tn-mp-bar-group">
         <span>🌐 <b>${this.mp.roomCode}</b></span>
+        ${tourChip}
         ${peersHtml}
-        ${syncBtn}
       </div>
-      ${chaosHtml}
+      <div class="tn-mp-bar-group">
+        ${hostBtns}
+        <button id="mp-bar-emote-tog" class="tn-btn tn-btn-xs">${this.t('mpEmoteBtn')}</button>
+        ${prankToggle}
+      </div>
+      ${emoteStrip}
+      ${prankStrip}
     `;
     bar.querySelector('#mp-bar-sync')?.addEventListener('click', () => {
       if (this.engine.level) {
@@ -9747,11 +11179,41 @@ class TrustNothingApp {
         this.showToast(`🧭 ${this.engine.level.id}`);
       }
     });
+    bar.querySelector('#mp-bar-race')?.addEventListener('click', () => {
+      if (this.engine.level) this.mp.sendRaceStart(this.engine.level.id);
+    });
+    bar.querySelector('#mp-bar-tnext')?.addEventListener('click', () => {
+      this.mp.sendTournamentNext();
+    });
+    bar.querySelector('#mp-bar-emote-tog')?.addEventListener('click', () => {
+      this.mpEmoteOpen = !this.mpEmoteOpen;
+      this.mpPrankOpen = false;
+      this._updateMpInGameBar();
+    });
+    bar.querySelector('#mp-bar-prank-tog')?.addEventListener('click', () => {
+      this.mpPrankOpen = !this.mpPrankOpen;
+      this.mpEmoteOpen = false;
+      this._updateMpInGameBar();
+    });
+    bar.querySelector('#mp-target-tog')?.addEventListener('click', () => {
+      this.mp.prankTarget = this.mp.prankTarget === 'leader' ? 'all' : 'leader';
+      this._updateMpInGameBar();
+    });
+    bar.querySelectorAll('[data-em]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const em = b.getAttribute('data-em');
+        this.mp.sendEmote(em);
+        this.engine.showLocalBubble(em);
+        this.mpEmoteOpen = false;
+        this._updateMpInGameBar();
+      });
+    });
     bar.querySelectorAll('[data-prank]').forEach((b) => {
       b.addEventListener('click', () => {
         const kind = b.getAttribute('data-prank');
-        if (this.mp.sendPrank(kind)) {
+        if (this.mp.sendPrank(kind, this.mp.prankTarget)) {
           this.showToast(this.t('mpPrankSent') + kind);
+          this.mpPrankOpen = false;
           this._updateMpInGameBar();
         }
       });
@@ -9820,6 +11282,13 @@ function boot() {
   const app = new TrustNothingApp();
   app.mount(root);
   window.__TRUST_NOTHING__ = app;
+  if (
+    typeof navigator !== 'undefined' &&
+    'serviceWorker' in navigator &&
+    (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')
+  ) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
 }
 
 if (document.readyState === 'loading') {

@@ -83,7 +83,7 @@ console.log('Running Trust Nothing V3 verification suite...\n');
 // 1. HTML build & syntax integrity
 check('Single-file HTML contains script & zero unclosed inline </script>', () => {
   const html = fs.readFileSync(path.join(ROOT, 'v2_trust_nothing.html'), 'utf8');
-  assert.ok(html.includes('<title>別相信任何東西 V3 | Trust Nothing</title>'), 'Title should be V3');
+  assert.ok(html.includes('<title>別相信任何東西 V3.2 | Trust Nothing</title>'), 'Title should be V3.2');
   assert.equal((html.match(/<\/script>/gi) || []).length, 1, 'Exactly one closing script tag');
 });
 
@@ -99,8 +99,8 @@ check('All 50 levels exist with unique IDs and valid spawn/exit', () => {
   }
 });
 
-check('All 70 traps registered, have behavior case, renderer case & campaign usage', () => {
-  assert.equal(T.TRAP_REGISTRY.length, 70);
+check('All 74 traps registered, have behavior case, renderer case & campaign usage', () => {
+  assert.equal(T.TRAP_REGISTRY.length, 74);
   const behSrc = fs.readFileSync(path.join(ROOT, 'src/traps/behaviors.js'), 'utf8');
   const renSrc = fs.readFileSync(path.join(ROOT, 'src/render/renderer.js'), 'utf8');
   for (const tr of T.TRAP_REGISTRY) {
@@ -358,6 +358,142 @@ check('Cloudflare Workers Free plan config uses SQLite DO migration and WebSocke
   assert.ok(toml.includes('new_sqlite_classes = ["TrustRoom"]'), 'Free plan requires new_sqlite_classes');
   assert.ok(worker.includes('this.ctx.acceptWebSocket('), 'Must use WebSocket Hibernation API');
   assert.ok(wf.includes('CLOUDFLARE_API_TOKEN') && wf.includes('CLOUDFLARE_ACCOUNT_ID'));
+});
+
+// 7. V3.2 Range-tracking traps
+check('proximity_seeker transitions idle -> lock -> chase -> return when escaped', () => {
+  const tiles = T.buildArena(30, 14, 12);
+  const lv = T.makeLevel({
+    id: 'test-ps', chapter: 2, index: 1, nameZh: 'PS', nameEn: 'PS', hintZh: '', hintEn: '',
+    width: 30, height: 14, spawn: { x: 60, y: 300 }, exit: { x: 800, y: 300 }, tiles,
+    traps: [{ id: 'ps1', type: 'proximity_seeker', x: 240, y: 240, w: 26, h: 26, props: { range: 140, lockTime: 0.2, leashRange: 180, speed: 160 } }]
+  });
+  const eng = new T.GameEngine();
+  eng.loadLevel(lv);
+  const ps = eng.traps[0];
+  assert.equal(ps.phase, 0, 'Starts idle');
+  eng.player.x = 200; eng.player.y = 240;
+  eng.step({}, T.FIXED_DT);
+  assert.equal(ps.phase, 1, 'Locks on inside radar range');
+  for (let i = 0; i < 20; i++) eng.step({}, T.FIXED_DT);
+  assert.equal(ps.phase, 2, 'Enters chase phase after lockTime');
+  const chaseX = ps.x;
+  eng.player.x = 760; eng.player.y = 300; // escape beyond leash
+  eng.step({}, T.FIXED_DT);
+  assert.equal(ps.phase, 3, 'Returns to post when player escapes leash');
+  assert.ok(chaseX !== ps.ox || ps.timer === 0);
+});
+
+check('tracking_laser blocks on solid walls and hits exposed players', () => {
+  const tiles = T.buildArena(24, 14, 12);
+  tiles[11][8] = 1; // solid wall on floor between x=240..270 at y=330..360
+  const lv = T.makeLevel({
+    id: 'test-tl', chapter: 4, index: 1, nameZh: 'TL', nameEn: 'TL', hintZh: '', hintEn: '',
+    width: 24, height: 14, spawn: { x: 300, y: 334 }, exit: { x: 640, y: 334 }, tiles,
+    traps: [{ id: 'tl1', type: 'tracking_laser', x: 150, y: 330, w: 30, h: 30, props: { range: 260, chargeTime: 0.4, fireTime: 0.25 } }]
+  });
+  const eng = new T.GameEngine();
+  eng.loadLevel(lv);
+  for (let i = 0; i < 40; i++) eng.step({}, T.FIXED_DT);
+  assert.equal(eng.player.alive, true, 'Wall must block tracking_laser beam');
+
+  // Open angled sightline test (laser above tracks standing player below)
+  const openTiles = T.buildArena(24, 14, 12);
+  const lv2 = T.makeLevel({
+    id: 'test-tl2', chapter: 4, index: 1, nameZh: 'TL2', nameEn: 'TL2', hintZh: '', hintEn: '',
+    width: 24, height: 14, spawn: { x: 260, y: 334 }, exit: { x: 640, y: 334 }, tiles: openTiles,
+    traps: [{ id: 'tl2', type: 'tracking_laser', x: 150, y: 270, w: 30, h: 30, props: { range: 260, chargeTime: 0.55, fireTime: 0.25 } }]
+  });
+  const eng2 = new T.GameEngine();
+  eng2.loadLevel(lv2);
+  for (let i = 0; i < 46; i++) eng2.step({}, T.FIXED_DT);
+  assert.equal(eng2.player.alive, false, 'Exposed player should be hit by tracking_laser beam');
+});
+
+check('radar_spike_zone tracks player X and erupts lethal spikes', () => {
+  const tiles = T.buildArena(24, 14, 12);
+  const lv = T.makeLevel({
+    id: 'test-rsz', chapter: 3, index: 1, nameZh: 'RSZ', nameEn: 'RSZ', hintZh: '', hintEn: '',
+    width: 24, height: 14, spawn: { x: 220, y: 334 }, exit: { x: 640, y: 334 }, tiles,
+    traps: [{ id: 'rsz1', type: 'radar_spike_zone', x: 150, y: 240, w: 240, h: 120, props: { lockTime: 0.25, eruptTime: 0.3, spikeH: 48 } }]
+  });
+  const eng = new T.GameEngine();
+  eng.loadLevel(lv);
+  for (let i = 0; i < 22; i++) eng.step({}, T.FIXED_DT);
+  assert.equal(eng.player.alive, false, 'Stationary player inside radar_spike_zone should be impaled');
+});
+
+check('vortex_tracker applies radial pull velocity inside range', () => {
+  const tiles = T.buildArena(24, 14, 12);
+  const lv = T.makeLevel({
+    id: 'test-vt', chapter: 5, index: 1, nameZh: 'VT', nameEn: 'VT', hintZh: '', hintEn: '',
+    width: 24, height: 14, spawn: { x: 300, y: 280 }, exit: { x: 640, y: 280 }, tiles,
+    traps: [{ id: 'vt1', type: 'vortex_tracker', x: 210, y: 270, w: 36, h: 36, props: { range: 160, pull: 260 } }]
+  });
+  const eng = new T.GameEngine();
+  eng.loadLevel(lv);
+  const startX = eng.player.x;
+  for (let i = 0; i < 6; i++) eng.step({}, T.FIXED_DT);
+  assert.ok(eng.player.x < startX - 1.5, `Expected leftward pull toward vortex, startX=${startX}, x=${eng.player.x}`);
+});
+
+// 8. PWA & Mobile App Shell integrity
+check('PWA manifest, service worker, icons (<30KB) and template meta tags exist', () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8'));
+  assert.equal(manifest.display, 'standalone');
+  assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 2);
+  assert.ok(fs.existsSync(path.join(ROOT, 'sw.js')));
+  assert.ok(fs.existsSync(path.join(ROOT, 'icon.svg')));
+  const s192 = fs.statSync(path.join(ROOT, 'icon-192.png')).size;
+  const s512 = fs.statSync(path.join(ROOT, 'icon-512.png')).size;
+  assert.ok(s192 > 500 && s192 < 30000, `icon-192.png size out of range: ${s192}`);
+  assert.ok(s512 > 1000 && s512 < 30000, `icon-512.png size out of range: ${s512}`);
+  const tpl = fs.readFileSync(path.join(ROOT, 'template.html'), 'utf8');
+  assert.ok(tpl.includes('viewport-fit=cover') && tpl.includes('manifest.webmanifest') && tpl.includes('apple-touch-icon'));
+});
+
+// 9. Multiplayer V3.2 checks
+check('Multiplayer V3.2 supports 4 modes, 6 pranks, countdown freeze, team wipe & progress tracking', () => {
+  const worker = fs.readFileSync(path.join(ROOT, 'multiplayer/src/index.js'), 'utf8');
+  for (const m of ['coop_ghost', 'chaos', 'shared_fate', 'tournament']) {
+    assert.ok(worker.includes(`'${m}'`), `Worker missing mode: ${m}`);
+  }
+  for (const p of ['fake_countdown', 'fake_death', 'hud_scramble', 'missile', 'reverse_brief', 'ice_feet']) {
+    assert.ok(worker.includes(`'${p}'`), `Worker missing prank: ${p}`);
+  }
+
+  const lv = T.ALL_LEVELS[0];
+  const eng = new T.GameEngine();
+  eng.loadLevel(lv);
+  eng.raceCountdownTimer = 2.0;
+  const x0 = eng.player.x;
+  eng.step({ right: true }, T.FIXED_DT);
+  assert.equal(eng.player.x, x0, 'Player must stay frozen during race countdown');
+
+  eng.raceCountdownTimer = 0;
+  eng.receiveRemotePrank('reverse_brief', 'Alice');
+  assert.ok(eng.tempReverseTimer > 0);
+  eng.step({}, T.FIXED_DT);
+  assert.equal(eng.frameReverseControls, true, 'reverse_brief must invert controls');
+
+  eng.receiveRemotePrank('ice_feet', 'Alice');
+  assert.ok(eng.tempIceTimer > 0);
+  eng.step({}, T.FIXED_DT);
+  assert.equal(eng.frameFrictionMode, 'ice', 'ice_feet must apply ice friction');
+
+  eng.triggerTeamWipe('Bob');
+  assert.equal(eng.player.alive, false);
+  assert.equal(eng.player.deathCause, 'team_wipe');
+
+  // Verify progress relay calculation for left-going and right-going levels
+  const mp = new T.MultiplayerClient();
+  let sentPayload = null;
+  mp.status = 'connected';
+  mp.ws = { readyState: 1, send: (s) => { sentPayload = JSON.parse(s); } };
+  eng.player.alive = true;
+  eng.player.x = (lv.spawn.x + lv.exit.x) * 0.5;
+  mp.sendPosition(eng, true);
+  assert.ok(sentPayload && sentPayload.progress >= 45 && sentPayload.progress <= 55, `Expected ~50% progress, got ${sentPayload?.progress}`);
 });
 
 console.log(`\nALL ${passed} VERIFICATION CHECKS PASSED!`);

@@ -264,7 +264,7 @@ class GameRenderer {
     // Real Exit Portal
     this._drawExit(ctx, engine.exitPos, engine.exitLocked, pal);
 
-    // Traps (all 70 types!)
+    // Traps (all 74 types!)
     this._drawTraps(ctx, engine, pal, antiFlash);
 
     // Projectiles
@@ -367,6 +367,23 @@ class GameRenderer {
         ctx.font = 'bold 14px monospace';
         ctx.fillText('!', hb.x + hb.w * 0.5 - 3, hb.y - 6);
       }
+      // Local multiplayer emote speech bubble
+      if (engine.localBubbleTimer > 0 && engine.localBubble) {
+        ctx.save();
+        ctx.font = 'bold 9.5px sans-serif';
+        ctx.textAlign = 'center';
+        const bw = ctx.measureText(engine.localBubble).width + 10;
+        const bx = hb.x + hb.w * 0.5;
+        const by = hb.y - (engine.player.emotion === 'surprised' ? 30 : 20);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+        ctx.fillRect(bx - bw / 2, by - 10, bw, 13);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(bx - bw / 2, by - 10, bw, 13);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillText(engine.localBubble, bx, by);
+        ctx.restore();
+      }
     } else {
       const prog = 1 - engine.player.deathTimer / 0.28;
       ctx.save();
@@ -426,9 +443,70 @@ class GameRenderer {
       ctx.fillText(`💣 ${engine.fakeCountdownVal.toFixed(1)}s`, VIEW_W - 134, 35);
     }
 
+    // Offscreen Friend Edge Indicators
+    if (engine.remotePeers && engine.remotePeers.length) {
+      for (const peer of engine.remotePeers) {
+        const sx = (peer.x + 10 - engine.cameraX) * zoom;
+        const sy = Math.max(54, Math.min(VIEW_H - 36, (peer.y + 12 - engine.cameraY) * zoom));
+        if (sx < -10 || sx > VIEW_W + 10) {
+          const onRight = sx > VIEW_W;
+          const ax = onRight ? VIEW_W - 18 : 18;
+          ctx.save();
+          ctx.fillStyle = peer.color || '#38bdf8';
+          ctx.beginPath();
+          ctx.moveTo(onRight ? ax + 11 : ax - 11, sy);
+          ctx.lineTo(onRight ? ax - 2 : ax + 2, sy - 8);
+          ctx.lineTo(onRight ? ax - 2 : ax + 2, sy + 8);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = 'rgba(11,15,25,0.86)';
+          ctx.fillRect(onRight ? ax - 24 : ax + 4, sy - 8, 20, 16);
+          ctx.fillStyle = peer.color || '#38bdf8';
+          ctx.font = 'bold 10px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(String(peer.name || '?').slice(0, 1).toUpperCase(), onRight ? ax - 14 : ax + 14, sy + 4);
+          ctx.restore();
+        }
+      }
+
+      // Slim Multiplayer Live Progress Bar (top-center)
+      const totalSpan = Math.max(30, Math.abs(lv.exit.x - lv.spawn.x));
+      const localProg = Math.max(0, Math.min(1, 1 - Math.abs(lv.exit.x - engine.player.x) / totalSpan));
+      const barW = 240;
+      const barX = (VIEW_W - barW) * 0.5;
+      const barY = (engine.narrator && engine.narrator.timer > 0 && engine.narrator.currentText) ? 44 : 10;
+      ctx.save();
+      ctx.fillStyle = 'rgba(11, 15, 25, 0.74)';
+      ctx.fillRect(barX - 8, barY, barW + 16, 14);
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+      ctx.strokeRect(barX - 8, barY, barW + 16, 14);
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(barX, barY + 6, barW, 2);
+      ctx.fillStyle = '#22c55e';
+      ctx.fillRect(barX + barW - 3, barY + 3, 3, 8);
+      for (const peer of engine.remotePeers) {
+        const pp = typeof peer.progress === 'number'
+          ? Math.max(0, Math.min(1, peer.progress / 100))
+          : Math.max(0, Math.min(1, 1 - Math.abs(lv.exit.x - peer.x) / totalSpan));
+        ctx.fillStyle = peer.color || '#f43f5e';
+        ctx.beginPath();
+        ctx.arc(barX + pp * barW, barY + 7, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(barX + localProg * barW, barY + 7, 4.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // Status Badges
     const badges = [];
     if (engine.frameReverseControls) badges.push(engine.lang === 'zh-TW' ? '⇄ 操作反轉' : '⇄ REVERSED');
+    if (engine.tempIceTimer > 0) badges.push(engine.lang === 'zh-TW' ? '🧊 冰面' : '🧊 ICE');
     if (engine.frameInputDelay) badges.push(engine.lang === 'zh-TW' ? '⌛ 訊號延遲' : '⌛ INPUT ECHO');
     if (engine.frameTimeScale < 0.9) badges.push(engine.lang === 'zh-TW' ? '⏱ 時間減速' : '⏱ SLOW-MO');
     if (engine.cameraFlipped && reduceMotion) badges.push(engine.lang === 'zh-TW' ? '↻ 顛倒視界(安全)' : '↻ INVERTED');
@@ -566,6 +644,27 @@ class GameRenderer {
         ctx.font = '13px monospace';
         ctx.fillText(engine.lang === 'zh-TW' ? '剛才的死亡畫面是假的' : 'That death screen was a bluff', VIEW_W / 2 + jx, VIEW_H / 2 + 30);
       }
+      ctx.restore();
+    }
+
+    // Synchronized 3-2-1 Race Countdown Overlay
+    if (engine.raceCountdownTimer > 0) {
+      const num = Math.ceil(engine.raceCountdownTimer);
+      const frac = engine.raceCountdownTimer - Math.floor(engine.raceCountdownTimer);
+      ctx.save();
+      ctx.fillStyle = 'rgba(9, 13, 24, 0.48)';
+      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+      ctx.translate(VIEW_W / 2, VIEW_H / 2);
+      const sc = 0.85 + frac * 0.45;
+      ctx.scale(sc, sc);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '900 108px sans-serif';
+      ctx.fillStyle = num === 1 ? '#4ade80' : num === 2 ? '#facc15' : '#f43f5e';
+      ctx.strokeStyle = '#0b0f19';
+      ctx.lineWidth = 10;
+      ctx.strokeText(String(num), 0, 0);
+      ctx.fillText(String(num), 0, 0);
       ctx.restore();
     }
 
@@ -808,6 +907,62 @@ class GameRenderer {
         ctx.fillStyle = '#a5f3fc';
         ctx.font = 'bold 12px monospace';
         ctx.fillText('LAG 160ms', t.x + 8, t.y + 18);
+      } else if (t.type === 'proximity_seeker') {
+        const range = t.props.range ?? 160;
+        const locked = t.phase === 1 || t.phase === 2;
+        ctx.save();
+        ctx.strokeStyle = locked ? 'rgba(244, 63, 94, 0.55)' : 'rgba(56, 189, 248, 0.34)';
+        ctx.fillStyle = locked ? 'rgba(244, 63, 94, 0.08)' : 'rgba(56, 189, 248, 0.04)';
+        ctx.lineWidth = locked ? 2 : 1;
+        if (!locked) ctx.setLineDash([6, 5]);
+        ctx.beginPath();
+        ctx.arc(t.ox + t.w * 0.5, t.oy + t.h * 0.5, range, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      } else if (t.type === 'tracking_laser') {
+        const range = t.props.range ?? 240;
+        ctx.save();
+        ctx.strokeStyle = t.phase === 1 || t.phase === 2 ? 'rgba(251, 113, 133, 0.42)' : 'rgba(148, 163, 184, 0.24)';
+        ctx.setLineDash([5, 6]);
+        ctx.beginPath();
+        ctx.arc(t.x + t.w * 0.5, t.y + t.h * 0.5, range, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      } else if (t.type === 'radar_spike_zone') {
+        ctx.save();
+        ctx.fillStyle = t.phase === 1 || t.phase === 2 ? 'rgba(239, 68, 68, 0.14)' : 'rgba(239, 68, 68, 0.06)';
+        ctx.fillRect(t.x, t.y, t.w, t.h);
+        ctx.strokeStyle = t.phase === 1 || t.phase === 2 ? 'rgba(248, 113, 113, 0.72)' : 'rgba(248, 113, 113, 0.35)';
+        ctx.setLineDash([6, 4]);
+        ctx.strokeRect(t.x, t.y, t.w, t.h);
+        ctx.setLineDash([]);
+        if (!antiFlash) {
+          const scanX = t.x + ((this.time * 90) % Math.max(10, t.w));
+          ctx.fillStyle = 'rgba(248, 113, 113, 0.18)';
+          ctx.fillRect(scanX, t.y, 6, t.h);
+        }
+        ctx.restore();
+      } else if (t.type === 'vortex_tracker') {
+        const range = t.props.range ?? 145;
+        const cx = t.x + t.w * 0.5;
+        const cy = t.y + t.h * 0.5;
+        ctx.save();
+        ctx.fillStyle = 'rgba(168, 85, 247, 0.08)';
+        ctx.beginPath();
+        ctx.arc(cx, cy, range, 0, Math.PI * 2);
+        ctx.fill();
+        for (let r = 0; r < 3; r++) {
+          const frac = ((r / 3) + (1 - (this.time * 0.9) % 1)) % 1;
+          ctx.strokeStyle = `rgba(192, 132, 252, ${0.18 + (1 - frac) * 0.38})`;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(cx, cy, Math.max(12, frac * range), 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
       }
     }
   }
@@ -1165,6 +1320,15 @@ class GameRenderer {
         }
         case 'homing_spike':
         case 'offscreen_missile': {
+          if (t.type === 'homing_spike' && t.phase === 1) {
+            ctx.save();
+            ctx.strokeStyle = antiFlash ? '#facc15' : (Math.floor(this.time * 20) % 2 ? '#f43f5e' : '#facc15');
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(t.x + t.w / 2, t.y + t.h / 2, t.w * 0.85, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
           const dir = t.vx < 0 ? -1 : 1;
           const cx = t.x + t.w / 2;
           const cy = t.y + t.h / 2;
@@ -1192,12 +1356,151 @@ class GameRenderer {
           break;
         }
         case 'predictive_turret': {
+          const cx = t.x + t.w / 2;
+          const cy = t.y + t.h / 2;
           ctx.fillStyle = '#334155';
           ctx.fillRect(t.x, t.y, t.w, t.h);
-          ctx.fillStyle = '#ef4444';
+          ctx.strokeStyle = '#64748b';
+          ctx.strokeRect(t.x + 1, t.y + 1, t.w - 2, t.h - 2);
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(t.angle || 0);
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(0, -4, 18, 8);
+          ctx.fillStyle = t.phase === 1 ? '#fde047' : '#94a3b8';
+          ctx.fillRect(14, -3, 5, 6);
+          ctx.restore();
+          ctx.fillStyle = t.phase === 1 ? '#fde047' : '#ef4444';
           ctx.beginPath();
-          ctx.arc(t.x + t.w / 2, t.y + t.h / 2, 7, 0, Math.PI * 2);
+          ctx.arc(cx, cy, t.phase === 1 ? 8 : 6, 0, Math.PI * 2);
           ctx.fill();
+          break;
+        }
+        case 'proximity_seeker': {
+          const cx = t.x + t.w * 0.5;
+          const cy = t.y + t.h * 0.5;
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(t.angle || 0);
+          ctx.fillStyle = t.phase === 2 ? '#e11d48' : t.phase === 1 ? '#f59e0b' : '#1e293b';
+          ctx.beginPath();
+          ctx.moveTo(t.w * 0.56, 0);
+          ctx.lineTo(-t.w * 0.42, -t.h * 0.48);
+          ctx.lineTo(-t.w * 0.22, 0);
+          ctx.lineTo(-t.w * 0.42, t.h * 0.48);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = t.phase === 0 ? '#38bdf8' : '#fff';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          ctx.fillStyle = t.phase === 0 ? '#38bdf8' : '#fde047';
+          ctx.beginPath();
+          ctx.arc(3, 0, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+          if (t.phase === 1 || t.phase === 2) {
+            ctx.save();
+            ctx.strokeStyle = t.phase === 1 ? '#facc15' : '#f43f5e';
+            ctx.lineWidth = 1.5;
+            const b = t.w * 0.7;
+            ctx.strokeRect(cx - b, cy - b, 5, 1); ctx.strokeRect(cx - b, cy - b, 1, 5);
+            ctx.strokeRect(cx + b - 5, cy - b, 5, 1); ctx.strokeRect(cx + b - 1, cy - b, 1, 5);
+            ctx.strokeRect(cx - b, cy + b - 1, 5, 1); ctx.strokeRect(cx - b, cy + b - 5, 1, 5);
+            ctx.strokeRect(cx + b - 5, cy + b - 1, 5, 1); ctx.strokeRect(cx + b - 1, cy + b - 5, 1, 5);
+            ctx.restore();
+          }
+          break;
+        }
+        case 'tracking_laser': {
+          const cx = t.x + t.w * 0.5;
+          const cy = t.y + t.h * 0.5;
+          const ex = t.props._endX ?? cx;
+          const ey = t.props._endY ?? cy;
+          if (t.phase === 1) {
+            ctx.save();
+            ctx.strokeStyle = t.props._locked ? '#facc15' : 'rgba(248, 113, 113, 0.75)';
+            ctx.lineWidth = t.props._locked ? 2.5 : 1.5;
+            if (!t.props._locked) ctx.setLineDash([6, 4]);
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            ctx.lineTo(ex, ey);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.restore();
+          } else if (t.phase === 2) {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(239, 68, 68, 0.9)';
+            ctx.lineWidth = 10;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            ctx.lineTo(ex, ey);
+            ctx.stroke();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 3.5;
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            ctx.lineTo(ex, ey);
+            ctx.stroke();
+            ctx.restore();
+          }
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(t.x, t.y, t.w, t.h);
+          ctx.strokeStyle = t.phase === 2 ? '#f87171' : '#64748b';
+          ctx.strokeRect(t.x + 1, t.y + 1, t.w - 2, t.h - 2);
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(t.angle || 0);
+          ctx.fillStyle = '#475569';
+          ctx.fillRect(-4, -5, 22, 10);
+          ctx.fillStyle = t.phase === 2 ? '#ffffff' : t.props._locked ? '#facc15' : '#f43f5e';
+          ctx.fillRect(14, -3, 5, 6);
+          ctx.restore();
+          break;
+        }
+        case 'radar_spike_zone': {
+          const spikeW = t.props.spikeW ?? 30;
+          const spikeH = t.props.spikeH ?? 48;
+          const tx = t.props._trackX ?? (t.x + t.w * 0.5);
+          if (t.phase === 1) {
+            const pct = Math.min(1, t.timer / Math.max(0.1, t.props.lockTime ?? 0.58));
+            ctx.fillStyle = 'rgba(250, 204, 21, 0.28)';
+            ctx.fillRect(tx - spikeW * 0.5, t.y + t.h - 10, spikeW, 10);
+            ctx.fillStyle = pct > 0.72 ? '#ef4444' : '#facc15';
+            ctx.fillRect(tx - spikeW * 0.5, t.y + t.h - 6, spikeW * pct, 6);
+            ctx.strokeStyle = pct > 0.72 ? '#f87171' : '#facc15';
+            ctx.beginPath();
+            ctx.moveTo(tx, t.y + t.h - spikeH);
+            ctx.lineTo(tx, t.y + t.h - 6);
+            ctx.stroke();
+          } else if (t.phase === 2) {
+            this._drawSpikeSet(ctx, tx - spikeW * 0.5, t.y + t.h - spikeH, spikeW, spikeH, '#fecdd3', '#e11d48');
+          }
+          break;
+        }
+        case 'vortex_tracker': {
+          const cx = t.x + t.w * 0.5;
+          const cy = t.y + t.h * 0.5;
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(t.angle || 0);
+          ctx.fillStyle = '#3b0764';
+          ctx.beginPath();
+          ctx.arc(0, 0, t.w * 0.52, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#e879f9';
+          ctx.lineWidth = 2;
+          for (let i = 0; i < 4; i++) {
+            ctx.rotate(Math.PI * 0.5);
+            ctx.beginPath();
+            ctx.arc(t.w * 0.16, 0, t.w * 0.24, 0, Math.PI * 0.9);
+            ctx.stroke();
+          }
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(0, 0, 5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
           break;
         }
         case 'sawblade_track': {

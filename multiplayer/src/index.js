@@ -1,8 +1,9 @@
 import { DurableObject } from 'cloudflare:workers';
 
 const MAX_ROOM_PLAYERS = 10;
-const VALID_MODES = new Set(['coop_ghost', 'chaos']);
-const VALID_PRANKS = new Set(['fake_countdown', 'fake_death', 'hud_scramble', 'missile']);
+const VALID_MODES = new Set(['coop_ghost', 'chaos', 'shared_fate', 'tournament']);
+const VALID_PRANKS = new Set(['fake_countdown', 'fake_death', 'hud_scramble', 'missile', 'reverse_brief', 'ice_feet']);
+const STAGE_ID_RE = /^[1-6]-([1-9]|10)$/;
 const PLAYER_COLORS = [
   '#38bdf8', '#f43f5e', '#22c55e', '#facc15', '#c084fc',
   '#fb923c', '#2dd4bf', '#f472b6', '#a3e635', '#60a5fa'
@@ -27,6 +28,7 @@ export class TrustRoom extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.sql = ctx.storage.sql;
+    this.lastWipeAt = 0;
     this.sql.exec(`
       CREATE TABLE IF NOT EXISTS room_clears (
         player_name TEXT NOT NULL,
@@ -56,6 +58,17 @@ export class TrustRoom extends DurableObject {
     );
   }
 
+  _getTourney() {
+    const raw = this._getMeta('tourney', '');
+    if (!raw) return null;
+    try {
+      const parsed = JSON.parse(raw);
+      return parsed && Array.isArray(parsed.stages) ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+
   _getPlayersSnapshot() {
     const sockets = this.ctx.getWebSockets();
     const list = [];
@@ -69,7 +82,11 @@ export class TrustRoom extends DurableObject {
           isHost: !!att.isHost,
           levelId: att.levelId || '1-1',
           deaths: att.deaths || 0,
-          clears: att.clears || 0
+          clears: att.clears || 0,
+          ready: !!att.ready,
+          progress: att.progress || 0,
+          score: att.score || 0,
+          blame: att.blame || 0
         });
       }
     }
@@ -91,6 +108,7 @@ export class TrustRoom extends DurableObject {
   _broadcastRoster() {
     const mode = this._getMeta('mode', 'chaos');
     const levelId = this._getMeta('levelId', '1-1');
+    const tourney = this._getTourney();
     const players = this._getPlayersSnapshot();
     // Ensure at least one connected socket is host
     if (players.length > 0 && !players.some((p) => p.isHost)) {
@@ -102,11 +120,15 @@ export class TrustRoom extends DurableObject {
         players[0].isHost = true;
       }
     }
-    this._broadcast({ t: 'roster', mode, levelId, players });
+    this._broadcast({ t: 'roster', mode, levelId, tourney, players });
   }
 
   async fetch(request) {
     const url = new URL(request.url);
+    if (request.method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers: CORS_HEADERS });
+    }
+
     if (request.headers.get('Upgrade') !== 'websocket') {
       return new Response(
         JSON.stringify({ ok: true, players: this._getPlayersSnapshot().length }),
@@ -131,7 +153,7 @@ export class TrustRoom extends DurableObject {
     const isFirst = existing.length === 0;
     if (isFirst) {
       if (VALID_MODES.has(reqMode)) this._setMeta('mode', reqMode);
-      this._setMeta('levelId', reqLevel);
+      this._setMeta('levelId', STAGE_ID_RE.test(reqLevel) ? reqLevel : '1-1');
     }
 
     const playerId = 'p_' + Math.random().toString(36).slice(2, 9);
@@ -144,9 +166,13 @@ export class TrustRoom extends DurableObject {
       name: reqName,
       color,
       isHost: isFirst,
-      levelId: reqLevel,
+      levelId: STAGE_ID_RE.test(reqLevel) ? reqLevel : '1-1',
       deaths: 0,
       clears: 0,
+      ready: false,
+      progress: 0,
+      score: 0,
+      blame: 0,
       lastPrankAt: 0
     };
 
@@ -164,6 +190,7 @@ export class TrustRoom extends DurableObject {
         roomCode,
         mode: this._getMeta('mode', 'chaos'),
         levelId: this._getMeta('levelId', '1-1'),
+        tourney: this._getTourney(),
         players: this._getPlayersSnapshot(),
         records: topRecords
       })
@@ -192,10 +219,17 @@ export class TrustRoom extends DurableObject {
       }
       case 'pos': {
         // High-frequency 10Hz state relay: memory-only, zero SQLite writes!
+        const nextProg = Math.max(0, Math.min(100, Math.round(Number(msg.progress) || 0)));
+        let changed = false;
         if (msg.levelId && msg.levelId !== meta.levelId) {
           meta.levelId = String(msg.levelId).slice(0, 24);
-          ws.serializeAttachment(meta);
+          changed = true;
         }
+        if (Math.abs(nextProg - (meta.progress || 0)) >= 5) {
+          meta.progress = nextProg;
+          changed = true;
+        }
+        if (changed) ws.serializeAttachment(meta);
         this._broadcast(
           {
             t: 'pos',
@@ -208,15 +242,23 @@ export class TrustRoom extends DurableObject {
             facing: msg.facing === -1 ? -1 : 1,
             gravDir: msg.gravDir === -1 ? -1 : 1,
             anim: String(msg.anim || 'idle').slice(0, 12),
-            alive: msg.alive !== false
+            alive: msg.alive !== false,
+            progress: nextProg
           },
           ws
         );
         break;
       }
+      case 'ready': {
+        meta.ready = !!msg.ready;
+        ws.serializeAttachment(meta);
+        this._broadcastRoster();
+        break;
+      }
       case 'level': {
         const nextLv = String(msg.levelId || '1-1').slice(0, 24);
         meta.levelId = nextLv;
+        meta.progress = 0;
         ws.serializeAttachment(meta);
         if (meta.isHost && msg.syncAll) {
           this._setMeta('levelId', nextLv);
@@ -232,8 +274,94 @@ export class TrustRoom extends DurableObject {
         this._broadcastRoster();
         break;
       }
+      case 'race_start': {
+        if (!meta.isHost) return;
+        const lvId = STAGE_ID_RE.test(msg.levelId || '') ? msg.levelId : this._getMeta('levelId', '1-1');
+        this._setMeta('levelId', lvId);
+        this._setMeta('round_finishers', JSON.stringify({ levelId: lvId, ids: [] }));
+        for (const s of this.ctx.getWebSockets()) {
+          const m = s.deserializeAttachment();
+          if (m) {
+            m.ready = false;
+            m.progress = 0;
+            m.levelId = lvId;
+            s.serializeAttachment(m);
+          }
+        }
+        this._broadcast({ t: 'race_start', levelId: lvId, countdownMs: 3000, by: meta.name });
+        this._broadcastRoster();
+        break;
+      }
+      case 'tournament_start': {
+        if (!meta.isHost) return;
+        const rawStages = Array.isArray(msg.stages) ? msg.stages : [];
+        const stages = rawStages.filter((id) => typeof id === 'string' && STAGE_ID_RE.test(id)).slice(0, 10);
+        const finalStages = stages.length > 0 ? stages : ['1-2', '2-5', '3-7'];
+        const tourney = { active: true, stages: finalStages, idx: 0 };
+        this._setMeta('mode', 'tournament');
+        this._setMeta('tourney', JSON.stringify(tourney));
+        this._setMeta('levelId', finalStages[0]);
+        this._setMeta('round_finishers', JSON.stringify({ levelId: finalStages[0], ids: [] }));
+        for (const s of this.ctx.getWebSockets()) {
+          const m = s.deserializeAttachment();
+          if (m) {
+            m.ready = false;
+            m.progress = 0;
+            m.score = 0;
+            m.blame = 0;
+            m.levelId = finalStages[0];
+            s.serializeAttachment(m);
+          }
+        }
+        this._broadcast({ t: 'tournament_start', stages: finalStages, idx: 0, levelId: finalStages[0], by: meta.name });
+        this._broadcast({ t: 'race_start', levelId: finalStages[0], countdownMs: 3000, by: meta.name });
+        this._broadcastRoster();
+        break;
+      }
+      case 'tournament_next': {
+        if (!meta.isHost) return;
+        const tourney = this._getTourney();
+        if (!tourney || !tourney.active) return;
+        const nextIdx = (tourney.idx || 0) + 1;
+        if (nextIdx >= tourney.stages.length) {
+          tourney.active = false;
+          this._setMeta('tourney', JSON.stringify(tourney));
+          const standings = this._getPlayersSnapshot().sort(
+            (a, b) => (b.score - a.score) || (a.deaths - b.deaths)
+          );
+          this._broadcast({ t: 'tournament_end', standings });
+          this._broadcastRoster();
+          return;
+        }
+        tourney.idx = nextIdx;
+        const nextLv = tourney.stages[nextIdx];
+        this._setMeta('tourney', JSON.stringify(tourney));
+        this._setMeta('levelId', nextLv);
+        this._setMeta('round_finishers', JSON.stringify({ levelId: nextLv, ids: [] }));
+        for (const s of this.ctx.getWebSockets()) {
+          const m = s.deserializeAttachment();
+          if (m) {
+            m.progress = 0;
+            m.levelId = nextLv;
+            s.serializeAttachment(m);
+          }
+        }
+        this._broadcast({ t: 'tournament_start', stages: tourney.stages, idx: nextIdx, levelId: nextLv, by: meta.name });
+        this._broadcast({ t: 'race_start', levelId: nextLv, countdownMs: 3000, by: meta.name });
+        this._broadcastRoster();
+        break;
+      }
       case 'death': {
+        const cause = String(msg.cause || 'generic').slice(0, 20);
         meta.deaths = (meta.deaths || 0) + 1;
+        const mode = this._getMeta('mode', 'chaos');
+        const now = Date.now();
+        let shouldWipe = false;
+        if (mode === 'shared_fate' && cause !== 'team_wipe' && now - (this.lastWipeAt || 0) >= 1500) {
+          this.lastWipeAt = now;
+          meta.blame = (meta.blame || 0) + 1;
+          shouldWipe = true;
+        }
         ws.serializeAttachment(meta);
         this._broadcast({
           t: 'death',
@@ -241,19 +369,46 @@ export class TrustRoom extends DurableObject {
           name: meta.name,
           color: meta.color,
           levelId: meta.levelId,
-          cause: String(msg.cause || 'generic').slice(0, 20),
+          cause,
           x: Math.round(Number(msg.x) || 0),
           y: Math.round(Number(msg.y) || 0)
         });
+        if (shouldWipe) {
+          this._broadcast({
+            t: 'team_wipe',
+            byId: meta.id,
+            byName: meta.name,
+            levelId: meta.levelId,
+            cause
+          });
+        }
         this._broadcastRoster();
         break;
       }
       case 'clear': {
         meta.clears = (meta.clears || 0) + 1;
-        ws.serializeAttachment(meta);
+        meta.progress = 100;
         const lvId = String(msg.levelId || meta.levelId).slice(0, 24);
         const timeSec = Math.max(0.01, Math.min(99999, Number(msg.time) || 99));
         const deaths = Math.max(0, Math.floor(Number(msg.deaths) || 0));
+
+        let round = { levelId: lvId, ids: [] };
+        try {
+          const parsed = JSON.parse(this._getMeta('round_finishers', '{}'));
+          if (parsed && parsed.levelId === lvId && Array.isArray(parsed.ids)) round = parsed;
+        } catch {}
+        if (!round.ids.includes(meta.id)) {
+          round.ids.push(meta.id);
+          this._setMeta('round_finishers', JSON.stringify(round));
+        }
+        const place = Math.max(1, round.ids.indexOf(meta.id) + 1);
+        const basePts = place === 1 ? 3 : place === 2 ? 2 : 1;
+        const points = basePts + (deaths === 0 ? 1 : 0);
+        if (this._getMeta('mode', 'chaos') === 'tournament') {
+          meta.score = (meta.score || 0) + points;
+        }
+        ws.serializeAttachment(meta);
+
         this.sql.exec(
           `INSERT INTO room_clears (player_name, level_id, best_time, deaths, updated_at)
            VALUES (?, ?, ?, ?, ?)
@@ -274,13 +429,16 @@ export class TrustRoom extends DurableObject {
           color: meta.color,
           levelId: lvId,
           time: Number(timeSec.toFixed(2)),
-          deaths
+          deaths,
+          place,
+          points
         });
         this._broadcastRoster();
         break;
       }
       case 'trap': {
-        if (this._getMeta('mode', 'chaos') !== 'chaos') return;
+        const mode = this._getMeta('mode', 'chaos');
+        if (mode !== 'chaos' && mode !== 'tournament') return;
         const trapId = String(msg.trapId || '').slice(0, 32);
         const lvId = String(msg.levelId || meta.levelId).slice(0, 24);
         if (!trapId) return;
@@ -288,24 +446,53 @@ export class TrustRoom extends DurableObject {
         break;
       }
       case 'prank': {
-        if (this._getMeta('mode', 'chaos') !== 'chaos') return;
+        const mode = this._getMeta('mode', 'chaos');
+        if (mode !== 'chaos' && mode !== 'tournament') return;
         const kind = String(msg.kind || '');
         if (!VALID_PRANKS.has(kind)) return;
         const now = Date.now();
         if (now - (meta.lastPrankAt || 0) < 1500) return;
         meta.lastPrankAt = now;
         ws.serializeAttachment(meta);
+
+        const targetMode = msg.targetMode === 'leader' ? 'leader' : (msg.targetId ? 'single' : 'all');
         const targetId = msg.targetId ? String(msg.targetId) : null;
+        let recipients = [];
+        const allOthers = [];
         for (const peer of this.ctx.getWebSockets()) {
           if (peer === ws) continue;
           const pMeta = peer.deserializeAttachment();
-          if (!pMeta) continue;
-          if (!targetId || pMeta.id === targetId) {
-            try {
-              peer.send(JSON.stringify({ t: 'prank', kind, fromName: meta.name, fromColor: meta.color }));
-            } catch {}
-          }
+          if (pMeta) allOthers.push({ ws: peer, meta: pMeta });
         }
+        if (allOthers.length === 0) return;
+
+        let targetName = 'ALL';
+        if (targetMode === 'leader') {
+          const sameLv = allOthers.filter((o) => o.meta.levelId === meta.levelId);
+          const pool = sameLv.length ? sameLv : allOthers;
+          pool.sort((a, b) => ((b.meta.progress || 0) - (a.meta.progress || 0)) || ((b.meta.clears || 0) - (a.meta.clears || 0)));
+          recipients = [pool[0]];
+          targetName = pool[0].meta.name;
+        } else if (targetMode === 'single' && targetId) {
+          recipients = allOthers.filter((o) => o.meta.id === targetId);
+          targetName = recipients[0]?.meta.name || '';
+        } else {
+          recipients = allOthers;
+          targetName = 'ALL';
+        }
+
+        for (const r of recipients) {
+          try {
+            r.ws.send(JSON.stringify({ t: 'prank', kind, fromName: meta.name, fromColor: meta.color }));
+          } catch {}
+        }
+        this._broadcast({
+          t: 'prank_feed',
+          kind,
+          fromName: meta.name,
+          fromColor: meta.color,
+          targetName
+        });
         break;
       }
       case 'chat': {
@@ -341,7 +528,7 @@ export default {
 
     if (url.pathname === '/' || url.pathname === '/health') {
       return new Response(
-        JSON.stringify({ ok: true, service: 'trust-nothing-mp', version: '3.1.0', freeTier: 'SQLite-DO-Hibernation' }),
+        JSON.stringify({ ok: true, service: 'trust-nothing-mp', version: '3.2.0', freeTier: 'SQLite-DO-Hibernation' }),
         { headers: { 'Content-Type': 'application/json', ...CORS_HEADERS } }
       );
     }
