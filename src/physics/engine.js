@@ -751,6 +751,7 @@ class GameEngine {
     updateTraps(this, simDt, rawInput);
 
     // Swept moving-platform pushout & crush check (scale-accurate!)
+    const pushedYTrapIds = new Set();
     for (const t of this.traps) {
       if (!t.active || !t.solid || (t.vx === 0 && t.vy === 0)) continue;
       const hb = this.getPlayerHitbox();
@@ -759,6 +760,7 @@ class GameEngine {
         if (Math.abs(t.vy) >= Math.abs(t.vx)) {
           if (t.vy < 0) this.player.y = t.y - this.player.h;
           else this.player.y = t.y + t.h - yOff;
+          pushedYTrapIds.add(t.id);
         } else {
           if (t.vx > 0) this.player.x = t.x + t.w;
           else this.player.x = t.x - hb.w;
@@ -886,7 +888,7 @@ class GameEngine {
           const nextX = p.x + t.vx * simDt;
           const nextY = p.y + t.vy * simDt;
           if (!this.isSolidAt(nextX, p.y + (p.h - footBox.h), footBox.w, footBox.h, t.id)) p.x = nextX;
-          if (!this.isSolidAt(p.x, nextY + (p.h - footBox.h), footBox.w, footBox.h, t.id)) p.y = nextY;
+          if (!pushedYTrapIds.has(t.id) && !this.isSolidAt(p.x, nextY + (p.h - footBox.h), footBox.w, footBox.h, t.id)) p.y = nextY;
           break;
         }
       }
@@ -979,6 +981,7 @@ class GameEngine {
         }
         continue;
       }
+      if (pr.gravity) pr.vy = Math.min(760, pr.vy + pr.gravity * simDt);
       pr.x += pr.vx * simDt;
       pr.y += pr.vy * simDt;
       pr.life -= simDt;

@@ -65,7 +65,7 @@ function buildChapter6() {
       exit: { x: 37 * 30, y: 13 * 30 + 12 },
       traps: [
         { id: 'tl1', type: 'true_level_start', x: 5 * 30, y: 13 * 30 + 12, w: 36, h: 48, chainTo: 'sb1' },
-        { id: 'rs_63', type: 'rebel_sign', x: 10 * 30, y: 13 * 30 + 24, w: 34, h: 36, props: { textZh: '別回頭！', textEn: 'DON\'T LOOK!', range: 78, speed: 160, duration: 2.0 } },
+        { id: 'rs_63', type: 'rebel_sign', x: 10 * 30, y: 13 * 30 + 24, w: 34, h: 36, props: { textZh: '別回頭！', textEn: 'DON\'T LOOK!', range: 105, speed: 220, duration: 2.0 } },
         { id: 'sb1', type: 'sawblade_track', x: 18 * 30, y: 14 * 30 - 6, w: 36, h: 36, props: { moveX: 180, speed: 120 } },
         { id: 'fp1', type: 'flee_platform', x: 14 * 30, y: 15 * 30, w: 90, h: 24, props: { range: 80, moveX: 35 } },
         { id: 'cr2', type: 'crumble_floor', x: 26 * 30, y: 15 * 30, w: 90, h: 30 }
@@ -223,8 +223,8 @@ function buildChapter6() {
         { id: 'ls1', type: 'last_second_trap', x: 44 * 30, y: 15 * 30 + 12, w: 36, h: 48, chainTo: 'amb1', props: { range: 85 } },
         { id: 'amb1', type: 'falling_spike', x: 45 * 30 + 4, y: 3 * 30, w: 26, h: 34, props: { range: 1 } }
         ,{ id: 'om_69', type: 'offscreen_missile', x: 49 * 30, y: 16 * 30 + 6, w: 32, h: 16, props: { triggerX: 780, telegraph: 0.35, vx: -440 } },
-        { id: 'ps_69', type: 'proximity_seeker', x: 22 * 30, y: 7 * 30, w: 26, h: 26, props: { range: 165, speed: 125 } },
-        { id: 'rsz_69', type: 'radar_spike_zone', x: 30 * 30, y: 13 * 30, w: 180, h: 120, props: { lockTime: 0.62 } }
+        { id: 'ps_69', type: 'proximity_seeker', x: 22 * 30, y: 7 * 30, w: 26, h: 26, props: { range: 165, speed: 170 } },
+        { id: 'rsz_69', type: 'radar_spike_zone', x: 30 * 30, y: 13 * 30, w: 180, h: 120, props: { lockTime: 0.44 } }
       ]
     }));
   }

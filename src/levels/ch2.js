@@ -24,7 +24,7 @@ function buildChapter2() {
         { id: 'fp2', type: 'flee_platform', x: 22 * 30, y: 13 * 30, w: 90, h: 24, props: { range: 90, moveX: 70, speed: 225 } },
         { id: 'ew1', type: 'extend_wall', x: 32 * 30, y: 15 * 30, w: 30, h: 60, props: { range: 70, moveY: -50, speed: 250 } },
         { id: 'fs_21', type: 'falling_spike', x: 18 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 52 } },
-        { id: 'mc_21', type: 'mimic_cloud', x: 18 * 30, y: 7 * 30, w: 52, h: 30, props: { range: 82, dropDist: 165, speed: 320 } }
+        { id: 'mc_21', type: 'mimic_cloud', x: 18 * 30, y: 7 * 30, w: 52, h: 30, props: { range: 92, dropDist: 165, speed: 450 } }
       ]
     }));
   }
@@ -47,9 +47,9 @@ function buildChapter2() {
       spawn: { x: 64, y: 15 * 30 },
       exit: { x: 31 * 30, y: 15 * 30 + 12 },
       traps: [
-        { id: 'hs1', type: 'homing_spike', x: 13 * 30, y: 9 * 30, w: 24, h: 24, props: { range: 170, speed: 115, duration: 1.9 } },
+        { id: 'hs1', type: 'homing_spike', x: 13 * 30, y: 9 * 30, w: 24, h: 24, props: { range: 170, speed: 160, duration: 1.9 } },
         { id: 'sw1', type: 'secret_wall', x: 17 * 30, y: 14 * 30, w: 60, h: 90 },
-        { id: 'hs2', type: 'homing_spike', x: 25 * 30, y: 8 * 30, w: 24, h: 24, props: { range: 165, speed: 110, duration: 1.8 } }
+        { id: 'hs2', type: 'homing_spike', x: 25 * 30, y: 8 * 30, w: 24, h: 24, props: { range: 165, speed: 155, duration: 1.8 } }
         ,{ id: 'jt_22', type: 'jump_triggered_spike', x: 21 * 30, y: 16 * 30, w: 30, h: 30, props: { range: 75 } }
       ]
     }));
@@ -97,7 +97,7 @@ function buildChapter2() {
       spawn: { x: 60, y: 13 * 30 },
       exit: { x: 35 * 30, y: 13 * 30 + 12 },
       traps: [
-        { id: 'rs_24', type: 'rebel_sign', x: 6 * 30, y: 13 * 30 + 24, w: 34, h: 36, props: { textZh: '我只是路牌', textEn: 'JUST A SIGN', range: 80, speed: 150, duration: 2.0 } },
+        { id: 'rs_24', type: 'rebel_sign', x: 6 * 30, y: 13 * 30 + 24, w: 34, h: 36, props: { textZh: '我只是路牌', textEn: 'JUST A SIGN', range: 105, speed: 210, duration: 2.0 } },
         { id: 'ba1', type: 'bomb_apple', x: 10 * 30, y: 13 * 30, w: 24, h: 24 },
         { id: 'cc1', type: 'cursed_coin', x: 19 * 30, y: 13 * 30, w: 24, h: 24, props: { jumpScale: 0.65 } },
         { id: 'mc1', type: 'magnet_coin', x: 26 * 30, y: 11 * 30, w: 26, h: 26, props: { range: 105, pull: 230 } },
@@ -183,7 +183,7 @@ function buildChapter2() {
         { id: 'om1', type: 'offscreen_missile', x: 43 * 30, y: 14 * 30 + 6, w: 32, h: 16, props: { triggerX: 250, telegraph: 0.45, vx: -390 } },
         { id: 'fs1', type: 'falling_spike', x: 19 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 44 } },
         { id: 'fs2', type: 'falling_spike', x: 29 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 44 } },
-        { id: 'ps_27', type: 'proximity_seeker', x: 24 * 30, y: 7 * 30, w: 26, h: 26, props: { range: 155, speed: 118, duration: 2.8 } }
+        { id: 'ps_27', type: 'proximity_seeker', x: 24 * 30, y: 7 * 30, w: 26, h: 26, props: { range: 155, speed: 160, duration: 2.8 } }
       ]
     }));
   }

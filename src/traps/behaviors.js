@@ -109,16 +109,16 @@ function triggerTrap(trap, engine) {
       engine.emitSfx('angry');
       if (engine.sound) engine.sound.setTension(true);
     } else if (trap.type === 'falling_text') {
-      trap.timer = trap.props.rattleTime ?? 0.16;
+      trap.timer = trap.props.rattleTime ?? 0.09;
       engine.emitSfx('crumble');
     } else if (trap.type === 'launch_floor') {
-      trap.timer = trap.props.igniteDelay ?? 0.16;
+      trap.timer = trap.props.igniteDelay ?? 0.07;
       engine.emitSfx('switch');
     } else if (trap.type === 'mimic_cloud') {
-      trap.timer = trap.props.telegraph ?? 0.18;
+      trap.timer = trap.props.telegraph ?? 0.11;
       engine.emitSfx('angry');
     } else if (trap.type === 'rebel_sign') {
-      trap.timer = 0.22;
+      trap.timer = 0.11;
       trap.props._dir = (engine.player.x >= trap.x) ? 1 : -1;
       engine.emitSfx('angry');
     }
@@ -171,6 +171,7 @@ function updateTraps(engine, dt, rawInput = {}) {
     const ty = t.y + t.h * 0.5;
     const dx = px - tx;
     const dy = py - ty;
+    const leadDx = (sec) => px + player.vx * sec - tx;
     const dist = Math.hypot(dx, dy);
     const standingOn =
       pBox.x + pBox.w > t.x + 2 &&
@@ -201,9 +202,9 @@ function updateTraps(engine, dt, rawInput = {}) {
       // === TERRAIN ===
       case 'disappear_floor': {
         const range = p.range ?? 58;
-        if (!t.triggered && (standingOn || (Math.abs(dx) < range && Math.abs(dy) < 55))) {
+        if (!t.triggered && (standingOn || ((Math.abs(dx) < range || (range > 10 && Math.abs(leadDx(0.08)) < range)) && Math.abs(dy) < 55))) {
           t.triggered = true;
-          t.timer = p.delay ?? 0.03;
+          t.timer = p.delay ?? 0;
           engine.emitSfx('crumble');
           fireChain(t, engine);
         }
@@ -222,7 +223,7 @@ function updateTraps(engine, dt, rawInput = {}) {
       case 'crumble_floor': {
         if (!t.triggered && standingOn) {
           t.triggered = true;
-          t.timer = p.fallDelay ?? 0.22;
+          t.timer = p.fallDelay ?? 0.16;
           engine.emitSfx('crumble');
           fireChain(t, engine);
         }
@@ -237,7 +238,8 @@ function updateTraps(engine, dt, rawInput = {}) {
               p._dropped = true;
               engine.spawnParticles(t.x + t.w * 0.5, t.y + t.h * 0.5, '#d6d3d1', 10);
             }
-            t.vy = 320;
+            p._vy = Math.min(760, (p._vy || 380) + 2000 * dt);
+            t.vy = p._vy;
             t.y += t.vy * dt;
             t.solid = false;
             if (t.y > engine.level.height * TILE_SIZE + 100) t.active = false;
@@ -249,14 +251,14 @@ function updateTraps(engine, dt, rawInput = {}) {
       case 'flip_platform': {
         if (!t.triggered && standingOn) {
           t.triggered = true;
-          t.timer = p.flipDelay ?? 0.25;
+          t.timer = p.flipDelay ?? 0.16;
           engine.emitSfx('switch');
           fireChain(t, engine);
         }
         if (t.triggered) {
           t.timer -= dt;
           if (t.timer <= 0) {
-            t.angle = Math.min(Math.PI * 0.5, t.angle + dt * 9);
+            t.angle = Math.min(Math.PI * 0.5, t.angle + dt * 13);
             if (t.angle > 0.6) t.solid = false;
           }
         }
@@ -265,14 +267,14 @@ function updateTraps(engine, dt, rawInput = {}) {
 
       case 'flee_platform': {
         const range = p.range ?? 85;
-        if (!t.triggered && Math.abs(dx) < range && Math.abs(dy) < 75) {
+        if (!t.triggered && (Math.abs(dx) < range || (range > 10 && Math.abs(leadDx(0.10)) < range)) && Math.abs(dy) < 75) {
           t.triggered = true;
           engine.emitSfx('spring');
           fireChain(t, engine);
         }
         if (t.triggered) {
           const targetX = t.ox + (p.moveX ?? 95);
-          const speed = p.speed ?? 260;
+          const speed = p.speed ?? 330;
           const nextX = moveToward(t.x, targetX, speed * dt);
           t.vx = dt > 0 ? (nextX - t.x) / dt : 0;
           t.x = nextX;
@@ -285,7 +287,7 @@ function updateTraps(engine, dt, rawInput = {}) {
 
       case 'extend_wall': {
         const range = p.range ?? 95;
-        if (!t.triggered && range > 0 && Math.abs(dx) < range && Math.abs(dy) < 120) {
+        if (!t.triggered && range > 0 && (Math.abs(dx) < range || (range > 10 && Math.abs(leadDx(0.10)) < range)) && Math.abs(dy) < 120) {
           t.triggered = true;
           engine.emitSfx('spike');
           fireChain(t, engine);
@@ -293,7 +295,7 @@ function updateTraps(engine, dt, rawInput = {}) {
         if (t.triggered) {
           const targetX = t.ox + (p.moveX ?? 0);
           const targetY = t.oy + (p.moveY ?? -70);
-          const spd = p.speed ?? 320;
+          const spd = p.speed ?? 440;
           const nextX = moveToward(t.x, targetX, spd * dt);
           const nextY = moveToward(t.y, targetY, spd * dt);
           t.vx = dt > 0 ? (nextX - t.x) / dt : 0;
@@ -314,7 +316,7 @@ function updateTraps(engine, dt, rawInput = {}) {
         }
         if (t.triggered) {
           const targetX = t.ox + (p.moveX ?? 65);
-          const spd = p.speed ?? 120;
+          const spd = p.speed ?? 175;
           const nextX = moveToward(t.x, targetX, spd * dt);
           t.vx = dt > 0 ? (nextX - t.x) / dt : 0;
           t.x = nextX;
@@ -368,7 +370,7 @@ function updateTraps(engine, dt, rawInput = {}) {
 
       case 'drop_ceiling': {
         const range = p.range ?? 85;
-        if (!t.triggered && Math.abs(dx) < range && py > ty) {
+        if (!t.triggered && (Math.abs(dx) < range || (range > 10 && Math.abs(leadDx(0.12)) < range)) && py > ty) {
           t.triggered = true;
           engine.emitSfx('crumble');
           fireChain(t, engine);
@@ -377,7 +379,7 @@ function updateTraps(engine, dt, rawInput = {}) {
           const dropDist = p.dropDist ?? 130;
           if (t.y < t.oy + dropDist) {
             t.lethal = true;
-            t.vy = p.speed ?? 380;
+            t.vy = p.speed ?? 480;
             t.y = Math.min(t.oy + dropDist, t.y + t.vy * dt);
           } else {
             t.lethal = false;
@@ -407,7 +409,7 @@ function updateTraps(engine, dt, rawInput = {}) {
         if (!t.triggered && standingOn) {
           t.triggered = true;
           t.phase = 1;
-          t.timer = p.igniteDelay ?? 0.16;
+          t.timer = p.igniteDelay ?? 0.07;
           engine.emitSfx('switch');
           engine.spawnParticles(t.x + t.w * 0.5, t.y + t.h, '#f97316', 10);
           fireChain(t, engine);
@@ -424,7 +426,7 @@ function updateTraps(engine, dt, rawInput = {}) {
           }
         } else if (t.phase === 2) {
           const targetY = t.oy + (p.moveY ?? -180);
-          const spd = p.speed ?? 380;
+          const spd = p.speed ?? 460;
           const nextY = moveToward(t.y, targetY, spd * dt);
           t.vy = dt > 0 ? (nextY - t.y) / dt : 0;
           t.y = nextY;
@@ -439,9 +441,13 @@ function updateTraps(engine, dt, rawInput = {}) {
               pBox.x < t.x + t.w - 2 &&
               Math.abs(engine.gravityDir > 0 ? pBox.y + pBox.h - t.y : pBox.y - (t.y + t.h)) <= 14
             );
-            if (riding && ejectVy !== 0) {
-              player.vy = ejectVy * engine.gravityDir;
-              player.onGround = false;
+            if (riding) {
+              if (engine.gravityDir > 0) player.y = Math.min(player.y, t.y - player.h);
+              else player.y = Math.max(player.y, t.y + t.h - (player.h - pBox.h));
+              if (ejectVy !== 0) {
+                player.vy = ejectVy * engine.gravityDir;
+                player.onGround = false;
+              }
             }
             engine.spawnParticles(t.x + t.w * 0.5, t.y + t.h, '#e2e8f0', 10);
           }
@@ -504,7 +510,7 @@ function updateTraps(engine, dt, rawInput = {}) {
         if (!t.triggered) {
           t.lethal = false;
           t.visible = false;
-          if (Math.abs(dx) < range && Math.abs(dy) < 60) {
+          if ((Math.abs(dx) < range || (range > 10 && Math.abs(leadDx(0.10)) < range)) && Math.abs(dy) < 60) {
             t.triggered = true;
             t.visible = true;
             t.lethal = true;
@@ -566,8 +572,8 @@ function updateTraps(engine, dt, rawInput = {}) {
       case 'proximity_seeker': {
         const range = p.range ?? 160;
         const leash = p.leashRange ?? range * 1.85;
-        const speed = p.speed ?? 145;
-        const lockTime = p.lockTime ?? 0.32;
+        const speed = p.speed ?? 185;
+        const lockTime = p.lockTime ?? 0.18;
         const chaseDur = p.duration ?? 3.4;
         const homeDist = Math.hypot(px - (t.ox + t.w * 0.5), py - (t.oy + t.h * 0.5));
         if (t.phase === 0) {
@@ -588,14 +594,14 @@ function updateTraps(engine, dt, rawInput = {}) {
             t.phase = 2;
             t.timer = 0;
             const len = Math.max(1, dist);
-            p._vx = (dx / len) * speed * 0.6;
-            p._vy = (dy / len) * speed * 0.6;
+            p._vx = (dx / len) * speed * 0.85;
+            p._vy = (dy / len) * speed * 0.85;
             engine.emitSfx('angry');
           }
         } else if (t.phase === 2) {
           t.timer += dt;
           const len = Math.max(1, dist);
-          const steer = Math.min(1, dt * (p.turnSpeed ?? 5.5));
+          const steer = Math.min(1, dt * (p.turnSpeed ?? 7.2));
           p._vx = (p._vx ?? 0) + ((dx / len) * speed - (p._vx ?? 0)) * steer;
           p._vy = (p._vy ?? 0) + ((dy / len) * speed - (p._vy ?? 0)) * steer;
           t.vx = p._vx;
@@ -632,11 +638,11 @@ function updateTraps(engine, dt, rawInput = {}) {
 
       case 'tracking_laser': {
         const range = p.range ?? 240;
-        const chargeTime = p.chargeTime ?? 0.85;
-        const lockWindow = 0.22;
+        const chargeTime = p.chargeTime ?? 0.62;
+        const lockWindow = 0.18;
         const fireTime = p.fireTime ?? 0.35;
-        const cooldown = p.cooldown ?? 1.1;
-        const turnSpeed = p.turnSpeed ?? 2.8;
+        const cooldown = p.cooldown ?? 0.82;
+        const turnSpeed = p.turnSpeed ?? 3.8;
         if (t.phase === 0) {
           if (dist < range) {
             t.phase = 1;
@@ -689,10 +695,10 @@ function updateTraps(engine, dt, rawInput = {}) {
       }
 
       case 'radar_spike_zone': {
-        const lockTime = p.lockTime ?? 0.58;
+        const lockTime = p.lockTime ?? 0.40;
         const eruptTime = p.eruptTime ?? 0.34;
-        const cooldown = p.cooldown ?? 0.7;
-        const trackSpeed = p.trackSpeed ?? 165;
+        const cooldown = p.cooldown ?? 0.52;
+        const trackSpeed = p.trackSpeed ?? 245;
         const spikeW = p.spikeW ?? 30;
         const spikeH = p.spikeH ?? 48;
         const minX = t.x + spikeW * 0.5;
@@ -790,7 +796,7 @@ function updateTraps(engine, dt, rawInput = {}) {
 
       case 'homing_spike': {
         const range = p.range ?? 190;
-        const telegraph = p.telegraph ?? 0.18;
+        const telegraph = p.telegraph ?? 0.11;
         if (!t.triggered && dist < range) {
           t.triggered = true;
           t.phase = 1;
@@ -807,17 +813,17 @@ function updateTraps(engine, dt, rawInput = {}) {
               t.phase = 2;
               t.timer = 0;
               t.lethal = true;
-              const spd = p.speed ?? 125;
+              const spd = p.speed ?? 175;
               const len = Math.max(1, dist);
               p._vx = (dx / len) * spd;
               p._vy = (dy / len) * spd;
               engine.emitSfx('spike');
             }
           } else {
-            const spd = p.speed ?? 125;
+            const spd = p.speed ?? 175;
             if (t.timer < (p.duration ?? 2.6)) {
               const len = Math.max(1, dist);
-              const steer = Math.min(1, dt * (p.turnSpeed ?? 6.5));
+              const steer = Math.min(1, dt * (p.turnSpeed ?? 7.8));
               p._vx = (p._vx ?? 0) + ((dx / len) * spd - (p._vx ?? 0)) * steer;
               p._vy = (p._vy ?? 0) + ((dy / len) * spd - (p._vy ?? 0)) * steer;
               t.vx = p._vx;
@@ -837,7 +843,7 @@ function updateTraps(engine, dt, rawInput = {}) {
         const trigX = p.triggerX ?? (t.ox - 240);
         if (!t.triggered && player.x > trigX) {
           t.triggered = true;
-          t.timer = p.telegraph ?? 0.35;
+          t.timer = p.telegraph ?? 0.24;
           engine.emitSfx('laser');
           fireChain(t, engine);
         }
@@ -845,7 +851,7 @@ function updateTraps(engine, dt, rawInput = {}) {
           if (t.timer > 0) {
             t.timer -= dt;
           } else {
-            t.vx = p.vx ?? -420;
+            t.vx = p.vx ?? -500;
             t.vy = p.vy ?? 0;
             t.x += t.vx * dt;
             t.y += t.vy * dt;
@@ -857,15 +863,17 @@ function updateTraps(engine, dt, rawInput = {}) {
 
       case 'predictive_turret': {
         const range = p.range ?? 380;
-        const interval = p.interval ?? 1.6;
-        const spd = p.projSpeed ?? 260;
+        const interval = p.interval ?? 1.3;
+        const spd = p.projSpeed ?? 310;
         const leadTime = Math.max(0.08, Math.min(0.45, dist / Math.max(60, spd)));
         const aimX = px + player.vx * leadTime - tx;
         const aimY = py + player.vy * leadTime - ty;
         if (dist < range) {
           t.angle = Math.atan2(aimY, aimX);
+          t.timer += dt;
+        } else {
+          t.timer = Math.min(Math.max(0, interval - 0.35), t.timer + dt);
         }
-        t.timer += dt;
         t.phase = (interval - t.timer < 0.3 && dist < range) ? 1 : 0;
         if (t.timer >= interval && dist < range) {
           t.timer = 0;
@@ -874,7 +882,7 @@ function updateTraps(engine, dt, rawInput = {}) {
           engine.spawnProjectile({
             x: tx - 6, y: ty - 6, w: 12, h: 12,
             vx: (aimX / len) * spd, vy: (aimY / len) * spd,
-            color: '#ff5722', life: 2.5
+            color: '#ff5722', life: 2.5, ignoreTrapId: t.id
           });
           engine.emitSfx('spike');
         }
@@ -907,13 +915,14 @@ function updateTraps(engine, dt, rawInput = {}) {
 
       case 'falling_spike': {
         const range = p.range ?? 56;
-        if (!t.triggered && Math.abs(dx) < range && py > ty && py - ty < 260) {
+        if (!t.triggered && (Math.abs(dx) < range || (range > 10 && Math.abs(leadDx(0.26)) < range)) && py > ty && py - ty < 520) {
           t.triggered = true;
           engine.emitSfx('spike');
           fireChain(t, engine);
         }
         if (t.triggered) {
-          t.vy = Math.min(620, (t.vy || 250) + 1650 * dt);
+          p._vy = Math.min(840, (p._vy || 380) + 2400 * dt);
+          t.vy = p._vy;
           t.y += t.vy * dt;
           if (t.y > t.oy + 24 && engine.isSolidAt(t.x + 4, t.y + t.h, Math.max(4, t.w - 8), 4, t.id)) {
             engine.spawnParticles(t.x + t.w * 0.5, t.y + t.h, '#bae6fd', 10);
@@ -930,10 +939,10 @@ function updateTraps(engine, dt, rawInput = {}) {
         if (t.phase === 0) {
           t.lethal = false;
           const range = p.range ?? 85;
-          if (!t.triggered && Math.abs(dx) < range && py > ty - 30 && py - ty < 220) {
+          if (!t.triggered && (Math.abs(dx) < range || (range > 10 && Math.abs(leadDx(0.22)) < range)) && py > ty - 30 && py - ty < 280) {
             t.triggered = true;
             t.phase = 1;
-            t.timer = p.telegraph ?? 0.18;
+            t.timer = p.telegraph ?? 0.11;
             engine.emitSfx('angry');
             fireChain(t, engine);
           }
@@ -942,15 +951,17 @@ function updateTraps(engine, dt, rawInput = {}) {
           if (t.timer <= 0) {
             t.phase = 2;
             t.lethal = true;
+            p._vy = p.speed ?? 450;
             engine.emitSfx('spike');
           }
         } else if (t.phase === 2) {
           const targetY = t.oy + (p.dropDist ?? 170);
-          const spd = p.speed ?? 340;
-          const nextY = moveToward(t.y, targetY, spd * dt);
+          p._vy = Math.min(720, (p._vy || (p.speed ?? 450)) + 1600 * dt);
+          const nextY = moveToward(t.y, targetY, p._vy * dt);
           const hitFloor = engine.isSolidAt(t.x + 8, nextY + t.h, Math.max(8, t.w - 16), 4, t.id);
           if (hitFloor || Math.abs(nextY - targetY) < 0.5) {
             if (!hitFloor) t.y = nextY;
+            p._vy = 0;
             t.phase = 3;
             t.timer = 0.42;
             engine.spawnParticles(t.x + t.w * 0.5, t.y + t.h, '#fde047', 10);
@@ -1192,11 +1203,11 @@ function updateTraps(engine, dt, rawInput = {}) {
       case 'rebel_sign': {
         if (t.phase === 0) {
           t.lethal = false;
-          const range = p.range ?? 85;
-          if (!t.triggered && Math.abs(dx) < range && Math.abs(dy) < 75) {
+          const range = p.range ?? 105;
+          if (!t.triggered && (Math.abs(dx) < range || (range > 10 && Math.abs(leadDx(0.12)) < range)) && Math.abs(dy) < 75) {
             t.triggered = true;
             t.phase = 1;
-            t.timer = 0.22;
+            t.timer = 0.11;
             p._dir = dx >= 0 ? 1 : -1;
             engine.emitSfx('angry');
             engine.spawnParticles(tx, t.y + t.h, '#a16207', 8);
@@ -1214,7 +1225,7 @@ function updateTraps(engine, dt, rawInput = {}) {
         } else if (t.phase === 2) {
           t.timer -= dt;
           if (Math.abs(dx) > 16) p._dir = dx > 0 ? 1 : -1;
-          const stepX = p._dir * (p.speed ?? 155) * dt;
+          const stepX = p._dir * (p.speed ?? 215) * dt;
           const nextX = t.x + stepX;
           if (engine.isSolidAt(nextX, t.y + 4, t.w, t.h - 10, t.id)) {
             p._dir *= -1;
@@ -1264,17 +1275,17 @@ function updateTraps(engine, dt, rawInput = {}) {
         if (t.triggered) {
           t.timer += dt;
           if (t.phase === 1) {
-            if (t.timer >= 0.12) {
+            if (t.timer >= 0.07) {
               t.phase = 2;
               t.timer = 0;
               const len = Math.max(1, dist);
-              const spd = p.speed ?? 195;
+              const spd = p.speed ?? 235;
               p._vx = (dx / len) * spd;
               p._vy = (dy / len) * spd;
             }
           } else if (t.timer < (p.duration ?? 1.5)) {
             const len = Math.max(1, dist);
-            const spd = p.speed ?? 195;
+            const spd = p.speed ?? 235;
             const steer = Math.min(1, dt * 7.5);
             p._vx = (p._vx ?? 0) + ((dx / len) * spd - (p._vx ?? 0)) * steer;
             p._vy = (p._vy ?? 0) + ((dy / len) * spd - (p._vy ?? 0)) * steer;
@@ -1304,7 +1315,7 @@ function updateTraps(engine, dt, rawInput = {}) {
           engine.spawnParticles(t.x + t.w * 0.5, t.y + t.h, '#f59e0b', 8);
           engine.spawnProjectile({
             x: t.x + 5, y: t.y + t.h + 2, w: 20, h: 18,
-            vx: 0, vy: 225, color: '#ef5350', life: 2.2,
+            vx: 0, vy: 300, gravity: 1500, color: '#ef5350', life: 2.2,
             ignoreTrapId: t.id, style: 'anvil'
           });
           fireChain(t, engine);
@@ -1380,7 +1391,7 @@ function updateTraps(engine, dt, rawInput = {}) {
       case 'bomb_apple': {
         if (!t.triggered && rectsOverlap(pBox, t)) {
           t.triggered = true;
-          t.timer = 0.7;
+          t.timer = 0.42;
           engine.emitSfx('switch');
         }
         if (t.triggered) {
@@ -1389,7 +1400,7 @@ function updateTraps(engine, dt, rawInput = {}) {
             engine.addShake(0.18, 5);
             engine.spawnParticles(t.x + t.w * 0.5, t.y + t.h * 0.5, '#f97316', 16);
             engine.spawnParticles(t.x + t.w * 0.5, t.y + t.h * 0.5, '#fde047', 10);
-            if (dist < 64) engine.killPlayer('projectile');
+            if (dist < 72) engine.killPlayer('projectile');
             t.active = false;
             t.visible = false;
             engine.emitSfx('crumble');
@@ -1630,7 +1641,7 @@ function updateTraps(engine, dt, rawInput = {}) {
         if (t.triggered) {
           const targetY = t.oy + (p.dropY ?? 140);
           if (t.y < targetY) {
-            t.vy = 280;
+            t.vy = 440;
             t.y = Math.min(targetY, t.y + t.vy * dt);
           } else if (!p._landed) {
             p._landed = true;
@@ -1650,7 +1661,7 @@ function updateTraps(engine, dt, rawInput = {}) {
         if (t.triggered) {
           const targetY = t.oy + (p.dropY ?? 220);
           if (t.y < targetY) {
-            t.vy = 260;
+            t.vy = 420;
             t.y = Math.min(targetY, t.y + t.vy * dt);
           } else if (!p._landed) {
             p._landed = true;
@@ -1666,10 +1677,10 @@ function updateTraps(engine, dt, rawInput = {}) {
           t.solid = false;
           t.lethal = false;
           const range = p.range ?? 68;
-          if (!t.triggered && Math.abs(dx) < range && py > ty && py - ty < 280) {
+          if (!t.triggered && (Math.abs(dx) < range || (range > 10 && Math.abs(leadDx(0.22)) < range)) && py > ty && py - ty < 360) {
             t.triggered = true;
             t.phase = 1;
-            t.timer = p.rattleTime ?? 0.16;
+            t.timer = p.rattleTime ?? 0.09;
             engine.emitSfx('crumble');
             engine.spawnParticles(tx, ty, '#38bdf8', 6);
             fireChain(t, engine);
@@ -1679,11 +1690,13 @@ function updateTraps(engine, dt, rawInput = {}) {
           if (t.timer <= 0) {
             t.phase = 2;
             t.lethal = true;
-            t.vy = p.speed ?? 300;
+            p._vy = p.speed ?? 400;
+            t.vy = p._vy;
             engine.emitSfx('spike');
           }
         } else if (t.phase === 2) {
-          t.vy = Math.min(620, (t.vy || 300) + 1750 * dt);
+          p._vy = Math.min(840, (p._vy || (p.speed ?? 400)) + 2400 * dt);
+          t.vy = p._vy;
           const nextY = t.y + t.vy * dt;
           const hitDropY = p.dropY !== undefined && nextY >= p.dropY;
           const hitFloor = nextY > t.oy + 12 && engine.isSolidAt(t.x + 6, nextY + t.h, Math.max(8, t.w - 12), 1, t.id);
@@ -1694,6 +1707,7 @@ function updateTraps(engine, dt, rawInput = {}) {
             t.lethal = false;
             t.solid = true;
             t.vy = 0;
+            p._vy = 0;
             engine.addShake(0.18, 5);
             engine.emitSfx('crumble');
             engine.spawnParticles(t.x + t.w * 0.5, t.y + t.h, '#e2e8f0', 14);

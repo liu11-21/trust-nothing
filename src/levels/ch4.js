@@ -49,7 +49,7 @@ function buildChapter4() {
       traps: [
         { id: 'sm1', type: 'sticky_mud', x: 8 * 30, y: 17 * 30, w: 210, h: 30 },
         { id: 'sm2', type: 'sticky_mud', x: 19 * 30, y: 17 * 30, w: 210, h: 30 },
-        { id: 'lf_42', type: 'launch_floor', x: 13 * 30, y: 14 * 30, w: 90, h: 30, props: { moveY: -140, speed: 360 } },
+        { id: 'lf_42', type: 'launch_floor', x: 13 * 30, y: 14 * 30, w: 90, h: 30, props: { moveY: -140, speed: 460 } },
         { id: 'bo1', type: 'bouncing_orb', x: 18 * 30, y: 9 * 30, w: 24, h: 24, props: { vx: 135, vy: -140 } },
         { id: 'fs_42', type: 'falling_spike', x: 22 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 52 } }
       ]
@@ -130,7 +130,7 @@ function buildChapter4() {
         { id: 'pt1', type: 'predictive_turret', x: 20 * 30, y: 5 * 30, w: 30, h: 30, props: { interval: 1.6, projSpeed: 225 } },
         { id: 'jm1', type: 'jump_mod', x: 6 * 30, y: 9 * 30, w: 140, h: 180, props: { jumpScale: 1.32 } }
         ,{ id: 'hs_45', type: 'hidden_spike', x: 24 * 30, y: 10 * 30, w: 30, h: 30, props: { range: 48 } },
-        { id: 'tl_45', type: 'tracking_laser', x: 28 * 30, y: 4 * 30, w: 30, h: 30, props: { range: 250, chargeTime: 0.95, fireTime: 0.32 } }
+        { id: 'tl_45', type: 'tracking_laser', x: 28 * 30, y: 4 * 30, w: 30, h: 30, props: { range: 250, chargeTime: 0.68, fireTime: 0.32 } }
       ]
     }));
   }

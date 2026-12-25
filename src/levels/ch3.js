@@ -22,8 +22,8 @@ function buildChapter3() {
       exit: { x: 33 * 30, y: 11 * 30 + 12 },
       traps: [
         { id: 'cb_31', type: 'conveyor_betray', x: 8 * 30, y: 15 * 30, w: 120, h: 30, props: { pushSpeed: 195 } },
-        { id: 'cw1', type: 'closing_walls', x: 13 * 30, y: 10 * 30, w: 30, h: 90, props: { range: 120, moveX: 60, speed: 85 } },
-        { id: 'cw2', type: 'closing_walls', x: 23 * 30, y: 10 * 30, w: 30, h: 90, props: { range: 120, moveX: -60, speed: 85 } },
+        { id: 'cw1', type: 'closing_walls', x: 13 * 30, y: 10 * 30, w: 30, h: 90, props: { range: 145, moveX: 60, speed: 145 } },
+        { id: 'cw2', type: 'closing_walls', x: 23 * 30, y: 10 * 30, w: 30, h: 90, props: { range: 145, moveX: -60, speed: 145 } },
         { id: 'zt1', type: 'zombie_trap', x: 28 * 30, y: 14 * 30, w: 30, h: 30 },
         { id: 'fs_31', type: 'falling_spike', x: 18 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 52 } }
       ]
@@ -180,7 +180,7 @@ function buildChapter3() {
         { id: 'hs1', type: 'hidden_spike', x: 31 * 30, y: 14 * 30, w: 30, h: 30, props: { range: 48 } },
         { id: 'jt_37', type: 'jump_triggered_spike', x: 15 * 30, y: 12 * 30, w: 30, h: 30, props: { range: 70 } },
         { id: 'fs_37', type: 'falling_spike', x: 26 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 52 } },
-        { id: 'rsz_37', type: 'radar_spike_zone', x: 12 * 30, y: 11 * 30, w: 240, h: 120, props: { lockTime: 0.65, spikeH: 44 } }
+        { id: 'rsz_37', type: 'radar_spike_zone', x: 12 * 30, y: 11 * 30, w: 240, h: 120, props: { lockTime: 0.46, spikeH: 44 } }
       ]
     }));
   }

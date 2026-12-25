@@ -21,7 +21,7 @@ function buildChapter1() {
       exit: { x: 31 * 30, y: 11 * 30 + 12 },
       traps: [
         { id: 't1', type: 'disappear_floor', x: 13 * 30, y: 15 * 30, w: 90, h: 30, props: { range: 54 } },
-        { id: 't2', type: 'crumble_floor', x: 22 * 30, y: 15 * 30, w: 90, h: 30, props: { fallDelay: 0.3 } },
+        { id: 't2', type: 'crumble_floor', x: 22 * 30, y: 15 * 30, w: 90, h: 30, props: { fallDelay: 0.20 } },
         { id: 't3', type: 'hidden_spike', x: 27 * 30, y: 14 * 30, w: 30, h: 30, props: { range: 48 } },
         { id: 't4', type: 'falling_spike', x: 20 * 30, y: 2 * 30, w: 26, h: 34, props: { range: 52 } },
         { id: 't5', type: 'jump_triggered_spike', x: 10 * 30, y: 14 * 30, w: 30, h: 30, props: { range: 65 } },
@@ -49,7 +49,7 @@ function buildChapter1() {
       traps: [
         { id: 's1', type: 'lying_sign', x: 5 * 30, y: 15 * 30 + 24, w: 34, h: 36, props: { textZh: '中島最穩 →', textEn: 'MIDDLE IS SAFE →' } },
         { id: 'jt1', type: 'jump_triggered_spike', x: 6 * 30 + 15, y: 16 * 30, w: 30, h: 30, props: { range: 70 } },
-        { id: 'lf_12', type: 'launch_floor', x: 9 * 30, y: 15 * 30, w: 90, h: 30, props: { moveY: -120, speed: 340 } },
+        { id: 'lf_12', type: 'launch_floor', x: 9 * 30, y: 15 * 30, w: 90, h: 30, props: { moveY: -120, speed: 450 } },
         { id: 'f1', type: 'fake_solid', x: 15 * 30, y: 14 * 30, w: 90, h: 30 },
         { id: 'inv1', type: 'invisible_platform', x: 15 * 30 + 10, y: 12 * 30, w: 80, h: 24 },
         { id: 'fl1', type: 'safe_looking_trap', x: 27 * 30 + 15, y: 14 * 30 + 2, w: 28, h: 28 },

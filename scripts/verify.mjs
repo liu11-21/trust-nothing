@@ -1223,4 +1223,120 @@ check('V3.5 modified campaign levels validate and include all expected new traps
   }
 });
 
+check('V3.5 snappy trap responsiveness: gravity acceleration, ceiling range, velocity lead, turret pre-charge & smooth launch carry', () => {
+  // 1. falling_spike at y=60 triggers from floor y=450, accelerates past 500 px/s, velocity-leads when sprinting; range:1 stays chain-only
+  {
+    const tiles = T.buildArena(30, 18, 16);
+    const floorY = 16 * T.TILE_SIZE;
+    const lv = T.makeLevel({
+      id: 'test-fs-resp', chapter: 1, index: 1, nameZh: 'FS', nameEn: 'FS', hintZh: '', hintEn: '',
+      width: 30, height: 18, spawn: { x: 40, y: floorY - 26 }, exit: { x: 800, y: floorY - 48 }, tiles,
+      traps: [
+        { id: 'fs_high', type: 'falling_spike', x: 300, y: 60, w: 26, h: 34, props: { range: 52 } },
+        { id: 'fs_ambush', type: 'falling_spike', x: 520, y: 60, w: 26, h: 34, props: { range: 1 } }
+      ]
+    });
+    const eng = new T.GameEngine();
+    eng.loadLevel(lv);
+    const fsHigh = eng.traps[0];
+    const fsAmbush = eng.traps[1];
+    // Stationary 80px left of center -> should NOT trigger
+    eng.player.x = 300 + 13 - 80 - 10;
+    eng.player.y = 450;
+    eng.player.vx = 0;
+    eng.step({}, T.FIXED_DT);
+    assert.equal(fsHigh.triggered, false, 'Stationary outside range should not trigger falling_spike');
+    // Sprinting right at 235 px/s -> leadDx(0.26) brings player inside range!
+    eng.player.vx = 235;
+    eng.step({ right: true }, T.FIXED_DT);
+    assert.equal(fsHigh.triggered, true, 'Sprinting player should trigger high ceiling falling_spike via velocity lead');
+    // Verify gravity acceleration persists across frames past 500 px/s
+    let peakVy = 0;
+    for (let i = 0; i < 12; i++) {
+      eng.step({}, T.FIXED_DT);
+      peakVy = Math.max(peakVy, fsHigh.vy);
+    }
+    assert.ok(peakVy > 500, `falling_spike must accelerate past 500 px/s (got ${peakVy})`);
+    // Chain-only range: 1 ambush spike must NOT trigger early from sprinting past within 25px
+    eng.player.x = 520 + 13 - 25 - 10;
+    eng.player.vx = 235;
+    eng.step({ right: true }, T.FIXED_DT);
+    assert.equal(fsAmbush.triggered, false, 'range:1 chain-only falling_spike must not trigger early on velocity lead');
+  }
+
+  // 2. falling_text accelerates past 500 px/s and still lands flush on floorY
+  {
+    const tiles = T.buildArena(24, 18, 15);
+    const floorY = 15 * T.TILE_SIZE;
+    const lv = T.makeLevel({
+      id: 'test-ft-accel', chapter: 1, index: 1, nameZh: 'FT', nameEn: 'FT', hintZh: '', hintEn: '',
+      width: 24, height: 18, spawn: { x: 40, y: floorY - 26 }, exit: { x: 640, y: floorY - 48 }, tiles,
+      traps: [{ id: 'ft1', type: 'falling_text', x: 210, y: 120, w: 120, h: 28, props: { range: 64 } }]
+    });
+    const eng = new T.GameEngine();
+    eng.loadLevel(lv);
+    const t = eng.traps[0];
+    eng.player.x = 260;
+    eng.player.y = floorY - 26;
+    eng.step({}, T.FIXED_DT);
+    eng.player.x = 40;
+    let peakVy = 0;
+    for (let i = 0; i < 80 && t.phase < 3; i++) {
+      eng.step({}, T.FIXED_DT);
+      peakVy = Math.max(peakVy, t.vy);
+    }
+    assert.ok(peakVy > 500, `falling_text must accelerate past 500 px/s (got ${peakVy})`);
+    assert.equal(t.phase, 3, 'falling_text should land in phase 3');
+    assert.equal(t.y + t.h, floorY, `falling_text must land flush on floor (got ${t.y + t.h} vs ${floorY})`);
+  }
+
+  // 3. predictive_turret pre-charges out of range and fires within 0.45s upon entering range
+  {
+    const tiles = T.buildArena(36, 14, 12);
+    const lv = T.makeLevel({
+      id: 'test-pt-pre', chapter: 4, index: 5, nameZh: 'PT', nameEn: 'PT', hintZh: '', hintEn: '',
+      width: 36, height: 14, spawn: { x: 40, y: 334 }, exit: { x: 960, y: 334 }, tiles,
+      traps: [{ id: 'pt1', type: 'predictive_turret', x: 750, y: 240, w: 30, h: 30, props: { range: 300, interval: 1.5 } }]
+    });
+    const eng = new T.GameEngine();
+    eng.loadLevel(lv);
+    for (let i = 0; i < 90; i++) eng.step({}, T.FIXED_DT);
+    assert.equal(eng.projectiles.length, 0, 'Turret must not fire while out of range');
+    // Walk into range
+    eng.player.x = 580;
+    eng.player.y = 334;
+    let firedAt = -1;
+    for (let i = 1; i <= 27; i++) { // 27 * 1/60 = 0.45s
+      eng.step({}, T.FIXED_DT);
+      if (eng.projectiles.length > 0) { firedAt = i; break; }
+    }
+    assert.ok(firedAt > 0, 'Pre-charged predictive_turret must fire within 0.45s of entering range');
+  }
+
+  // 4. launch_floor carries standing player smoothly with no double-carry gap
+  {
+    const tiles = T.buildArena(24, 14, 11);
+    const lv = T.makeLevel({
+      id: 'test-lf-smooth', chapter: 1, index: 2, nameZh: 'LF', nameEn: 'LF', hintZh: '', hintEn: '',
+      width: 24, height: 14, spawn: { x: 40, y: 240 }, exit: { x: 640, y: 240 }, tiles,
+      traps: [{ id: 'lf1', type: 'launch_floor', x: 180, y: 270, w: 90, h: 30, props: { igniteDelay: 0.07, moveY: -120, speed: 460, ejectVy: -160 } }]
+    });
+    const eng = new T.GameEngine();
+    eng.loadLevel(lv);
+    const t = eng.traps[0];
+    eng.player.x = 215;
+    eng.player.y = 244;
+    eng.player.onGround = true;
+    for (let i = 0; i < 30 && t.phase < 3; i++) {
+      eng.step({}, T.FIXED_DT);
+      if (t.phase === 2) {
+        const hb = eng.getPlayerHitbox();
+        const gap = Math.abs(hb.y + hb.h - t.y);
+        assert.ok(gap <= 6, `Player should stay flush on rising launch_floor (gap=${gap})`);
+      }
+    }
+    assert.equal(t.phase, 3, 'launch_floor should reach apex');
+  }
+});
+
 console.log(`\nALL ${passed} VERIFICATION CHECKS PASSED!`);
