@@ -2,7 +2,7 @@
 const STORAGE_KEY = 'trust_nothing_save_v3';
 const LEGACY_KEY_V2 = 'trust_nothing_save_v2';
 const LEGACY_KEY_V1 = 'trust_nothing_save_v1';
-const MAX_GHOST_BYTES = 1600;
+const MAX_GHOST_BYTES = 4800; // v2 stores three-digit masks and explicit edge frames
 
 function createDefaultNarratorMemory() {
   return {
@@ -81,10 +81,10 @@ function clamp(v, min, max, fallback) {
 function encodeRLEInputs(frames) {
   if (!Array.isArray(frames) || !frames.length) return '';
   const runs = [];
-  let cur = frames[0] & 7;
+  let cur = frames[0] & 255;
   let len = 1;
   for (let i = 1; i < frames.length; i++) {
-    const mask = frames[i] & 7;
+    const mask = frames[i] & 255;
     if (mask === cur && len < 999) {
       len++;
     } else {
