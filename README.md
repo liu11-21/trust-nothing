@@ -1,4 +1,4 @@
-# 別相信任何東西 | Trust Nothing (V3.6)
+# 別相信任何東西 | Trust Nothing (V3.6.1)
 
 從「挑戰模式」進入外傳、守關戰、每日三關或回聲追獵。這些模式各自記錄最佳時間，不解鎖主線、不覆蓋主線幽靈。全域死亡與遊玩統計仍會累計。
 
@@ -174,7 +174,16 @@ trust-nothing/
 
 ## 小群多人聯機（Cloudflare 免費版）
 
-無需租用 VPS！本專案使用 **Cloudflare Workers Free + SQLite Durable Objects + WebSocket Hibernation API** 實作小群聯機（每房最多 10 人，待機 0 時長計費，每日免費額度足以讓 4 人遊玩超過 13 小時）。
+本專案使用 Cloudflare Workers Free、SQLite Durable Objects 和 WebSocket Hibernation API，每房最多 10 人。可遊玩時間取決於所有房間和同帳戶其他服務的合計用量，不保證固定時數。
+
+### V3.6.1 免費方案保護
+
+- 同一 Worker 部署的所有房間共用一個每日預算帳本，UTC 零時（台灣 08:00）按日期重新計算。這是遊戲的預留點數，並非 Cloudflare 帳戶餘額或付費上限。大廳顯示最近一次配額更新的快照。
+- 70,000 點規劃預算。每次加入預留 35 點（500 筆普通訊息及 10 點餘裕），後續每批 104 點（2,000 筆及 4 點餘裕）；中途離開不退點。每 20 筆普通訊息消耗一點。為資料庫操作額外加權：紀錄通關／開賽／改模式各 7 點，管理員攻擊／切關各 3 點，錦標賽開賽／下一輪各 12 點。重複資料或未改善的成績避免重寫。
+- 達 56,000 點後，玩家在下一次取得配額時降為移動 2 Hz、靜止每 10 秒一次。一般狀態移動 5 Hz、高速或空中 8 Hz、靜止每 5 秒一次。重生、進度歸零等事件可提前發送。剩餘預算不足整批或帳本不可用時，拒絕新批次並以 4008 關閉該連線，不自動重試；已取得的配額可繼續使用至耗盡或跨日。
+- 前端在背景不傳位置與心跳；背景 2 分鐘、無活動 15 分鐘後於下次檢查斷線。心跳只在無傳送滿 60 秒後發送。計時器被瀏覽器暫停時可能延後處理。其他意外斷線最多退避重試 3 次。單人遊戲不依賴帳本。
+- 限制：未連線的 HTTP 探測、遭拒請求、舊版流量、其他 Worker、SQL 實際讀寫行數、累計容量與 DO 活躍時間並不由此帳本精確計量，仍可能先達免費上限。官方：[Workers 限制](https://developers.cloudflare.com/workers/platform/limits/)及 [Durable Objects 定價](https://developers.cloudflare.com/durable-objects/platform/pricing/)。
+- 回歸：根目錄執行 `npm run verify`。可選用 Node 22 在 multiplayer 目錄執行 `npm install`、`npm run test:budget`。整合測試只建立本機 Miniflare 的臨時房間，不會連線到正式帳本。
 
 ### 透過 GitHub Actions 自動部署（3 步驟）
 1. 登入 Cloudflare Dashboard → 右側取得你的 **Account ID**。

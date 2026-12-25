@@ -1,6 +1,6 @@
 {
   "name": "trust-nothing",
-  "version": "3.6.0",
+  "version": "3.6.1",
   "private": true,
   "type": "module",
   "description": "別相信任何東西 (Trust Nothing) — Zero-dependency troll platformer with 50 stages, 80 traps, dynamic Web Audio, narrator system, and level editor.",

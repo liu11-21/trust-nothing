@@ -34,7 +34,8 @@ class TrustNothingApp {
     });
 
     this.mp = new MultiplayerClient({
-      onStatus: () => {
+      onStatus: status => {
+        if (status === 'budget' || status === 'idle') this.showToast(this._mpNotice(status));
         if (this.screen === 'multiplayer') this._renderMultiplayer();
         this._updateMpInGameBar();
       },
@@ -177,6 +178,7 @@ class TrustNothingApp {
     // Tab visibility reliability: auto-pause & suspend audio when hidden
     this._onVisibilityChange = () => {
       if (typeof document === 'undefined') return;
+      this.mp.visibility(document.hidden);
       if (document.hidden) {
         this.input.clearAll();
         this.save.flush();
@@ -209,6 +211,12 @@ class TrustNothingApp {
     if (this.input) this.input.isTouchDevice = isTouch;
     if (this.engine) this.engine.isTouchDevice = isTouch;
     return isTouch;
+  }
+
+  _mpNotice(status) {
+    const zh = this.lang() === 'zh-TW';
+    if (status === 'idle') return zh ? '閒置離線，可重新連線' : 'Idle disconnect. Rejoin when ready.';
+    return zh ? '多人預算用完或暫時無法確認，單人仍可玩' : 'Multiplayer budget exhausted or unavailable. Solo play still works.';
   }
 
   _prankLabel(kind) {
@@ -310,6 +318,9 @@ class TrustNothingApp {
     }
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', this._onVisibilityChange);
+      const markActive = () => { this.mp.lastActivity = Date.now(); };
+      document.addEventListener('keydown', markActive);
+      document.addEventListener('pointerdown', markActive, {passive:true});
       document.addEventListener('pointerdown', (e) => {
         if (this.hudMoreOpen && !e.target?.closest?.('.tn-hud-more-wrap')) {
           this.hudMoreOpen = false;
@@ -384,7 +395,7 @@ class TrustNothingApp {
         <section id="screen-menu" class="tn-screen tn-center tn-menu-screen">
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
-            <div class="tn-badge">V3.6 • 50 + 50 STAGES • 6 BOSSES</div>
+            <div class="tn-badge">V3.6.1 • 50 + 50 STAGES • 6 BOSSES</div>
             <h1 id="menu-title" class="tn-title"></h1>
             <div id="menu-subtitle" class="tn-subtitle"></div>
             <p id="menu-tagline" class="tn-tagline"></p>
@@ -2491,6 +2502,8 @@ class TrustNothingApp {
     if (!body || !pill) return;
 
     const statusMap = {
+      budget: this._mpNotice('budget'),
+      idle: this._mpNotice('idle'),
       disconnected: this.t('mpStatusDisconnected'),
       connecting: this.t('mpStatusConnecting'),
       connected: `${this.t('mpStatusConnected')} · ${this.mp.roomCode}${this.mp.latencyMs ? ` (${this.mp.latencyMs}ms)` : ''}`,
@@ -2533,6 +2546,10 @@ class TrustNothingApp {
 
     body.innerHTML = `
       <p class="tn-ch-desc" style="text-align:center">${this.t('mpSubtitle')}</p>
+      ${connected && this.mp.budget ? '<p class="tn-ch-desc">' +
+        (this.lang()==='en'?'Game budget reserved (estimate, UTC): ':'遊戲已預留預算（估算，台灣 08:00 重置）：') +
+        Math.ceil(100*this.mp.budget.spent/this.mp.budget.limit)+'%'+
+        (this.mp.budget.slow ? (this.lang()==='en'?' · low traffic':' · 省流模式') : '')+'</p>' : ''}
       <div class="tn-mp-grid">
         <div class="tn-mp-card">
           <div class="tn-set-group">

@@ -1,13 +1,15 @@
 {
   "name": "trust-nothing-mp",
-  "version": "1.0.0",
+  "version": "3.6.1",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
+    "test:budget": "node check-budget.cjs",
     "deploy": "wrangler deploy"
   },
   "devDependencies": {
+    "miniflare": "4.20260426.0",
     "wrangler": "^4.0.0"
   }
 }

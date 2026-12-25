@@ -85,7 +85,7 @@ console.log('Running Trust Nothing V3 verification suite...\n');
 // 1. HTML build & syntax integrity
 check('Single-file HTML contains script & zero unclosed inline </script>', () => {
   const html = fs.readFileSync(path.join(ROOT, 'v2_trust_nothing.html'), 'utf8');
-  assert.ok(html.includes('<title>別相信任何東西 V3.6 | Trust Nothing</title>'), 'Title should be V3.6');
+  assert.ok(html.includes('<title>別相信任何東西 V3.6.1 | Trust Nothing</title>'), 'Title should be V3.6.1');
   assert.equal((html.match(/<\/script>/gi) || []).length, 1, 'Exactly one closing script tag');
 });
 
@@ -768,7 +768,7 @@ check('MultiplayerClient roster updates all mp.you fields and sendPosition flush
 
 check('Cloudflare Worker excludes closing socket on host migration and resets tournament deaths', () => {
   const worker = fs.readFileSync(path.join(ROOT, 'multiplayer/src/index.js'), 'utf8');
-  assert.ok(worker.includes("version: '3.4.2'"), 'Worker health version should be 3.4.2');
+  assert.ok(worker.includes("version: '3.6.1'"), 'Worker health version should be 3.6.1');
   assert.ok(worker.includes('_getActiveSockets(excludeWs = null)'), 'Worker must filter closing sockets');
   assert.ok(worker.includes('this._broadcastRoster(ws)'), 'webSocketClose/Error must exclude closing socket');
   assert.ok(worker.includes('m.deaths = 0;'), 'tournament_start must reset player deaths');
@@ -1550,7 +1550,7 @@ check('Director race keeps host in lobby and sends one attack per cooldown to ru
   const Room=vm.runInNewContext(defs+cls+'\nTrustRoom',{DurableObject:class {},checkSocketMessageRate:MpSec.checkSocketMessageRate});
   const room=Object.create(Room.prototype);
   const data={mode:'director'};
-  const socket=(id,isHost)=>({meta:{id,isHost,name:id},inbox:[],
+  const socket=(id,isHost)=>({readyState:1,meta:{id,isHost,name:id,grant:{day:Math.floor(Date.now()/86400000),credits:2000}},inbox:[],
     deserializeAttachment(){return {...this.meta}},serializeAttachment(m){this.meta=m},
     send(raw){this.inbox.push(JSON.parse(raw))}});
   const host=socket('A',true),runner=socket('B',false);
@@ -1600,6 +1600,67 @@ check('Archive: 50 distinct layouts clear on recorded inputs, last pack needs fo
   }
   assert.equal(seen.size,50);
   assert.ok(T.archivesOpen(T.sanitizeTrials({archives:records}).archives));
+});
+
+check('Daily grants: shared reserve, 80% slowdown, fail closed and UTC reset',()=>{
+  const source=fs.readFileSync(path.join(ROOT,'multiplayer/src/index.js'),'utf8');
+  const {allocate,messageCost}=vm.runInNewContext(source.slice(source.indexOf('const MAX_ROOM_PLAYERS'),source.indexOf('const isolateLimiter'))+'\n({allocate,messageCost})');
+  const a=allocate(null,1,true);
+  assert.equal(a.spent,35);
+  assert.equal(a.credits,500);
+  assert.equal(allocate(a,1,false).spent,139);
+  assert.equal(allocate({day:1,spent:55896},1,false).slow,true);
+  assert.equal(allocate({day:1,spent:55895},1,false).slow,false);
+  assert.equal(allocate({day:1,spent:69999},1,true),null);
+  assert.equal(allocate({day:1,spent:70000},2,true).spent,35);
+  assert.equal(messageCost('pos'),1);
+  assert.ok(messageCost('clear')>messageCost('pos'));
+});
+
+check('Adaptive position traffic: walk, air, idle, hidden, dead and budget mode',()=>{
+  const orig=sandbox.performance.now;
+  let now=0;
+  sandbox.performance.now=()=>now;
+  const count=(vx,vy,slow=false,alive=true)=>{
+    let n=0;
+    const mp=new T.MultiplayerClient();
+    mp.status='connected'; mp.budget={slow};
+    mp.ws={readyState:1,send:()=>n++};
+    // Long virtual straightaway: do not accidentally trigger the 0% reset edge.
+    const g=new T.GameEngine();g.loadLevel({...T.ALL_LEVELS[0],exit:{x:30000,y:300}});
+    Object.assign(g.player,{vx,vy,alive});
+    for(now=0;now<60000;now+=5) {
+      g.player.x=70+vx*now/1000;
+      g.player.y=300+vy*now/1000;
+      mp.sendPosition(g,now===0);
+    }
+    return n;
+  };
+  try {
+    assert.equal(count(235,0),300);
+    assert.equal(count(245,0),480);
+    assert.equal(count(100,200),480);
+    assert.equal(count(0,0),12);
+    assert.equal(count(235,0,true),120);
+    assert.equal(count(0,0,false,false),1);
+    sandbox.document.hidden=true;
+    assert.equal(count(235,0),0);
+  } finally { sandbox.document.hidden=false; sandbox.performance.now=orig; }
+});
+
+check('Heartbeats suppressed while active, idle and background disconnect without reconnect',()=>{
+  for(const background of [true,false]){
+    let sent=0;
+    const mp=new T.MultiplayerClient();
+    mp.status='connected';
+    mp.ws={readyState:1,send:()=>sent++,close(){}};
+    mp.lastActivity=mp.lastTraffic=1000;
+    mp.maintain(59000);assert.equal(sent,0);
+    mp.maintain(61000);assert.equal(sent,1);
+    if(background) mp.hiddenSince=1000;
+    mp.maintain(background?121000:901000);
+    assert.equal(mp.status,'idle');assert.ok(mp.manualClose);
+  }
 });
 
 // Diagnostic, not a difficulty metric. Passive zones need not set triggered.
