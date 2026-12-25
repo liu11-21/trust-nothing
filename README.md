@@ -1,8 +1,8 @@
-# 別相信任何東西 | Trust Nothing (V3.4)
+# 別相信任何東西 | Trust Nothing (V3.4.1)
 
 > 每一塊地板都在說謊，連旁白也在等你犯錯。
 
-《別相信任何東西（Trust Nothing）》是一款**零外部依賴、純前端單檔可離線執行**的惡意心理平台跳躍遊戲。內含 **6 大章節共 50 個手工關卡**、**74 種獨特陷阱機關（含 4 種範圍追蹤類陷阱）**、**PC／行動端雙端自適應架構（`body.is-desktop` / `body.is-touch`、`Viewport2D`、動態浮動搖桿＋自動衝刺與 Thumb-Arc 按鍵區）**、**手機網頁版 PWA App 模式**、**Cloudflare 免費版多人聯機（4 種模式＋6 種惡作劇，含無縫房主移交）**、**六幕劇動態旁白系統**、**Web Audio 動態反應配樂**、**確定性幽靈重播（Ghost Replay）** 與 **完整關卡編輯器**，並支援繁體中文／英文雙語切換、鍵盤／觸控（動態搖桿或 D-Pad）／手把操作。
+《別相信任何東西（Trust Nothing）》是一款**零外部依賴、純前端單檔可離線執行**的惡意心理平台跳躍遊戲。內含 **6 大章節共 50 個手工關卡**、**74 種獨特陷阱機關（含 4 種範圍追蹤類陷阱）**、**PC／行動端雙端自適應架構（`body.is-desktop` / `body.is-touch`、`Viewport2D`、動態浮動搖桿＋自動衝刺與 Thumb-Arc 按鍵區）**、**手機版強制橫屏與全螢幕（加大按鍵與文字）**、**手機網頁版 PWA App 模式**、**Cloudflare 免費版多人聯機（4 種模式＋6 種惡作劇，含無縫房主移交）**、**六幕劇動態旁白系統**、**Web Audio 動態反應配樂**、**確定性幽靈重播（Ghost Replay）** 與 **完整關卡編輯器**，並支援繁體中文／英文雙語切換、鍵盤／觸控（動態搖桿或 D-Pad）／手把操作。
 
 ---
 
@@ -18,7 +18,7 @@
 # 重新打包產生單檔 v2_trust_nothing.html 與 index.html
 npm run build
 
-# 執行無頭自動化驗證（30 項檢查：50 關結構、74 陷阱覆蓋、範圍追蹤、PWA、多人 V3.4、Viewport2D、動態搖桿、觸控手感補償與物理重播）
+# 執行無頭自動化驗證（31 項檢查：50 關結構、74 陷阱覆蓋、範圍追蹤、PWA、多人 V3.4、強制橫向遷移、Viewport2D、動態搖桿、觸控手感補償與物理重播）
 npm run test
 
 # 一鍵建置並驗證
@@ -186,6 +186,17 @@ trust-nothing/
 ---
 
 ## 版本歷程（Changelog）
+
+### V3.4.1（2026-12-25）— 手機版強制橫屏與全螢幕＋加大按鍵與文字
+- **手機版強制橫屏與全螢幕（[manifest.webmanifest](manifest.webmanifest)、[src/save/saveManager.js](src/save/saveManager.js)、[src/ui/app.js](src/ui/app.js)、[src/styles.css](src/styles.css)）**：
+  - PWA `manifest.webmanifest` 升級為 `"display": "fullscreen"`、`"display_override": ["fullscreen", "standalone"]` 與 `"orientation": "landscape"`。
+  - 行動端預設開啟 `enforceLandscape: true`（舊存檔透過 `enforceLandscapeMigrated` 自動一次性遷移開啟，並保留手動關閉後的偏好）；直向觸控視窗全站顯示無障礙 `#rotate-overlay` 引導遮罩（脈衝旋轉圖示＋「一鍵全螢幕並鎖定橫向」按鈕＋iOS 手動旋轉說明），並於遮罩期間暫停遊戲模擬與清空輸入。
+  - 於開始遊戲／選關／挑戰模式／編輯器試玩／聯機開戰手勢自動呼叫 `requestFullscreen()` 與 `screen.orientation.lock('landscape')`（iOS Safari 等不支援裝置自動優雅降級並提示關閉直向鎖定／加入主畫面）；於行動端主選單與 HUD 新增專屬全螢幕按鈕（`.mobile-only-fs`，桌面端與已安裝 PWA 自動隱藏）。
+- **全面加大按鍵與文字（[src/styles.css](src/styles.css)、[src/render/renderer.js](src/render/renderer.js)）**：
+  - 主介面改採流體 `rem`/`clamp()` 字級，放大 `.tn-btn`（觸控最小高 `52px`、`1.06rem`）、`.tn-btn-sm`（`46px`）、`.tn-btn-xs`（`40px`）、HUD 膠囊標籤、多人訊息列、Toast、彈窗、與橫向底部導覽列（`--tabbar-h: 52px`，主選單改為三欄按鈕）。
+  - 加大橫向掌機側翼控制區（`144px–186px`）、虛擬搖桿（`116–144px`）、D-Pad 按鍵（`60–76px`）、跳躍鍵（直向 `84px`／橫向 `82–96px`）、重試鍵（`52–62px`）與提示／表情鍵（`48–58px`），並將觸控縮放上限由 `1.18` 提升至 `1.5`（CSS `--tc-ctrl-scale` 上限 `1.30`）。
+  - Canvas 行動端文字放大（旁白列、進度條、狀態徽章、通關橫幅、假倒數、指示牌氣泡與遠端玩家名牌），並保留本機金色 `▾` 標記與名牌間距。
+- **驗證（[scripts/verify.mjs](scripts/verify.mjs)）**：擴充至 **31/31 自動化檢查全數通過**（更新 PWA `fullscreen`/`landscape` 驗證，新增 `enforceLandscape` 遷移與 `touchSize` 上限測試）。
 
 ### V3.4（2026-12-25）— 雙端改造（PC／行動端）＋聯機與 QA 全面修復
 - **雙端自適應架構（[src/ui/app.js](src/ui/app.js)、[src/styles.css](src/styles.css)）**：

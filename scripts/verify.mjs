@@ -440,7 +440,9 @@ check('vortex_tracker applies radial pull velocity inside range', () => {
 // 8. PWA & Mobile App Shell integrity
 check('PWA manifest, service worker, icons (<30KB) and template meta tags exist', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8'));
-  assert.equal(manifest.display, 'standalone');
+  assert.equal(manifest.display, 'fullscreen');
+  assert.equal(manifest.orientation, 'landscape');
+  assert.ok(Array.isArray(manifest.display_override) && manifest.display_override.includes('fullscreen') && manifest.display_override.includes('standalone'));
   assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 2);
   assert.ok(fs.existsSync(path.join(ROOT, 'sw.js')));
   assert.ok(fs.existsSync(path.join(ROOT, 'icon.svg')));
@@ -770,6 +772,36 @@ check('Cloudflare Worker excludes closing socket on host migration and resets to
   assert.ok(worker.includes('m.deaths = 0;'), 'tournament_start must reset player deaths');
   assert.ok(worker.includes('meta.progress = 0;'), 'death must reset meta.progress');
   assert.ok(worker.includes('m.progress = 0;'), 'shared_fate team wipe must reset socket progress');
+});
+
+check('SaveManager defaults enforceLandscape to true, migrates legacy saves, and preserves explicit opt-out', () => {
+  const fresh = T.createDefaultSettings();
+  assert.equal(fresh.enforceLandscape, true);
+  assert.equal(fresh.enforceLandscapeMigrated, true);
+
+  // Legacy save without enforceLandscapeMigrated should migrate to true
+  const legacy = T.validateAndMigrateSave({
+    version: 3,
+    unlockedLevel: 1,
+    settings: { enforceLandscape: false }
+  });
+  assert.equal(legacy.settings.enforceLandscape, true, 'Legacy save must migrate enforceLandscape to true');
+  assert.equal(legacy.settings.enforceLandscapeMigrated, true);
+
+  // New save where user explicitly turned it off must stay false
+  const optOut = T.validateAndMigrateSave({
+    version: 3,
+    unlockedLevel: 1,
+    settings: { enforceLandscape: false, enforceLandscapeMigrated: true }
+  });
+  assert.equal(optOut.settings.enforceLandscape, false, 'Explicit opt-out after migration must be preserved');
+  assert.equal(optOut.settings.enforceLandscapeMigrated, true);
+
+  // Verify touchSize allows up to 1.5
+  const big = T.validateAndMigrateSave({ version: 3, unlockedLevel: 1, settings: { touchSize: 1.5 } });
+  assert.equal(big.settings.touchSize, 1.5);
+  const clamped = T.validateAndMigrateSave({ version: 3, unlockedLevel: 1, settings: { touchSize: 2.0 } });
+  assert.equal(clamped.settings.touchSize, 1.5);
 });
 
 console.log(`\nALL ${passed} VERIFICATION CHECKS PASSED!`);

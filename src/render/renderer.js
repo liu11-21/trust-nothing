@@ -319,6 +319,11 @@ class GameRenderer {
 
     // Multiplayer Live Colored Friend Ghosts (lower alpha + staggered nameplates so local Pipo stands out)
     if (engine.remotePeers && engine.remotePeers.length) {
+      const isTouchPeers = !!engine.isTouchDevice;
+      const npFontPx = isTouchPeers ? 12.5 : 10.5;
+      const npH = isTouchPeers ? 15 : 13;
+      const npInitOff = isTouchPeers ? 21 : 17;
+      const npStep = isTouchPeers ? 17 : 14;
       const placedLabels = [];
       if (engine.player.alive) {
         placedLabels.push({ x: engine.player.x + 10, y: engine.player.y - 11 });
@@ -330,28 +335,29 @@ class GameRenderer {
           ? (Math.floor(this.time * 10) % 2 === 0 ? 'run1' : 'run2')
           : (PIPO_FRAMES[peer.anim] ? peer.anim : 'idle');
         this._drawPipo(ctx, peer.x - 2, peer.y - 2, peer.facing || 1, peer.gravDir || 1, pFrame, 1, 1, 1, 0, peer.color || '#38bdf8');
-        ctx.globalAlpha = 0.92;
-        ctx.font = 'bold 9.5px sans-serif';
+        ctx.globalAlpha = 0.94;
+        ctx.font = `bold ${npFontPx}px sans-serif`;
         ctx.textAlign = 'center';
         const label = peer.name || 'Friend';
-        const lw = ctx.measureText(label).width + 8;
+        const lw = ctx.measureText(label).width + 10;
         let slot = 0;
-        let ly = peer.y - 17;
-        while (slot < 4 && placedLabels.some((p) => Math.abs(p.x - (peer.x + 10)) < 42 && Math.abs(p.y - ly) < 16)) {
+        let ly = peer.y - npInitOff;
+        while (slot < 4 && placedLabels.some((p) => Math.abs(p.x - (peer.x + 10)) < 48 && Math.abs(p.y - ly) < npH + 3)) {
           slot++;
-          ly -= 14;
+          ly -= npStep;
         }
         placedLabels.push({ x: peer.x + 10, y: ly });
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
-        ctx.fillRect(peer.x + 10 - lw / 2, ly, lw, 12);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.84)';
+        ctx.fillRect(peer.x + 10 - lw / 2, ly, lw, npH);
         ctx.fillStyle = peer.color || '#38bdf8';
-        ctx.fillText(label, peer.x + 10, ly + 9);
+        ctx.fillText(label, peer.x + 10, ly + npH - 3.5);
         if (peer.bubble) {
           const bw = ctx.measureText(peer.bubble).width + 10;
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
-          ctx.fillRect(peer.x + 10 - bw / 2, ly - 15, bw, 13);
+          const bh = npH + 1;
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+          ctx.fillRect(peer.x + 10 - bw / 2, ly - bh - 3, bw, bh);
           ctx.fillStyle = '#0f172a';
-          ctx.fillText(peer.bubble, peer.x + 10, ly - 5);
+          ctx.fillText(peer.bubble, peer.x + 10, ly - 6);
         }
         ctx.restore();
       }
@@ -475,20 +481,25 @@ class GameRenderer {
     }
 
     // Psychological Fake Countdown HUD
+    const isTouchHud = !!engine.isTouchDevice;
     if (engine.fakeCountdownVal > 0) {
-      ctx.fillStyle = 'rgba(127, 29, 29, 0.84)';
-      ctx.fillRect(vw - 148, topY, 134, 34);
+      const cdW = isTouchHud ? 168 : 140;
+      const cdH = isTouchHud ? 40 : 34;
+      const cdX = vw - cdW - 14;
+      ctx.fillStyle = 'rgba(127, 29, 29, 0.88)';
+      ctx.fillRect(cdX, topY, cdW, cdH);
       ctx.strokeStyle = '#facc15';
-      ctx.strokeRect(vw - 148, topY, 134, 34);
+      ctx.strokeRect(cdX, topY, cdW, cdH);
       ctx.fillStyle = '#fef08a';
-      ctx.font = 'bold 17px monospace';
-      ctx.fillText(`💣 ${engine.fakeCountdownVal.toFixed(1)}s`, vw - 134, topY + 23);
+      ctx.font = `bold ${isTouchHud ? 22 : 18}px monospace`;
+      ctx.fillText(`💣 ${engine.fakeCountdownVal.toFixed(1)}s`, cdX + 14, topY + (isTouchHud ? 27 : 23));
     }
 
     const hasNarrator = !!(engine.narrator && engine.narrator.timer > 0 && engine.narrator.currentText);
     const hasPeers = !!(engine.remotePeers && engine.remotePeers.length);
-    const progressBarY = hasNarrator ? topY + 36 : topY;
-    const bannerY = hasPeers ? progressBarY + 20 : (hasNarrator ? topY + 36 : topY);
+    const narrH = isTouchHud ? 40 : 32;
+    const progressBarY = hasNarrator ? topY + narrH + 6 : topY;
+    const bannerY = hasPeers ? progressBarY + 22 : (hasNarrator ? topY + narrH + 6 : topY);
 
     // Offscreen Friend Edge Indicators
     if (hasPeers) {
@@ -559,49 +570,57 @@ class GameRenderer {
     if (engine.cameraFlipped && reduceMotion) badges.push(engine.lang === 'zh-TW' ? '↻ 顛倒視界(安全)' : '↻ INVERTED');
     if (engine.exitLocked) badges.push(engine.lang === 'zh-TW' ? '🔒 出口已上鎖' : '🔒 LOCKED');
     if (badges.length) {
-      ctx.font = 'bold 13px monospace';
+      const badgeH = isTouchHud ? 30 : 24;
+      ctx.font = `bold ${isTouchHud ? 17 : 14}px monospace`;
       let bx = 14;
       for (const b of badges) {
-        const bw = ctx.measureText(b).width + 18;
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
-        ctx.fillRect(bx, topY, bw, 24);
+        const bw = ctx.measureText(b).width + 20;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
+        ctx.fillRect(bx, topY, bw, badgeH);
         ctx.strokeStyle = '#38bdf8';
-        ctx.strokeRect(bx, topY, bw, 24);
+        ctx.strokeRect(bx, topY, bw, badgeH);
         ctx.fillStyle = '#f8fafc';
-        ctx.fillText(b, bx + 9, topY + 16);
+        ctx.fillText(b, bx + 10, topY + (isTouchHud ? 21 : 17));
         bx += bw + 8;
       }
     }
 
-    // Non-blocking V3 Narrator Strip
+    // Non-blocking V3 Narrator Strip (auto-fits font size so long lines never clip)
     if (hasNarrator) {
       const msg = engine.narrator.currentText;
-      ctx.font = 'bold 13.5px sans-serif';
-      const mw = Math.min(vw - 28, ctx.measureText(msg).width + 44);
+      let narrFontPx = isTouchHud ? 18 : 14.5;
+      const maxMsgW = Math.max(120, vw - 76);
+      ctx.font = `bold ${narrFontPx}px sans-serif`;
+      while (narrFontPx > 13 && ctx.measureText(msg).width > maxMsgW) {
+        narrFontPx -= 1;
+        ctx.font = `bold ${narrFontPx}px sans-serif`;
+      }
+      const mw = Math.min(vw - 24, ctx.measureText(msg).width + 48);
       const mx = (vw - mw) * 0.5;
-      ctx.fillStyle = 'rgba(11, 15, 25, 0.84)';
-      ctx.fillRect(mx, topY, mw, 30);
-      ctx.strokeStyle = 'rgba(244, 63, 94, 0.8)';
-      ctx.strokeRect(mx, topY, mw, 30);
+      ctx.fillStyle = 'rgba(11, 15, 25, 0.88)';
+      ctx.fillRect(mx, topY, mw, narrH);
+      ctx.strokeStyle = 'rgba(244, 63, 94, 0.84)';
+      ctx.strokeRect(mx, topY, mw, narrH);
       ctx.fillStyle = '#fda4af';
-      ctx.fillText('🎭', mx + 10, topY + 20);
+      ctx.fillText('🎭', mx + 10, topY + narrH * 0.5 + narrFontPx * 0.34);
       ctx.fillStyle = '#f1f5f9';
-      ctx.fillText(msg, mx + 32, topY + 20);
+      ctx.fillText(msg, mx + 34, topY + narrH * 0.5 + narrFontPx * 0.34);
     }
 
     if (engine.bannerTimer > 0) {
-      const bw = Math.min(vw - 24, 400);
+      const bannerH = isTouchHud ? 40 : 34;
+      const bw = Math.min(vw - 24, isTouchHud ? 460 : 400);
       const bx = (vw - bw) * 0.5;
       const by = bannerY;
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
-      ctx.fillRect(bx, by, bw, 34);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+      ctx.fillRect(bx, by, bw, bannerH);
       ctx.strokeStyle = '#facc15';
       ctx.lineWidth = 2;
-      ctx.strokeRect(bx, by, bw, 34);
+      ctx.strokeRect(bx, by, bw, bannerH);
       ctx.fillStyle = '#fef08a';
-      ctx.font = 'bold 15px sans-serif';
+      ctx.font = `bold ${isTouchHud ? 20 : 16}px sans-serif`;
       ctx.textAlign = 'center';
-      ctx.fillText(engine.bannerText, vw * 0.5, by + 22);
+      ctx.fillText(engine.bannerText, vw * 0.5, by + (isTouchHud ? 27 : 23));
       ctx.textAlign = 'left';
     }
 
@@ -1639,13 +1658,15 @@ class GameRenderer {
           ctx.strokeStyle = '#fef3c7';
           ctx.strokeRect(t.x + 1, t.y + 1, t.w - 2, 18);
           const msg = engine.lang === 'zh-TW' ? (t.props.textZh || '安全 →') : (t.props.textEn || 'SAFE →');
-          ctx.font = 'bold 11px sans-serif';
-          const tw = ctx.measureText(msg).width + 12;
-          ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
-          ctx.fillRect(t.x + t.w / 2 - tw / 2, t.y - 24, tw, 18);
+          const signFontPx = engine.isTouchDevice ? 13.5 : 11.5;
+          const signH = engine.isTouchDevice ? 22 : 18;
+          ctx.font = `bold ${signFontPx}px sans-serif`;
+          const tw = ctx.measureText(msg).width + 14;
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+          ctx.fillRect(t.x + t.w / 2 - tw / 2, t.y - signH - 6, tw, signH);
           ctx.fillStyle = '#fef08a';
           ctx.textAlign = 'center';
-          ctx.fillText(msg, t.x + t.w / 2, t.y - 11);
+          ctx.fillText(msg, t.x + t.w / 2, t.y - signH * 0.5 - 2);
           ctx.textAlign = 'left';
           break;
         }

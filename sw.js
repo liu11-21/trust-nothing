@@ -1,5 +1,5 @@
-// Trust Nothing V3.2 Service Worker — lightweight offline shell caching
-const CACHE_NAME = 'trust-nothing-v3-2';
+// Trust Nothing V3.4.1 Service Worker — lightweight offline shell caching
+const CACHE_NAME = 'trust-nothing-v3-4-1';
 const PRECACHE_URLS = [
   './',
   './index.html',

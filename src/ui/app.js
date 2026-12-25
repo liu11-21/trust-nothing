@@ -130,7 +130,7 @@ class TrustNothingApp {
     this._popHandling = false;
     this._editorAutoCollapsed = false;
     this._touchForced = false;
-    this._rotateDismissed = false;
+    this._portraitBlocked = false;
     this._suppressPeerDeathToastUntil = 0;
     this._hudEls = null;
     this._hudCache = {};
@@ -228,23 +228,77 @@ class TrustNothingApp {
     appEl.style.setProperty('--toast-top', `${Math.max(48, Math.ceil(bottom + 6))}px`);
   }
 
+  _isFullscreen() {
+    if (typeof document === 'undefined') return false;
+    return !!(document.fullscreenElement || document.webkitFullscreenElement);
+  }
+
+  async _enterFullscreenAndLandscape({ userTriggered = false } = {}) {
+    if (typeof document === 'undefined') return;
+    try {
+      const docEl = document.documentElement;
+      if (!this._isFullscreen()) {
+        const req = docEl.requestFullscreen || docEl.webkitRequestFullscreen;
+        if (typeof req === 'function') {
+          await Promise.resolve(req.call(docEl)).catch(() => {});
+        }
+      }
+    } catch { /* ignore unsupported fullscreen */ }
+    try {
+      const isTouch = document.body?.classList?.contains('is-touch');
+      if ((isTouch || userTriggered) && typeof screen !== 'undefined' && screen.orientation?.lock) {
+        await Promise.resolve(screen.orientation.lock('landscape')).catch(() => {});
+      }
+    } catch { /* ignore unsupported orientation lock (e.g. iOS Safari) */ }
+    if (userTriggered) {
+      setTimeout(() => {
+        const isCoarse = typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)')?.matches;
+        const isPortrait = typeof window !== 'undefined' && !!window.matchMedia?.('(orientation: portrait)')?.matches;
+        if (isCoarse && isPortrait) {
+          this.showToast(this.t('rotateManualHint'));
+        }
+      }, 220);
+    }
+    this._syncOrientationGate();
+    this._refreshTexts();
+  }
+
+  _syncOrientationGate() {
+    if (typeof window === 'undefined' || !this.root) return false;
+    const isCoarse = !!window.matchMedia?.('(pointer: coarse)')?.matches;
+    const isPortrait = !!window.matchMedia?.('(orientation: portrait)')?.matches;
+    const enforce = this.save.data.settings.enforceLandscape !== false;
+    this._portraitBlocked = isCoarse && isPortrait && enforce;
+    const rotOv = this.root.querySelector('#rotate-overlay');
+    if (rotOv) rotOv.classList.toggle('enforce-landscape', enforce);
+    if (this._portraitBlocked) this.input?.clearAll?.();
+    return this._portraitBlocked;
+  }
+
   mount(rootEl) {
     this.root = rootEl;
     this._syncDeviceClass();
     this.input.attach();
     if (typeof window !== 'undefined' && window.matchMedia) {
       try {
-        const mq = window.matchMedia('(pointer: coarse)');
-        const onMq = () => {
+        const syncLayout = () => {
           this._syncDeviceClass();
+          this._syncOrientationGate();
           this._refreshTexts();
           requestAnimationFrame(() => {
             this.gameViewport?.resize();
             this._syncViewportMetrics();
           });
         };
-        if (mq.addEventListener) mq.addEventListener('change', onMq);
-        else if (mq.addListener) mq.addListener(onMq);
+        const mq = window.matchMedia('(pointer: coarse)');
+        if (mq.addEventListener) mq.addEventListener('change', syncLayout);
+        else if (mq.addListener) mq.addListener(syncLayout);
+        const mqPort = window.matchMedia('(orientation: portrait)');
+        if (mqPort.addEventListener) mqPort.addEventListener('change', syncLayout);
+        else if (mqPort.addListener) mqPort.addListener(syncLayout);
+        window.addEventListener('orientationchange', syncLayout);
+        document.addEventListener('fullscreenchange', syncLayout);
+        document.addEventListener('webkitfullscreenchange', syncLayout);
       } catch {}
     }
     if (typeof document !== 'undefined') {
@@ -292,6 +346,7 @@ class TrustNothingApp {
     this._renderShell();
     this._bindGlobalUI();
     this._bindEditorShortcuts();
+    this._syncOrientationGate();
     this.showScreen('menu');
     this._startLoop();
     this._checkUrlHashLevel();
@@ -307,7 +362,7 @@ class TrustNothingApp {
         <section id="screen-menu" class="tn-screen tn-center tn-menu-screen">
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
-            <div class="tn-badge">V3.4 • 50 STAGES • 74 TRAPS • PC &amp; MOBILE</div>
+            <div class="tn-badge">V3.4.1 • 50 STAGES • 74 TRAPS • PC &amp; MOBILE</div>
             <h1 id="menu-title" class="tn-title"></h1>
             <div id="menu-subtitle" class="tn-subtitle"></div>
             <p id="menu-tagline" class="tn-tagline"></p>
@@ -320,6 +375,7 @@ class TrustNothingApp {
               <button id="btn-settings" class="tn-btn"></button>
               <button id="btn-multiplayer" class="tn-btn tn-btn-mp"></button>
             </div>
+            <button id="btn-menu-fullscreen" class="tn-btn tn-btn-sm tn-btn-fs-menu mobile-only-fs hidden"></button>
             <button id="btn-install-app" class="tn-btn tn-btn-sm tn-btn-install"></button>
             <div id="menu-stats-bar" class="tn-stats-bar"></div>
             <div id="menu-controls-help" class="tn-help-line"></div>
@@ -408,6 +464,7 @@ class TrustNothingApp {
                     </div>
                   </div>
                   <button id="btn-stop-test" class="tn-btn tn-btn-xs tn-btn-warn hidden"></button>
+                  <button id="btn-hud-fullscreen" class="tn-btn tn-btn-xs mobile-only-fs" aria-label="Fullscreen">⛶</button>
                   <button id="btn-pause" class="tn-btn tn-btn-xs" aria-label="Pause">⏸</button>
                 </div>
               </div>
@@ -526,12 +583,13 @@ class TrustNothingApp {
           <button class="tn-tabbar-btn" data-tab="settings"><span class="ico">⚙️</span><span id="tab-settings"></span></button>
         </nav>
 
-        <!-- OPTIONAL LANDSCAPE ORIENTATION PROMPT -->
-        <div id="rotate-overlay" aria-live="polite">
-          <div class="rotate-ico">📱↻</div>
+        <!-- MANDATORY MOBILE LANDSCAPE ROTATION & FULLSCREEN GATE -->
+        <div id="rotate-overlay" role="dialog" aria-modal="true" aria-labelledby="rotate-title" aria-live="polite">
+          <div class="rotate-ico" aria-hidden="true">📱↻</div>
           <h2 id="rotate-title"></h2>
           <p id="rotate-desc" class="tn-modal-sub"></p>
-          <button id="btn-dismiss-rotate" class="tn-btn tn-btn-sm tn-btn-primary"></button>
+          <button id="btn-enter-landscape-fs" class="tn-btn tn-btn-primary"></button>
+          <p id="rotate-ios-hint" class="tn-help-line"></p>
         </div>
 
         <!-- GENERIC IN-PAGE MODAL -->
@@ -590,6 +648,9 @@ class TrustNothingApp {
     $('#btn-continue').addEventListener('click', () => {
       this.sound.unlock();
       this.sound.play('ui');
+      if (document.body.classList.contains('is-touch') && this.save.data.settings.enforceLandscape !== false) {
+        this._enterFullscreenAndLandscape();
+      }
       const idx = Math.min(ALL_LEVELS.length - 1, Math.max(0, this.save.data.unlockedLevel - 1));
       this.startLevel(idx, 'normal');
     });
@@ -639,10 +700,22 @@ class TrustNothingApp {
         this._syncViewportMetrics();
       });
     });
-    $('#btn-dismiss-rotate')?.addEventListener('click', () => {
-      this._rotateDismissed = true;
-      $('#rotate-overlay')?.classList.remove('enforce-landscape');
+    $('#btn-enter-landscape-fs')?.addEventListener('click', () => {
+      this.sound.unlock();
+      this.sound.play('ui');
+      this._enterFullscreenAndLandscape({ userTriggered: true });
     });
+    const toggleFullscreen = () => {
+      this.sound.unlock();
+      this.sound.play('ui');
+      if (this._isFullscreen()) {
+        try { (document.exitFullscreen || document.webkitExitFullscreen)?.call(document); } catch { /* ignore */ }
+      } else {
+        this._enterFullscreenAndLandscape({ userTriggered: true });
+      }
+    };
+    $('#btn-menu-fullscreen')?.addEventListener('click', toggleFullscreen);
+    $('#btn-hud-fullscreen')?.addEventListener('click', toggleFullscreen);
     this.root.querySelectorAll('#hud-more-menu button').forEach((b) => {
       b.addEventListener('click', () => {
         this.hudMoreOpen = false;
@@ -878,6 +951,9 @@ class TrustNothingApp {
         this.showToast(res.errors.map((k) => this.t(k)).join(' '));
         return;
       }
+      if (document.body.classList.contains('is-touch') && this.save.data.settings.enforceLandscape !== false) {
+        this._enterFullscreenAndLandscape();
+      }
       this.playCustomLevel(JSON.parse(JSON.stringify(this.editor.level)));
     });
   }
@@ -950,8 +1026,10 @@ class TrustNothingApp {
 
   _isStandaloneApp() {
     try {
-      return (typeof window !== 'undefined' && window.matchMedia?.('(display-mode: standalone)')?.matches)
-        || (typeof navigator !== 'undefined' && navigator.standalone === true);
+      return (typeof window !== 'undefined' && (
+        window.matchMedia?.('(display-mode: standalone)')?.matches ||
+        window.matchMedia?.('(display-mode: fullscreen)')?.matches
+      )) || (typeof navigator !== 'undefined' && navigator.standalone === true);
     } catch {
       return false;
     }
@@ -1119,21 +1197,36 @@ class TrustNothingApp {
       gameRoot.classList.toggle('touch-forced', !!this._touchForced);
       gameRoot.style.setProperty('--tc-scale', String(rawScale));
       gameRoot.style.setProperty('--tc-dock-scale', String(Math.max(0.85, Math.min(1.22, rawScale))));
-      gameRoot.style.setProperty('--tc-ctrl-scale', String(Math.max(0.75, Math.min(1.18, rawScale))));
+      gameRoot.style.setProperty('--tc-ctrl-scale', String(Math.max(0.75, Math.min(1.30, rawScale))));
       gameRoot.style.setProperty('--tc-opacity', String(this.save.data.settings.touchOpacity ?? 0.9));
       $('#tc-dpad')?.classList.toggle('hidden', mode === 'joystick');
       $('#floating-joy-zone')?.classList.toggle('hidden', mode !== 'joystick');
       $('#tc-mini-emote')?.classList.toggle('is-visible', this.mp.isConnected());
     }
+    const isTouchNow = typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)')?.matches;
+    const isFsNow = this._isFullscreen();
+    const isStandalone = this._isStandaloneApp();
+    const menuFsBtn = $('#btn-menu-fullscreen');
+    if (menuFsBtn) {
+      menuFsBtn.textContent = this.t('enterFullscreen');
+      menuFsBtn.classList.toggle('hidden', !isTouchNow || isFsNow || isStandalone);
+    }
+    const hudFsBtn = $('#btn-hud-fullscreen');
+    if (hudFsBtn) {
+      const fsLabel = isFsNow ? this.t('exitFullscreen') : this.t('enterFullscreen');
+      hudFsBtn.setAttribute('title', fsLabel);
+      hudFsBtn.setAttribute('aria-label', fsLabel);
+      hudFsBtn.classList.toggle('hidden', !isTouchNow || isStandalone);
+    }
     const rotOv = $('#rotate-overlay');
     if (rotOv) {
       $('#rotate-title').textContent = this.t('rotateTitle');
       $('#rotate-desc').textContent = this.t('rotateDesc');
-      $('#btn-dismiss-rotate').textContent = this.t('continue');
-      rotOv.classList.toggle(
-        'enforce-landscape',
-        !!this.save.data.settings.enforceLandscape && this.screen === 'play' && !this._rotateDismissed
-      );
+      const entBtn = $('#btn-enter-landscape-fs');
+      if (entBtn) entBtn.textContent = this.t('enterLandscapeFs');
+      const iosHint = $('#rotate-ios-hint');
+      if (iosHint) iosHint.textContent = this.t('rotateIosHint');
+      this._syncOrientationGate();
     }
   }
 
@@ -1183,6 +1276,9 @@ class TrustNothingApp {
         const idx = Number(btn.getAttribute('data-idx'));
         this.sound.unlock();
         this.sound.play('ui');
+        if (document.body.classList.contains('is-touch') && this.save.data.settings.enforceLandscape !== false) {
+          this._enterFullscreenAndLandscape();
+        }
         this.startLevel(idx, 'normal');
       });
     });
@@ -1223,6 +1319,9 @@ class TrustNothingApp {
       b.addEventListener('click', () => {
         const m = b.getAttribute('data-mode');
         this.sound.unlock();
+        if (document.body.classList.contains('is-touch') && this.save.data.settings.enforceLandscape !== false) {
+          this._enterFullscreenAndLandscape();
+        }
         this.speedrunTotal = 0;
         const startIdx = (m === 'speedrun' || m === 'zero_death') && this.challengeScope > 0
           ? Math.max(0, ALL_LEVELS.findIndex((l) => l.chapter === this.challengeScope))
@@ -1322,7 +1421,7 @@ class TrustNothingApp {
       </div>
       <div class="tn-set-group">
         <label for="set-tsize">${this.t('touchSize')} (${Math.round(s.touchSize * 100)}%)</label>
-        <input id="set-tsize" type="range" min="0.7" max="1.4" step="0.05" value="${s.touchSize}" />
+        <input id="set-tsize" type="range" min="0.7" max="1.5" step="0.05" value="${s.touchSize}" />
       </div>
       <div class="tn-set-group">
         <label for="set-topac">${this.t('touchOpacity')} (${Math.round(s.touchOpacity * 100)}%)</label>
@@ -1364,7 +1463,7 @@ class TrustNothingApp {
     bind('#set-ghost', (e) => { s.ghostReplay = e.target.checked; this.save.save(); });
     bind('#set-haptics', (e) => { s.haptics = e.target.checked; this.save.save(); });
     bind('#set-wakelock', (e) => { s.wakeLock = e.target.checked; this.save.save(); });
-    bind('#set-landscape', (e) => { s.enforceLandscape = e.target.checked; this._rotateDismissed = false; this.save.save(); this._refreshTexts(); });
+    bind('#set-landscape', (e) => { s.enforceLandscape = e.target.checked; s.enforceLandscapeMigrated = true; this.save.save(); this._syncOrientationGate(); this._refreshTexts(); });
     bind('#set-tcmode', (e) => { s.touchControlMode = e.target.value; this.save.save(); this._refreshTexts(); });
     bind('#set-tclayout', (e) => { s.touchLayout = e.target.value === 'floating' ? 'floating' : 'docked'; this.save.save(); this._refreshTexts(); syncViewportLater(); });
     body.querySelector('#set-install')?.addEventListener('click', () => this._openInstallModal());
@@ -1385,10 +1484,11 @@ class TrustNothingApp {
     });
 
     body.querySelector('#set-fullscreen').addEventListener('click', () => {
-      try {
-        if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
-        else document.exitFullscreen?.();
-      } catch { /* ignore */ }
+      if (this._isFullscreen()) {
+        try { (document.exitFullscreen || document.webkitExitFullscreen)?.call(document); } catch { /* ignore */ }
+      } else {
+        this._enterFullscreenAndLandscape({ userTriggered: true });
+      }
     });
     body.querySelector('#set-export').addEventListener('click', () => {
       const json = this.save.exportJSON();
@@ -1833,7 +1933,7 @@ class TrustNothingApp {
       if (this.screen === 'menu' && this.menuBgCanvas && !this.save.data.settings.reduceMotion) {
         this.menuAnimTime += dt;
         renderMenuBackground(this.menuBgCanvas, this.menuAnimTime);
-      } else if (this.screen === 'play' && !this.paused && !this.modalPaused) {
+      } else if (this.screen === 'play' && !this.paused && !this.modalPaused && !this._portraitBlocked) {
         this.save.data.totalPlayTime += Math.min(0.25, rawDt);
         this.accumulator += dt;
         while (this.accumulator >= FIXED_DT) {
@@ -1850,7 +1950,7 @@ class TrustNothingApp {
         }
         this.renderer.render(this.engine, dt);
         this._updateHUD();
-      } else if (this.screen === 'play' && (this.paused || this.modalPaused)) {
+      } else if (this.screen === 'play' && (this.paused || this.modalPaused || this._portraitBlocked)) {
         this.input.sample();
       }
 
@@ -2229,6 +2329,9 @@ class TrustNothingApp {
       this._renderMultiplayer();
     });
     body.querySelector('#mp-play')?.addEventListener('click', () => {
+      if (document.body.classList.contains('is-touch') && this.save.data.settings.enforceLandscape !== false) {
+        this._enterFullscreenAndLandscape();
+      }
       const targetId = this.mp.roomLevelId || '1-1';
       const idx = Math.max(0, ALL_LEVELS.findIndex((l) => l.id === targetId));
       this.startLevel(idx, 'normal');
