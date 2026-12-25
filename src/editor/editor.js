@@ -653,6 +653,25 @@ class LevelEditor {
         ctx.fillRect(t.x, t.y, t.w, t.h);
         ctx.globalAlpha = 1;
         const isSel = this.selectedObjs.includes(t);
+        if (isSel) {
+          const x = t.x + t.w/2, y = t.y + t.h/2;
+          const p = t.props || {};
+          ctx.save();
+          ctx.strokeStyle = '#67e8f9';
+          ctx.setLineDash([5,4]);
+          if (p.range > 0 && ['homing_spike','flee_item','flee_exit','exit_to_start'].includes(t.type)) {
+            ctx.beginPath(); ctx.arc(x,y,p.range,0,Math.PI*2);ctx.stroke();
+          } else if (p.range > 0 && ['falling_spike','drop_ceiling'].includes(t.type)) {
+            ctx.strokeRect(x-p.range,t.y,p.range*2,worldH-t.y);
+          }
+          if (p.moveX || p.moveY || t.path?.length) {
+            ctx.beginPath(); ctx.moveTo(x,y);
+            for (const point of t.path || []) ctx.lineTo(point.x+t.w/2,point.y+t.h/2);
+            if (!t.path?.length) ctx.lineTo(x+(p.moveX||0),y+(p.moveY||0));
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
         ctx.strokeStyle = isSel ? '#ffffff' : t === this.chainSource ? '#facc15' : '#0f172a';
         ctx.lineWidth = isSel ? 2.5 : 1;
         ctx.strokeRect(t.x, t.y, t.w, t.h);

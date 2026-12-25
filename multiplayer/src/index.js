@@ -14,7 +14,7 @@ import {
 } from './security.js';
 
 const MAX_ROOM_PLAYERS = 10;
-const VALID_MODES = new Set(['coop_ghost', 'chaos', 'shared_fate', 'tournament']);
+const VALID_MODES = new Set(['coop_ghost', 'chaos', 'shared_fate', 'tournament','director']);
 const VALID_PRANKS = new Set(['fake_countdown', 'fake_death', 'hud_scramble', 'missile', 'reverse_brief', 'ice_feet']);
 const STAGE_ID_RE = /^[1-6]-([1-9]|10)$/;
 const PLAYER_COLORS = [
@@ -255,6 +255,7 @@ export class TrustRoom extends DurableObject {
 
     const isFirst = existing.length === 0;
     if (isFirst) {
+      this._setMeta('directorReady','0');
       if (VALID_MODES.has(reqMode)) this._setMeta('mode', reqMode);
       this._setMeta('levelId', STAGE_ID_RE.test(reqLevel) ? reqLevel : '1-1');
     }
@@ -387,6 +388,7 @@ export class TrustRoom extends DurableObject {
       }
       case 'mode': {
         if (!meta.isHost || !VALID_MODES.has(msg.mode)) return;
+        this._setMeta('directorReady','0');
         this._setMeta('mode', msg.mode);
         this._broadcast({ t: 'mode', mode: msg.mode, by: meta.name });
         this._broadcastRoster();
@@ -394,6 +396,8 @@ export class TrustRoom extends DurableObject {
       }
       case 'race_start': {
         if (!meta.isHost) return;
+        const directing = this._getMeta('mode', 'chaos') === 'director';
+        if (directing) this._setMeta('directorReady',String(Date.now()+4000));
         const lvId = STAGE_ID_RE.test(msg.levelId || '') ? msg.levelId : this._getMeta('levelId', '1-1');
         this._setMeta('levelId', lvId);
         this._setMeta('round_finishers', JSON.stringify({ levelId: lvId, ids: [] }));
@@ -406,7 +410,7 @@ export class TrustRoom extends DurableObject {
             s.serializeAttachment(m);
           }
         }
-        this._broadcast({ t: 'race_start', levelId: lvId, countdownMs: 3000, by: meta.name });
+        this._broadcast({ t: 'race_start', levelId: lvId, countdownMs: 3000, by: meta.name }, directing ? ws : undefined);
         this._broadcastRoster();
         break;
       }
@@ -515,6 +519,8 @@ export class TrustRoom extends DurableObject {
         break;
       }
       case 'clear': {
+        const roomMode = this._getMeta('mode','chaos');
+        if (roomMode === 'director' && meta.isHost) return;
         meta.clears = (meta.clears || 0) + 1;
         meta.progress = 100;
         const lvId = String(msg.levelId || meta.levelId).slice(0, 24);
@@ -526,6 +532,7 @@ export class TrustRoom extends DurableObject {
           const parsed = JSON.parse(this._getMeta('round_finishers', '{}'));
           if (parsed && parsed.levelId === lvId && Array.isArray(parsed.ids)) round = parsed;
         } catch {}
+        if (roomMode === 'tournament' && (round.ids.includes(meta.id) || lvId !== this._getMeta('levelId',''))) return;
         if (!round.ids.includes(meta.id)) {
           round.ids.push(meta.id);
           this._setMeta('round_finishers', JSON.stringify(round));
@@ -572,6 +579,24 @@ export class TrustRoom extends DurableObject {
         const lvId = String(msg.levelId || meta.levelId).slice(0, 24);
         if (!trapId) return;
         this._broadcast({ t: 'trap', byId: meta.id, byName: meta.name, levelId: lvId, trapId }, ws);
+        break;
+      }
+      case 'direct': {
+        if (!meta.isHost || this._getMeta('mode','chaos') !== 'director') return;
+        if (!['missile','ice_feet','fake_countdown','hud_scramble'].includes(msg.kind)) return;
+        const ready = Number(this._getMeta('directorReady','0'));
+        if (!ready || Date.now() < ready) return;
+        const levelId = this._getMeta('levelId','1-1');
+        const runners = this.ctx.getWebSockets().filter(s => {
+          const peer = s.deserializeAttachment();
+          return peer && !peer.isHost && peer.levelId === levelId;
+        });
+        if (!runners.length) return;
+        this._setMeta('directorReady',String(Date.now()+5000));
+        for (const runner of runners) {
+          try { runner.send(JSON.stringify({ t:'prank',kind:msg.kind,fromName:meta.name,fromColor:meta.color,levelId })); } catch {}
+        }
+        ws.send(JSON.stringify({t:'director_ack',kind:msg.kind}));
         break;
       }
       case 'prank': {

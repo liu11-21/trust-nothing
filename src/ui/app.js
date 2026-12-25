@@ -1,6 +1,10 @@
 // V3 Complete UI & Game Loop Controller for Trust Nothing
 class TrustNothingApp {
   constructor() {
+    this.trail = [];
+    this.lastTrail = [];
+    this.tournamentOrder = ['1-2','2-5','3-7'];
+    this.directorStage = '1-1';
     this.save = new SaveManager();
     this.sound = new SoundEngine(this.save.data.settings);
     this.narrator = new NarratorSystem(this.save.data.settings, this.sound, this.save.data.narratorMemory);
@@ -21,6 +25,7 @@ class TrustNothingApp {
       },
       onHaptic: (kind) => this._triggerHaptic(kind),
       onReset: () => {
+        this.trail.length = 0;
         if (this.mp?.isConnected() && this.engine?.level) {
           this.mp.sendPosition(this.engine, true);
         }
@@ -41,7 +46,7 @@ class TrustNothingApp {
         const idx = ALL_LEVELS.findIndex((l) => l.id === lvId);
         if (idx >= 0) {
           this.showToast(`🧭 ${byName} → ${lvId}`);
-          this.startLevel(idx, this.playMode === 'playtest' ? 'normal' : this.playMode);
+          this.startLevel(idx, ['playtest','boss','daily','echo','archive'].includes(this.playMode) ? 'normal' : this.playMode);
         }
       },
       onRaceStart: (msg) => {
@@ -96,7 +101,7 @@ class TrustNothingApp {
         }
       },
       onRemotePrank: (msg) => {
-        if (this.screen === 'play') {
+        if (this.screen === 'play' && (!msg.levelId || msg.levelId === this.engine.level?.id)) {
           this.engine.receiveRemotePrank(msg.kind, msg.fromName, msg.fromColor);
         }
       }
@@ -111,6 +116,7 @@ class TrustNothingApp {
     this.sessionDeaths = 0;
     this.levelHintUsed = false;
     this.speedrunTotal = 0;
+    this.splits = [];
     this.paused = false;
     this.modalPaused = false;
     this.zeroDeathTimer = null;
@@ -378,7 +384,7 @@ class TrustNothingApp {
         <section id="screen-menu" class="tn-screen tn-center tn-menu-screen">
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
-            <div class="tn-badge">V3.5.1 • 50 STAGES • 80 TRAPS • PC &amp; MOBILE</div>
+            <div class="tn-badge">V3.6 • 50 + 50 STAGES • 6 BOSSES</div>
             <h1 id="menu-title" class="tn-title"></h1>
             <div id="menu-subtitle" class="tn-subtitle"></div>
             <p id="menu-tagline" class="tn-tagline"></p>
@@ -528,6 +534,11 @@ class TrustNothingApp {
             <div id="overlay-pause" class="tn-overlay hidden">
               <div class="tn-modal">
                 <h2 id="pause-title"></h2>
+                <section id="run-analysis" hidden>
+                  <p class="tn-modal-sub" id="run-caption"></p>
+                  <canvas width="880" height="208" id="run-map"></canvas>
+                  <input type="range" min="0" max="100" value="100" id="run-scrub" aria-label="Replay timeline" />
+                </section>
                 <div class="tn-modal-actions">
                   <button id="btn-resume" class="tn-btn tn-btn-primary"></button>
                   <button id="btn-pause-restart" class="tn-btn"></button>
@@ -542,10 +553,12 @@ class TrustNothingApp {
               <div class="tn-modal">
                 <h2 id="clear-title"></h2>
                 <p id="clear-stats" class="tn-modal-sub"></p>
+                <p id="run-result" class="tn-modal-sub"></p>
                 <div class="tn-modal-actions">
                   <button id="btn-next-level" class="tn-btn tn-btn-primary"></button>
                   <button id="btn-replay-level" class="tn-btn"></button>
                   <button id="btn-clear-menu" class="tn-btn"></button>
+                  <button id="btn-run-card" class="tn-btn"></button>
                 </div>
               </div>
             </div>
@@ -827,6 +840,7 @@ class TrustNothingApp {
     });
 
     // Pause modal
+    $('#run-scrub').addEventListener('input', e => this._drawHistory(Number(e.target.value)/100));
     $('#btn-resume').addEventListener('click', () => this.togglePause(false));
     $('#btn-pause-restart').addEventListener('click', () => {
       this.togglePause(false);
@@ -844,13 +858,60 @@ class TrustNothingApp {
     });
 
     // Clear modal
+    $('#btn-run-card').addEventListener('click', () => {
+      const lv=this.engine.level;
+      const c=document.createElement('canvas');
+      c.width=1200; c.height=630;
+      const g=c.getContext('2d');
+      const pal=CHAPTER_PALETTES[lv.chapter] || CHAPTER_PALETTES[1];
+      g.fillStyle='#0c1221';g.fillRect(0,0,c.width,c.height);
+      g.fillStyle=pal.accent;g.fillRect(0,0,1200,12);
+      g.font='bold 30px monospace';g.fillText('TRUST NOTHING  /  '+this.playMode.toUpperCase(),60,80);
+      g.fillStyle='#fff';g.font='bold 56px sans-serif';
+      g.fillText(lv.id+'   '+(this.lang()==='en'?lv.nameEn:lv.nameZh),60,172,1080);
+      g.fillStyle=pal.accent;g.font='bold 92px monospace';
+      g.fillText(this.engine.levelElapsed.toFixed(2)+' s',60,302);
+      g.fillStyle='#e2e8f0';g.font='bold 34px sans-serif';
+      g.fillText(this.t('deaths')+'   '+this.sessionDeaths,64,380);
+      g.fillText(this.root.querySelector('#run-result').textContent,64,455,1060);
+      g.fillStyle=pal.tileMain;g.fillRect(0,555,1200,75);
+      g.fillStyle=pal.tileTop;g.fillRect(0,555,1200,12);
+      this.renderer._drawPipo(g,904,252,1,1,'run1',9,1,1,0,this.save.data.settings.skin||false);
+      const link=document.createElement('a');
+      link.download='trust-nothing-'+this.playMode+'-'+this.currentLevelIdx+'.png';
+      link.href=c.toDataURL('image/png'); link.click();
+    });
     $('#btn-next-level').addEventListener('click', () => {
       this.root.querySelector('#overlay-clear').classList.add('hidden');
+      if (this.playMode === 'daily') {
+        if (this.daily.index < 2) {
+          this.daily.index++;
+          this.startLevel(this.daily.order[this.daily.index], 'daily');
+        } else {
+          this.sound.stopMusic();
+          this.showScreen('modes');
+        }
+        return;
+      }
       if (this.playMode === 'playtest') {
         this.showScreen('editor');
         return;
       }
       const nextIdx = this.currentLevelIdx + 1;
+      if (this.playMode === 'archive') {
+        if (nextIdx<50 && (nextIdx!==40 || archivesOpen(this.save.data.trials.archives))) {
+          this.startLevel(nextIdx,'archive');
+        } else {
+          this.sound.stopMusic();
+          this.showScreen('modes');
+        }
+        return;
+      }
+      if (this.playMode === 'boss') {
+        if (nextIdx < WARDENS.length) this.startLevel(nextIdx, 'boss');
+        else { this.sound.stopMusic(); this.showScreen('modes'); }
+        return;
+      }
       const inScope = nextIdx < ALL_LEVELS.length && (
         this.challengeScope === 0 ||
         (this.playMode !== 'speedrun' && this.playMode !== 'zero_death') ||
@@ -869,6 +930,7 @@ class TrustNothingApp {
     });
     $('#btn-replay-level').addEventListener('click', () => {
       this.root.querySelector('#overlay-clear').classList.add('hidden');
+      if (this.playMode === 'speedrun') this.speedrunTotal -= this.engine.levelElapsed;
       this.startLevel(this.currentLevelIdx, this.playMode);
     });
     $('#btn-clear-menu').addEventListener('click', () => {
@@ -954,11 +1016,15 @@ class TrustNothingApp {
     $('#ed-load').addEventListener('click', () => this._openCustomManager());
     $('#ed-share').addEventListener('click', () => {
       try {
-        const code = encodeShareCode(this.editor.level);
+        const shared = { ...this.editor.level };
+        if (!verifyAuthorRun(shared, shared.authorRun)) delete shared.authorRun;
+        const code = encodeShareCode(shared);
         const url = `${location.href.split('#')[0]}#level=${encodeURIComponent(code)}`;
         this._copyText(url);
         this.showToast(this.t('shareCopied'));
-        this.openModal(this.t('shareCode'), this.t('shareCopied'), { textareaValue: code, onlyOk: true });
+        const status = shared.authorRun ? (this.lang()==='en'?'Verified clear':'已驗證通關') :
+          (this.lang()==='en'?'Draft · no verified replay':'草稿 · 未附驗證路線');
+        this.openModal(this.t('shareCode'), status + ' · ' + this.t('shareCopied'), { textareaValue: code, onlyOk: true });
       } catch {
         this.showToast(this.t('shareInvalid'));
       }
@@ -1198,6 +1264,7 @@ class TrustNothingApp {
     $('#btn-pause-settings').textContent = this.t('settings');
     $('#btn-pause-menu').textContent = this.t('mainMenu');
     $('#btn-next-level').textContent = this.t('nextLevel');
+    $('#btn-run-card').textContent = this.lang()==='en'?'Save result PNG':'儲存成績圖';
     $('#btn-replay-level').textContent = this.t('restart');
     $('#btn-clear-menu').textContent = this.t('mainMenu');
 
@@ -1323,6 +1390,7 @@ class TrustNothingApp {
           <button class="tn-level-card ${rec ? 'cleared' : ''} ${unlocked ? '' : 'locked'}" data-idx="${idx}" data-unlocked="${unlocked ? '1' : '0'}">
             <div class="tn-lv-id">${lv.id} ${rec?.zeroDeath ? '⭐' : rec ? '✓' : unlocked ? '' : '🔒'}${rec?.rank ? `<span class="tn-rank-badge tn-rank-${rec.rank}">${rec.rank}</span>` : ''}</div>
             <div class="tn-lv-name">${name}</div>
+            <div class="tn-lv-meta">S+ ${stageGoals(lv.id).plus}s · S ${stageGoals(lv.id).s}s</div>
             <div class="tn-lv-meta">${rec ? `⏱ ${rec.bestTime}s · 💀 ${rec.deaths}${rec.noHint ? ' · 🧠' : ''}` : (unlocked ? this.t('ready') : this.t('locked'))}</div>
           </button>
         `;
@@ -1364,7 +1432,30 @@ class TrustNothingApp {
     }
     const grid = this.root.querySelector('#modes-grid');
     const allCleared = Object.keys(this.save.data.clearedLevels).length >= 50;
+    const zh = this.lang() === 'zh-TW';
+    const daily = dailyRun();
+    const best = this.save.data.trials.daily[daily.day];
+    const archives = this.save.data.trials.archives;
+    const open = archivesOpen(archives);
+    const solo = this.mp.isConnected();
     const modes = [
+      { id:'archive', title:zh?'外傳檔案庫':'Archives', icon:'X', locked:solo,
+        desc: solo ? (zh?'請先離開聯機房間':'Leave the room first') :
+          (open ? (zh?'封存試煉已開放':'Sealed trials unlocked') :
+            (zh?'通過前四組各自的第 10 關，解鎖封存試煉。':'Finish stage 10 in each of the first four packs to unlock the last ten.')) +
+          ' ' + Object.keys(archives).length + '/50' },
+      { id:'boss', title:zh?'六幕守關戰':'Six wardens', icon:'VI', locked:solo,
+        desc: solo ? (zh?'請先離開聯機房間':'Leave the room first') :
+          (zh?'避開紅區、跳過地面脈衝，撐到出口開啟。上方章節可選對手。':'Dodge red lanes and jump floor pulses until the gate opens. Chapter selects opponent.') +
+          ' ' + Object.keys(this.save.data.trials.bosses).length + '/6' },
+      { id: 'daily', title: zh ? '每日三關' : 'Daily circuit', icon: '03', locked: solo,
+        desc: solo ? (zh ? '請先離開聯機房間' : 'Leave the room first') :
+          daily.day + ' UTC · ' + daily.order.map(i => ALL_LEVELS[i].id).join(' → ') +
+          (best ? ' · PB ' + best.toFixed(2) + 's' : '') },
+      { id: 'echo', title: zh ? '回聲追獵' : 'Echo hunt', icon: '◎', locked: solo,
+        desc: solo ? (zh ? '請先離開聯機房間' : 'Leave the room first') :
+          (zh ? '眼睛會在 1.4 秒後攻擊你剛才的位置。依上方章節開始。' : 'The eye hits your last position after 1.4s. Select a chapter above.') +
+          ' ' + Object.keys(this.save.data.trials.echo).length + '/50' },
       { id: 'speedrun', title: this.t('speedrunMode'), desc: this.t('speedrunDesc'), icon: '⚡', locked: false },
       { id: 'zero_death', title: this.t('zeroDeathMode'), desc: this.t('zeroDeathDesc'), icon: '💎', locked: false },
       { id: 'extra', title: this.t('extraMode'), desc: allCleared ? this.t('extraDesc') : this.t('extraLocked'), icon: '🔥', locked: !allCleared }
@@ -1375,6 +1466,11 @@ class TrustNothingApp {
           <div class="tn-mode-icon">${m.icon}</div>
           <h3>${m.title}</h3>
           <p>${m.desc}</p>
+          ${m.id==='archive'?'<select class="tn-select" id="archive-pick" aria-label="Archives">'+
+            ARCHIVES.map((pack,p)=>'<optgroup label="'+pack[zh?0:1]+'">'+pack[5].map((_,n)=>{
+              const id='X'+(p+1)+'-'+(n+1);
+              return '<option value="'+(p*10+n)+'" '+(p===4&&!open?'disabled':'')+'>'+pack[zh?0:1]+' '+(n+1)+(archives[id]?' · '+archives[id].toFixed(2)+'s':'')+'</option>';
+            }).join('')+'</optgroup>').join('')+'</select>':''}
           <button class="tn-btn tn-btn-primary" data-mode="${m.id}" ${m.locked ? 'disabled' : ''}>${this.t('play')}</button>
         </div>
       `)
@@ -1387,7 +1483,22 @@ class TrustNothingApp {
           this._enterFullscreenAndLandscape();
         }
         this.speedrunTotal = 0;
-        const startIdx = (m === 'speedrun' || m === 'zero_death') && this.challengeScope > 0
+        this.splits = [];
+        if (m==='archive') {
+          const selected=Number(grid.querySelector('#archive-pick').value);
+          if (selected<40 || open) this.startLevel(selected,m);
+          return;
+        }
+        if (m === 'boss') {
+          this.startLevel(Math.max(0,this.challengeScope-1),m);
+          return;
+        }
+        if (m === 'daily') {
+          this.daily = dailyRun();
+          this.startLevel(this.daily.order[0], m);
+          return;
+        }
+        const startIdx = (m === 'speedrun' || m === 'zero_death' || m === 'echo') && this.challengeScope > 0
           ? Math.max(0, ALL_LEVELS.findIndex((l) => l.chapter === this.challengeScope))
           : 0;
         this.startLevel(startIdx, m);
@@ -1475,9 +1586,17 @@ class TrustNothingApp {
       <div class="tn-set-group">
         <label for="set-qual">${this.t('quality')}</label>
         <select id="set-qual" class="tn-select">
+          <option value="auto" ${s.quality === 'auto' ? 'selected' : ''}>${this.lang()==='en'?'Adaptive':'自動畫質'}</option>
           <option value="high" ${s.quality === 'high' ? 'selected' : ''}>${this.t('qHigh')}</option>
           <option value="medium" ${s.quality === 'medium' ? 'selected' : ''}>${this.t('qMed')}</option>
           <option value="low" ${s.quality === 'low' ? 'selected' : ''}>${this.t('qLow')}</option>
+        </select>
+      </div>
+      <div class="tn-set-group">
+        <label><input id="set-fps" type="checkbox" ${s.showFps?'checked':''}> FPS</label>
+        <label for="set-skin">${this.lang()==='en'?'Pipo color':'角色配色'}</label>
+        <select class="tn-select" id="set-skin">
+          ${['','#fbbf24','#2dd4bf','#c4b5fd'].map((v,i)=>'<option value="'+v+'" '+(v===s.skin?'selected':'')+'>'+(this.lang()==='en'?['Original','Amber','Mint','Lilac']:['原色','琥珀','薄荷','丁香'])[i]+'</option>').join('')}
         </select>
       </div>
       <div class="tn-set-group">
@@ -1534,6 +1653,8 @@ class TrustNothingApp {
     bind('#set-tclayout', (e) => { s.touchLayout = e.target.value === 'floating' ? 'floating' : 'docked'; this.save.save(); this._refreshTexts(); syncViewportLater(); });
     body.querySelector('#set-install')?.addEventListener('click', () => this._openInstallModal());
     bind('#set-qual', (e) => { s.quality = e.target.value; this.save.save(); });
+    bind('#set-fps', e => { s.showFps = e.target.checked; this.save.save(); });
+    bind('#set-skin', e => { s.skin = e.target.value; this.save.save(); });
     bind('#set-zoom', (e) => { s.cameraZoom = Number(e.target.value); this.engine.cameraZoom = s.cameraZoom; this._syncViewportMetrics(); this.save.save(); this._refreshTexts(); this._renderSettings(); });
     bind('#set-tsize', (e) => { s.touchSize = Number(e.target.value); this.save.save(); this._refreshTexts(); syncViewportLater(); this._renderSettings(); });
     bind('#set-topac', (e) => { s.touchOpacity = Number(e.target.value); this.save.save(); this._refreshTexts(); this._renderSettings(); });
@@ -1827,20 +1948,28 @@ class TrustNothingApp {
   }
 
   startLevel(idx, mode = 'normal') {
+    this.input.clearAll();
     if (this.zeroDeathTimer) { clearTimeout(this.zeroDeathTimer); this.zeroDeathTimer = null; }
     this.currentLevelIdx = idx;
     this.playMode = mode;
+    this.engine.echoMode = mode === 'echo';
+    this.engine.bossMode = mode === 'boss';
+    this.lastTrail = [];
+    this.lastCause = '';
     this.sessionDeaths = 0;
     this.levelHintUsed = false;
     this.paused = false;
     this.modalPaused = false;
-    const lv = ALL_LEVELS[idx];
+    const lv = mode === 'boss' ? bossStage(idx) : mode === 'archive' ? archiveStage(idx) : ALL_LEVELS[idx];
     this.engine.lang = this.lang();
     this.engine.cameraZoom = this.save.data.settings.cameraZoom ?? 1.55;
-    const ghostInputs = this.save.data.settings.ghostReplay !== false
+    const ghostInputs = !this.engine.echoMode && !this.engine.bossMode && mode !== 'extra' && this.save.data.settings.ghostReplay !== false
       ? decodeRLEInputs(this.save.data.bestReplays[lv.id] || '')
       : [];
     this.engine.loadLevel(lv, mode === 'extra', ghostInputs);
+    if (mode === 'echo') this.narrator.sayCustom('我只瞄準過去的你。別站在眼睛裡。','I aim at your past. Step out of the eye.');
+    if (mode === 'boss') this.narrator.sayCustom('紅區會傷人，白線縮完前快離開！','Get out of red zones before the white timer runs out!');
+    if (mode === 'archive') this.narrator.sayCustom(lv.hintZh,lv.hintEn);
     this.renderer.triggerTransition();
     this.sound.startMusic(lv.chapter);
     this.showScreen('play');
@@ -1857,6 +1986,11 @@ class TrustNothingApp {
   }
 
   playCustomLevel(levelData, fromManager = false) {
+    this.input.clearAll();
+    this.testingOwnMap = !fromManager;
+    this.engine.bossMode = false;
+    this.engine.echoMode = false;
+    this.lastTrail = [];
     this.playMode = 'playtest';
     this.sessionDeaths = 0;
     this.levelHintUsed = false;
@@ -1865,7 +1999,10 @@ class TrustNothingApp {
     if (fromManager) this.save.recordCustomPlayed();
     this.engine.lang = this.lang();
     this.engine.cameraZoom = this.save.data.settings.cameraZoom ?? 1.55;
-    this.engine.loadLevel(levelData, false, []);
+    const verified = verifyAuthorRun(levelData,levelData.authorRun);
+    this.engine.loadLevel(levelData, false, verified && this.save.data.settings.ghostReplay ?
+      decodeRLEInputs(levelData.authorRun) : []);
+    if (verified) this.showToast(this.lang()==='en' ? 'Verified clear' : '作者路線已驗證');
     this.renderer.triggerTransition();
     this.sound.startMusic(levelData.chapter || 1);
     this.showScreen('play');
@@ -1886,15 +2023,47 @@ class TrustNothingApp {
     }
   }
 
+  _drawHistory(progress) {
+    const lv = this.engine.level;
+    const points = this.save.data.trials.deaths[lv.id] || [];
+    drawRunMap(this.root.querySelector('#run-map'), lv, points, this.lastTrail, progress);
+  }
+
   togglePause(force) {
     this.paused = force !== undefined ? force : !this.paused;
     this.root.querySelector('#overlay-pause').classList.toggle('hidden', !this.paused);
+    if (this.paused) {
+      const lv = this.engine.level;
+      const panel = this.root.querySelector('#run-analysis');
+      const points = this.save.data.trials.deaths[lv.id] || [];
+      panel.hidden = !points.length || this.playMode === 'playtest';
+      if (!panel.hidden) {
+        const scrub = this.root.querySelector('#run-scrub');
+        scrub.hidden = !this.lastTrail.length;
+        scrub.value = '100';
+        this.root.querySelector('#run-caption').textContent = (this.lang()==='en'?'Death map':'死亡熱區') +
+          ' ×' + points.length + (this.lastTrail.length ? ' · ' + this.lastCause + ' · ' + (this.lastTrail.length/60).toFixed(1) + 's' : '');
+        this._drawHistory(1);
+      }
+    }
     this._syncWakeLock(this.screen === 'play' && !this.paused);
   }
 
   _onPlayerDeath(cause) {
     this.sessionDeaths += 1;
     if (this.playMode !== 'playtest') {
+      this.lastCause = cause;
+      this.lastTrail = this.trail.slice(-180);
+      const id = this.engine.level.id;
+      const history = this.save.data.trials.deaths[id] ||= [];
+      const p = this.engine.player;
+      history.push([Math.max(0, Math.round(p.x+10)), Math.max(0,Math.round(p.y+12))]);
+      if (history.length > 64) history.shift();
+      if (this.sessionDeaths === 3 && this.playMode === 'echo') {
+        this.narrator.sayCustom('看見圓環了？等我瞄準，再換位置。','See the ring? Move after I lock on.');
+      } else if (history.length >= 4 && history.slice(-4).every(([x,y]) => Math.hypot(x-p.x-10,y-p.y-12)<40)) {
+        if (this.sessionDeaths % 4 === 0) this.narrator.sayCustom('你又回到同一格。暫停看看你留下的路線。','Same spot again. Pause and inspect your trail.');
+      }
       this.save.recordDeath(cause);
     }
     if (this.mp.isConnected() && this.engine.level) {
@@ -1926,16 +2095,59 @@ class TrustNothingApp {
   _onLevelClear(levelElapsed, ghostFrames = []) {
     const lv = this.engine.level;
     const noHint = !this.levelHintUsed;
-    const rank = GameEngine.computeRank(levelElapsed, this.sessionDeaths, noHint);
+    const rank = GameEngine.computeRank(levelElapsed, this.sessionDeaths, noHint, lv.id);
+    const stats = this.save.data.trials;
+    const zh = this.lang() === 'zh-TW';
+    const result = this.root.querySelector('#run-result');
+    const prev = this.playMode === 'echo' ? stats.echo[lv.id] : this.save.data.clearedLevels[lv.id]?.bestTime;
+    result.textContent = this.playMode === 'playtest' ? '' : 'S+ ' + stageGoals(lv.id).plus + 's · S ' + stageGoals(lv.id).s + 's' +
+      (prev ? ' · PB ' + prev.toFixed(2) + 's (' + (levelElapsed>prev?'+':'') + (levelElapsed-prev).toFixed(2) + 's)' : '');
+    if (this.playMode === 'playtest' && this.testingOwnMap) {
+      const run = encodeRLEInputs(ghostFrames);
+      if (verifyAuthorRun(this.editor.level,run)) {
+        this.editor.level.authorRun=run;
+        result.textContent=zh?'已驗證通關，分享碼會附上這次路線。':'Verified clear. Sharing will include this route.';
+      }
+    } else if (this.playMode === 'daily') {
+      const d = this.daily;
+      d.times[d.index] = levelElapsed;
+      const sum = d.times.reduce((a,b)=>a+b,0);
+      result.textContent = d.day + ' · ' + d.times.map(t=>t.toFixed(2)).join(' + ') + ' = ' + sum.toFixed(2) + 's';
+      if (d.index === 2) {
+        stats.daily[d.day] = Math.min(stats.daily[d.day] || Infinity, sum);
+        result.textContent += ' · PB ' + stats.daily[d.day].toFixed(2) + 's';
+        this.save.data.trials = sanitizeTrials(stats);
+        this.save.save();
+      }
+    } else if (this.playMode === 'echo') {
+      stats.echo[lv.id] = Math.min(prev || Infinity, levelElapsed);
+      this.save.save();
+    } else if (this.playMode === 'archive') {
+      stats.archives[lv.id]=Math.min(stats.archives[lv.id] || Infinity,levelElapsed);
+      result.textContent = Object.keys(stats.archives).length + '/50 · PB ' + stats.archives[lv.id].toFixed(2) + 's';
+      if (archivesOpen(stats.archives)) result.textContent += zh?' · 封存試煉已開放':' · Sealed trials open';
+      this.save.save();
+    } else if (this.playMode === 'boss') {
+      stats.bosses[lv.id] = Math.min(stats.bosses[lv.id] || Infinity,levelElapsed);
+      result.textContent = Object.keys(stats.bosses).length + '/6 · PB ' + stats.bosses[lv.id].toFixed(2) + 's';
+      if (lv.id==='B6') {
+        result.textContent += Object.keys(stats.bosses).length===6 ?
+          (zh?' · 真結局：六道封印盡碎，你接過了旁白的筆。':' · True ending: all seals broken. You now hold the pen.') :
+          (zh?' · 結局：旁白沉默了，但還有封印未解。':' · Ending: the voice falls silent. Seals remain.');
+      }
+      this.save.save();
+    }
     if (this.playMode === 'speedrun') {
       this.speedrunTotal += levelElapsed;
+      this.splits[this.currentLevelIdx] = {id:lv.id,time:levelElapsed};
+      result.textContent += ' · ' + this.splits.filter(Boolean).slice(-3).map(s=>s.id+' '+s.time.toFixed(2)+'s').join(' / ');
     }
     if (this.mp.isConnected()) {
       this.mp.sendClear(lv.id, levelElapsed, this.sessionDeaths);
       this._updateMpInGameBar();
     }
-    if (this.playMode !== 'playtest') {
-      if (this.sessionDeaths === 0 && ghostFrames.length > 0) {
+    if (!['playtest','daily','echo','boss','archive'].includes(this.playMode)) {
+      if (this.sessionDeaths === 0 && ghostFrames.length > 0 && this.playMode !== 'extra' && !this.mp.isConnected()) {
         const rle = encodeRLEInputs(ghostFrames);
         if (rle) this.save.recordGhostReplay(lv.id, rle, levelElapsed);
       }
@@ -1944,11 +2156,11 @@ class TrustNothingApp {
         rank,
         extraMode: this.playMode === 'extra'
       });
-      if (this.playMode === 'speedrun' && this.challengeScope === 0 && this.currentLevelIdx === ALL_LEVELS.length - 1) {
+      if (this.playMode === 'speedrun' && this.challengeScope === 0 && this.splits.filter(Boolean).length === ALL_LEVELS.length && this.currentLevelIdx === ALL_LEVELS.length - 1) {
         this.save.recordFullSpeedrun(this.speedrunTotal);
       }
     }
-    const isFinal = this.playMode !== 'playtest' && this.currentLevelIdx === ALL_LEVELS.length - 1;
+    const isFinal = !['playtest','daily','echo','boss','archive'].includes(this.playMode) && this.currentLevelIdx === ALL_LEVELS.length - 1;
     this.root.querySelector('#clear-title').textContent = isFinal ? this.t('allClearTitle') : this.t('levelClear');
     const extraInfo = isFinal && this.playMode === 'speedrun' ? `  •  ⚡ ${this.speedrunTotal.toFixed(2)}s` : '';
     const hintNote = noHint ? `  •  🧠 ${this.t('noHintBonus')}` : `  ${this.t('hintUsedNote')}`;
@@ -1957,6 +2169,18 @@ class TrustNothingApp {
       : `${this.t('rankLabel')}: ${rank}  •  ${this.t('time')}: ${levelElapsed.toFixed(2)}s  •  ${this.t('deaths')}: ${this.sessionDeaths}${hintNote}`;
     this.root.querySelector('#btn-next-level').textContent =
       this.playMode === 'playtest' ? this.t('stopTest') : isFinal ? this.t('mainMenu') : this.t('nextLevel');
+    if (this.playMode === 'daily' && this.daily.index === 2) this.root.querySelector('#btn-next-level').textContent = this.t('modes');
+    if (this.playMode === 'archive') {
+      this.root.querySelector('#clear-stats').textContent=lv.id+' · '+levelElapsed.toFixed(2)+'s · '+this.t('deaths')+' '+this.sessionDeaths;
+      if (this.currentLevelIdx===49 || (this.currentLevelIdx===39 && !archivesOpen(stats.archives))) {
+        this.root.querySelector('#btn-next-level').textContent = this.t('modes');
+      }
+    }
+    if (this.playMode === 'boss') {
+      this.root.querySelector('#clear-stats').textContent = lv.id + ' · ' + levelElapsed.toFixed(2) + 's · ' + this.t('deaths') + ' ' + this.sessionDeaths;
+      if (this.currentLevelIdx === 5) this.root.querySelector('#btn-next-level').textContent = this.t('modes');
+    }
+    if (this.playMode === 'echo' && this.currentLevelIdx === ALL_LEVELS.length-1) this.root.querySelector('#btn-next-level').textContent = this.t('mainMenu');
     this.root.querySelector('#overlay-clear').classList.remove('hidden');
   }
 
@@ -1965,7 +2189,8 @@ class TrustNothingApp {
     if (!lv || !this._hudEls) return;
     const c = this._hudCache;
     const name = this.lang() === 'zh-TW' ? lv.nameZh : lv.nameEn;
-    const lvTxt = `${lv.id} · ${name}`;
+    const lvTxt = (this.playMode==='daily' ? (this.daily.index+1)+'/3 · ' : '') + lv.id + ' · ' + name +
+      (this.save.data.settings.showFps && this.renderer.budget.fps ? ' · ' + this.renderer.budget.fps + ' FPS' : '');
     if (c.lvTxt !== lvTxt && this._hudEls.level) {
       this._hudEls.level.textContent = lvTxt;
       c.lvTxt = lvTxt;
@@ -2051,6 +2276,12 @@ class TrustNothingApp {
         this.accumulator += dt;
         while (this.accumulator >= FIXED_DT) {
           const inp = this.input.sample();
+          if (this.paused) { this.accumulator = 0; break; }
+          const p = this.engine.player;
+          if (p.alive && !this.engine.cleared) {
+            if (this.trail.length >= 180) this.trail.shift();
+            this.trail.push([p.x+10,p.y+12]);
+          }
           this.engine.step(inp, FIXED_DT);
           this.accumulator -= FIXED_DT;
         }
@@ -2061,6 +2292,7 @@ class TrustNothingApp {
         } else {
           this.engine.remotePeers = [];
         }
+        this.renderer.budget.sample(rawDt);
         this.renderer.render(this.engine, dt);
         this._updateHUD();
       } else if (this.screen === 'play' && (this.paused || this.modalPaused || this._portraitBlocked)) {
@@ -2334,6 +2566,7 @@ class TrustNothingApp {
               <option value="coop_ghost" ${curMode === 'coop_ghost' ? 'selected' : ''}>${this.t('mpModeCoop')}</option>
               <option value="shared_fate" ${curMode === 'shared_fate' ? 'selected' : ''}>${this.t('mpModeSharedFate')}</option>
               <option value="tournament" ${curMode === 'tournament' ? 'selected' : ''}>${this.t('mpModeTournament')}</option>
+              <option value="director" ${curMode === 'director' ? 'selected' : ''}>${this.lang()==='en'?'Trap director':'陷阱管理員'}</option>
             </select>
           </div>
           <div class="tn-mp-row">
@@ -2341,14 +2574,21 @@ class TrustNothingApp {
               ? `<button id="mp-disconnect" class="tn-btn tn-btn-sm tn-btn-danger">${this.t('mpDisconnect')}</button>
                  <button id="mp-invite" class="tn-btn tn-btn-sm">${this.t('mpCopyInvite')}</button>
                  <button id="mp-ready" class="tn-btn tn-btn-sm ${this.mp.ready ? 'tn-btn-good' : ''}">${this.mp.ready ? this.t('mpReadyOn') : this.t('mpReady')}</button>
-                 <button id="mp-play" class="tn-btn tn-btn-sm tn-btn-primary">${this.t('mpStartPlay')}</button>`
+                 <button id="mp-play" class="tn-btn tn-btn-sm tn-btn-primary" ${curMode==='director' && isHost?'disabled':''}>${this.t('mpStartPlay')}</button>`
               : `<button id="mp-connect" class="tn-btn tn-btn-sm tn-btn-primary" style="flex:1">${this.t('mpConnect')}</button>`}
           </div>
           ${connected && isHost ? `
             <div class="tn-mp-row">
               <button id="mp-race-start" class="tn-btn tn-btn-xs tn-btn-warn" style="flex:1">${this.t('mpRaceStart')}</button>
-              <button id="mp-tourney-start" class="tn-btn tn-btn-xs tn-btn-primary" style="flex:1">${this.t('mpTourneyStart')}</button>
+              ${curMode === 'director' ? '<select id="mp-direct-stage" class="tn-select" aria-label="Race stage" style="min-width:0;flex:1">'+ALL_LEVELS.map(l=>'<option '+(l.id===this.directorStage?'selected':'')+'>'+l.id+'</option>').join('')+'</select>' :
+                '<button id="mp-tourney-start" class="tn-btn tn-btn-xs tn-btn-primary" style="flex:1">'+this.t('mpTourneyStart')+'</button>'}
+            </div>
+            <div class="tn-mp-row" ${curMode==='director'?'style="display:none"':''}>
+              ${this.tournamentOrder.map((id,i)=>'<select class="tn-select" style="min-width:0;flex:1" aria-label="Stage '+(i+1)+'" data-stage="'+i+'">'+ALL_LEVELS.map(l=>'<option '+(l.id===id?'selected':'')+'>'+l.id+'</option>').join('')+'</select>').join('')}
             </div>` : ''}
+          ${connected && curMode==='director' ? `
+            <p class="tn-help-line">${this.lang()==='en'?'Host stays in the lobby. Start the race, then attack all runners every 5 seconds.':'房主留在大廳，先開始競速，再每 5 秒對同關跑者發動一次攻擊。'}</p>
+            ${isHost ? '<div class="tn-mp-row" style="flex-wrap:wrap">'+['missile','ice_feet','fake_countdown','hud_scramble'].map(k=>'<button class="tn-btn tn-btn-xs" data-direct="'+k+'">'+this._prankLabel(k)+'</button>').join('')+'</div>' : ''}` : ''}
           <div class="tn-help-line">${this.t('mpSetupHint')}</div>
         </div>
 
@@ -2451,11 +2691,19 @@ class TrustNothingApp {
       this.startLevel(idx, 'normal');
     });
     body.querySelector('#mp-race-start')?.addEventListener('click', () => {
-      const targetId = this.mp.roomLevelId || '1-1';
+      const targetId = curMode==='director' ? this.directorStage : this.mp.roomLevelId || '1-1';
+      if (curMode==='director') this.mp.directorReadyAt = Date.now()+4000;
       this.mp.sendRaceStart(targetId);
     });
+    body.querySelector('#mp-direct-stage')?.addEventListener('change',e=>{this.directorStage=e.target.value;});
+    body.querySelectorAll('[data-direct]').forEach(el=>el.addEventListener('click',()=>{
+      if (!this.mp.direct(el.dataset.direct)) this.showToast(this.lang()==='en'?'Cooling down':'機關冷卻中');
+    }));
+    body.querySelectorAll('[data-stage]').forEach(el=>el.addEventListener('change',()=>{
+      this.tournamentOrder[Number(el.dataset.stage)] = el.value;
+    }));
     body.querySelector('#mp-tourney-start')?.addEventListener('click', () => {
-      this.mp.sendTournamentStart(['1-2', '2-5', '3-7']);
+      this.mp.sendTournamentStart(this.tournamentOrder.slice());
     });
     body.querySelectorAll('[data-lobby-em]').forEach((b) => {
       b.addEventListener('click', () => {
@@ -2592,6 +2840,7 @@ class TrustNothingApp {
         chaos: this.t('mpModeShortChaos'),
         coop_ghost: this.t('mpModeShortCoop'),
         shared_fate: this.t('mpModeShortShared'),
+        director: this.lang()==='en'?'Director':'管理員',
         tournament: this.t('mpModeShortTourney')
       };
       const modeChip = `<span class="tn-mp-mode-chip">${modeShortMap[this.mp.mode] || this.mp.mode}</span>`;

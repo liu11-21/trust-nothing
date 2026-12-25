@@ -176,6 +176,8 @@ function renderMenuBackground(canvas, t) {
 }
 class GameRenderer {
   constructor(canvas, settings, viewport = null) {
+    this.budget = new FrameBudget();
+    this.tileCache = new Map();
     this.canvas = canvas;
     this.ctx = viewport?.ctx || canvas.getContext('2d');
     this.viewport = viewport;
@@ -217,7 +219,7 @@ class GameRenderer {
     if (!lv) return;
 
     const pal = CHAPTER_PALETTES[lv.chapter] || CHAPTER_PALETTES[1];
-    const quality = this.settings.quality || 'high';
+    const quality = this.budget.resolve(this.settings.quality || 'high');
     const reduceMotion = !!this.settings.reduceMotion;
     const antiFlash = !!this.settings.antiFlash;
     const vw = this.viewport ? this.viewport.worldWidth : VIEW_W;
@@ -278,6 +280,8 @@ class GameRenderer {
 
     // Traps (all 80 types!)
     this._drawTraps(ctx, engine, pal, antiFlash);
+    if (engine.eye) drawEye(ctx, engine, reduceMotion || antiFlash);
+    if (engine.boss) drawWarden(ctx, engine, reduceMotion || antiFlash);
 
     // Projectiles (with V3.5 prank missile lock-on laser, pointed rocket & sender tag, and anvil style)
     const visWorldW = vw / zoom;
@@ -505,7 +509,7 @@ class GameRenderer {
       const spin = engine.player.doubleJumpTimer > 0 ? (1 - engine.player.doubleJumpTimer / 0.2) * Math.PI * 2 * engine.player.facing : 0;
       this._drawPipo(
         ctx, hb.x - 2, hb.y - 2, engine.player.facing, engine.gravityDir,
-        frame, engine.playerScale, engine.player.squashX, engine.player.squashY, spin, false
+        frame, engine.playerScale, engine.player.squashX, engine.player.squashY, spin, this.settings.skin || false
       );
       // Small golden marker above local Pipo in multiplayer so you never lose track
       let headY = hb.y - 11;
@@ -579,7 +583,18 @@ class GameRenderer {
       const prog = 1 - engine.player.deathTimer / 0.28;
       ctx.save();
       ctx.globalAlpha = Math.max(0, 1 - prog);
-      if (engine.player.deathCause === 'crush') {
+      if (!reduceMotion && ['echo','warden','laser'].includes(engine.player.deathCause)) {
+        ctx.fillStyle = engine.player.deathCause === 'echo' ? '#fdba74' : '#fda4af';
+        for(let row=0;row<6;row++) {
+          ctx.fillRect(engine.player.x + (row%2?1:-1)*prog*26,engine.player.y+row*4,21,3);
+        }
+      } else if (!reduceMotion && engine.player.deathCause === 'spike') {
+        ctx.fillStyle='#fef3c7';
+        for(let i=0;i<8;i++) {
+          const a=i*Math.PI/4;
+          ctx.fillRect(engine.player.x+8+Math.cos(a)*prog*31,engine.player.y+10+Math.sin(a)*prog*31,5,5);
+        }
+      } else if (engine.player.deathCause === 'crush') {
         ctx.fillStyle = '#38bdf8';
         ctx.fillRect(engine.player.x - 6, engine.player.y + 20, 32, 6);
       } else if (engine.player.deathCause === 'lava') {
@@ -758,7 +773,11 @@ class GameRenderer {
     if (engine.frameInputDelay) badges.push(engine.lang === 'zh-TW' ? '⌛ 訊號延遲' : '⌛ INPUT ECHO');
     if (engine.frameTimeScale < 0.9) badges.push(engine.lang === 'zh-TW' ? '⏱ 時間減速' : '⏱ SLOW-MO');
     if (engine.cameraFlipped && reduceMotion) badges.push(engine.lang === 'zh-TW' ? '↻ 顛倒視界(安全)' : '↻ INVERTED');
-    if (engine.exitLocked) badges.push(engine.lang === 'zh-TW' ? '🔒 出口已上鎖' : '🔒 LOCKED');
+    if (engine.exitLocked && engine.boss) {
+      const b=engine.boss;
+      const countdown=b.zones.length ? ' · '+Math.max(0,b.fire-engine.elapsed).toFixed(1)+'s' : '';
+      badges.push((engine.lang==='zh-TW'?'攻擊 ':'Wave ')+(b.round+1)+'/'+WARDENS[engine.level.warden][3].length+countdown);
+    } else if (engine.exitLocked) badges.push(engine.lang === 'zh-TW' ? '🔒 出口已上鎖' : '🔒 LOCKED');
     if (badges.length) {
       const badgeH = isTouchHud ? 28 : 24;
       ctx.font = `bold ${isTouchHud ? 15 : 14}px monospace`;
@@ -1389,7 +1408,7 @@ class GameRenderer {
   _drawDisguisedBlock(ctx, t, engine, pal, jitterX = 0, showCracks = false) {
     const lv = engine.level;
     const ch = lv.chapter;
-    const quality = this.settings.quality || 'high';
+    const quality = this.budget.resolve(this.settings.quality || 'high');
     const cols = Math.max(1, Math.round(t.w / TILE_SIZE));
     const rows = Math.max(1, Math.round(t.h / TILE_SIZE));
     const baseTx = Math.floor(t.x / TILE_SIZE);
@@ -1431,6 +1450,11 @@ class GameRenderer {
   }
 
   _drawTiles(ctx, lv, pal, camX, visW = VIEW_W, quality = 'high', engine = null) {
+    if (this.cacheLevel !== lv || this.cacheQuality !== quality) {
+      this.tileCache.clear();
+      this.cacheLevel = lv;
+      this.cacheQuality = quality;
+    }
     const startX = Math.max(0, Math.floor(camX / TILE_SIZE) - 1);
     const endX = Math.min(lv.width - 1, Math.ceil((camX + visW) / TILE_SIZE) + 1);
     const ch = lv.chapter;
@@ -1447,7 +1471,18 @@ class GameRenderer {
           const down = this._isVisualSolidAt(lv, x, y + 1, engine);
           const left = this._isVisualSolidAt(lv, x - 1, y, engine);
           const right = this._isVisualSolidAt(lv, x + 1, y, engine);
-          this._drawSingleTile(ctx, px, py, x, y, ch, pal, quality, up, down, left, right);
+          // Include the live neighbour mask: disappearing blocks expose new edges.
+          const key = ((y * lv.width + x) << 4) | (up?1:0) | (down?2:0) | (left?4:0) | (right?8:0);
+          let tile = this.tileCache.get(key);
+          if (!tile) {
+            if (this.tileCache.size >= 512) this.tileCache.clear();
+            tile = document.createElement('canvas');
+            tile.width = TILE_SIZE;
+            tile.height = TILE_SIZE + 22;
+            this._drawSingleTile(tile.getContext('2d'), 0, 8, x, y, ch, pal, quality, up, down, left, right);
+            this.tileCache.set(key, tile);
+          }
+          ctx.drawImage(tile, px, py - 8);
         } else if (c === 4) {
           this._drawSpikeSet(ctx, px, py, TILE_SIZE, TILE_SIZE, '#f1f5f9', '#94a3b8');
         } else if (c === 5) {

@@ -1,12 +1,13 @@
 {
   "name": "trust-nothing",
-  "version": "3.5.1",
+  "version": "3.6.0",
   "private": true,
   "type": "module",
   "description": "別相信任何東西 (Trust Nothing) — Zero-dependency troll platformer with 50 stages, 80 traps, dynamic Web Audio, narrator system, and level editor.",
   "scripts": {
     "build": "node scripts/build.mjs",
     "test": "node scripts/verify.mjs",
+    "audit:traps": "node scripts/verify.mjs --traps",
     "verify": "npm run build && npm run test"
   },
   "engines": {

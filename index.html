@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>別相信任何東西 V3.5.1 | Trust Nothing</title>
+  <title>別相信任何東西 V3.6 | Trust Nothing</title>
   <style>
     :root {
       --bg: #0b0f19;
@@ -157,8 +157,30 @@
     .tn-modes-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; max-width: 900px; margin: 0 auto; width: 100%; }
     .tn-mode-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 10px; }
     .tn-mode-card.locked { opacity: 0.55; }
+    #run-map { display:block; width:100%; max-height:22dvh; object-fit:contain; border-radius:8px; }
+    #run-scrub { width:92%; accent-color:#67e8f9; min-height:32px; }
+    #run-result { color:#67e8f9; font-variant-numeric:tabular-nums; }
+    #run-result:empty { display:none }
+    .tn-rank-badge[class*="tn-rank-S+"] { color:#fef3c7; background:#92400e; border:1px solid #fbbf24; }
+    .tn-mode-card:first-child { border-color:#2dd4bf; background:linear-gradient(135deg,#103239,var(--surface)); }
+    .tn-mode-card:nth-child(2) { border-color:#fb923c; background:linear-gradient(135deg,#382025,var(--surface)); }
+    .tn-mode-card:nth-child(-n+2) .tn-mode-icon { font:800 30px monospace; color:#f8fafc; }
     .tn-mode-icon { font-size: 32px; }
     .tn-mode-card p { font-size: 0.98rem; color: var(--muted); flex: 1; }
+    #modes-grid { max-width:1160px; grid-template-columns:repeat(auto-fit,minmax(min(100%,236px),1fr)); align-content:start; }
+    #modes-grid .tn-mode-card { min-width:0; }
+    #archive-pick { max-width:100%; }
+    @media (orientation:landscape) and (max-height:540px) {
+      #screen-modes .tn-topbar { margin:0 0 6px; }
+      #screen-modes .tn-topbar h2 { display:none; }
+      #modes-scope { margin:-50px 0 6px auto; min-height:44px; }
+      #modes-grid { gap:9px; padding-bottom:64px; }
+      #modes-grid .tn-mode-card { padding:10px; gap:5px; }
+      #modes-grid .tn-mode-icon { display:none; }
+      #modes-grid h3 { font-size:1rem; }
+      #modes-grid p { font-size:.86rem; line-height:1.3; }
+      #modes-grid .tn-btn, #modes-grid .tn-select { min-block-size:44px; padding:6px 10px; }
+    }
     .tn-ach-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; margin-top: 12px; }
     .tn-ach-card { display: flex; gap: 12px; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; opacity: 0.55; }
     .tn-ach-card.unlocked { opacity: 1; border-color: var(--warn); background: rgba(245,158,11,0.1); }
@@ -1492,12 +1514,241 @@
 (function() {
 'use strict';
 
+// === MODULE: src/trials.js ===
+// Baseline input lengths from scripts/campaign-routes.json, not speedrun records.
+const PAR_FRAMES = {"1-1":437,"1-2":285,"1-3":358,"1-4":306,"1-5":278,"1-6":325,"1-7":257,"1-8":483,"2-1":384,"2-2":240,"2-3":218,"2-4":293,"2-5":312,"2-6":549,"2-7":313,"2-8":384,"3-1":310,"3-2":465,"3-3":490,"3-4":405,"3-5":301,"3-6":490,"3-7":377,"3-8":313,"4-1":443,"4-2":262,"4-3":380,"4-4":517,"4-5":256,"4-6":354,"4-7":282,"4-8":782,"5-1":390,"5-2":456,"5-3":736,"5-4":253,"5-5":322,"5-6":464,"5-7":289,"5-8":454,"6-1":278,"6-2":242,"6-3":273,"6-4":869,"6-5":478,"6-6":377,"6-7":310,"6-8":477,"6-9":441,"6-10":475};
+function stageGoals(id) {
+  const seconds = (PAR_FRAMES[id] || 480) / 60;
+  const s = Math.ceil(seconds * 1.45 + 2);
+  return { plus: Math.ceil(seconds * 1.12 + 1), s, a: Math.ceil(s * 2.25) };
+}
+function stageRank(id, time, deaths, clean) {
+  const goal = stageGoals(id);
+  if (!deaths && clean && time <= goal.plus) return 'S+';
+  if (!deaths && clean && time <= goal.s) return 'S';
+  if (deaths <= 2 && time <= goal.a) return 'A';
+  return 'B';
+}
+
+function dailyRun(date = new Date()) {
+  const day = date.toISOString().slice(0, 10);
+  let seed = Math.imul(Math.floor(date.getTime() / 86400000), 2654435761) >>> 0;
+  const pick = (lo, n) => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return lo + Math.floor(seed / 4294967296 * n);
+  };
+  return { day, order: [pick(0,16),pick(16,16),pick(32,18)], times: [], index: 0 };
+}
+
+function sanitizeTrials(raw) {
+  const out = { daily: {}, echo: {}, deaths: {}, bosses: {}, archives: {} };
+  const archiveIds=Array.from({length:50},(_,i)=>'X'+(Math.floor(i/10)+1)+'-'+(i%10+1));
+  for (const id of archiveIds) {
+    const t=raw?.archives?.[id];
+    if (Number.isFinite(t) && t>0) out.archives[id]=t;
+  }
+  for (let i=1; i<=6; i++) {
+    const t = raw?.bosses?.['B'+i];
+    if (Number.isFinite(t) && t > 0) out.bosses['B'+i] = t;
+  }
+  const times = raw?.daily || {};
+  for (const day of Object.keys(times).filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k)).sort().slice(-30)) {
+    if (Number.isFinite(times[day]) && times[day] > 0) out.daily[day] = times[day];
+  }
+  for (const id of [...Object.keys(PAR_FRAMES),...archiveIds,...Array.from({length:6},(_,i)=>'B'+(i+1))]) {
+    const t = raw?.echo?.[id];
+    if (Number.isFinite(t) && t > 0) out.echo[id] = t;
+    const points = raw?.deaths?.[id];
+    if (Array.isArray(points)) out.deaths[id] = points.slice(-64).filter(p =>
+      Array.isArray(p) && p.length === 2 && p.every(v => Number.isInteger(v) && v >= 0 && v < 10000));
+  }
+  return out;
+}
+
+function archivesOpen(records) {
+  return [1,2,3,4].every(i=>records['X'+i+'-10']>0);
+}
+
+// Verify local author inputs against current geometry instead of trusting a flag.
+function verifyAuthorRun(lv, rle) {
+  if (!rle || typeof rle !== 'string' || rle.length > MAX_GHOST_BYTES) return false;
+  const frames = decodeRLEInputs(rle);
+  if (!frames.length || frames.length > MAX_GHOST_FRAMES || frames.some(m=>m<128||m>255)) return false;
+  const g = new GameEngine();
+  g.loadLevel(lv);
+  for (const m of frames) {
+    if (g.cleared || !g.player.alive) return false;
+    while (g.hitstopTimer>0) g.step({});
+    g.isTouchDevice=!!(m&8);
+    g.step({left:!!(m&1),right:!!(m&2),jumpHeld:!!(m&4),autoSprint:!!(m&16),
+      jumpPressed:!!(m&32),jumpReleased:!!(m&64)});
+  }
+  return g.player.alive && g.cleared;
+}
+
+// The eye remembers where the player stood. Lock first, warn, then strike.
+// The pulse never follows the player after locking. Safe while waiting at gates.
+function stepEcho(g) {
+  if (!g.echoMode || !g.player.alive || g.cleared) return;
+  const h = g.getPlayerHitbox();
+  const x = h.x + h.w / 2, y = h.y + h.h / 2;
+  const nearGate = g.traps.some(t => t.type === 'patience_gate' && !t.triggered &&
+    Math.abs(x-t.x-t.w/2) < 110 && Math.abs(y-t.y-t.h/2) < 90);
+  if (nearGate) { g.eye = null; g.nextEye = g.elapsed + 0.5; return; }
+  if (!g.eye && g.elapsed >= g.nextEye) {
+    g.eye = {x, y, fire: g.elapsed + 1.4, radius: 17 + g.level.chapter};
+    // Allow a longer cast interval during chapter five's control reversals.
+    g.nextEye = g.elapsed + (g.level.chapter === 5 ? 3.05 : 3.15 - g.level.chapter * 0.1);
+  }
+  if (!g.eye) return;
+  const e = g.eye;
+  if (g.elapsed > e.fire + 0.18) g.eye = null;
+  else if (g.elapsed >= e.fire && Math.hypot(x-e.x,y-e.y) < e.radius) g.killPlayer('echo');
+}
+
+function drawEye(ctx, g, reduced) {
+  const e = g.eye;
+  if (!e) return;
+  const left = Math.max(0, e.fire-g.elapsed);
+  ctx.save();
+  ctx.translate(e.x,e.y);
+  ctx.fillStyle = left ? 'rgba(253,186,116,.16)' : 'rgba(244,63,94,.78)';
+  ctx.strokeStyle = left ? '#fed7aa' : '#fff1f2';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(0,0,e.radius,0,Math.PI*2); ctx.stroke(); ctx.fill();
+  ctx.beginPath(); ctx.arc(0,0,e.radius+4+(reduced?0:left*12),-Math.PI/2,Math.PI*(1.5-left/0.7));ctx.stroke();
+  ctx.fillStyle='#30152e'; ctx.fillRect(-10,-4,20,8);
+  ctx.fillStyle='#fff7ed'; ctx.fillRect(-7,-3,14,6);
+  ctx.fillStyle='#e11d48'; ctx.fillRect(-3,-4,6,8);
+  ctx.restore();
+}
+
+class FrameBudget {
+  constructor() { this.fps = 0; this.tier = 2; this.good = 0; this.frames = this.seconds = 0; }
+  sample(dt) {
+    if (!(dt > 0 && dt < 0.25)) return;
+    this.seconds += dt;
+    this.frames++;
+    if (this.seconds < 1) return;
+    this.fps = Math.round(this.frames / this.seconds);
+    if (this.fps < 48) this.tier = Math.max(0, this.tier - 1);
+    this.good = this.fps >= 57 ? this.good + 1 : 0;
+    if (this.good >= 5) { this.tier = Math.min(2, this.tier + 1); this.good = 0; }
+    this.frames = this.seconds = 0;
+  }
+  resolve(q) { return q === 'auto' ? ['low','medium','high'][this.tier] : q; }
+}
+
+// World-space death history and the final three seconds of the last attempt.
+function drawRunMap(canvas, lv, points, trail, progress = 1) {
+  const c = canvas.getContext('2d');
+  const w = lv.width * TILE_SIZE, h = lv.height * TILE_SIZE;
+  const scale = Math.min(canvas.width/w,canvas.height/h);
+  c.fillStyle='#0b1020'; c.fillRect(0,0,canvas.width,canvas.height);
+  c.save(); c.translate((canvas.width-w*scale)/2,(canvas.height-h*scale)/2); c.scale(scale,scale);
+  lv.tiles.forEach((row,y)=>row.forEach((tile,x)=>{
+    if (!tile) return;
+    c.fillStyle=tile>3?'#dc654b':'#40516a';c.fillRect(x*30,y*30,30,30);
+  }));
+  for (const [x,y] of points) {
+    c.fillStyle='rgba(251,67,90,.35)'; c.beginPath(); c.arc(x,Math.min(h-12,y),24,0,Math.PI*2); c.fill();
+  }
+  c.fillStyle='#34d399'; c.fillRect(lv.exit.x,lv.exit.y,36,48);
+  if (trail.length) {
+    const end = Math.round((trail.length-1)*progress);
+    c.beginPath(); c.strokeStyle='#67e8f9'; c.lineWidth=5;
+    for (let i=0;i<=end;i++) c.lineTo(trail[i][0],trail[i][1]);
+    c.stroke(); c.fillStyle='#fff'; c.fillRect(trail[end][0]-7,Math.min(h-14,trail[end][1]-7),14,14);
+  }
+  c.restore();
+}
+
+// === MODULE: src/bosses.js ===
+// Six short survival arenas. Red lanes are locked at telegraph time.
+const WARDENS = [
+  ['偽門衛','Gatekeeper','#fb7185',['mark','mark','floor','mark']],
+  ['林中雙影','Twins','#34d399',['mirror','floor','mirror','mirror','mark']],
+  ['鑄鐵法官','Foundry','#fbbf24',['floor','row','mark','row','floor']],
+  ['極光織者','Aurora','#67e8f9',['row','mirror','floor','row','floor','mirror']],
+  ['折光稜鏡','Prism','#c4b5fd',['mirror','row','predict','mirror','predict','row']],
+  ['最後的旁白','Last Voice','#f472b6',['mark','mirror','floor','row','predict','floor','mirror','predict']]
+];
+function bossStage(index) {
+  const [nameZh,nameEn] = WARDENS[index];
+  const lv = makeLevel({
+    id: 'B'+(index+1), chapter: index+1, index: 1, nameZh, nameEn,
+    hintZh:'紅區發亮前離開，整排亮起就跳。撐過所有攻擊再進右邊的門。',
+    hintEn:'Leave red lanes before they fire. Jump the floor pulse, then exit right.',
+    width: 24, height: 16, tiles: buildArena(24,16,13),
+    spawn:{x:342,y:330},exit:{x:626,y:342,w:36,h:48}
+  });
+  lv.warden = index;
+  return lv;
+}
+function bossZones(type,x,vx,round) {
+  const lane = (cx,w=84) => ({x:cx-w/2,y:30,w,h:360});
+  if (type==='floor') return [{x:30,y:351,w:660,h:39}];
+  if (type==='row') return [0,1,2,3].map(i=>lane(65+180*i+(round%2)*65,72));
+  if (type==='mirror') return [lane(x),lane(720-x)];
+  if (type==='predict') return [lane(x,64),lane(Math.max(60,Math.min(660,x+vx*0.68)),72)];
+  return [lane(x,110)];
+}
+function tickBoss(g) {
+  const b = g.boss;
+  if (!b || !g.exitLocked) return;
+  const moves = WARDENS[g.level.warden][3];
+  if (g.elapsed < b.next) return;
+  if (!b.zones.length) {
+    const h = g.getPlayerHitbox();
+    b.zones = bossZones(moves[b.round], h.x+h.w/2, g.player.vx, b.round);
+    b.fire = g.elapsed + 1.1 - g.level.warden*0.06;
+    g.emitSfx('countdown');
+  }
+  if (g.elapsed < b.fire) return;
+  if (g.elapsed < b.fire + 0.14) {
+    if (b.zones.some(z=>rectsOverlap(g.getPlayerHitbox(),z))) g.killPlayer('warden');
+    return;
+  }
+  b.zones = [];
+  b.next = g.elapsed + 0.7;
+  if (++b.round === moves.length) {
+    g.exitLocked = false;
+    g.emitSfx('switch');
+    g.narrator?.sayCustom('好啦，右邊的門是真的。','Fine. The door on the right is real.');
+  }
+}
+function drawWarden(ctx,g,reduced) {
+  const b = g.boss, def=WARDENS[g.level.warden];
+  if (!b || !g.exitLocked) return;
+  const left = Math.max(0,b.fire-g.elapsed);
+  ctx.save();
+  for(const z of b.zones) {
+    ctx.fillStyle = left ? 'rgba(127, 29, 29,.36)' : 'rgba(220,38,38,.85)';
+    ctx.fillRect(z.x,z.y,z.w,z.h);
+    ctx.strokeStyle = '#ffe4e6'; ctx.lineWidth=2;ctx.strokeRect(z.x,z.y,z.w,z.h);
+    const ratio = Math.min(1,left/(1.1-g.level.warden*0.06));
+    ctx.fillStyle='#ffedd5';ctx.fillRect(z.x+z.w*(1-ratio)*0.5,z.y+z.h-6,z.w*ratio,5);
+    ctx.font='bold 18px monospace';ctx.textAlign='center';ctx.fillText('!',z.x+z.w/2,z.y+z.h-13);
+  }
+  const x = Math.max(110,Math.min(610,g.player.x+10));
+  ctx.translate(x,218+(reduced?0:Math.sin(g.elapsed*3)*5));
+  ctx.fillStyle='#19152b';ctx.fillRect(-34,-20,68,40);ctx.fillRect(-26,-27,52,54);
+  ctx.fillStyle=def[2];ctx.fillRect(-28,-14,56,28);
+  for (let i=0;i<=g.level.warden;i++) ctx.fillRect(-g.level.warden*5+10*i-3,-33,6,9);
+  ctx.fillStyle='#161528';ctx.fillRect(-19,-8,38,16);
+  ctx.fillStyle='#fff';ctx.fillRect(-5,-6,10,12);
+  for(let i=0;i<def[3].length;i++) {
+    ctx.fillStyle=i<b.round?'#334155':def[2];ctx.fillRect(i*12-def[3].length*6,32,10,5);
+  }
+  ctx.restore();
+}
+
 // === MODULE: src/i18n/translations.js ===
 // V3 Bilingual localization dictionary (zh-TW & en) + Expanded Achievements (22)
 const TRANSLATIONS = {
   'zh-TW': {
     title: '別相信任何東西',
-    subtitle: 'TRUST NOTHING · V3.5',
+    subtitle: 'TRUST NOTHING · V3.6',
     tagline: '每一塊地板都在說謊，連旁白也在等你犯錯',
     play: '開始遊戲',
     continue: '繼續遊戲',
@@ -1781,7 +2032,7 @@ const TRANSLATIONS = {
   },
   en: {
     title: 'Trust Nothing',
-    subtitle: '別相信任何東西 · V3.5',
+    subtitle: '別相信任何東西 · V3.6',
     tagline: 'Every floor lies — and the narrator is rooting against you.',
     play: 'Play Game',
     continue: 'Continue',
@@ -2124,7 +2375,9 @@ function createDefaultSettings() {
     showTouchDock: true,
     deathMarkers: true,
     ghostReplay: true,
-    quality: 'high',
+    quality: 'auto',
+    showFps: false,
+    skin: '',
     cameraZoom: 1.55,
     touchSize: 1.0,
     touchOpacity: 0.85,
@@ -2161,6 +2414,7 @@ function createDefaultSave() {
     noHintClears: [],
     extraCleared: [],
     bestReplays: {},
+    trials: sanitizeTrials(null),
     narratorMemory: createDefaultNarratorMemory(),
     customLevels: [],
     settings: createDefaultSettings()
@@ -2251,7 +2505,7 @@ function validateAndMigrateSave(raw) {
         deaths: Math.floor(clamp(rec.deaths, 0, 999999, 0)),
         zeroDeath: !!rec.zeroDeath,
         noHint: !!rec.noHint,
-        rank: ['S', 'A', 'B'].includes(rec.rank) ? rec.rank : (rec.zeroDeath ? 'A' : 'B')
+        rank: ['S+', 'S', 'A', 'B'].includes(rec.rank) ? rec.rank : (rec.zeroDeath ? 'A' : 'B')
       };
     }
   }
@@ -2287,7 +2541,9 @@ function validateAndMigrateSave(raw) {
     showTouchDock: sRaw.showTouchDock !== undefined ? !!sRaw.showTouchDock : true,
     deathMarkers: sRaw.deathMarkers !== undefined ? !!sRaw.deathMarkers : true,
     ghostReplay: sRaw.ghostReplay !== undefined ? !!sRaw.ghostReplay : true,
-    quality: ['high', 'medium', 'low'].includes(sRaw.quality) ? sRaw.quality : 'high',
+    quality: ['auto', 'high', 'medium', 'low'].includes(sRaw.quality) ? sRaw.quality : 'auto',
+    showFps: !!sRaw.showFps,
+    skin: ['#fbbf24','#2dd4bf','#c4b5fd'].includes(sRaw.skin) ? sRaw.skin : '',
     cameraZoom: clamp(sRaw.cameraZoom, 1.0, 2.0, 1.55),
     touchSize: clamp(sRaw.touchSize, 0.7, 1.5, 1.0),
     touchOpacity: clamp(sRaw.touchOpacity, 0.2, 1.0, 0.85),
@@ -2335,6 +2591,7 @@ function validateAndMigrateSave(raw) {
     noHintClears: Array.isArray(raw.noHintClears) ? [...new Set(raw.noHintClears.filter((a) => /^[1-6]-([1-9]|10)$/.test(a)))] : [],
     extraCleared: Array.isArray(raw.extraCleared) ? [...new Set(raw.extraCleared.filter((a) => /^[1-6]-([1-9]|10)$/.test(a)))] : [],
     bestReplays,
+    trials: sanitizeTrials(raw.trials),
     narratorMemory,
     customLevels,
     settings
@@ -2434,8 +2691,8 @@ class SaveManager {
 
   recordClear(levelId, globalIndex, levelElapsedSec, sessionDeaths, opts = {}) {
     const noHint = !opts.hintUsed;
-    const rank = opts.rank || (sessionDeaths === 0 && noHint && levelElapsedSec <= 12 ? 'S' : sessionDeaths <= 2 ? 'A' : 'B');
-    const rankOrder = { S: 3, A: 2, B: 1 };
+    const rank = opts.rank || stageRank(levelId, levelElapsedSec, sessionDeaths, noHint);
+    const rankOrder = { 'S+': 4, S: 3, A: 2, B: 1 };
     const prev = this.data.clearedLevels[levelId];
     const zeroDeath = sessionDeaths === 0 || (prev?.zeroDeath ?? false);
     const bestTime = prev ? Math.min(prev.bestTime, levelElapsedSec) : levelElapsedSec;
@@ -2461,7 +2718,7 @@ class SaveManager {
       if (this.data.extraCleared.length >= 10) this.unlockAchievement('extra_clear');
     }
     if (sessionDeaths === 0) this.unlockAchievement('zero_death_lv');
-    if (rank === 'S') this.unlockAchievement('rank_s');
+    if (rank === 'S' || rank === 'S+') this.unlockAchievement('rank_s');
     if (levelElapsedSec < 8) this.unlockAchievement('speed_demon');
 
     const countChapter = (ch, total) => {
@@ -2595,6 +2852,7 @@ class InputManager {
     this.pendingJumpPress = false;
     this.prevRestart = false;
     this.prevPause = false;
+    this.pendingPause = this.pendingRestart = false;
     this.rebindingAction = null;
     this.onRebindComplete = null;
     this.onPausePressed = null;
@@ -2607,6 +2865,7 @@ class InputManager {
   }
 
   clearAll() {
+    this.pendingPause = this.pendingRestart = false;
     this.keysDown.clear();
     this.touchState.left = false;
     this.touchState.right = false;
@@ -3037,6 +3296,10 @@ class InputManager {
     if (!this.keysDown.has(e.code) && this._isActionKey(e.code, 'jump')) {
       this.pendingJumpPress = true;
     }
+    if (!e.repeat && !this.keysDown.has(e.code)) {
+      if (this._isActionKey(e.code,'pause')) this.pendingPause = true;
+      if (this._isActionKey(e.code,'restart')) this.pendingRestart = true;
+    }
     this.keysDown.add(e.code);
   }
 
@@ -3090,8 +3353,9 @@ class InputManager {
     const jumpPressed = (jumpHeld && !this.prevJump) || this.pendingJumpPress;
     this.pendingJumpPress = false;
     const jumpReleased = !jumpHeld && this.prevJump;
-    const restartPressed = restartHeld && !this.prevRestart;
-    const pausePressed = pauseHeld && !this.prevPause;
+    const restartPressed = this.pendingRestart || (restartHeld && !this.prevRestart);
+    const pausePressed = this.pendingPause || (pauseHeld && !this.prevPause);
+    this.pendingPause = this.pendingRestart = false;
 
     this.prevJump = jumpHeld;
     this.prevRestart = restartHeld;
@@ -5660,13 +5924,13 @@ function updateTraps(engine, dt, rawInput = {}) {
 
 // === MODULE: src/net/multiplayer.js ===
 // V3.2 Lightweight WebSocket Multiplayer Client for Cloudflare Durable Objects
-// 10 Hz throttled position + progress relay, smooth interpolation, 4 modes, race countdown, tournament & emotes
+// 10 Hz throttled position + progress relay, smooth interpolation, 5 modes, race countdown, tournament & emotes
 const MP_COLORS = [
   '#38bdf8', '#f43f5e', '#22c55e', '#facc15', '#c084fc',
   '#fb923c', '#2dd4bf', '#f472b6', '#a3e635', '#60a5fa'
 ];
 
-const MP_MODES = ['coop_ghost', 'chaos', 'shared_fate', 'tournament'];
+const MP_MODES = ['coop_ghost', 'chaos', 'shared_fate', 'tournament','director'];
 
 const MP_EMOTES = ['😂 笑死', '💀 救命', '👀 陷阱!', '🔥 衝啊', '😈 接招', '👏 太神'];
 
@@ -5965,6 +6229,10 @@ class MultiplayerClient {
         this.onRaceStart(msg);
         break;
       }
+      case 'director_ack':
+        this.directorReadyAt = Date.now()+5000;
+        this.onRoster(this);
+        break;
       case 'tournament_start': {
         this.mode = 'tournament';
         this.tournament = { active: true, stages: msg.stages || [], idx: msg.idx || 0 };
@@ -6135,6 +6403,12 @@ class MultiplayerClient {
     return this._send({ t: 'race_start', levelId });
   }
 
+  direct(kind) {
+    if (!this.isConnected() || this.mode !== 'director' || !this.you?.isHost ||
+        Date.now() < (this.directorReadyAt || 0)) return false;
+    return this._send({t:'direct',kind});
+  }
+
   sendTournamentStart(stages = ['1-2', '2-5', '3-7']) {
     if (!this.isConnected()) return false;
     return this._send({ t: 'tournament_start', stages });
@@ -6257,6 +6531,8 @@ class GameEngine {
   }
 
   resetInternalState() {
+    this.eye = null;
+    this.nextEye = 0.65;
     this.player = {
       x: 60, y: 360, w: 20, h: 26,
       vx: 0, vy: 0,
@@ -6404,10 +6680,8 @@ class GameEngine {
     return copy;
   }
 
-  static computeRank(levelElapsed, deaths, noHint = true) {
-    if (deaths === 0 && noHint && levelElapsed <= 14) return 'S';
-    if (deaths <= 2 && levelElapsed <= 35) return 'A';
-    return 'B';
+  static computeRank(levelElapsed, deaths, noHint = true, id = '') {
+    return stageRank(id, levelElapsed, deaths, noHint);
   }
 
   getEffectiveZoom() {
@@ -6516,6 +6790,8 @@ class GameEngine {
       (t) => t.type === 'true_key' || t.type === 'flee_item' || t.props?.unlockExit
     );
     const cam = this._computeDesiredCamera(false);
+    this.boss = this.bossMode ? {round:0,zones:[],fire:0,next:1.25} : null;
+    if (this.boss) this.exitLocked = true;
     this.cameraX = cam.cx;
     this.cameraY = cam.cy;
     this._initGhostRunner();
@@ -6929,6 +7205,9 @@ class GameEngine {
     }
 
     this.elapsed += dt;
+    stepEcho(this);
+    if (this.boss) tickBoss(this);
+    if (!this.player.alive) return;
     if (this.player.emotionTimer > 0) {
       this.player.emotionTimer = Math.max(0, this.player.emotionTimer - dt);
       if (this.player.emotionTimer === 0) this.player.emotion = 'normal';
@@ -8732,6 +9011,55 @@ const ALL_LEVELS = [
   ...buildChapter6()
 ];
 
+// === MODULE: src/levels/archives.js ===
+// Each character is a four-tile room. Layouts are authored, never rolled on load.
+// Palette/music are reused; IDs are independent from story progress.
+const ARCHIVES = [
+  ['零秒實驗室','Zero Hour',5,'時緩區會改變落地時機。先看鋸片，再決定何時起跳。','Watch the saw before jumping in slow time.',
+    ['t-p^','hts-p','tjPhs','ptchf','ht~pjs','tfsh-p','ctPhts','tjP^tsh','stchptf','tshpjtPs']],
+  ['不存在的街道','Vanishing Streets',2,'灰牆可能是假象，地板也未必可靠。','Try walking through walls. Do not trust the bridges.',
+    ['wphd','dwh^p','fwpch','whdwp','hwp~df','cwfhwp','dw^wpd','fwphcwf','hwdp~wf','wphdcwpf']],
+  ['遺忘資料庫','Lost Records',3,'影子沿舊路追來。離開原位，別被金幣引回去。','Your shadow remembers the route. Ignore the bait and keep moving.',
+    ['mpoh','omc^p','hmpsf','m^odh','oPhmcs','hmdo^p','mpcohs','omphsdo','mshoPcf','hmco^psf']],
+  ['系統核心','System Core',6,'真正的鑰匙才會開門。紅色假門與地面尖刺都要避開。','Find the real key and avoid the red decoy doors.',
+    ['khpe','pkh^e','ehpkc','skphf','hdk^ep','pjehsk','ekphsd','dhepkos','sfkcehp','ephskd^f']],
+  ['封存試煉','Sealed Trials',4,'混合規則：冰面保留慣性，藍色區域提高跳躍。','Ice preserves speed. Use blue jump fields to cross broad gaps.',
+    ['ijp^sh','ct~pfh','dwmhsp','ojPfst','hiskce','phdowsf','mjPstco','wdfkeshp','toP^hisd','mhsdkwpef']]
+];
+function archiveStage(index) {
+  const pack = Math.floor(index/10), n = index%10;
+  const [zh,en,chapter,hintZh,hintEn,layouts] = ARCHIVES[pack];
+  const layout = layouts[n], width=layout.length*4+12;
+  const tiles = buildArena(width,18,15), traps=[];
+  for (let i=0;i<layout.length;i++) {
+    const col=6+i*4, x=col*30;
+    const put=(type,y,w,h,props={})=>traps.push({id:'a'+i,type,x,y,w,h,props});
+    switch(layout[i]) {
+      case 'h': fillRect(tiles,col,13,3,2); break;
+      case '^': fillRect(tiles,col,14,2,1,4); break;
+      case 'p': case 'P': carvePit(tiles,col,layout[i]==='P'?4:2,15);break;
+      case '~': fillRect(tiles,col,15,3,3,5); break;
+      case 't': put('time_warp',150,120,300,{timeScale:0.6}); break;
+      case 'j': put('jump_mod',150,120,300,{jumpScale:1.28});break;
+      case 'i': put('ice_friction',420,120,30);break;
+      case 's': put('sawblade_track',414,36,36,{moveX:80,speed:100+4*n}); break;
+      case 'f': put('falling_spike',90,26,34,{range:52});break;
+      case 'w': fillRect(tiles,col,1,2,11); put('secret_wall',360,60,90);break;
+      case 'd': case 'c':
+        carvePit(tiles,col,3,15);
+        put(layout[i]==='d'?'disappear_floor':'crumble_floor',450,90,30,{range:54,fallDelay:0.28});
+        break;
+      case 'm': put('shadow_split',150,45,300);break;
+      case 'o': put('attack_coin',372,24,24,{range:110,speed:145,duration:1.2});break;
+      case 'k': put('true_key',422,26,26);break;
+      case 'e': put('trap_exit',402,36,48);break;
+    }
+  }
+  return makeLevel({id:'X'+(pack+1)+'-'+(n+1),chapter,index:n+1,
+    nameZh:zh+' '+(n+1), nameEn:en+' '+(n+1), hintZh,hintEn,
+    width,height:18,tiles,traps,spawn:{x:64,y:390},exit:{x:(width-4)*30,y:402,w:36,h:48}});
+}
+
 // === MODULE: src/render/viewport2d.js ===
 // V3.3 Unified 2D Canvas Viewport Manager (Letterbox & Expand, DPR cap <= 2, ResizeObserver, screenToWorld)
 class Viewport2D {
@@ -9054,6 +9382,8 @@ function renderMenuBackground(canvas, t) {
 }
 class GameRenderer {
   constructor(canvas, settings, viewport = null) {
+    this.budget = new FrameBudget();
+    this.tileCache = new Map();
     this.canvas = canvas;
     this.ctx = viewport?.ctx || canvas.getContext('2d');
     this.viewport = viewport;
@@ -9095,7 +9425,7 @@ class GameRenderer {
     if (!lv) return;
 
     const pal = CHAPTER_PALETTES[lv.chapter] || CHAPTER_PALETTES[1];
-    const quality = this.settings.quality || 'high';
+    const quality = this.budget.resolve(this.settings.quality || 'high');
     const reduceMotion = !!this.settings.reduceMotion;
     const antiFlash = !!this.settings.antiFlash;
     const vw = this.viewport ? this.viewport.worldWidth : VIEW_W;
@@ -9156,6 +9486,8 @@ class GameRenderer {
 
     // Traps (all 80 types!)
     this._drawTraps(ctx, engine, pal, antiFlash);
+    if (engine.eye) drawEye(ctx, engine, reduceMotion || antiFlash);
+    if (engine.boss) drawWarden(ctx, engine, reduceMotion || antiFlash);
 
     // Projectiles (with V3.5 prank missile lock-on laser, pointed rocket & sender tag, and anvil style)
     const visWorldW = vw / zoom;
@@ -9383,7 +9715,7 @@ class GameRenderer {
       const spin = engine.player.doubleJumpTimer > 0 ? (1 - engine.player.doubleJumpTimer / 0.2) * Math.PI * 2 * engine.player.facing : 0;
       this._drawPipo(
         ctx, hb.x - 2, hb.y - 2, engine.player.facing, engine.gravityDir,
-        frame, engine.playerScale, engine.player.squashX, engine.player.squashY, spin, false
+        frame, engine.playerScale, engine.player.squashX, engine.player.squashY, spin, this.settings.skin || false
       );
       // Small golden marker above local Pipo in multiplayer so you never lose track
       let headY = hb.y - 11;
@@ -9457,7 +9789,18 @@ class GameRenderer {
       const prog = 1 - engine.player.deathTimer / 0.28;
       ctx.save();
       ctx.globalAlpha = Math.max(0, 1 - prog);
-      if (engine.player.deathCause === 'crush') {
+      if (!reduceMotion && ['echo','warden','laser'].includes(engine.player.deathCause)) {
+        ctx.fillStyle = engine.player.deathCause === 'echo' ? '#fdba74' : '#fda4af';
+        for(let row=0;row<6;row++) {
+          ctx.fillRect(engine.player.x + (row%2?1:-1)*prog*26,engine.player.y+row*4,21,3);
+        }
+      } else if (!reduceMotion && engine.player.deathCause === 'spike') {
+        ctx.fillStyle='#fef3c7';
+        for(let i=0;i<8;i++) {
+          const a=i*Math.PI/4;
+          ctx.fillRect(engine.player.x+8+Math.cos(a)*prog*31,engine.player.y+10+Math.sin(a)*prog*31,5,5);
+        }
+      } else if (engine.player.deathCause === 'crush') {
         ctx.fillStyle = '#38bdf8';
         ctx.fillRect(engine.player.x - 6, engine.player.y + 20, 32, 6);
       } else if (engine.player.deathCause === 'lava') {
@@ -9636,7 +9979,11 @@ class GameRenderer {
     if (engine.frameInputDelay) badges.push(engine.lang === 'zh-TW' ? '⌛ 訊號延遲' : '⌛ INPUT ECHO');
     if (engine.frameTimeScale < 0.9) badges.push(engine.lang === 'zh-TW' ? '⏱ 時間減速' : '⏱ SLOW-MO');
     if (engine.cameraFlipped && reduceMotion) badges.push(engine.lang === 'zh-TW' ? '↻ 顛倒視界(安全)' : '↻ INVERTED');
-    if (engine.exitLocked) badges.push(engine.lang === 'zh-TW' ? '🔒 出口已上鎖' : '🔒 LOCKED');
+    if (engine.exitLocked && engine.boss) {
+      const b=engine.boss;
+      const countdown=b.zones.length ? ' · '+Math.max(0,b.fire-engine.elapsed).toFixed(1)+'s' : '';
+      badges.push((engine.lang==='zh-TW'?'攻擊 ':'Wave ')+(b.round+1)+'/'+WARDENS[engine.level.warden][3].length+countdown);
+    } else if (engine.exitLocked) badges.push(engine.lang === 'zh-TW' ? '🔒 出口已上鎖' : '🔒 LOCKED');
     if (badges.length) {
       const badgeH = isTouchHud ? 28 : 24;
       ctx.font = `bold ${isTouchHud ? 15 : 14}px monospace`;
@@ -10267,7 +10614,7 @@ class GameRenderer {
   _drawDisguisedBlock(ctx, t, engine, pal, jitterX = 0, showCracks = false) {
     const lv = engine.level;
     const ch = lv.chapter;
-    const quality = this.settings.quality || 'high';
+    const quality = this.budget.resolve(this.settings.quality || 'high');
     const cols = Math.max(1, Math.round(t.w / TILE_SIZE));
     const rows = Math.max(1, Math.round(t.h / TILE_SIZE));
     const baseTx = Math.floor(t.x / TILE_SIZE);
@@ -10309,6 +10656,11 @@ class GameRenderer {
   }
 
   _drawTiles(ctx, lv, pal, camX, visW = VIEW_W, quality = 'high', engine = null) {
+    if (this.cacheLevel !== lv || this.cacheQuality !== quality) {
+      this.tileCache.clear();
+      this.cacheLevel = lv;
+      this.cacheQuality = quality;
+    }
     const startX = Math.max(0, Math.floor(camX / TILE_SIZE) - 1);
     const endX = Math.min(lv.width - 1, Math.ceil((camX + visW) / TILE_SIZE) + 1);
     const ch = lv.chapter;
@@ -10325,7 +10677,18 @@ class GameRenderer {
           const down = this._isVisualSolidAt(lv, x, y + 1, engine);
           const left = this._isVisualSolidAt(lv, x - 1, y, engine);
           const right = this._isVisualSolidAt(lv, x + 1, y, engine);
-          this._drawSingleTile(ctx, px, py, x, y, ch, pal, quality, up, down, left, right);
+          // Include the live neighbour mask: disappearing blocks expose new edges.
+          const key = ((y * lv.width + x) << 4) | (up?1:0) | (down?2:0) | (left?4:0) | (right?8:0);
+          let tile = this.tileCache.get(key);
+          if (!tile) {
+            if (this.tileCache.size >= 512) this.tileCache.clear();
+            tile = document.createElement('canvas');
+            tile.width = TILE_SIZE;
+            tile.height = TILE_SIZE + 22;
+            this._drawSingleTile(tile.getContext('2d'), 0, 8, x, y, ch, pal, quality, up, down, left, right);
+            this.tileCache.set(key, tile);
+          }
+          ctx.drawImage(tile, px, py - 8);
         } else if (c === 4) {
           this._drawSpikeSet(ctx, px, py, TILE_SIZE, TILE_SIZE, '#f1f5f9', '#94a3b8');
         } else if (c === 5) {
@@ -11878,6 +12241,25 @@ class LevelEditor {
         ctx.fillRect(t.x, t.y, t.w, t.h);
         ctx.globalAlpha = 1;
         const isSel = this.selectedObjs.includes(t);
+        if (isSel) {
+          const x = t.x + t.w/2, y = t.y + t.h/2;
+          const p = t.props || {};
+          ctx.save();
+          ctx.strokeStyle = '#67e8f9';
+          ctx.setLineDash([5,4]);
+          if (p.range > 0 && ['homing_spike','flee_item','flee_exit','exit_to_start'].includes(t.type)) {
+            ctx.beginPath(); ctx.arc(x,y,p.range,0,Math.PI*2);ctx.stroke();
+          } else if (p.range > 0 && ['falling_spike','drop_ceiling'].includes(t.type)) {
+            ctx.strokeRect(x-p.range,t.y,p.range*2,worldH-t.y);
+          }
+          if (p.moveX || p.moveY || t.path?.length) {
+            ctx.beginPath(); ctx.moveTo(x,y);
+            for (const point of t.path || []) ctx.lineTo(point.x+t.w/2,point.y+t.h/2);
+            if (!t.path?.length) ctx.lineTo(x+(p.moveX||0),y+(p.moveY||0));
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
         ctx.strokeStyle = isSel ? '#ffffff' : t === this.chainSource ? '#facc15' : '#0f172a';
         ctx.lineWidth = isSel ? 2.5 : 1;
         ctx.strokeRect(t.x, t.y, t.w, t.h);
@@ -11918,6 +12300,10 @@ class LevelEditor {
 // V3 Complete UI & Game Loop Controller for Trust Nothing
 class TrustNothingApp {
   constructor() {
+    this.trail = [];
+    this.lastTrail = [];
+    this.tournamentOrder = ['1-2','2-5','3-7'];
+    this.directorStage = '1-1';
     this.save = new SaveManager();
     this.sound = new SoundEngine(this.save.data.settings);
     this.narrator = new NarratorSystem(this.save.data.settings, this.sound, this.save.data.narratorMemory);
@@ -11938,6 +12324,7 @@ class TrustNothingApp {
       },
       onHaptic: (kind) => this._triggerHaptic(kind),
       onReset: () => {
+        this.trail.length = 0;
         if (this.mp?.isConnected() && this.engine?.level) {
           this.mp.sendPosition(this.engine, true);
         }
@@ -11958,7 +12345,7 @@ class TrustNothingApp {
         const idx = ALL_LEVELS.findIndex((l) => l.id === lvId);
         if (idx >= 0) {
           this.showToast(`🧭 ${byName} → ${lvId}`);
-          this.startLevel(idx, this.playMode === 'playtest' ? 'normal' : this.playMode);
+          this.startLevel(idx, ['playtest','boss','daily','echo','archive'].includes(this.playMode) ? 'normal' : this.playMode);
         }
       },
       onRaceStart: (msg) => {
@@ -12013,7 +12400,7 @@ class TrustNothingApp {
         }
       },
       onRemotePrank: (msg) => {
-        if (this.screen === 'play') {
+        if (this.screen === 'play' && (!msg.levelId || msg.levelId === this.engine.level?.id)) {
           this.engine.receiveRemotePrank(msg.kind, msg.fromName, msg.fromColor);
         }
       }
@@ -12028,6 +12415,7 @@ class TrustNothingApp {
     this.sessionDeaths = 0;
     this.levelHintUsed = false;
     this.speedrunTotal = 0;
+    this.splits = [];
     this.paused = false;
     this.modalPaused = false;
     this.zeroDeathTimer = null;
@@ -12295,7 +12683,7 @@ class TrustNothingApp {
         <section id="screen-menu" class="tn-screen tn-center tn-menu-screen">
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
-            <div class="tn-badge">V3.5.1 • 50 STAGES • 80 TRAPS • PC &amp; MOBILE</div>
+            <div class="tn-badge">V3.6 • 50 + 50 STAGES • 6 BOSSES</div>
             <h1 id="menu-title" class="tn-title"></h1>
             <div id="menu-subtitle" class="tn-subtitle"></div>
             <p id="menu-tagline" class="tn-tagline"></p>
@@ -12445,6 +12833,11 @@ class TrustNothingApp {
             <div id="overlay-pause" class="tn-overlay hidden">
               <div class="tn-modal">
                 <h2 id="pause-title"></h2>
+                <section id="run-analysis" hidden>
+                  <p class="tn-modal-sub" id="run-caption"></p>
+                  <canvas width="880" height="208" id="run-map"></canvas>
+                  <input type="range" min="0" max="100" value="100" id="run-scrub" aria-label="Replay timeline" />
+                </section>
                 <div class="tn-modal-actions">
                   <button id="btn-resume" class="tn-btn tn-btn-primary"></button>
                   <button id="btn-pause-restart" class="tn-btn"></button>
@@ -12459,10 +12852,12 @@ class TrustNothingApp {
               <div class="tn-modal">
                 <h2 id="clear-title"></h2>
                 <p id="clear-stats" class="tn-modal-sub"></p>
+                <p id="run-result" class="tn-modal-sub"></p>
                 <div class="tn-modal-actions">
                   <button id="btn-next-level" class="tn-btn tn-btn-primary"></button>
                   <button id="btn-replay-level" class="tn-btn"></button>
                   <button id="btn-clear-menu" class="tn-btn"></button>
+                  <button id="btn-run-card" class="tn-btn"></button>
                 </div>
               </div>
             </div>
@@ -12744,6 +13139,7 @@ class TrustNothingApp {
     });
 
     // Pause modal
+    $('#run-scrub').addEventListener('input', e => this._drawHistory(Number(e.target.value)/100));
     $('#btn-resume').addEventListener('click', () => this.togglePause(false));
     $('#btn-pause-restart').addEventListener('click', () => {
       this.togglePause(false);
@@ -12761,13 +13157,60 @@ class TrustNothingApp {
     });
 
     // Clear modal
+    $('#btn-run-card').addEventListener('click', () => {
+      const lv=this.engine.level;
+      const c=document.createElement('canvas');
+      c.width=1200; c.height=630;
+      const g=c.getContext('2d');
+      const pal=CHAPTER_PALETTES[lv.chapter] || CHAPTER_PALETTES[1];
+      g.fillStyle='#0c1221';g.fillRect(0,0,c.width,c.height);
+      g.fillStyle=pal.accent;g.fillRect(0,0,1200,12);
+      g.font='bold 30px monospace';g.fillText('TRUST NOTHING  /  '+this.playMode.toUpperCase(),60,80);
+      g.fillStyle='#fff';g.font='bold 56px sans-serif';
+      g.fillText(lv.id+'   '+(this.lang()==='en'?lv.nameEn:lv.nameZh),60,172,1080);
+      g.fillStyle=pal.accent;g.font='bold 92px monospace';
+      g.fillText(this.engine.levelElapsed.toFixed(2)+' s',60,302);
+      g.fillStyle='#e2e8f0';g.font='bold 34px sans-serif';
+      g.fillText(this.t('deaths')+'   '+this.sessionDeaths,64,380);
+      g.fillText(this.root.querySelector('#run-result').textContent,64,455,1060);
+      g.fillStyle=pal.tileMain;g.fillRect(0,555,1200,75);
+      g.fillStyle=pal.tileTop;g.fillRect(0,555,1200,12);
+      this.renderer._drawPipo(g,904,252,1,1,'run1',9,1,1,0,this.save.data.settings.skin||false);
+      const link=document.createElement('a');
+      link.download='trust-nothing-'+this.playMode+'-'+this.currentLevelIdx+'.png';
+      link.href=c.toDataURL('image/png'); link.click();
+    });
     $('#btn-next-level').addEventListener('click', () => {
       this.root.querySelector('#overlay-clear').classList.add('hidden');
+      if (this.playMode === 'daily') {
+        if (this.daily.index < 2) {
+          this.daily.index++;
+          this.startLevel(this.daily.order[this.daily.index], 'daily');
+        } else {
+          this.sound.stopMusic();
+          this.showScreen('modes');
+        }
+        return;
+      }
       if (this.playMode === 'playtest') {
         this.showScreen('editor');
         return;
       }
       const nextIdx = this.currentLevelIdx + 1;
+      if (this.playMode === 'archive') {
+        if (nextIdx<50 && (nextIdx!==40 || archivesOpen(this.save.data.trials.archives))) {
+          this.startLevel(nextIdx,'archive');
+        } else {
+          this.sound.stopMusic();
+          this.showScreen('modes');
+        }
+        return;
+      }
+      if (this.playMode === 'boss') {
+        if (nextIdx < WARDENS.length) this.startLevel(nextIdx, 'boss');
+        else { this.sound.stopMusic(); this.showScreen('modes'); }
+        return;
+      }
       const inScope = nextIdx < ALL_LEVELS.length && (
         this.challengeScope === 0 ||
         (this.playMode !== 'speedrun' && this.playMode !== 'zero_death') ||
@@ -12786,6 +13229,7 @@ class TrustNothingApp {
     });
     $('#btn-replay-level').addEventListener('click', () => {
       this.root.querySelector('#overlay-clear').classList.add('hidden');
+      if (this.playMode === 'speedrun') this.speedrunTotal -= this.engine.levelElapsed;
       this.startLevel(this.currentLevelIdx, this.playMode);
     });
     $('#btn-clear-menu').addEventListener('click', () => {
@@ -12871,11 +13315,15 @@ class TrustNothingApp {
     $('#ed-load').addEventListener('click', () => this._openCustomManager());
     $('#ed-share').addEventListener('click', () => {
       try {
-        const code = encodeShareCode(this.editor.level);
+        const shared = { ...this.editor.level };
+        if (!verifyAuthorRun(shared, shared.authorRun)) delete shared.authorRun;
+        const code = encodeShareCode(shared);
         const url = `${location.href.split('#')[0]}#level=${encodeURIComponent(code)}`;
         this._copyText(url);
         this.showToast(this.t('shareCopied'));
-        this.openModal(this.t('shareCode'), this.t('shareCopied'), { textareaValue: code, onlyOk: true });
+        const status = shared.authorRun ? (this.lang()==='en'?'Verified clear':'已驗證通關') :
+          (this.lang()==='en'?'Draft · no verified replay':'草稿 · 未附驗證路線');
+        this.openModal(this.t('shareCode'), status + ' · ' + this.t('shareCopied'), { textareaValue: code, onlyOk: true });
       } catch {
         this.showToast(this.t('shareInvalid'));
       }
@@ -13115,6 +13563,7 @@ class TrustNothingApp {
     $('#btn-pause-settings').textContent = this.t('settings');
     $('#btn-pause-menu').textContent = this.t('mainMenu');
     $('#btn-next-level').textContent = this.t('nextLevel');
+    $('#btn-run-card').textContent = this.lang()==='en'?'Save result PNG':'儲存成績圖';
     $('#btn-replay-level').textContent = this.t('restart');
     $('#btn-clear-menu').textContent = this.t('mainMenu');
 
@@ -13240,6 +13689,7 @@ class TrustNothingApp {
           <button class="tn-level-card ${rec ? 'cleared' : ''} ${unlocked ? '' : 'locked'}" data-idx="${idx}" data-unlocked="${unlocked ? '1' : '0'}">
             <div class="tn-lv-id">${lv.id} ${rec?.zeroDeath ? '⭐' : rec ? '✓' : unlocked ? '' : '🔒'}${rec?.rank ? `<span class="tn-rank-badge tn-rank-${rec.rank}">${rec.rank}</span>` : ''}</div>
             <div class="tn-lv-name">${name}</div>
+            <div class="tn-lv-meta">S+ ${stageGoals(lv.id).plus}s · S ${stageGoals(lv.id).s}s</div>
             <div class="tn-lv-meta">${rec ? `⏱ ${rec.bestTime}s · 💀 ${rec.deaths}${rec.noHint ? ' · 🧠' : ''}` : (unlocked ? this.t('ready') : this.t('locked'))}</div>
           </button>
         `;
@@ -13281,7 +13731,30 @@ class TrustNothingApp {
     }
     const grid = this.root.querySelector('#modes-grid');
     const allCleared = Object.keys(this.save.data.clearedLevels).length >= 50;
+    const zh = this.lang() === 'zh-TW';
+    const daily = dailyRun();
+    const best = this.save.data.trials.daily[daily.day];
+    const archives = this.save.data.trials.archives;
+    const open = archivesOpen(archives);
+    const solo = this.mp.isConnected();
     const modes = [
+      { id:'archive', title:zh?'外傳檔案庫':'Archives', icon:'X', locked:solo,
+        desc: solo ? (zh?'請先離開聯機房間':'Leave the room first') :
+          (open ? (zh?'封存試煉已開放':'Sealed trials unlocked') :
+            (zh?'通過前四組各自的第 10 關，解鎖封存試煉。':'Finish stage 10 in each of the first four packs to unlock the last ten.')) +
+          ' ' + Object.keys(archives).length + '/50' },
+      { id:'boss', title:zh?'六幕守關戰':'Six wardens', icon:'VI', locked:solo,
+        desc: solo ? (zh?'請先離開聯機房間':'Leave the room first') :
+          (zh?'避開紅區、跳過地面脈衝，撐到出口開啟。上方章節可選對手。':'Dodge red lanes and jump floor pulses until the gate opens. Chapter selects opponent.') +
+          ' ' + Object.keys(this.save.data.trials.bosses).length + '/6' },
+      { id: 'daily', title: zh ? '每日三關' : 'Daily circuit', icon: '03', locked: solo,
+        desc: solo ? (zh ? '請先離開聯機房間' : 'Leave the room first') :
+          daily.day + ' UTC · ' + daily.order.map(i => ALL_LEVELS[i].id).join(' → ') +
+          (best ? ' · PB ' + best.toFixed(2) + 's' : '') },
+      { id: 'echo', title: zh ? '回聲追獵' : 'Echo hunt', icon: '◎', locked: solo,
+        desc: solo ? (zh ? '請先離開聯機房間' : 'Leave the room first') :
+          (zh ? '眼睛會在 1.4 秒後攻擊你剛才的位置。依上方章節開始。' : 'The eye hits your last position after 1.4s. Select a chapter above.') +
+          ' ' + Object.keys(this.save.data.trials.echo).length + '/50' },
       { id: 'speedrun', title: this.t('speedrunMode'), desc: this.t('speedrunDesc'), icon: '⚡', locked: false },
       { id: 'zero_death', title: this.t('zeroDeathMode'), desc: this.t('zeroDeathDesc'), icon: '💎', locked: false },
       { id: 'extra', title: this.t('extraMode'), desc: allCleared ? this.t('extraDesc') : this.t('extraLocked'), icon: '🔥', locked: !allCleared }
@@ -13292,6 +13765,11 @@ class TrustNothingApp {
           <div class="tn-mode-icon">${m.icon}</div>
           <h3>${m.title}</h3>
           <p>${m.desc}</p>
+          ${m.id==='archive'?'<select class="tn-select" id="archive-pick" aria-label="Archives">'+
+            ARCHIVES.map((pack,p)=>'<optgroup label="'+pack[zh?0:1]+'">'+pack[5].map((_,n)=>{
+              const id='X'+(p+1)+'-'+(n+1);
+              return '<option value="'+(p*10+n)+'" '+(p===4&&!open?'disabled':'')+'>'+pack[zh?0:1]+' '+(n+1)+(archives[id]?' · '+archives[id].toFixed(2)+'s':'')+'</option>';
+            }).join('')+'</optgroup>').join('')+'</select>':''}
           <button class="tn-btn tn-btn-primary" data-mode="${m.id}" ${m.locked ? 'disabled' : ''}>${this.t('play')}</button>
         </div>
       `)
@@ -13304,7 +13782,22 @@ class TrustNothingApp {
           this._enterFullscreenAndLandscape();
         }
         this.speedrunTotal = 0;
-        const startIdx = (m === 'speedrun' || m === 'zero_death') && this.challengeScope > 0
+        this.splits = [];
+        if (m==='archive') {
+          const selected=Number(grid.querySelector('#archive-pick').value);
+          if (selected<40 || open) this.startLevel(selected,m);
+          return;
+        }
+        if (m === 'boss') {
+          this.startLevel(Math.max(0,this.challengeScope-1),m);
+          return;
+        }
+        if (m === 'daily') {
+          this.daily = dailyRun();
+          this.startLevel(this.daily.order[0], m);
+          return;
+        }
+        const startIdx = (m === 'speedrun' || m === 'zero_death' || m === 'echo') && this.challengeScope > 0
           ? Math.max(0, ALL_LEVELS.findIndex((l) => l.chapter === this.challengeScope))
           : 0;
         this.startLevel(startIdx, m);
@@ -13392,9 +13885,17 @@ class TrustNothingApp {
       <div class="tn-set-group">
         <label for="set-qual">${this.t('quality')}</label>
         <select id="set-qual" class="tn-select">
+          <option value="auto" ${s.quality === 'auto' ? 'selected' : ''}>${this.lang()==='en'?'Adaptive':'自動畫質'}</option>
           <option value="high" ${s.quality === 'high' ? 'selected' : ''}>${this.t('qHigh')}</option>
           <option value="medium" ${s.quality === 'medium' ? 'selected' : ''}>${this.t('qMed')}</option>
           <option value="low" ${s.quality === 'low' ? 'selected' : ''}>${this.t('qLow')}</option>
+        </select>
+      </div>
+      <div class="tn-set-group">
+        <label><input id="set-fps" type="checkbox" ${s.showFps?'checked':''}> FPS</label>
+        <label for="set-skin">${this.lang()==='en'?'Pipo color':'角色配色'}</label>
+        <select class="tn-select" id="set-skin">
+          ${['','#fbbf24','#2dd4bf','#c4b5fd'].map((v,i)=>'<option value="'+v+'" '+(v===s.skin?'selected':'')+'>'+(this.lang()==='en'?['Original','Amber','Mint','Lilac']:['原色','琥珀','薄荷','丁香'])[i]+'</option>').join('')}
         </select>
       </div>
       <div class="tn-set-group">
@@ -13451,6 +13952,8 @@ class TrustNothingApp {
     bind('#set-tclayout', (e) => { s.touchLayout = e.target.value === 'floating' ? 'floating' : 'docked'; this.save.save(); this._refreshTexts(); syncViewportLater(); });
     body.querySelector('#set-install')?.addEventListener('click', () => this._openInstallModal());
     bind('#set-qual', (e) => { s.quality = e.target.value; this.save.save(); });
+    bind('#set-fps', e => { s.showFps = e.target.checked; this.save.save(); });
+    bind('#set-skin', e => { s.skin = e.target.value; this.save.save(); });
     bind('#set-zoom', (e) => { s.cameraZoom = Number(e.target.value); this.engine.cameraZoom = s.cameraZoom; this._syncViewportMetrics(); this.save.save(); this._refreshTexts(); this._renderSettings(); });
     bind('#set-tsize', (e) => { s.touchSize = Number(e.target.value); this.save.save(); this._refreshTexts(); syncViewportLater(); this._renderSettings(); });
     bind('#set-topac', (e) => { s.touchOpacity = Number(e.target.value); this.save.save(); this._refreshTexts(); this._renderSettings(); });
@@ -13744,20 +14247,28 @@ class TrustNothingApp {
   }
 
   startLevel(idx, mode = 'normal') {
+    this.input.clearAll();
     if (this.zeroDeathTimer) { clearTimeout(this.zeroDeathTimer); this.zeroDeathTimer = null; }
     this.currentLevelIdx = idx;
     this.playMode = mode;
+    this.engine.echoMode = mode === 'echo';
+    this.engine.bossMode = mode === 'boss';
+    this.lastTrail = [];
+    this.lastCause = '';
     this.sessionDeaths = 0;
     this.levelHintUsed = false;
     this.paused = false;
     this.modalPaused = false;
-    const lv = ALL_LEVELS[idx];
+    const lv = mode === 'boss' ? bossStage(idx) : mode === 'archive' ? archiveStage(idx) : ALL_LEVELS[idx];
     this.engine.lang = this.lang();
     this.engine.cameraZoom = this.save.data.settings.cameraZoom ?? 1.55;
-    const ghostInputs = this.save.data.settings.ghostReplay !== false
+    const ghostInputs = !this.engine.echoMode && !this.engine.bossMode && mode !== 'extra' && this.save.data.settings.ghostReplay !== false
       ? decodeRLEInputs(this.save.data.bestReplays[lv.id] || '')
       : [];
     this.engine.loadLevel(lv, mode === 'extra', ghostInputs);
+    if (mode === 'echo') this.narrator.sayCustom('我只瞄準過去的你。別站在眼睛裡。','I aim at your past. Step out of the eye.');
+    if (mode === 'boss') this.narrator.sayCustom('紅區會傷人，白線縮完前快離開！','Get out of red zones before the white timer runs out!');
+    if (mode === 'archive') this.narrator.sayCustom(lv.hintZh,lv.hintEn);
     this.renderer.triggerTransition();
     this.sound.startMusic(lv.chapter);
     this.showScreen('play');
@@ -13774,6 +14285,11 @@ class TrustNothingApp {
   }
 
   playCustomLevel(levelData, fromManager = false) {
+    this.input.clearAll();
+    this.testingOwnMap = !fromManager;
+    this.engine.bossMode = false;
+    this.engine.echoMode = false;
+    this.lastTrail = [];
     this.playMode = 'playtest';
     this.sessionDeaths = 0;
     this.levelHintUsed = false;
@@ -13782,7 +14298,10 @@ class TrustNothingApp {
     if (fromManager) this.save.recordCustomPlayed();
     this.engine.lang = this.lang();
     this.engine.cameraZoom = this.save.data.settings.cameraZoom ?? 1.55;
-    this.engine.loadLevel(levelData, false, []);
+    const verified = verifyAuthorRun(levelData,levelData.authorRun);
+    this.engine.loadLevel(levelData, false, verified && this.save.data.settings.ghostReplay ?
+      decodeRLEInputs(levelData.authorRun) : []);
+    if (verified) this.showToast(this.lang()==='en' ? 'Verified clear' : '作者路線已驗證');
     this.renderer.triggerTransition();
     this.sound.startMusic(levelData.chapter || 1);
     this.showScreen('play');
@@ -13803,15 +14322,47 @@ class TrustNothingApp {
     }
   }
 
+  _drawHistory(progress) {
+    const lv = this.engine.level;
+    const points = this.save.data.trials.deaths[lv.id] || [];
+    drawRunMap(this.root.querySelector('#run-map'), lv, points, this.lastTrail, progress);
+  }
+
   togglePause(force) {
     this.paused = force !== undefined ? force : !this.paused;
     this.root.querySelector('#overlay-pause').classList.toggle('hidden', !this.paused);
+    if (this.paused) {
+      const lv = this.engine.level;
+      const panel = this.root.querySelector('#run-analysis');
+      const points = this.save.data.trials.deaths[lv.id] || [];
+      panel.hidden = !points.length || this.playMode === 'playtest';
+      if (!panel.hidden) {
+        const scrub = this.root.querySelector('#run-scrub');
+        scrub.hidden = !this.lastTrail.length;
+        scrub.value = '100';
+        this.root.querySelector('#run-caption').textContent = (this.lang()==='en'?'Death map':'死亡熱區') +
+          ' ×' + points.length + (this.lastTrail.length ? ' · ' + this.lastCause + ' · ' + (this.lastTrail.length/60).toFixed(1) + 's' : '');
+        this._drawHistory(1);
+      }
+    }
     this._syncWakeLock(this.screen === 'play' && !this.paused);
   }
 
   _onPlayerDeath(cause) {
     this.sessionDeaths += 1;
     if (this.playMode !== 'playtest') {
+      this.lastCause = cause;
+      this.lastTrail = this.trail.slice(-180);
+      const id = this.engine.level.id;
+      const history = this.save.data.trials.deaths[id] ||= [];
+      const p = this.engine.player;
+      history.push([Math.max(0, Math.round(p.x+10)), Math.max(0,Math.round(p.y+12))]);
+      if (history.length > 64) history.shift();
+      if (this.sessionDeaths === 3 && this.playMode === 'echo') {
+        this.narrator.sayCustom('看見圓環了？等我瞄準，再換位置。','See the ring? Move after I lock on.');
+      } else if (history.length >= 4 && history.slice(-4).every(([x,y]) => Math.hypot(x-p.x-10,y-p.y-12)<40)) {
+        if (this.sessionDeaths % 4 === 0) this.narrator.sayCustom('你又回到同一格。暫停看看你留下的路線。','Same spot again. Pause and inspect your trail.');
+      }
       this.save.recordDeath(cause);
     }
     if (this.mp.isConnected() && this.engine.level) {
@@ -13843,16 +14394,59 @@ class TrustNothingApp {
   _onLevelClear(levelElapsed, ghostFrames = []) {
     const lv = this.engine.level;
     const noHint = !this.levelHintUsed;
-    const rank = GameEngine.computeRank(levelElapsed, this.sessionDeaths, noHint);
+    const rank = GameEngine.computeRank(levelElapsed, this.sessionDeaths, noHint, lv.id);
+    const stats = this.save.data.trials;
+    const zh = this.lang() === 'zh-TW';
+    const result = this.root.querySelector('#run-result');
+    const prev = this.playMode === 'echo' ? stats.echo[lv.id] : this.save.data.clearedLevels[lv.id]?.bestTime;
+    result.textContent = this.playMode === 'playtest' ? '' : 'S+ ' + stageGoals(lv.id).plus + 's · S ' + stageGoals(lv.id).s + 's' +
+      (prev ? ' · PB ' + prev.toFixed(2) + 's (' + (levelElapsed>prev?'+':'') + (levelElapsed-prev).toFixed(2) + 's)' : '');
+    if (this.playMode === 'playtest' && this.testingOwnMap) {
+      const run = encodeRLEInputs(ghostFrames);
+      if (verifyAuthorRun(this.editor.level,run)) {
+        this.editor.level.authorRun=run;
+        result.textContent=zh?'已驗證通關，分享碼會附上這次路線。':'Verified clear. Sharing will include this route.';
+      }
+    } else if (this.playMode === 'daily') {
+      const d = this.daily;
+      d.times[d.index] = levelElapsed;
+      const sum = d.times.reduce((a,b)=>a+b,0);
+      result.textContent = d.day + ' · ' + d.times.map(t=>t.toFixed(2)).join(' + ') + ' = ' + sum.toFixed(2) + 's';
+      if (d.index === 2) {
+        stats.daily[d.day] = Math.min(stats.daily[d.day] || Infinity, sum);
+        result.textContent += ' · PB ' + stats.daily[d.day].toFixed(2) + 's';
+        this.save.data.trials = sanitizeTrials(stats);
+        this.save.save();
+      }
+    } else if (this.playMode === 'echo') {
+      stats.echo[lv.id] = Math.min(prev || Infinity, levelElapsed);
+      this.save.save();
+    } else if (this.playMode === 'archive') {
+      stats.archives[lv.id]=Math.min(stats.archives[lv.id] || Infinity,levelElapsed);
+      result.textContent = Object.keys(stats.archives).length + '/50 · PB ' + stats.archives[lv.id].toFixed(2) + 's';
+      if (archivesOpen(stats.archives)) result.textContent += zh?' · 封存試煉已開放':' · Sealed trials open';
+      this.save.save();
+    } else if (this.playMode === 'boss') {
+      stats.bosses[lv.id] = Math.min(stats.bosses[lv.id] || Infinity,levelElapsed);
+      result.textContent = Object.keys(stats.bosses).length + '/6 · PB ' + stats.bosses[lv.id].toFixed(2) + 's';
+      if (lv.id==='B6') {
+        result.textContent += Object.keys(stats.bosses).length===6 ?
+          (zh?' · 真結局：六道封印盡碎，你接過了旁白的筆。':' · True ending: all seals broken. You now hold the pen.') :
+          (zh?' · 結局：旁白沉默了，但還有封印未解。':' · Ending: the voice falls silent. Seals remain.');
+      }
+      this.save.save();
+    }
     if (this.playMode === 'speedrun') {
       this.speedrunTotal += levelElapsed;
+      this.splits[this.currentLevelIdx] = {id:lv.id,time:levelElapsed};
+      result.textContent += ' · ' + this.splits.filter(Boolean).slice(-3).map(s=>s.id+' '+s.time.toFixed(2)+'s').join(' / ');
     }
     if (this.mp.isConnected()) {
       this.mp.sendClear(lv.id, levelElapsed, this.sessionDeaths);
       this._updateMpInGameBar();
     }
-    if (this.playMode !== 'playtest') {
-      if (this.sessionDeaths === 0 && ghostFrames.length > 0) {
+    if (!['playtest','daily','echo','boss','archive'].includes(this.playMode)) {
+      if (this.sessionDeaths === 0 && ghostFrames.length > 0 && this.playMode !== 'extra' && !this.mp.isConnected()) {
         const rle = encodeRLEInputs(ghostFrames);
         if (rle) this.save.recordGhostReplay(lv.id, rle, levelElapsed);
       }
@@ -13861,11 +14455,11 @@ class TrustNothingApp {
         rank,
         extraMode: this.playMode === 'extra'
       });
-      if (this.playMode === 'speedrun' && this.challengeScope === 0 && this.currentLevelIdx === ALL_LEVELS.length - 1) {
+      if (this.playMode === 'speedrun' && this.challengeScope === 0 && this.splits.filter(Boolean).length === ALL_LEVELS.length && this.currentLevelIdx === ALL_LEVELS.length - 1) {
         this.save.recordFullSpeedrun(this.speedrunTotal);
       }
     }
-    const isFinal = this.playMode !== 'playtest' && this.currentLevelIdx === ALL_LEVELS.length - 1;
+    const isFinal = !['playtest','daily','echo','boss','archive'].includes(this.playMode) && this.currentLevelIdx === ALL_LEVELS.length - 1;
     this.root.querySelector('#clear-title').textContent = isFinal ? this.t('allClearTitle') : this.t('levelClear');
     const extraInfo = isFinal && this.playMode === 'speedrun' ? `  •  ⚡ ${this.speedrunTotal.toFixed(2)}s` : '';
     const hintNote = noHint ? `  •  🧠 ${this.t('noHintBonus')}` : `  ${this.t('hintUsedNote')}`;
@@ -13874,6 +14468,18 @@ class TrustNothingApp {
       : `${this.t('rankLabel')}: ${rank}  •  ${this.t('time')}: ${levelElapsed.toFixed(2)}s  •  ${this.t('deaths')}: ${this.sessionDeaths}${hintNote}`;
     this.root.querySelector('#btn-next-level').textContent =
       this.playMode === 'playtest' ? this.t('stopTest') : isFinal ? this.t('mainMenu') : this.t('nextLevel');
+    if (this.playMode === 'daily' && this.daily.index === 2) this.root.querySelector('#btn-next-level').textContent = this.t('modes');
+    if (this.playMode === 'archive') {
+      this.root.querySelector('#clear-stats').textContent=lv.id+' · '+levelElapsed.toFixed(2)+'s · '+this.t('deaths')+' '+this.sessionDeaths;
+      if (this.currentLevelIdx===49 || (this.currentLevelIdx===39 && !archivesOpen(stats.archives))) {
+        this.root.querySelector('#btn-next-level').textContent = this.t('modes');
+      }
+    }
+    if (this.playMode === 'boss') {
+      this.root.querySelector('#clear-stats').textContent = lv.id + ' · ' + levelElapsed.toFixed(2) + 's · ' + this.t('deaths') + ' ' + this.sessionDeaths;
+      if (this.currentLevelIdx === 5) this.root.querySelector('#btn-next-level').textContent = this.t('modes');
+    }
+    if (this.playMode === 'echo' && this.currentLevelIdx === ALL_LEVELS.length-1) this.root.querySelector('#btn-next-level').textContent = this.t('mainMenu');
     this.root.querySelector('#overlay-clear').classList.remove('hidden');
   }
 
@@ -13882,7 +14488,8 @@ class TrustNothingApp {
     if (!lv || !this._hudEls) return;
     const c = this._hudCache;
     const name = this.lang() === 'zh-TW' ? lv.nameZh : lv.nameEn;
-    const lvTxt = `${lv.id} · ${name}`;
+    const lvTxt = (this.playMode==='daily' ? (this.daily.index+1)+'/3 · ' : '') + lv.id + ' · ' + name +
+      (this.save.data.settings.showFps && this.renderer.budget.fps ? ' · ' + this.renderer.budget.fps + ' FPS' : '');
     if (c.lvTxt !== lvTxt && this._hudEls.level) {
       this._hudEls.level.textContent = lvTxt;
       c.lvTxt = lvTxt;
@@ -13968,6 +14575,12 @@ class TrustNothingApp {
         this.accumulator += dt;
         while (this.accumulator >= FIXED_DT) {
           const inp = this.input.sample();
+          if (this.paused) { this.accumulator = 0; break; }
+          const p = this.engine.player;
+          if (p.alive && !this.engine.cleared) {
+            if (this.trail.length >= 180) this.trail.shift();
+            this.trail.push([p.x+10,p.y+12]);
+          }
           this.engine.step(inp, FIXED_DT);
           this.accumulator -= FIXED_DT;
         }
@@ -13978,6 +14591,7 @@ class TrustNothingApp {
         } else {
           this.engine.remotePeers = [];
         }
+        this.renderer.budget.sample(rawDt);
         this.renderer.render(this.engine, dt);
         this._updateHUD();
       } else if (this.screen === 'play' && (this.paused || this.modalPaused || this._portraitBlocked)) {
@@ -14251,6 +14865,7 @@ class TrustNothingApp {
               <option value="coop_ghost" ${curMode === 'coop_ghost' ? 'selected' : ''}>${this.t('mpModeCoop')}</option>
               <option value="shared_fate" ${curMode === 'shared_fate' ? 'selected' : ''}>${this.t('mpModeSharedFate')}</option>
               <option value="tournament" ${curMode === 'tournament' ? 'selected' : ''}>${this.t('mpModeTournament')}</option>
+              <option value="director" ${curMode === 'director' ? 'selected' : ''}>${this.lang()==='en'?'Trap director':'陷阱管理員'}</option>
             </select>
           </div>
           <div class="tn-mp-row">
@@ -14258,14 +14873,21 @@ class TrustNothingApp {
               ? `<button id="mp-disconnect" class="tn-btn tn-btn-sm tn-btn-danger">${this.t('mpDisconnect')}</button>
                  <button id="mp-invite" class="tn-btn tn-btn-sm">${this.t('mpCopyInvite')}</button>
                  <button id="mp-ready" class="tn-btn tn-btn-sm ${this.mp.ready ? 'tn-btn-good' : ''}">${this.mp.ready ? this.t('mpReadyOn') : this.t('mpReady')}</button>
-                 <button id="mp-play" class="tn-btn tn-btn-sm tn-btn-primary">${this.t('mpStartPlay')}</button>`
+                 <button id="mp-play" class="tn-btn tn-btn-sm tn-btn-primary" ${curMode==='director' && isHost?'disabled':''}>${this.t('mpStartPlay')}</button>`
               : `<button id="mp-connect" class="tn-btn tn-btn-sm tn-btn-primary" style="flex:1">${this.t('mpConnect')}</button>`}
           </div>
           ${connected && isHost ? `
             <div class="tn-mp-row">
               <button id="mp-race-start" class="tn-btn tn-btn-xs tn-btn-warn" style="flex:1">${this.t('mpRaceStart')}</button>
-              <button id="mp-tourney-start" class="tn-btn tn-btn-xs tn-btn-primary" style="flex:1">${this.t('mpTourneyStart')}</button>
+              ${curMode === 'director' ? '<select id="mp-direct-stage" class="tn-select" aria-label="Race stage" style="min-width:0;flex:1">'+ALL_LEVELS.map(l=>'<option '+(l.id===this.directorStage?'selected':'')+'>'+l.id+'</option>').join('')+'</select>' :
+                '<button id="mp-tourney-start" class="tn-btn tn-btn-xs tn-btn-primary" style="flex:1">'+this.t('mpTourneyStart')+'</button>'}
+            </div>
+            <div class="tn-mp-row" ${curMode==='director'?'style="display:none"':''}>
+              ${this.tournamentOrder.map((id,i)=>'<select class="tn-select" style="min-width:0;flex:1" aria-label="Stage '+(i+1)+'" data-stage="'+i+'">'+ALL_LEVELS.map(l=>'<option '+(l.id===id?'selected':'')+'>'+l.id+'</option>').join('')+'</select>').join('')}
             </div>` : ''}
+          ${connected && curMode==='director' ? `
+            <p class="tn-help-line">${this.lang()==='en'?'Host stays in the lobby. Start the race, then attack all runners every 5 seconds.':'房主留在大廳，先開始競速，再每 5 秒對同關跑者發動一次攻擊。'}</p>
+            ${isHost ? '<div class="tn-mp-row" style="flex-wrap:wrap">'+['missile','ice_feet','fake_countdown','hud_scramble'].map(k=>'<button class="tn-btn tn-btn-xs" data-direct="'+k+'">'+this._prankLabel(k)+'</button>').join('')+'</div>' : ''}` : ''}
           <div class="tn-help-line">${this.t('mpSetupHint')}</div>
         </div>
 
@@ -14368,11 +14990,19 @@ class TrustNothingApp {
       this.startLevel(idx, 'normal');
     });
     body.querySelector('#mp-race-start')?.addEventListener('click', () => {
-      const targetId = this.mp.roomLevelId || '1-1';
+      const targetId = curMode==='director' ? this.directorStage : this.mp.roomLevelId || '1-1';
+      if (curMode==='director') this.mp.directorReadyAt = Date.now()+4000;
       this.mp.sendRaceStart(targetId);
     });
+    body.querySelector('#mp-direct-stage')?.addEventListener('change',e=>{this.directorStage=e.target.value;});
+    body.querySelectorAll('[data-direct]').forEach(el=>el.addEventListener('click',()=>{
+      if (!this.mp.direct(el.dataset.direct)) this.showToast(this.lang()==='en'?'Cooling down':'機關冷卻中');
+    }));
+    body.querySelectorAll('[data-stage]').forEach(el=>el.addEventListener('change',()=>{
+      this.tournamentOrder[Number(el.dataset.stage)] = el.value;
+    }));
     body.querySelector('#mp-tourney-start')?.addEventListener('click', () => {
-      this.mp.sendTournamentStart(['1-2', '2-5', '3-7']);
+      this.mp.sendTournamentStart(this.tournamentOrder.slice());
     });
     body.querySelectorAll('[data-lobby-em]').forEach((b) => {
       b.addEventListener('click', () => {
@@ -14509,6 +15139,7 @@ class TrustNothingApp {
         chaos: this.t('mpModeShortChaos'),
         coop_ghost: this.t('mpModeShortCoop'),
         shared_fate: this.t('mpModeShortShared'),
+        director: this.lang()==='en'?'Director':'管理員',
         tournament: this.t('mpModeShortTourney')
       };
       const modeChip = `<span class="tn-mp-mode-chip">${modeShortMap[this.mp.mode] || this.mp.mode}</span>`;

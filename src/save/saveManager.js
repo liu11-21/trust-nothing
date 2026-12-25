@@ -31,7 +31,9 @@ function createDefaultSettings() {
     showTouchDock: true,
     deathMarkers: true,
     ghostReplay: true,
-    quality: 'high',
+    quality: 'auto',
+    showFps: false,
+    skin: '',
     cameraZoom: 1.55,
     touchSize: 1.0,
     touchOpacity: 0.85,
@@ -68,6 +70,7 @@ function createDefaultSave() {
     noHintClears: [],
     extraCleared: [],
     bestReplays: {},
+    trials: sanitizeTrials(null),
     narratorMemory: createDefaultNarratorMemory(),
     customLevels: [],
     settings: createDefaultSettings()
@@ -158,7 +161,7 @@ function validateAndMigrateSave(raw) {
         deaths: Math.floor(clamp(rec.deaths, 0, 999999, 0)),
         zeroDeath: !!rec.zeroDeath,
         noHint: !!rec.noHint,
-        rank: ['S', 'A', 'B'].includes(rec.rank) ? rec.rank : (rec.zeroDeath ? 'A' : 'B')
+        rank: ['S+', 'S', 'A', 'B'].includes(rec.rank) ? rec.rank : (rec.zeroDeath ? 'A' : 'B')
       };
     }
   }
@@ -194,7 +197,9 @@ function validateAndMigrateSave(raw) {
     showTouchDock: sRaw.showTouchDock !== undefined ? !!sRaw.showTouchDock : true,
     deathMarkers: sRaw.deathMarkers !== undefined ? !!sRaw.deathMarkers : true,
     ghostReplay: sRaw.ghostReplay !== undefined ? !!sRaw.ghostReplay : true,
-    quality: ['high', 'medium', 'low'].includes(sRaw.quality) ? sRaw.quality : 'high',
+    quality: ['auto', 'high', 'medium', 'low'].includes(sRaw.quality) ? sRaw.quality : 'auto',
+    showFps: !!sRaw.showFps,
+    skin: ['#fbbf24','#2dd4bf','#c4b5fd'].includes(sRaw.skin) ? sRaw.skin : '',
     cameraZoom: clamp(sRaw.cameraZoom, 1.0, 2.0, 1.55),
     touchSize: clamp(sRaw.touchSize, 0.7, 1.5, 1.0),
     touchOpacity: clamp(sRaw.touchOpacity, 0.2, 1.0, 0.85),
@@ -242,6 +247,7 @@ function validateAndMigrateSave(raw) {
     noHintClears: Array.isArray(raw.noHintClears) ? [...new Set(raw.noHintClears.filter((a) => /^[1-6]-([1-9]|10)$/.test(a)))] : [],
     extraCleared: Array.isArray(raw.extraCleared) ? [...new Set(raw.extraCleared.filter((a) => /^[1-6]-([1-9]|10)$/.test(a)))] : [],
     bestReplays,
+    trials: sanitizeTrials(raw.trials),
     narratorMemory,
     customLevels,
     settings
@@ -341,8 +347,8 @@ class SaveManager {
 
   recordClear(levelId, globalIndex, levelElapsedSec, sessionDeaths, opts = {}) {
     const noHint = !opts.hintUsed;
-    const rank = opts.rank || (sessionDeaths === 0 && noHint && levelElapsedSec <= 12 ? 'S' : sessionDeaths <= 2 ? 'A' : 'B');
-    const rankOrder = { S: 3, A: 2, B: 1 };
+    const rank = opts.rank || stageRank(levelId, levelElapsedSec, sessionDeaths, noHint);
+    const rankOrder = { 'S+': 4, S: 3, A: 2, B: 1 };
     const prev = this.data.clearedLevels[levelId];
     const zeroDeath = sessionDeaths === 0 || (prev?.zeroDeath ?? false);
     const bestTime = prev ? Math.min(prev.bestTime, levelElapsedSec) : levelElapsedSec;
@@ -368,7 +374,7 @@ class SaveManager {
       if (this.data.extraCleared.length >= 10) this.unlockAchievement('extra_clear');
     }
     if (sessionDeaths === 0) this.unlockAchievement('zero_death_lv');
-    if (rank === 'S') this.unlockAchievement('rank_s');
+    if (rank === 'S' || rank === 'S+') this.unlockAchievement('rank_s');
     if (levelElapsedSec < 8) this.unlockAchievement('speed_demon');
 
     const countChapter = (ch, total) => {

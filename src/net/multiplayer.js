@@ -1,11 +1,11 @@
 // V3.2 Lightweight WebSocket Multiplayer Client for Cloudflare Durable Objects
-// 10 Hz throttled position + progress relay, smooth interpolation, 4 modes, race countdown, tournament & emotes
+// 10 Hz throttled position + progress relay, smooth interpolation, 5 modes, race countdown, tournament & emotes
 const MP_COLORS = [
   '#38bdf8', '#f43f5e', '#22c55e', '#facc15', '#c084fc',
   '#fb923c', '#2dd4bf', '#f472b6', '#a3e635', '#60a5fa'
 ];
 
-const MP_MODES = ['coop_ghost', 'chaos', 'shared_fate', 'tournament'];
+const MP_MODES = ['coop_ghost', 'chaos', 'shared_fate', 'tournament','director'];
 
 const MP_EMOTES = ['😂 笑死', '💀 救命', '👀 陷阱!', '🔥 衝啊', '😈 接招', '👏 太神'];
 
@@ -304,6 +304,10 @@ class MultiplayerClient {
         this.onRaceStart(msg);
         break;
       }
+      case 'director_ack':
+        this.directorReadyAt = Date.now()+5000;
+        this.onRoster(this);
+        break;
       case 'tournament_start': {
         this.mode = 'tournament';
         this.tournament = { active: true, stages: msg.stages || [], idx: msg.idx || 0 };
@@ -472,6 +476,12 @@ class MultiplayerClient {
   sendRaceStart(levelId) {
     if (!this.isConnected()) return false;
     return this._send({ t: 'race_start', levelId });
+  }
+
+  direct(kind) {
+    if (!this.isConnected() || this.mode !== 'director' || !this.you?.isHost ||
+        Date.now() < (this.directorReadyAt || 0)) return false;
+    return this._send({t:'direct',kind});
   }
 
   sendTournamentStart(stages = ['1-2', '2-5', '3-7']) {

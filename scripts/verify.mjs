@@ -63,7 +63,8 @@ const testJs = js.replace(
     NarratorSystem, EVENT_LINES, TRAP_REGISTRY, TRAP_MAP,
     MultiplayerClient, MP_COLORS, normalizeServerHttpUrl, toWebSocketBaseUrl, generateRoomCode,
     Viewport2D, InputManager, GameEngine, FIXED_DT, TILE_SIZE, ALL_LEVELS,
-    buildArena, makeLevel, quickSolvabilityCheck, validateLevel
+    buildArena, makeLevel, quickSolvabilityCheck, validateLevel,
+    dailyRun, stageGoals, sanitizeTrials, FrameBudget, PAR_FRAMES, TrustNothingApp, bossStage, verifyAuthorRun, archiveStage, archivesOpen
   };
 })();`
 );
@@ -84,7 +85,7 @@ console.log('Running Trust Nothing V3 verification suite...\n');
 // 1. HTML build & syntax integrity
 check('Single-file HTML contains script & zero unclosed inline </script>', () => {
   const html = fs.readFileSync(path.join(ROOT, 'v2_trust_nothing.html'), 'utf8');
-  assert.ok(html.includes('<title>別相信任何東西 V3.5.1 | Trust Nothing</title>'), 'Title should be V3.5.1');
+  assert.ok(html.includes('<title>別相信任何東西 V3.6 | Trust Nothing</title>'), 'Title should be V3.6');
   assert.equal((html.match(/<\/script>/gi) || []).length, 1, 'Exactly one closing script tag');
 });
 
@@ -1427,4 +1428,211 @@ check('All 50 campaign routes clear without death and match legacy ghost playbac
   }
 });
 
+check('Daily schedule is UTC-stable across year boundaries and uses three distinct pools', () => {
+  for (let i = 0; i < 370; i++) {
+    const date = Date.UTC(2026,11,25+i);
+    const a = T.dailyRun(new Date(date));
+    assert.equal(a.order.join(), T.dailyRun(new Date(date+86399999)).order.join());
+    assert.equal(new Set(a.order).size, 3);
+    assert.ok(a.order.every(id=>T.ALL_LEVELS[id]));
+  }
+});
+
+check('Adaptive quality has hysteresis, respects manual settings and ignores tab suspension', () => {
+  const b = new T.FrameBudget();
+  for(let i=0;i<65;i++) b.sample(1/30);
+  assert.equal(b.resolve('auto'),'low');
+  assert.equal(b.resolve('high'),'high');
+  b.sample(5);
+  for(let i=0;i<700;i++) b.sample(1/60);
+  assert.equal(b.resolve('auto'),'high');
+});
+
+check('Trial migration, per-level targets and S+ persistence', () => {
+  const s = new T.SaveManager();
+  s.data.trials.deaths['1-1'] = Array(80).fill([14,56]);
+  s.recordClear('1-1',1,2,0);
+  const saved = T.validateAndMigrateSave(JSON.parse(JSON.stringify(s.data)));
+  assert.equal(saved.clearedLevels['1-1'].rank,'S+');
+  assert.equal(saved.trials.deaths['1-1'].length,64);
+  assert.equal(Object.keys(T.sanitizeTrials({echo:{'1-2':-3}}).echo).length,0);
+  assert.equal(T.GameEngine.computeRank(1,0,false,'1-1'),'A');
+  assert.ok(T.stageGoals('6-4').s > T.stageGoals('2-2').s);
+});
+
+check('Echo attacks a stationary player and resets its warning on retry', () => {
+  const g = new T.GameEngine();
+  g.echoMode = true;
+  g.loadLevel(T.ALL_LEVELS[0]);
+  for(let i=0;i<160 && g.player.alive;i++) g.step({});
+  assert.equal(g.player.deathCause,'echo');
+  g.resetLevel();
+  assert.equal(g.eye,null);
+});
+
+check('Echo mode: all 50 campaign inputs can finish without death', () => {
+  const routes = JSON.parse(fs.readFileSync(path.join(ROOT,'scripts/campaign-routes.json'),'utf8'));
+  const lost = [];
+  for (const lv of T.ALL_LEVELS) {
+    const g = new T.GameEngine();
+    g.echoMode = true;
+    g.loadLevel(lv);
+    const frames = T.decodeRLEInputs(routes[lv.id]);
+    assert.equal(T.PAR_FRAMES[lv.id],frames.length);
+    let prev = 0;
+    for (const m of frames) {
+      g.step({left:!!(m&1), right:!!(m&2),jumpHeld:!!(m&4),jumpPressed:!!(m&4)&&!(prev&4),jumpReleased:!(m&4)&&!!(prev&4)});
+      if (!g.player.alive) break;
+      prev=m;
+    }
+    if (!g.cleared) lost.push(lv.id+':'+g.elapsed.toFixed(2));
+  }
+  assert.equal(lost.join(), '');
+});
+
+check('All six wardens: stationary loss, locked reset, telegraph dodge and clear', () => {
+  for(let i=0; i<6; i++) {
+    const g = new T.GameEngine();
+    g.bossMode = true;
+    g.loadLevel(T.bossStage(i));
+    for(let j=0;j<300 && g.player.alive;j++) g.step({});
+    assert.equal(g.player.deathCause,'warden');
+    g.resetLevel();
+    assert.ok(g.exitLocked && !g.boss.round);
+    let lastJump=false, target=352, wave=-1;
+    for(let j=0;j<1500 && !g.cleared && g.player.alive;j++) {
+      const b=g.boss, x=g.player.x+10;
+      const floor = b.zones.some(z=>z.w===660);
+      if (!g.exitLocked) target=646;
+      else if (b.zones.length && !floor && wave!==b.round) {
+        wave=b.round;
+        const safe = Array.from({length:59},(_,k)=>70+k*10).filter(n=>b.zones.every(z=>n<z.x-25||n>z.x+z.w+25));
+        target=safe.sort((a,b)=>Math.abs(x-a)-Math.abs(x-b))[0];
+      }
+      const jump=floor && b.fire-g.elapsed<0.26;
+      const dx=target-x-g.player.vx*0.055;
+      g.step({left:dx < -5,right:dx>5,jumpHeld:jump,jumpPressed:jump&&!lastJump,jumpReleased:!jump&&lastJump});
+      lastJump=jump;
+    }
+    assert.ok(g.cleared, 'boss '+i+' round '+g.boss.round+' x '+g.player.x);
+  }
+});
+
+check('Short key taps survive between ticks and are consumed exactly once', () => {
+  const input = new T.InputManager(T.createDefaultSettings());
+  for (const [code,key] of [['Escape','pausePressed'],['KeyR','restartPressed']]) {
+    input._handleKeyDown({code});
+    input._handleKeyUp({code});
+    assert.equal(input.sample()[key],true);
+    assert.equal(input.sample()[key],false);
+  }
+});
+
+check('Custom level sharing replays a real clear and rejects stale geometry', () => {
+  const lv = T.makeLevel({id:'demo', chapter:1, width:24, height:14,
+    spawn:{x:60,y:240},exit:{x:420,y:252,w:36,h:48},tiles:T.buildArena(24,14,10)});
+  const g = new T.GameEngine({isTouchDevice:true});
+  g.loadLevel(lv);
+  for(let i=0;i<200&&!g.cleared;i++)g.step({right:true,autoSprint:true});
+  lv.authorRun=T.encodeRLEInputs(g.ghostFrames);
+  const copy=T.decodeShareCode(T.encodeShareCode(lv));
+  assert.ok(T.verifyAuthorRun(copy,copy.authorRun));
+  copy.exit.x+=180;
+  assert.ok(!T.verifyAuthorRun(copy,copy.authorRun));
+});
+
+check('Director race keeps host in lobby and sends one attack per cooldown to runners', () => {
+  const worker=fs.readFileSync(path.join(ROOT,'multiplayer/src/index.js'),'utf8');
+  const code=worker.slice(worker.indexOf('const MAX_ROOM_PLAYERS')).replace('export class TrustRoom','class TrustRoom');
+  const fixture = code.slice(0,code.indexOf('export default'));
+  const cls = worker.slice(worker.indexOf('export class TrustRoom')).split('export default')[0].replace('export class','class');
+  const defs = fixture.slice(0,fixture.indexOf('const isolateLimiter'));
+  const Room=vm.runInNewContext(defs+cls+'\nTrustRoom',{DurableObject:class {},checkSocketMessageRate:MpSec.checkSocketMessageRate});
+  const room=Object.create(Room.prototype);
+  const data={mode:'director'};
+  const socket=(id,isHost)=>({meta:{id,isHost,name:id},inbox:[],
+    deserializeAttachment(){return {...this.meta}},serializeAttachment(m){this.meta=m},
+    send(raw){this.inbox.push(JSON.parse(raw))}});
+  const host=socket('A',true),runner=socket('B',false);
+  Object.assign(room,{ctx:{getWebSockets:()=>[host,runner]},msgRates:new Map(),_initRoomDb(){},
+    _broadcastRoster(){},_getMeta:(k,d)=>data[k]??d,_setMeta:(k,v)=>{data[k]=v}});
+  const send=(s,t)=>room.webSocketMessage(s,JSON.stringify({t,kind:'missile',levelId:'1-1'}));
+  send(host,'race_start');
+  assert.equal(host.inbox.length,0);
+  assert.equal(runner.inbox[0].t,'race_start');
+  send(host,'direct');
+  assert.equal(runner.inbox.length,1);
+  data.directorReady='1';
+  send(runner,'direct');
+  send(host,'direct');
+  send(host,'direct');
+  assert.equal(runner.inbox.length,2);
+  assert.equal(runner.inbox[1].kind,'missile');
+  assert.equal(host.inbox[0].t,'director_ack');
+});
+
+check('Trial results never unlock campaign levels or overwrite campaign ghosts',()=>{
+  const app=new T.TrustNothingApp();
+  app.root={querySelector:()=>({classList:{remove(){}}})};
+  app.save.data.unlockedLevel=1;
+  const before=JSON.stringify(app.save.data.clearedLevels);
+  app.daily=T.dailyRun();
+  for(const m of ['daily','echo','boss','archive']){
+    app.playMode=m;
+    app.currentLevelIdx=49;
+    app.engine.level=m==='boss'?T.bossStage(5):m==='archive'?T.archiveStage(49):T.ALL_LEVELS[49];
+    app._onLevelClear(8, [128]);
+    assert.equal(app.save.data.unlockedLevel,1);
+    assert.equal(JSON.stringify(app.save.data.clearedLevels),before);
+    assert.equal(app.save.data.bestReplays['6-10'],undefined);
+  }
+});
+
+check('Archive: 50 distinct layouts clear on recorded inputs, last pack needs four seals',()=>{
+  const routes=JSON.parse(fs.readFileSync(path.join(ROOT,'scripts/archive-routes.json'),'utf8'));
+  const seen=new Set(), records={};
+  for(let i=0;i<50;i++){
+    const lv=T.archiveStage(i);
+    seen.add(JSON.stringify([lv.tiles,lv.traps]));
+    assert.ok(T.verifyAuthorRun(lv,routes[lv.id]),lv.id);
+    assert.equal(T.archivesOpen(records),i>=40);
+    records[lv.id]=10;
+  }
+  assert.equal(seen.size,50);
+  assert.ok(T.archivesOpen(T.sanitizeTrials({archives:records}).archives));
+});
+
+// Diagnostic, not a difficulty metric. Passive zones need not set triggered.
+if (process.argv.includes('--traps')) {
+  const routes = JSON.parse(fs.readFileSync(path.join(ROOT,'scripts/campaign-routes.json'),'utf8'));
+  const rows = new Map(T.TRAP_REGISTRY.map(t=>[t.type,{placed:0,route:0,walk:0,jump:0,contact:0}]));
+  for (const lv of T.ALL_LEVELS) {
+    for(const t of lv.traps) rows.get(t.type).placed++;
+    const touched = new Set();
+    for(const mode of ['route','walk','jump']) {
+      const g = new T.GameEngine();
+      g.loadLevel(lv);
+      const seen = new Set();
+      const route = T.decodeRLEInputs(routes[lv.id]);
+      let prev=false;
+      for(let i=0;i<(mode==='route'?route.length:600)&&g.player.alive&&!g.cleared;i++) {
+        const m=mode==='route'?route[i]:mode==='jump'&&i%36<15?6:2;
+        const down=!!(m&4);
+        g.step({left:!!(m&1),right:!!(m&2),jumpHeld:down,jumpPressed:down&&!prev,jumpReleased:!down&&prev});
+        prev=down;
+        const h=g.getPlayerHitbox();
+        for(const t of g.traps) {
+          if(t.triggered) seen.add(t);
+          if (h.x<t.x+t.w && h.x+h.w>t.x && h.y<t.y+t.h && h.y+h.h>t.y && !touched.has(t.id)) {
+            touched.add(t.id);
+            rows.get(t.type).contact++;
+          }
+        }
+      }
+      for(const t of seen) rows.get(t.type)[mode]++;
+    }
+  }
+  console.log('type,placed,route,walk,jump,contact');
+  for(const [type,v] of rows) console.log([type,v.placed,v.route,v.walk,v.jump,v.contact].join(','));
+}
 console.log(`\nALL ${passed} VERIFICATION CHECKS PASSED!`);
