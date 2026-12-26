@@ -1,5 +1,5 @@
-// Trust Nothing V3.9.0 Service Worker
-const CACHE_NAME = 'trust-nothing-v3-9-0';
+// Trust Nothing V3.9.1 Service Worker
+const CACHE_NAME = 'trust-nothing-v3-9-1';
 const PRECACHE_URLS = [
   './',
   './index.html',

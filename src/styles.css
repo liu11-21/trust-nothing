@@ -1,22 +1,32 @@
     :root {
-      --bg: #0b0f19;
-      --surface: #131a2a;
-      --surface-2: #1c263b;
-      --surface-3: #24324d;
-      --border: #2c3a57;
+      color-scheme: dark;
+      --bg: #080d17;
+      --surface: #111827;
+      --surface-2: #192438;
+      --surface-3: #22304b;
+      --border: #2c3e5e;
       --text: #f1f5f9;
       --muted: #94a3b8;
       --primary: #38bdf8;
       --primary-hover: #0ea5e9;
       --accent: #f43f5e;
+      --amber: #fbbf24;
       --good: #22c55e;
       --warn: #f59e0b;
+      --phosphor: #7dd3fc;
+      --bevel-hi: rgba(224, 242, 254, 0.16);
+      --bevel-lo: rgba(2, 6, 23, 0.72);
+      --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+      --in-oklab: ;
       --safe-top: env(safe-area-inset-top, 0px);
       --safe-bottom: env(safe-area-inset-bottom, 0px);
       --safe-left: env(safe-area-inset-left, 0px);
       --safe-right: env(safe-area-inset-right, 0px);
       --tabbar-h: 62px;
       --target-size: 32px;
+    }
+    @supports (background: linear-gradient(in oklab, white, black)) {
+      :root { --in-oklab: in oklab; }
     }
     body[data-platform="mobile"] {
       --target-size: 44px;
@@ -1566,12 +1576,257 @@
       .tn-mp-bar-actions > * { flex-shrink: 0; }
     }
 
+    /* =====================================================================
+       RETRO-TECH LAYER — CRT ARCADE × TACTICAL CYBER TELEMETRY
+       Subtle phosphor/amber accents, zero clutter over the gameplay canvas.
+       ===================================================================== */
+    @keyframes tn-led-pulse {
+      0%, 100% { opacity: 1; box-shadow: 0 0 6px currentColor; }
+      50% { opacity: 0.48; box-shadow: 0 0 2px currentColor; }
+    }
+
+    /* Subtle CRT scanlines + radial bezel vignette on Menu backdrop ONLY */
+    #screen-menu::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background:
+        repeating-linear-gradient(
+          to bottom,
+          transparent 0 3px,
+          rgba(148, 163, 184, 0.04) 3px 4px
+        ),
+        radial-gradient(ellipse at 50% 45%, transparent 56%, rgba(2, 6, 23, 0.56) 100%);
+    }
+
+    /* Tactical phosphor corner-bracket accents on hero card, modals & drawers */
+    .tn-hero-card,
+    .tn-modal,
+    .tn-hud-more-menu.open,
+    .tn-mp-drawer {
+      background-image:
+        linear-gradient(var(--phosphor), var(--phosphor)),
+        linear-gradient(var(--phosphor), var(--phosphor)),
+        linear-gradient(var(--amber), var(--amber)),
+        linear-gradient(var(--amber), var(--amber)),
+        linear-gradient(var(--phosphor), var(--phosphor)),
+        linear-gradient(var(--phosphor), var(--phosphor)),
+        linear-gradient(var(--amber), var(--amber)),
+        linear-gradient(var(--amber), var(--amber));
+      background-size: 14px 2px, 2px 14px, 14px 2px, 2px 14px, 14px 2px, 2px 14px, 14px 2px, 2px 14px;
+      background-position:
+        10px 10px, 10px 10px,
+        calc(100% - 10px) 10px, calc(100% - 10px) 10px,
+        calc(100% - 10px) calc(100% - 10px), calc(100% - 10px) calc(100% - 10px),
+        10px calc(100% - 10px), 10px calc(100% - 10px);
+      background-repeat: no-repeat;
+    }
+    .tn-hero-card {
+      box-shadow:
+        0 26px 64px rgba(0, 0, 0, 0.72),
+        inset 0 1px 0 rgba(125, 211, 252, 0.22),
+        0 0 0 1px rgba(56, 189, 248, 0.14);
+    }
+
+    /* Monospace retro telemetry typography + glowing LED status pip */
+    .tn-badge,
+    .tn-subtitle,
+    .tn-stats-bar b,
+    .tn-lv-id,
+    .tn-rank-badge,
+    .tn-hud-pill,
+    .tn-mp-room-chip,
+    .tn-mp-mode-chip,
+    #ed-fit,
+    #btn-zoom {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+    .tn-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: rgba(244, 63, 94, 0.16);
+      box-shadow: inset 0 1px 0 rgba(254, 205, 211, 0.18);
+      letter-spacing: 0.08em;
+    }
+    .tn-badge::before {
+      content: '';
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #fb7185;
+      color: #fb7185;
+      flex-shrink: 0;
+      animation: tn-led-pulse 2s ease-in-out infinite;
+    }
+    .tn-subtitle {
+      color: #bae6fd;
+      opacity: 0.88;
+      text-shadow: 0 0 12px rgba(56, 189, 248, 0.35);
+    }
+    .tn-stats-bar b {
+      color: #e0f2fe;
+      text-shadow: 0 0 8px rgba(56, 189, 248, 0.24);
+    }
+
+    /* Tactile hardware arcade buttons (3D keycap lip + clean press travel) */
+    .tn-btn {
+      box-shadow: inset 0 1px 0 var(--bevel-hi), 0 3px 0 var(--bevel-lo);
+      transition: transform 0.07s ease, background 0.14s ease, border-color 0.14s ease, box-shadow 0.07s ease;
+    }
+    .tn-btn:hover:not(:disabled) {
+      box-shadow: inset 0 1px 0 rgba(224, 242, 254, 0.22), 0 3px 0 var(--bevel-lo), 0 0 14px rgba(56, 189, 248, 0.18);
+    }
+    .tn-btn:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: inset 0 1px 0 var(--bevel-hi), 0 1px 0 var(--bevel-lo);
+    }
+    .tn-btn-primary {
+      background: linear-gradient(135deg var(--in-oklab), #0284c7, #1d4ed8);
+      border-color: #7dd3fc;
+      box-shadow:
+        inset 0 1px 0 rgba(224, 242, 254, 0.4),
+        0 3px 0 #0c4a6e,
+        0 0 18px rgba(56, 189, 248, 0.3);
+    }
+    .tn-btn-primary:hover:not(:disabled) {
+      background: linear-gradient(135deg var(--in-oklab), #0ea5e9, #2563eb);
+      box-shadow:
+        inset 0 1px 0 rgba(224, 242, 254, 0.48),
+        0 3px 0 #0c4a6e,
+        0 0 24px rgba(56, 189, 248, 0.45);
+    }
+    .tn-btn-primary:active:not(:disabled) {
+      box-shadow: inset 0 1px 0 rgba(224, 242, 254, 0.32), 0 1px 0 #0c4a6e;
+    }
+    .tn-btn-mp {
+      background: linear-gradient(135deg var(--in-oklab), rgba(13, 148, 136, 0.26), rgba(14, 165, 233, 0.24));
+      box-shadow:
+        inset 0 1px 0 rgba(94, 234, 212, 0.25),
+        0 3px 0 rgba(4, 47, 46, 0.8),
+        0 0 16px rgba(45, 212, 191, 0.16);
+    }
+    .tn-btn-warn { box-shadow: inset 0 1px 0 rgba(254, 243, 199, 0.22), 0 3px 0 rgba(69, 26, 3, 0.72); }
+    .tn-btn-danger { box-shadow: inset 0 1px 0 rgba(254, 205, 211, 0.2), 0 3px 0 rgba(76, 5, 25, 0.75); }
+    .tn-btn-good { box-shadow: inset 0 1px 0 rgba(187, 247, 208, 0.2), 0 3px 0 rgba(5, 46, 22, 0.75); }
+    .tn-btn-xs { box-shadow: inset 0 1px 0 var(--bevel-hi), 0 2px 0 var(--bevel-lo); }
+    .tn-btn-xs:active:not(:disabled) { transform: translateY(1.5px); box-shadow: inset 0 1px 0 var(--bevel-hi), 0 0.5px 0 var(--bevel-lo); }
+
+    /* Recessed cyber-terminal cards & amber hover glint */
+    .tn-level-card,
+    .tn-mode-card,
+    .tn-ach-card,
+    .tn-set-card,
+    .tn-mp-card {
+      box-shadow: inset 0 1px 0 rgba(224, 242, 254, 0.08), 0 6px 18px rgba(2, 6, 23, 0.42);
+    }
+    .tn-level-card:hover:not(.locked),
+    .tn-mode-card:hover:not(.locked) {
+      border-color: var(--phosphor);
+      box-shadow: inset 0 1px 0 rgba(125, 211, 252, 0.22), 0 0 14px rgba(56, 189, 248, 0.2);
+    }
+    .tn-set-card-title {
+      font-family: var(--font-mono);
+      letter-spacing: 0.05em;
+      color: var(--phosphor);
+    }
+    .tn-tab {
+      box-shadow: inset 0 1px 0 rgba(224, 242, 254, 0.08);
+    }
+    .tn-tab.active {
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 0 14px rgba(56, 189, 248, 0.35);
+    }
+
+    /* Gameplay HUD hairline phosphor→amber→rose signal bar & recessed LED counters */
+    #hud-layer.tn-hud-area {
+      border-bottom: none;
+      background:
+        linear-gradient(90deg var(--in-oklab), rgba(56, 189, 248, 0.72), rgba(251, 191, 36, 0.48), rgba(244, 63, 94, 0.6))
+        bottom / 100% 2px no-repeat,
+        rgba(8, 13, 23, 0.96);
+    }
+    .tn-hud-pill {
+      background: rgba(8, 13, 23, 0.9);
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.62);
+      letter-spacing: 0.02em;
+    }
+    #hud-deaths { border-color: rgba(244, 63, 94, 0.42); color: #ffe4e6; }
+    #hud-timer { border-color: rgba(251, 191, 36, 0.42); color: #fef3c7; }
+    #hud-level { border-color: rgba(56, 189, 248, 0.38); color: #e0f2fe; }
+
+    /* Mobile bottom tabbar LED active rail */
+    .tn-app-tabbar {
+      background:
+        linear-gradient(90deg var(--in-oklab), rgba(56, 189, 248, 0.4), rgba(251, 191, 36, 0.25), rgba(56, 189, 248, 0.4))
+        top / 100% 1px no-repeat,
+        rgba(8, 13, 23, 0.96);
+      border-top: none;
+    }
+    .tn-tabbar-btn.active {
+      box-shadow: inset 0 2px 0 var(--primary), inset 0 10px 18px rgba(56, 189, 248, 0.14);
+      text-shadow: 0 0 8px rgba(56, 189, 248, 0.45);
+    }
+
+    /* Handheld Side-Wing Grip Chassis (dot-matrix knurling + machined bezel) */
+    .tn-touch-dock {
+      background:
+        radial-gradient(rgba(148, 163, 184, 0.09) 1px, transparent 1px) 0 0 / 12px 12px,
+        linear-gradient(180deg, #10182a 0%, #070b14 100%);
+    }
+    .joystick-base {
+      background:
+        linear-gradient(90deg, transparent calc(50% - 0.5px), rgba(125, 211, 252, 0.16) 50%, transparent calc(50% + 0.5px)),
+        linear-gradient(0deg, transparent calc(50% - 0.5px), rgba(125, 211, 252, 0.16) 50%, transparent calc(50% + 0.5px)),
+        rgba(11, 18, 32, 0.72);
+    }
+    .tn-tc-btn {
+      box-shadow: inset 0 1px 0 rgba(224, 242, 254, 0.22), 0 4px 0 rgba(2, 6, 23, 0.85);
+    }
+    .tn-tc-btn.is-pressed, .tn-tc-btn.active {
+      transform: translateY(2px) scale(0.95);
+      box-shadow: inset 0 1px 0 rgba(224, 242, 254, 0.35), 0 1px 0 rgba(2, 6, 23, 0.85), 0 0 14px rgba(56, 189, 248, 0.5);
+    }
+    .action-btn {
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 3px 0 rgba(2, 6, 23, 0.8);
+    }
+    .action-btn.primary {
+      background: radial-gradient(circle at 32% 28%, #fb7185 0%, #be123c 55%, #881337 100%);
+      box-shadow:
+        inset 0 2px 3px rgba(255, 228, 230, 0.38),
+        0 4px 0 rgba(76, 5, 25, 0.92),
+        0 8px 22px rgba(225, 29, 72, 0.42);
+    }
+    .action-btn.primary.is-pressed, .action-btn.primary.active {
+      transform: translateY(2px) scale(0.94);
+      box-shadow:
+        inset 0 1px 2px rgba(255, 255, 255, 0.4),
+        0 1px 0 rgba(76, 5, 25, 0.92),
+        0 0 18px rgba(244, 63, 94, 0.65);
+    }
+    #tc-jump.air-ready {
+      box-shadow:
+        inset 0 2px 3px rgba(255, 228, 230, 0.38),
+        0 4px 0 rgba(76, 5, 25, 0.92),
+        0 0 0 2.5px rgba(56, 189, 248, 0.78),
+        0 0 20px rgba(56, 189, 248, 0.36);
+    }
+    .tn-toast {
+      font-family: var(--font-mono);
+      border-color: rgba(251, 191, 36, 0.78);
+      box-shadow: inset 0 1px 0 rgba(254, 243, 199, 0.2), 0 10px 26px rgba(0, 0, 0, 0.62), 0 0 16px rgba(251, 191, 36, 0.16);
+    }
+
     /* Keyboard Focus & Reduced Motion */
     :focus-visible { outline: 2px solid #38bdf8; outline-offset: 2px; }
     body.reduce-motion #tc-mini-prank.is-visible.has-charge,
-    body.reduce-motion #rotate-overlay .rotate-ico { animation: none !important; }
+    body.reduce-motion #rotate-overlay .rotate-ico,
+    body.reduce-motion .tn-badge::before { animation: none !important; }
     @media (prefers-reduced-motion: reduce) {
       #tc-mini-prank.is-visible.has-charge,
-      #rotate-overlay .rotate-ico { animation: none !important; }
+      #rotate-overlay .rotate-ico,
+      .tn-badge::before { animation: none !important; }
       .tn-btn, .action-btn, .tn-tc-btn, .joystick-base, .joystick-knob { transition: none !important; }
     }
