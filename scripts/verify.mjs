@@ -65,7 +65,7 @@ const testJs = js.replace(
     Viewport2D, InputManager, GameEngine, GameRenderer, PIPO_FRAMES, PIPO_SPANS, FIXED_DT, TILE_SIZE, ALL_LEVELS,
     buildArena, makeLevel, quickSolvabilityCheck, validateLevel, updateTraps,
     riftRegion, riftHit, editorStarter, LevelEditor,
-    dailyRun, stageGoals, sanitizeTrials, FrameBudget, PAR_FRAMES, TrustNothingApp, bossStage, verifyAuthorRun, archiveStage, archivesOpen
+    dailyRun, stageGoals, sanitizeTrials, FrameBudget, PAR_FRAMES, resolvePlatformState, applyPlatformAttributes, TrustNothingApp, bossStage, verifyAuthorRun, archiveStage, archivesOpen
   };
 })();`
 );
@@ -2222,6 +2222,95 @@ check('Optimizations: MP prank timers, falling_text crush, mimic_cloud snap, cha
     assert.notEqual(renderer._skyGradCache.grad, g1, 'Different Rift biome sky on same chapter must invalidate gradient cache');
     assert.equal(gradCalls, 2);
   }
+});
+
+check('Dual-platform architecture: resolvePlatformState, applyPlatformAttributes, smooth touch input & unified CSS', () => {
+  // Desktop fine pointer
+  const desk = T.resolvePlatformState({ isCoarse: false, orientation: 'landscape', viewportW: 1280, viewportH: 720, showTouchDock: true, touchForced: false, touchLayout: 'docked', swapTouchSides: false });
+  assert.equal(desk.platform, 'desktop');
+  assert.equal(desk.touchActive, false);
+  assert.equal(desk.compactLandscape, false);
+  assert.equal(desk.isTouchDevice, false);
+
+  // Desktop with touch preview forced
+  const deskPrev = T.resolvePlatformState({ isCoarse: false, orientation: 'landscape', viewportW: 1280, viewportH: 720, showTouchDock: true, touchForced: true, touchLayout: 'floating', swapTouchSides: true });
+  assert.equal(deskPrev.platform, 'desktop');
+  assert.equal(deskPrev.touchActive, true);
+  assert.equal(deskPrev.touchLayout, 'floating');
+  assert.equal(deskPrev.swapped, true);
+  assert.equal(deskPrev.isTouchDevice, false, 'touchForced preview must not alter gameplay isTouchDevice');
+
+  // Mobile compact landscape
+  const mobL = T.resolvePlatformState({ isCoarse: true, orientation: 'landscape', viewportW: 844, viewportH: 390, showTouchDock: true, touchForced: false, touchLayout: 'docked', swapTouchSides: false });
+  assert.equal(mobL.platform, 'mobile');
+  assert.equal(mobL.compactLandscape, true);
+  assert.equal(mobL.touchActive, true);
+  assert.equal(mobL.isTouchDevice, true);
+
+  // Mobile portrait with dock hidden
+  const mobP = T.resolvePlatformState({ isCoarse: true, orientation: 'portrait', viewportW: 390, viewportH: 844, showTouchDock: false, touchForced: false });
+  assert.equal(mobP.platform, 'mobile');
+  assert.equal(mobP.touchActive, false);
+  assert.equal(mobP.narrow, true);
+
+  // Attribute & legacy class mirroring
+  const mkNode = () => {
+    const attrs = new Map();
+    const cls = new Set();
+    return {
+      attrs, cls,
+      setAttribute: (k, v) => attrs.set(k, String(v)),
+      classList: {
+        toggle: (k, f) => (f ? cls.add(k) : cls.delete(k)),
+        contains: (k) => cls.has(k)
+      }
+    };
+  };
+  const body = mkNode(), appEl = mkNode(), gameRoot = mkNode();
+  T.applyPlatformAttributes({ body }, appEl, gameRoot, mobL);
+  assert.equal(body.attrs.get('data-platform'), 'mobile');
+  assert.equal(body.attrs.get('data-compact'), 'true');
+  assert.equal(body.classList.contains('is-touch'), true);
+  assert.equal(body.classList.contains('is-desktop'), false);
+  assert.equal(gameRoot.attrs.get('data-touch-active'), 'true');
+  assert.equal(gameRoot.classList.contains('layout-docked'), true);
+
+  // D-pad center hysteresis prevents accidental flip on tiny thumb jitter
+  const mkEl = (rect) => {
+    const listeners = {};
+    const cls = new Set();
+    return {
+      style: { transform: '' },
+      classList: {
+        add: (...a) => a.forEach((x) => cls.add(x)),
+        remove: (...a) => a.forEach((x) => cls.delete(x)),
+        toggle: (x, f) => (f ? cls.add(x) : cls.delete(x)),
+        contains: (x) => cls.has(x)
+      },
+      setAttribute() {},
+      getBoundingClientRect: () => rect,
+      setPointerCapture: () => {},
+      addEventListener: (ev, fn) => { (listeners[ev] ||= []).push(fn); },
+      dispatch: (ev, e) => (listeners[ev] || []).forEach((fn) => fn({ preventDefault() {}, ...e }))
+    };
+  };
+  const im = new T.InputManager({ keybinds: { left: 'ArrowLeft', right: 'ArrowRight', jump: 'Space', restart: 'KeyR', pause: 'Escape' } });
+  const dpad = mkEl({ left: 0, top: 0, width: 160, height: 80 });
+  const left = mkEl({ left: 0, top: 0, width: 76, height: 80, right: 76 });
+  const right = mkEl({ left: 84, top: 0, width: 76, height: 80, right: 160 });
+  im.bindDpad(dpad, left, right);
+  dpad.dispatch('pointerdown', { pointerId: 5, clientX: 40 });
+  assert.equal(im.touchState.left, true);
+  dpad.dispatch('pointermove', { pointerId: 5, clientX: 83 }); // within ~5.6px deadband from mid=80
+  assert.equal(im.touchState.left, true, 'Small jitter inside D-pad deadband should not flicker direction');
+  dpad.dispatch('pointermove', { pointerId: 5, clientX: 110 });
+  assert.equal(im.touchState.right, true, 'Intentional slide across midline must flip cleanly');
+
+  // CSS architecture checks
+  const css = fs.readFileSync(path.join(ROOT, 'src/styles.css'), 'utf8');
+  assert.ok(css.includes('[data-touch-active="true"]'), 'styles.css must use unified data-touch-active rules');
+  assert.ok(!css.includes('margin:-50px'), 'Negative margin modes-scope hack must be removed');
+  assert.ok(!/,\s*@media/.test(css), 'styles.css must not contain stray comma before @media');
 });
 
 // Diagnostic, not a difficulty metric. Passive zones need not set triggered.

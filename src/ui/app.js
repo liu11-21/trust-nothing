@@ -164,6 +164,8 @@ class TrustNothingApp {
     this._editorAutoCollapsed = false;
     this._touchForced = false;
     this._portraitBlocked = false;
+    this.mpMobileTab = 'setup';
+    this.platformState = null;
     this._suppressPeerDeathToastUntil = 0;
     this._hudEls = null;
     this._hudCache = {};
@@ -230,12 +232,27 @@ class TrustNothingApp {
 
   _syncDeviceClass() {
     if (typeof window === 'undefined' || typeof document === 'undefined') return false;
-    const isTouch = !!window.matchMedia?.('(pointer: coarse)')?.matches;
-    document.body?.classList?.toggle('is-touch', isTouch);
-    document.body?.classList?.toggle('is-desktop', !isTouch);
-    if (this.input) this.input.isTouchDevice = isTouch;
-    if (this.engine) this.engine.isTouchDevice = isTouch;
-    return isTouch;
+    const s = this.save?.data?.settings || {};
+    const state = resolvePlatformState({
+      touchForced: !!this._touchForced,
+      showTouchDock: s.showTouchDock !== false,
+      touchLayout: s.touchLayout === 'floating' ? 'floating' : 'docked',
+      swapTouchSides: !!s.swapTouchSides
+    });
+    this.platformState = state;
+    const appEl = this.root?.querySelector?.('#tn-app') || null;
+    const gameRoot = this.root?.querySelector?.('#game-root') || null;
+    applyPlatformAttributes(document, appEl, gameRoot, state);
+    if (this.input) this.input.isTouchDevice = state.isTouchDevice;
+    if (this.engine) this.engine.isTouchDevice = state.isTouchDevice;
+    return state.isTouchDevice;
+  }
+
+  _setHudMoreOpen(open) {
+    this.hudMoreOpen = !!open;
+    this.root?.querySelector?.('#hud-more-menu')?.classList?.toggle('open', this.hudMoreOpen);
+    this.root?.querySelector?.('#hud-more-backdrop')?.classList?.toggle('open', this.hudMoreOpen);
+    this.root?.querySelector?.('#btn-hud-more')?.setAttribute?.('aria-expanded', String(this.hudMoreOpen));
   }
 
   _mpNotice(status) {
@@ -337,6 +354,7 @@ class TrustNothingApp {
         if (mqPort.addEventListener) mqPort.addEventListener('change', syncLayout);
         else if (mqPort.addListener) mqPort.addListener(syncLayout);
         window.addEventListener('orientationchange', syncLayout);
+        window.addEventListener('resize', syncLayout);
         document.addEventListener('fullscreenchange', syncLayout);
         document.addEventListener('webkitfullscreenchange', syncLayout);
       } catch {}
@@ -348,8 +366,7 @@ class TrustNothingApp {
       document.addEventListener('pointerdown', markActive, {passive:true});
       document.addEventListener('pointerdown', (e) => {
         if (this.hudMoreOpen && !e.target?.closest?.('.tn-hud-more-wrap')) {
-          this.hudMoreOpen = false;
-          this.root.querySelector('#hud-more-menu')?.classList.remove('open');
+          this._setHudMoreOpen(false);
         }
         if (
           (this.mpEmoteOpen || this.mpPrankOpen) &&
@@ -367,8 +384,7 @@ class TrustNothingApp {
         if (e.key === 'Escape' && (this.mpEmoteOpen || this.mpPrankOpen || this.hudMoreOpen)) {
           this.mpEmoteOpen = false;
           this.mpPrankOpen = false;
-          this.hudMoreOpen = false;
-          this.root.querySelector('#hud-more-menu')?.classList.remove('open');
+          this._setHudMoreOpen(false);
           this._updateMpInGameBar();
         }
       });
@@ -420,23 +436,29 @@ class TrustNothingApp {
         <section id="screen-menu" class="tn-screen tn-center tn-menu-screen">
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
-            <div class="tn-badge">V3.8.1 • 50 + 50 STAGES • 6 BOSSES • ∞</div>
-            <h1 id="menu-title" class="tn-title"></h1>
-            <div id="menu-subtitle" class="tn-subtitle"></div>
-            <p id="menu-tagline" class="tn-tagline"></p>
-            <div class="tn-menu-grid">
-              <button id="btn-continue" class="tn-btn tn-btn-primary"></button>
-              <button id="btn-chapters" class="tn-btn"></button>
-              <button id="btn-modes" class="tn-btn"></button>
-              <button id="btn-editor" class="tn-btn"></button>
-              <button id="btn-achievements" class="tn-btn"></button>
-              <button id="btn-settings" class="tn-btn"></button>
-              <button id="btn-multiplayer" class="tn-btn tn-btn-mp"></button>
+            <div class="tn-menu-brand">
+              <div class="tn-badge">V3.9.0 • 50 + 50 STAGES • 6 BOSSES • ∞</div>
+              <h1 id="menu-title" class="tn-title"></h1>
+              <div id="menu-subtitle" class="tn-subtitle"></div>
+              <p id="menu-tagline" class="tn-tagline"></p>
+              <div id="menu-stats-bar" class="tn-stats-bar"></div>
+              <div id="menu-controls-help" class="tn-help-line"></div>
             </div>
-            <button id="btn-menu-fullscreen" class="tn-btn tn-btn-sm tn-btn-fs-menu mobile-only-fs hidden"></button>
-            <button id="btn-install-app" class="tn-btn tn-btn-sm tn-btn-install"></button>
-            <div id="menu-stats-bar" class="tn-stats-bar"></div>
-            <div id="menu-controls-help" class="tn-help-line"></div>
+            <div class="tn-menu-actions">
+              <div class="tn-menu-grid">
+                <button id="btn-continue" class="tn-btn tn-btn-primary"></button>
+                <button id="btn-chapters" class="tn-btn"></button>
+                <button id="btn-modes" class="tn-btn"></button>
+                <button id="btn-editor" class="tn-btn"></button>
+                <button id="btn-achievements" class="tn-btn"></button>
+                <button id="btn-settings" class="tn-btn"></button>
+                <button id="btn-multiplayer" class="tn-btn tn-btn-mp"></button>
+              </div>
+              <div class="tn-menu-util-row">
+                <button id="btn-menu-fullscreen" class="tn-btn tn-btn-sm tn-btn-fs-menu mobile-only-fs hidden"></button>
+                <button id="btn-install-app" class="tn-btn tn-btn-sm tn-btn-install"></button>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -511,8 +533,13 @@ class TrustNothingApp {
                 <div class="tn-hud-right">
                   <span id="hud-key-hints" class="tn-hud-pill desktop-only key-hints"></span>
                   <div class="tn-hud-more-wrap">
-                    <button id="btn-hud-more" class="tn-btn tn-btn-xs tn-more-btn" aria-label="More">⋯</button>
-                    <div id="hud-more-menu" class="tn-hud-more-menu">
+                    <button id="btn-hud-more" class="tn-btn tn-btn-xs tn-more-btn" aria-label="More" aria-expanded="false" aria-controls="hud-more-menu">⋯</button>
+                    <div id="hud-more-backdrop" class="tn-sheet-backdrop" aria-hidden="true"></div>
+                    <div id="hud-more-menu" class="tn-hud-more-menu" role="dialog" aria-label="Quick controls">
+                      <div class="tn-sheet-head">
+                        <span id="hud-sheet-title">快捷控制</span>
+                        <button type="button" id="btn-hud-more-close" class="tn-drawer-close" aria-label="Close">✕</button>
+                      </div>
                       <button id="btn-touch-style" class="tn-btn tn-btn-xs"></button>
                       <button id="btn-touch-layout" class="tn-btn tn-btn-xs"></button>
                       <button id="btn-touch-swap" class="tn-btn tn-btn-xs"></button>
@@ -566,15 +593,18 @@ class TrustNothingApp {
             <!-- Quick Mobile Multiplayer Attack / Emote Drawer -->
             <div id="mp-quick-drawer" class="tn-mp-drawer hidden" role="dialog" aria-label="Multiplayer Quick Actions"></div>
 
-            <!-- Pause Overlay (ALWAYS ACCESSIBLE) -->
+            <!-- Pause Overlay (Desktop Modal / Mobile Portrait Sheet / Mobile Landscape Split Card) -->
             <div id="overlay-pause" class="tn-overlay hidden">
-              <div class="tn-modal">
-                <h2 id="pause-title"></h2>
-                <section id="run-analysis" hidden>
-                  <p class="tn-modal-sub" id="run-caption"></p>
-                  <canvas width="880" height="208" id="run-map"></canvas>
-                  <input type="range" min="0" max="100" value="100" id="run-scrub" aria-label="Replay timeline" />
-                </section>
+              <div class="tn-modal tn-modal-split">
+                <div class="tn-modal-info">
+                  <div class="tn-modal-grabber" aria-hidden="true"></div>
+                  <h2 id="pause-title"></h2>
+                  <section id="run-analysis" hidden>
+                    <p class="tn-modal-sub" id="run-caption"></p>
+                    <canvas width="880" height="208" id="run-map"></canvas>
+                    <input type="range" min="0" max="100" value="100" id="run-scrub" aria-label="Replay timeline" />
+                  </section>
+                </div>
                 <div class="tn-modal-actions">
                   <button id="btn-resume" class="tn-btn tn-btn-primary"></button>
                   <button id="btn-pause-restart" class="tn-btn"></button>
@@ -586,10 +616,13 @@ class TrustNothingApp {
 
             <!-- Level Clear Overlay -->
             <div id="overlay-clear" class="tn-overlay hidden">
-              <div class="tn-modal">
-                <h2 id="clear-title"></h2>
-                <p id="clear-stats" class="tn-modal-sub"></p>
-                <p id="run-result" class="tn-modal-sub"></p>
+              <div class="tn-modal tn-modal-split">
+                <div class="tn-modal-info">
+                  <div class="tn-modal-grabber" aria-hidden="true"></div>
+                  <h2 id="clear-title"></h2>
+                  <p id="clear-stats" class="tn-modal-sub"></p>
+                  <p id="run-result" class="tn-modal-sub"></p>
+                </div>
                 <div class="tn-modal-actions">
                   <button id="btn-next-level" class="tn-btn tn-btn-primary"></button>
                   <button id="btn-replay-level" class="tn-btn"></button>
@@ -680,6 +713,7 @@ class TrustNothingApp {
         <!-- GENERIC IN-PAGE MODAL -->
         <div id="modal-generic" class="tn-overlay hidden">
           <div class="tn-modal tn-modal-wide">
+            <div class="tn-modal-grabber" aria-hidden="true"></div>
             <h3 id="mg-title"></h3>
             <p id="mg-desc" class="tn-modal-sub"></p>
             <textarea id="mg-textarea" class="tn-textarea hidden" aria-labelledby="mg-title" rows="7"></textarea>
@@ -732,6 +766,7 @@ class TrustNothingApp {
       prankBadge: this.root.querySelector('#tc-prank-badge')
     };
     this._hudCache = {};
+    this._syncDeviceClass();
   }
 
   _bindGlobalUI() {
@@ -772,9 +807,10 @@ class TrustNothingApp {
     });
     $('#btn-hud-more')?.addEventListener('click', (e) => {
       e.stopPropagation();
-      this.hudMoreOpen = !this.hudMoreOpen;
-      $('#hud-more-menu')?.classList.toggle('open', this.hudMoreOpen);
+      this._setHudMoreOpen(!this.hudMoreOpen);
     });
+    $('#btn-hud-more-close')?.addEventListener('click', () => this._setHudMoreOpen(false));
+    $('#hud-more-backdrop')?.addEventListener('click', () => this._setHudMoreOpen(false));
     $('#ed-toggle-panel')?.addEventListener('click', () => {
       this.editorPanelCollapsed = !this.editorPanelCollapsed;
       this.root.querySelector('.tn-editor-sidebar')?.classList.toggle('collapsed', this.editorPanelCollapsed);
@@ -784,16 +820,14 @@ class TrustNothingApp {
       const s = this.save.data.settings;
       s.touchControlMode = s.touchControlMode === 'dpad' ? 'joystick' : 'dpad';
       this.save.save();
-      this.hudMoreOpen = false;
-      $('#hud-more-menu')?.classList.remove('open');
+      this._setHudMoreOpen(false);
       this._refreshTexts();
     });
     $('#btn-touch-layout')?.addEventListener('click', () => {
       const s = this.save.data.settings;
       s.touchLayout = s.touchLayout === 'floating' ? 'docked' : 'floating';
       this.save.save();
-      this.hudMoreOpen = false;
-      $('#hud-more-menu')?.classList.remove('open');
+      this._setHudMoreOpen(false);
       this._refreshTexts();
       requestAnimationFrame(() => {
         this.gameViewport?.resize();
@@ -804,8 +838,7 @@ class TrustNothingApp {
       const s = this.save.data.settings;
       s.swapTouchSides = !s.swapTouchSides;
       this.save.save();
-      this.hudMoreOpen = false;
-      $('#hud-more-menu')?.classList.remove('open');
+      this._setHudMoreOpen(false);
       this._refreshTexts();
       requestAnimationFrame(() => {
         this.gameViewport?.resize();
@@ -828,10 +861,9 @@ class TrustNothingApp {
     };
     $('#btn-menu-fullscreen')?.addEventListener('click', toggleFullscreen);
     $('#btn-hud-fullscreen')?.addEventListener('click', toggleFullscreen);
-    this.root.querySelectorAll('#hud-more-menu button').forEach((b) => {
+    this.root.querySelectorAll('#hud-more-menu > button').forEach((b) => {
       b.addEventListener('click', () => {
-        this.hudMoreOpen = false;
-        $('#hud-more-menu')?.classList.remove('open');
+        this._setHudMoreOpen(false);
       });
     });
     $('#btn-settings').addEventListener('click', () => {
@@ -1156,8 +1188,7 @@ class TrustNothingApp {
 
   showScreen(name) {
     this.screen = name;
-    this.hudMoreOpen = false;
-    this.root.querySelector('#hud-more-menu')?.classList.remove('open');
+    this._setHudMoreOpen(false);
     this.root.querySelectorAll('.tn-screen').forEach((el) => el.classList.add('hidden'));
     const target = this.root.querySelector(`#screen-${name}`);
     if (target) target.classList.remove('hidden');
@@ -1175,9 +1206,8 @@ class TrustNothingApp {
     }
 
     if (name === 'editor' && !this._editorAutoCollapsed) {
-      const isCoarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)')?.matches;
-      const isNarrow = typeof window !== 'undefined' && window.innerWidth <= 720;
-      if (isCoarse && isNarrow) {
+      const isMobile = this.platformState?.platform === 'mobile' || (typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)')?.matches);
+      if (isMobile) {
         this.editorPanelCollapsed = true;
         this.root.querySelector('.tn-editor-sidebar')?.classList.add('collapsed');
       }
@@ -1298,8 +1328,12 @@ class TrustNothingApp {
     if (mpBack) mpBack.textContent = '← ' + this.t('back');
     const mpHead = $('#mp-heading');
     if (mpHead) mpHead.textContent = this.t('mpTitle');
-    const isCoarse = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)')?.matches;
-    $('#menu-controls-help').textContent = isCoarse ? this.t('touchHelp') : this.t('controlsHelp');
+    const isCoarse = this._syncDeviceClass();
+    $('#menu-controls-help').textContent = isCoarse ? this.t('touchMenuHint') : this.t('controlsHelp');
+    const sheetTitle = $('#hud-sheet-title');
+    if (sheetTitle) sheetTitle.textContent = this.t('quickControls');
+    const sheetClose = $('#btn-hud-more-close');
+    if (sheetClose) sheetClose.setAttribute('aria-label', this.t('close'));
 
     const clearedCount = Object.keys(this.save.data.clearedLevels).length;
     const bestRun = this.save.data.bestFullRunTime ? `<span>⚡ ${this.t('bestFullRun')}: <b>${this.save.data.bestFullRunTime}s</b></span>` : '';
@@ -1398,11 +1432,6 @@ class TrustNothingApp {
     document.body?.classList?.toggle('reduce-motion', !!this.save.data.settings.reduceMotion);
     if (gameRoot) {
       const rawScale = this.save.data.settings.touchSize ?? 1.0;
-      gameRoot.classList.toggle('layout-docked', layout !== 'floating');
-      gameRoot.classList.toggle('layout-floating', layout === 'floating');
-      gameRoot.classList.toggle('touch-swapped', !!this.save.data.settings.swapTouchSides);
-      gameRoot.classList.toggle('touch-hidden', this.save.data.settings.showTouchDock === false);
-      gameRoot.classList.toggle('touch-forced', !!this._touchForced);
       gameRoot.style.setProperty('--tc-scale', String(rawScale));
       gameRoot.style.setProperty('--tc-dock-scale', String(Math.max(0.85, Math.min(1.22, rawScale))));
       gameRoot.style.setProperty('--tc-ctrl-scale', String(Math.max(0.75, Math.min(1.30, rawScale))));
@@ -1420,7 +1449,7 @@ class TrustNothingApp {
       }
       if (pBadge) pBadge.textContent = String(this.mp.prankCharges || 0);
     }
-    const isTouchNow = typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)')?.matches;
+    const isTouchNow = isCoarse;
     const isFsNow = this._isFullscreen();
     const isStandalone = this._isStandaloneApp();
     const menuFsBtn = $('#btn-menu-fullscreen');
@@ -1630,108 +1659,159 @@ class TrustNothingApp {
   _renderSettings() {
     const s = this.save.data.settings;
     const body = this.root.querySelector('#settings-body');
-    body.innerHTML = `
-      <div class="tn-set-group">
-        <label for="set-lang">${this.t('language')}</label>
-        <select id="set-lang" class="tn-select">
-          <option value="zh-TW" ${s.lang === 'zh-TW' ? 'selected' : ''}>繁體中文</option>
-          <option value="en" ${s.lang === 'en' ? 'selected' : ''}>English</option>
-        </select>
-      </div>
-      <div class="tn-set-group">
-        <label for="set-mvol">${this.t('masterVol')} (${Math.round(s.masterVol * 100)}%)</label>
-        <input id="set-mvol" type="range" min="0" max="1" step="0.05" value="${s.masterVol}" />
-      </div>
-      <div class="tn-set-group">
-        <label for="set-bgmvol">${this.t('musicVol')} (${Math.round(s.musicVol * 100)}%)</label>
-        <input id="set-bgmvol" type="range" min="0" max="1" step="0.05" value="${s.musicVol}" />
-      </div>
-      <div class="tn-set-group">
-        <label for="set-sfxvol">${this.t('sfxVol')} (${Math.round(s.sfxVol * 100)}%)</label>
-        <input id="set-sfxvol" type="range" min="0" max="1" step="0.05" value="${s.sfxVol}" />
-      </div>
-      <div class="tn-set-row">
-        <label for="set-mute"><input id="set-mute" type="checkbox" ${s.muted ? 'checked' : ''} /> ${this.t('mute')}</label>
-        <label for="set-narrator"><input id="set-narrator" type="checkbox" ${s.narratorOn !== false ? 'checked' : ''} /> ${this.t('narratorOn')}</label>
-        <label for="set-shake"><input id="set-shake" type="checkbox" ${s.screenShake ? 'checked' : ''} /> ${this.t('screenShake')}</label>
-        <label for="set-motion"><input id="set-motion" type="checkbox" ${s.reduceMotion ? 'checked' : ''} /> ${this.t('reduceMotion')}</label>
-        <label for="set-flash"><input id="set-flash" type="checkbox" ${s.antiFlash ? 'checked' : ''} /> ${this.t('antiFlash')}</label>
-        <label for="set-dock"><input id="set-dock" type="checkbox" ${s.showTouchDock !== false ? 'checked' : ''} /> ${this.t('showTouchDock')}</label>
-        <label for="set-dmarkers"><input id="set-dmarkers" type="checkbox" ${s.deathMarkers !== false ? 'checked' : ''} /> ${this.t('deathMarkers')}</label>
-        <label for="set-ghost"><input id="set-ghost" type="checkbox" ${s.ghostReplay !== false ? 'checked' : ''} /> ${this.t('ghostReplay')}</label>
-        <label for="set-haptics"><input id="set-haptics" type="checkbox" ${s.haptics !== false ? 'checked' : ''} /> ${this.t('haptics')}</label>
-        <label for="set-wakelock"><input id="set-wakelock" type="checkbox" ${s.wakeLock !== false ? 'checked' : ''} /> ${this.t('wakeLock')}</label>
-        <label for="set-landscape"><input id="set-landscape" type="checkbox" ${s.enforceLandscape ? 'checked' : ''} /> ${this.t('enforceLandscape')}</label>
-        <label for="set-swap-touch"><input id="set-swap-touch" type="checkbox" ${s.swapTouchSides ? 'checked' : ''} /> ${this.t('swapTouchSides')}</label>
-      </div>
-      <div class="tn-set-group">
-        <label for="set-tcmode">${this.t('touchControlMode')}</label>
-        <select id="set-tcmode" class="tn-select">
-          <option value="joystick" ${s.touchControlMode !== 'dpad' ? 'selected' : ''}>${this.t('touchJoystick')}</option>
-          <option value="dpad" ${s.touchControlMode === 'dpad' ? 'selected' : ''}>${this.t('touchDpad')}</option>
-        </select>
-      </div>
-      <div class="tn-set-group">
-        <label for="set-tclayout">${this.t('touchLayout')}</label>
-        <select id="set-tclayout" class="tn-select">
-          <option value="docked" ${s.touchLayout !== 'floating' ? 'selected' : ''}>${this.t('touchLayoutDocked')}</option>
-          <option value="floating" ${s.touchLayout === 'floating' ? 'selected' : ''}>${this.t('touchLayoutFloating')}</option>
-        </select>
-      </div>
-      <div class="tn-set-group">
-        <label for="set-qual">${this.t('quality')}</label>
-        <select id="set-qual" class="tn-select">
-          <option value="auto" ${s.quality === 'auto' ? 'selected' : ''}>${this.lang()==='en'?'Adaptive':'自動畫質'}</option>
-          <option value="high" ${s.quality === 'high' ? 'selected' : ''}>${this.t('qHigh')}</option>
-          <option value="medium" ${s.quality === 'medium' ? 'selected' : ''}>${this.t('qMed')}</option>
-          <option value="low" ${s.quality === 'low' ? 'selected' : ''}>${this.t('qLow')}</option>
-        </select>
-      </div>
-      <div class="tn-set-group">
-        <label><input id="set-fps" type="checkbox" ${s.showFps?'checked':''}> FPS</label>
-        <label for="set-skin">${this.lang()==='en'?'Pipo color':'角色配色'}</label>
-        <select class="tn-select" id="set-skin">
-          ${['','#fbbf24','#2dd4bf','#c4b5fd'].map((v,i)=>'<option value="'+v+'" '+(v===s.skin?'selected':'')+'>'+(this.lang()==='en'?['Original','Amber','Mint','Lilac']:['原色','琥珀','薄荷','丁香'])[i]+'</option>').join('')}
-        </select>
-      </div>
-      <div class="tn-set-group">
-        <label for="set-zoom">${this.t('cameraZoom')} (${(s.cameraZoom ?? 1.55).toFixed(2)}x)</label>
-        <input id="set-zoom" type="range" min="1.0" max="2.0" step="0.05" value="${s.cameraZoom ?? 1.55}" />
-      </div>
-      <div class="tn-set-group">
-        <label for="set-tsize">${this.t('touchSize')} (${Math.round(s.touchSize * 100)}%)</label>
-        <input id="set-tsize" type="range" min="0.7" max="1.5" step="0.05" value="${s.touchSize}" />
-      </div>
-      <div class="tn-set-group">
-        <label for="set-topac">${this.t('touchOpacity')} (${Math.round(s.touchOpacity * 100)}%)</label>
-        <input id="set-topac" type="range" min="0.2" max="1.0" step="0.05" value="${s.touchOpacity}" />
-      </div>
-      <div class="tn-set-group">
-        <span class="tn-field-label">${this.t('keybinds')}</span>
-        <div class="tn-keybind-grid">
-          ${['left', 'right', 'jump', 'restart', 'pause'].map((act) => `
-            <button class="tn-btn tn-btn-xs" data-rebind="${act}">${this.t('key' + act[0].toUpperCase() + act.slice(1))}: <b>${s.keybinds[act]}</b></button>
-          `).join('')}
+    const isMobile = (this.platformState?.platform || (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)')?.matches ? 'mobile' : 'desktop')) === 'mobile';
+    const zh = this.lang() === 'zh-TW';
+
+    const touchCard = `
+      <section class="tn-set-card">
+        <div class="tn-set-card-title">🎮 ${this.t('setTouchSec')}</div>
+        <div class="tn-set-grid-2">
+          <div class="tn-set-group">
+            <label for="set-tcmode">${this.t('touchControlMode')}</label>
+            <select id="set-tcmode" class="tn-select">
+              <option value="joystick" ${s.touchControlMode !== 'dpad' ? 'selected' : ''}>${this.t('touchJoystick')}</option>
+              <option value="dpad" ${s.touchControlMode === 'dpad' ? 'selected' : ''}>${this.t('touchDpad')}</option>
+            </select>
+          </div>
+          <div class="tn-set-group">
+            <label for="set-tclayout">${this.t('touchLayout')}</label>
+            <select id="set-tclayout" class="tn-select">
+              <option value="docked" ${s.touchLayout !== 'floating' ? 'selected' : ''}>${this.t('touchLayoutDocked')}</option>
+              <option value="floating" ${s.touchLayout === 'floating' ? 'selected' : ''}>${this.t('touchLayoutFloating')}</option>
+            </select>
+          </div>
         </div>
-      </div>
-      <div class="tn-set-actions">
-        <button id="set-install" class="tn-btn tn-btn-sm">${this._isStandaloneApp() ? this.t('installedBadge') : this.t('installApp')}</button>
-        <button id="set-fullscreen" class="tn-btn tn-btn-sm">${this.t('fullscreen')}</button>
-        <button id="set-export" class="tn-btn tn-btn-sm">${this.t('exportSave')}</button>
-        <button id="set-import" class="tn-btn tn-btn-sm">${this.t('importSave')}</button>
-        <button id="set-reset" class="tn-btn tn-btn-sm tn-btn-danger">${this.t('resetSave')}</button>
-      </div>
+        <div class="tn-set-grid-2">
+          <div class="tn-set-group">
+            <label for="set-tsize">${this.t('touchSize')} (<span id="lbl-tsize">${Math.round(s.touchSize * 100)}%</span>)</label>
+            <input id="set-tsize" type="range" min="0.7" max="1.5" step="0.05" value="${s.touchSize}" />
+          </div>
+          <div class="tn-set-group">
+            <label for="set-topac">${this.t('touchOpacity')} (<span id="lbl-topac">${Math.round(s.touchOpacity * 100)}%</span>)</label>
+            <input id="set-topac" type="range" min="0.2" max="1.0" step="0.05" value="${s.touchOpacity}" />
+          </div>
+        </div>
+        <div class="tn-set-row">
+          <label for="set-dock"><input id="set-dock" type="checkbox" ${s.showTouchDock !== false ? 'checked' : ''} /> ${this.t('showTouchDock')}</label>
+          <label for="set-swap-touch"><input id="set-swap-touch" type="checkbox" ${s.swapTouchSides ? 'checked' : ''} /> ${this.t('swapTouchSides')}</label>
+          <label for="set-landscape"><input id="set-landscape" type="checkbox" ${s.enforceLandscape ? 'checked' : ''} /> ${this.t('enforceLandscape')}</label>
+          <label for="set-haptics"><input id="set-haptics" type="checkbox" ${s.haptics !== false ? 'checked' : ''} /> ${this.t('haptics')}</label>
+          <label for="set-wakelock"><input id="set-wakelock" type="checkbox" ${s.wakeLock !== false ? 'checked' : ''} /> ${this.t('wakeLock')}</label>
+        </div>
+      </section>
     `;
 
+    const displayCard = `
+      <section class="tn-set-card">
+        <div class="tn-set-card-title">🎨 ${this.t('setDisplaySec')}</div>
+        <div class="tn-set-grid-2">
+          <div class="tn-set-group">
+            <label for="set-lang">${this.t('language')}</label>
+            <select id="set-lang" class="tn-select">
+              <option value="zh-TW" ${s.lang === 'zh-TW' ? 'selected' : ''}>繁體中文</option>
+              <option value="en" ${s.lang === 'en' ? 'selected' : ''}>English</option>
+            </select>
+          </div>
+          <div class="tn-set-group">
+            <label for="set-qual">${this.t('quality')}</label>
+            <select id="set-qual" class="tn-select">
+              <option value="auto" ${s.quality === 'auto' ? 'selected' : ''}>${zh ? '自動畫質' : 'Adaptive'}</option>
+              <option value="high" ${s.quality === 'high' ? 'selected' : ''}>${this.t('qHigh')}</option>
+              <option value="medium" ${s.quality === 'medium' ? 'selected' : ''}>${this.t('qMed')}</option>
+              <option value="low" ${s.quality === 'low' ? 'selected' : ''}>${this.t('qLow')}</option>
+            </select>
+          </div>
+          <div class="tn-set-group">
+            <label for="set-skin">${zh ? '角色配色' : 'Pipo color'}</label>
+            <select class="tn-select" id="set-skin">
+              ${['', '#fbbf24', '#2dd4bf', '#c4b5fd'].map((v, i) => '<option value="' + v + '" ' + (v === s.skin ? 'selected' : '') + '>' + (zh ? ['原色', '琥珀', '薄荷', '丁香'] : ['Original', 'Amber', 'Mint', 'Lilac'])[i] + '</option>').join('')}
+            </select>
+          </div>
+          <div class="tn-set-group">
+            <label for="set-zoom">${this.t('cameraZoom')} (<span id="lbl-zoom">${(s.cameraZoom ?? 1.55).toFixed(2)}x</span>)</label>
+            <input id="set-zoom" type="range" min="1.0" max="2.0" step="0.05" value="${s.cameraZoom ?? 1.55}" />
+          </div>
+        </div>
+        <div class="tn-set-grid-2">
+          <div class="tn-set-group">
+            <label for="set-mvol">${this.t('masterVol')} (<span id="lbl-mvol">${Math.round(s.masterVol * 100)}%</span>)</label>
+            <input id="set-mvol" type="range" min="0" max="1" step="0.05" value="${s.masterVol}" />
+          </div>
+          <div class="tn-set-group">
+            <label for="set-bgmvol">${this.t('musicVol')} (<span id="lbl-bgmvol">${Math.round(s.musicVol * 100)}%</span>)</label>
+            <input id="set-bgmvol" type="range" min="0" max="1" step="0.05" value="${s.musicVol}" />
+          </div>
+          <div class="tn-set-group">
+            <label for="set-sfxvol">${this.t('sfxVol')} (<span id="lbl-sfxvol">${Math.round(s.sfxVol * 100)}%</span>)</label>
+            <input id="set-sfxvol" type="range" min="0" max="1" step="0.05" value="${s.sfxVol}" />
+          </div>
+        </div>
+        <div class="tn-set-row">
+          <label for="set-mute"><input id="set-mute" type="checkbox" ${s.muted ? 'checked' : ''} /> ${this.t('mute')}</label>
+          <label for="set-narrator"><input id="set-narrator" type="checkbox" ${s.narratorOn !== false ? 'checked' : ''} /> ${this.t('narratorOn')}</label>
+          <label for="set-shake"><input id="set-shake" type="checkbox" ${s.screenShake ? 'checked' : ''} /> ${this.t('screenShake')}</label>
+          <label for="set-motion"><input id="set-motion" type="checkbox" ${s.reduceMotion ? 'checked' : ''} /> ${this.t('reduceMotion')}</label>
+          <label for="set-flash"><input id="set-flash" type="checkbox" ${s.antiFlash ? 'checked' : ''} /> ${this.t('antiFlash')}</label>
+          <label for="set-dmarkers"><input id="set-dmarkers" type="checkbox" ${s.deathMarkers !== false ? 'checked' : ''} /> ${this.t('deathMarkers')}</label>
+          <label for="set-ghost"><input id="set-ghost" type="checkbox" ${s.ghostReplay !== false ? 'checked' : ''} /> ${this.t('ghostReplay')}</label>
+          <label for="set-fps"><input id="set-fps" type="checkbox" ${s.showFps ? 'checked' : ''} /> FPS</label>
+        </div>
+      </section>
+    `;
+
+    const kbInner = `
+      <div class="tn-keybind-grid">
+        ${['left', 'right', 'jump', 'restart', 'pause'].map((act) => `
+          <button class="tn-btn tn-btn-xs" data-rebind="${act}">${this.t('key' + act[0].toUpperCase() + act.slice(1))}: <b>${s.keybinds[act]}</b></button>
+        `).join('')}
+      </div>
+    `;
+    const kbCard = isMobile
+      ? `<section class="tn-set-card"><details class="tn-kb-fold"><summary>⌨️ ${this.t('setKeyboardFold')}</summary>${kbInner}</details></section>`
+      : `<section class="tn-set-card"><div class="tn-set-card-title">⌨️ ${this.t('keybinds')}</div>${kbInner}</section>`;
+
+    const systemCard = `
+      <section class="tn-set-card">
+        <div class="tn-set-card-title">💾 ${this.t('setSystemSec')}</div>
+        <div class="tn-set-actions">
+          <button id="set-install" class="tn-btn tn-btn-sm">${this._isStandaloneApp() ? this.t('installedBadge') : this.t('installApp')}</button>
+          <button id="set-fullscreen" class="tn-btn tn-btn-sm">${this.t('fullscreen')}</button>
+          <button id="set-export" class="tn-btn tn-btn-sm">${this.t('exportSave')}</button>
+          <button id="set-import" class="tn-btn tn-btn-sm">${this.t('importSave')}</button>
+          <button id="set-reset" class="tn-btn tn-btn-sm tn-btn-danger">${this.t('resetSave')}</button>
+        </div>
+      </section>
+    `;
+
+    body.innerHTML = isMobile
+      ? touchCard + displayCard + systemCard + kbCard
+      : displayCard + kbCard + touchCard + systemCard;
+
     const bind = (id, fn) => body.querySelector(id)?.addEventListener('change', fn);
+    const bindRange = (id, lblId, fmt, onVal) => {
+      const el = body.querySelector(id);
+      if (!el) return;
+      const lbl = body.querySelector(lblId);
+      el.addEventListener('input', (e) => {
+        const val = Number(e.target.value);
+        if (lbl) lbl.textContent = fmt(val);
+        onVal(val, false);
+      });
+      el.addEventListener('change', (e) => {
+        const val = Number(e.target.value);
+        if (lbl) lbl.textContent = fmt(val);
+        onVal(val, true);
+      });
+    };
     const syncViewportLater = () => requestAnimationFrame(() => {
       this.gameViewport?.resize();
       this._syncViewportMetrics();
     });
+
     bind('#set-lang', (e) => { s.lang = e.target.value; this.engine.lang = s.lang; this.save.save(); this._refreshTexts(); this._renderSettings(); });
-    bind('#set-mvol', (e) => { s.masterVol = Number(e.target.value); this.save.save(); this._renderSettings(); });
-    bind('#set-bgmvol', (e) => { s.musicVol = Number(e.target.value); this.save.save(); this._renderSettings(); });
-    bind('#set-sfxvol', (e) => { s.sfxVol = Number(e.target.value); this.save.save(); this._renderSettings(); });
+    bindRange('#set-mvol', '#lbl-mvol', (v) => `${Math.round(v * 100)}%`, (v, saveNow) => { s.masterVol = v; if (saveNow) this.save.save(); });
+    bindRange('#set-bgmvol', '#lbl-bgmvol', (v) => `${Math.round(v * 100)}%`, (v, saveNow) => { s.musicVol = v; if (saveNow) this.save.save(); });
+    bindRange('#set-sfxvol', '#lbl-sfxvol', (v) => `${Math.round(v * 100)}%`, (v, saveNow) => { s.sfxVol = v; if (saveNow) this.save.save(); });
     bind('#set-mute', (e) => { s.muted = e.target.checked; this.save.save(); });
     bind('#set-narrator', (e) => { s.narratorOn = e.target.checked; this.save.save(); });
     bind('#set-shake', (e) => { s.screenShake = e.target.checked; this.save.save(); });
@@ -1748,11 +1828,25 @@ class TrustNothingApp {
     bind('#set-tclayout', (e) => { s.touchLayout = e.target.value === 'floating' ? 'floating' : 'docked'; this.save.save(); this._refreshTexts(); syncViewportLater(); });
     body.querySelector('#set-install')?.addEventListener('click', () => this._openInstallModal());
     bind('#set-qual', (e) => { s.quality = e.target.value; this.save.save(); });
-    bind('#set-fps', e => { s.showFps = e.target.checked; this.save.save(); });
-    bind('#set-skin', e => { s.skin = e.target.value; this.save.save(); });
-    bind('#set-zoom', (e) => { s.cameraZoom = Number(e.target.value); this.engine.cameraZoom = s.cameraZoom; this._syncViewportMetrics(); this.save.save(); this._refreshTexts(); this._renderSettings(); });
-    bind('#set-tsize', (e) => { s.touchSize = Number(e.target.value); this.save.save(); this._refreshTexts(); syncViewportLater(); this._renderSettings(); });
-    bind('#set-topac', (e) => { s.touchOpacity = Number(e.target.value); this.save.save(); this._refreshTexts(); this._renderSettings(); });
+    bind('#set-fps', (e) => { s.showFps = e.target.checked; this.save.save(); });
+    bind('#set-skin', (e) => { s.skin = e.target.value; this.save.save(); });
+    bindRange('#set-zoom', '#lbl-zoom', (v) => `${v.toFixed(2)}x`, (v, saveNow) => {
+      s.cameraZoom = v;
+      this.engine.cameraZoom = v;
+      this._syncViewportMetrics();
+      if (saveNow) { this.save.save(); this._refreshTexts(); }
+    });
+    bindRange('#set-tsize', '#lbl-tsize', (v) => `${Math.round(v * 100)}%`, (v, saveNow) => {
+      s.touchSize = v;
+      this._refreshTexts();
+      syncViewportLater();
+      if (saveNow) this.save.save();
+    });
+    bindRange('#set-topac', '#lbl-topac', (v) => `${Math.round(v * 100)}%`, (v, saveNow) => {
+      s.touchOpacity = v;
+      this._refreshTexts();
+      if (saveNow) this.save.save();
+    });
 
     body.querySelectorAll('[data-rebind]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1779,7 +1873,7 @@ class TrustNothingApp {
       this.openModal(this.t('exportSave'), this.t('saveExported'), { textareaValue: json, onlyOk: true });
     });
     body.querySelector('#set-import').addEventListener('click', () => {
-      this.openModal(this.t('importSave'), this.lang() === 'zh-TW' ? '貼上存檔 JSON 或載入 .json 檔案：' : 'Paste save JSON or upload .json file:', {
+      this.openModal(this.t('importSave'), zh ? '貼上存檔 JSON 或載入 .json 檔案：' : 'Paste save JSON or upload .json file:', {
         textareaValue: '',
         allowFileUpload: true,
         onConfirm: (val) => {
@@ -2722,8 +2816,12 @@ class TrustNothingApp {
         (this.lang()==='en'?'Game budget reserved (estimate, UTC): ':'遊戲已預留預算（估算，台灣 08:00 重置）：') +
         Math.ceil(100*this.mp.budget.spent/this.mp.budget.limit)+'%'+
         (this.mp.budget.slow ? (this.lang()==='en'?' · low traffic':' · 省流模式') : '')+'</p>' : ''}
-      <div class="tn-mp-grid">
-        <div class="tn-mp-card">
+      <div class="tn-mp-mobile-tabs" role="tablist" aria-label="Lobby sections">
+        <button type="button" id="mp-tab-setup" role="tab" aria-selected="${this.mpMobileTab !== 'social'}" class="${this.mpMobileTab !== 'social' ? 'active' : ''}">${this.t('mpTabSetup')}</button>
+        <button type="button" id="mp-tab-social" role="tab" aria-selected="${this.mpMobileTab === 'social'}" class="${this.mpMobileTab === 'social' ? 'active' : ''}">${this.t('mpTabSocial')} (${this.mp.players.length})</button>
+      </div>
+      <div class="tn-mp-grid" data-mp-tab="${this.mpMobileTab === 'social' ? 'social' : 'setup'}">
+        <div class="tn-mp-card tn-mp-pane-setup">
           <div class="tn-set-group">
             <label for="mp-server-url">${this.t('mpServerUrl')}</label>
             <div class="tn-mp-row">
@@ -2781,7 +2879,7 @@ class TrustNothingApp {
           <div class="tn-help-line">${this.t('mpSetupHint')}</div>
         </div>
 
-        <div class="tn-mp-card">
+        <div class="tn-mp-card tn-mp-pane-social">
           <h3>👥 ${this.t('mpPlayersHeading')} (${this.mp.players.length}/10)</h3>
           <div class="tn-mp-roster">${rosterHtml}</div>
           ${connected ? `
@@ -2798,6 +2896,18 @@ class TrustNothingApp {
         </div>
       </div>
     `;
+
+    const gridEl = body.querySelector('.tn-mp-grid');
+    const setMpTab = (tab) => {
+      this.mpMobileTab = tab;
+      if (gridEl) gridEl.setAttribute('data-mp-tab', tab);
+      body.querySelector('#mp-tab-setup')?.classList.toggle('active', tab === 'setup');
+      body.querySelector('#mp-tab-social')?.classList.toggle('active', tab === 'social');
+      body.querySelector('#mp-tab-setup')?.setAttribute('aria-selected', String(tab === 'setup'));
+      body.querySelector('#mp-tab-social')?.setAttribute('aria-selected', String(tab === 'social'));
+    };
+    body.querySelector('#mp-tab-setup')?.addEventListener('click', () => setMpTab('setup'));
+    body.querySelector('#mp-tab-social')?.addEventListener('click', () => setMpTab('social'));
 
     const restoredChatInp = body.querySelector('#mp-chat-inp');
     if (restoredChatInp && prevChatVal) restoredChatInp.value = prevChatVal;

@@ -29,6 +29,7 @@ export const MODULE_ORDER = [
   'src/render/viewport2d.js',
   'src/render/renderer.js',
   'src/editor/editor.js',
+  'src/ui/platform.js',
   'src/ui/app.js',
   'src/main.js'
 ];

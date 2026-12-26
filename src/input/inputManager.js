@@ -112,7 +112,7 @@ class InputManager {
         dy = (dy / dist) * maxR;
       }
 
-      knobEl.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+      knobEl.style.transform = `translate3d(calc(-50% + ${dx.toFixed(1)}px), calc(-50% + ${dy.toFixed(1)}px), 0)`;
 
       const nx = dx / maxR;
       const ny = dy / maxR;
@@ -134,6 +134,7 @@ class InputManager {
       zoneEl.classList.toggle('dir-right', isRight);
     };
 
+    zoneEl.addEventListener('contextmenu', (e) => e.preventDefault());
     zoneEl.addEventListener('pointerdown', (e) => {
       if (this._joyPointerId !== null) return;
       e.preventDefault();
@@ -235,7 +236,7 @@ class InputManager {
         dy = (dy / dist) * maxR;
       }
 
-      knobEl.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+      knobEl.style.transform = `translate3d(calc(-50% + ${dx.toFixed(1)}px), calc(-50% + ${dy.toFixed(1)}px), 0)`;
 
       const nx = dx / maxR;
       const ny = dy / maxR;
@@ -269,6 +270,7 @@ class InputManager {
       baseEl.classList.toggle('is-sprinting', sprint);
     };
 
+    zoneEl.addEventListener('contextmenu', (e) => e.preventDefault());
     zoneEl.addEventListener('pointerdown', (e) => {
       if (this._joyPointerId !== null) return;
       e.preventDefault();
@@ -319,6 +321,8 @@ class InputManager {
     const resetVisual = () => {
       leftEl.classList.remove('is-pressed', 'active');
       rightEl.classList.remove('is-pressed', 'active');
+      leftEl.setAttribute?.('aria-pressed', 'false');
+      rightEl.setAttribute?.('aria-pressed', 'false');
     };
 
     const reset = (e) => {
@@ -340,7 +344,9 @@ class InputManager {
       const lr = leftEl.getBoundingClientRect();
       const rr = rightEl.getBoundingClientRect();
       const mid = (lr.right + rr.left) * 0.5;
-      if (isMove && Math.abs(clientX - mid) < 3) return;
+      const span = Math.max(1, rr.right - lr.left);
+      const deadband = Math.max(4, Math.min(8, span * 0.035));
+      if (isMove && Math.abs(clientX - mid) < deadband) return;
       const isLeft = clientX < mid;
       const nextDir = isLeft ? -1 : 1;
       if (prevDir !== 0 && nextDir !== prevDir && onDirectionChange) {
@@ -353,8 +359,11 @@ class InputManager {
       leftEl.classList.toggle('active', isLeft);
       rightEl.classList.toggle('is-pressed', !isLeft);
       rightEl.classList.toggle('active', !isLeft);
+      leftEl.setAttribute?.('aria-pressed', isLeft ? 'true' : 'false');
+      rightEl.setAttribute?.('aria-pressed', !isLeft ? 'true' : 'false');
     };
 
+    dpadEl.addEventListener('contextmenu', (e) => e.preventDefault());
     dpadEl.addEventListener('pointerdown', (e) => {
       if (this._dpadPointerId !== null) return;
       e.preventDefault();
@@ -385,6 +394,7 @@ class InputManager {
     this._touchResetters.push(() => {
       activeSet.clear();
       btnEl.classList.remove('is-pressed', 'active');
+      btnEl.setAttribute?.('aria-pressed', 'false');
     });
 
     const release = (e) => {
@@ -394,8 +404,10 @@ class InputManager {
       this.setTouch(actionName, pressed);
       btnEl.classList.toggle('is-pressed', pressed);
       btnEl.classList.toggle('active', pressed);
+      btnEl.setAttribute?.('aria-pressed', pressed ? 'true' : 'false');
     };
 
+    btnEl.addEventListener('contextmenu', (e) => e.preventDefault());
     btnEl.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       try { btnEl.setPointerCapture?.(e.pointerId); } catch {}
@@ -403,6 +415,7 @@ class InputManager {
       activeSet.add(e.pointerId);
       this.setTouch(actionName, true);
       btnEl.classList.add('is-pressed', 'active');
+      btnEl.setAttribute?.('aria-pressed', 'true');
       if (!wasDown && onPress) onPress();
     });
     btnEl.addEventListener('pointerup', release);
