@@ -108,7 +108,11 @@ function triggerTrap(trap, engine) {
       trap.timer = trap.props.telegraph ?? 0.24;
       engine.emitSfx('laser');
     } else if (trap.type === 'crumble_floor') {
+      trap.timer = trap.props.fallDelay ?? 0.16;
       engine.emitSfx('crumble');
+    } else if (trap.type === 'flip_platform') {
+      trap.timer = trap.props.flipDelay ?? 0.16;
+      engine.emitSfx('switch');
     } else if (trap.type === 'rising_hazard') {
       engine.emitSfx('angry');
       if (engine.sound) engine.sound.setTension(true);
@@ -949,6 +953,7 @@ function updateTraps(engine, dt, rawInput = {}) {
         if (!t.triggered && (Math.abs(dx) < range || (range > 10 && Math.abs(leadDx(0.26)) < range)) && py > ty && py - ty < 520) {
           t.triggered = true;
           engine.emitSfx('spike');
+          engine.spawnParticles(tx, t.y + 4, '#bae6fd', 4);
           fireChain(t, engine);
         }
         if (t.triggered) {
@@ -992,7 +997,9 @@ function updateTraps(engine, dt, rawInput = {}) {
           const nextY = moveToward(t.y, targetY, p._vy * dt);
           const hitFloor = engine.isSolidAt(t.x + 8, nextY + t.h, Math.max(8, t.w - 16), 4, t.id);
           if (hitFloor || Math.abs(nextY - targetY) < 0.5) {
-            if (!hitFloor) t.y = nextY;
+            t.y = hitFloor
+              ? Math.min(targetY, Math.floor((nextY + t.h + 4) / TILE_SIZE) * TILE_SIZE - t.h)
+              : nextY;
             p._vy = 0;
             t.phase = 3;
             t.timer = 0.42;
@@ -1773,6 +1780,8 @@ function updateTraps(engine, dt, rawInput = {}) {
           if (hitDropY || hitFloor) {
             const snapY = Math.floor((nextY + t.h + 1) / TILE_SIZE) * TILE_SIZE - t.h;
             t.y = hitDropY ? p.dropY : snapY;
+            const hurt = { x: pBox.x + 3, y: pBox.y + 3, w: Math.max(4, pBox.w - 6), h: Math.max(4, pBox.h - 6) };
+            if (rectsOverlap(hurt, t)) engine.killPlayer('falling_text');
             t.phase = 3;
             t.lethal = false;
             t.solid = true;

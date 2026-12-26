@@ -90,7 +90,8 @@
     }
     body.is-desktop .tn-app-tabbar { display: none !important; }
     body.is-desktop #game-root:not(.touch-forced) #btn-touch-style,
-    body.is-desktop #game-root:not(.touch-forced) #btn-touch-layout {
+    body.is-desktop #game-root:not(.touch-forced) #btn-touch-layout,
+    body.is-desktop #game-root:not(.touch-forced) #btn-touch-swap {
       display: none;
     }
     .tn-screen * { touch-action: pan-y manipulation; }
@@ -1398,7 +1399,10 @@
     .tn-em-card {
       min-block-size: 52px;
       padding: 6px;
-      font-size: 24px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      gap: 4px;
+      white-space: nowrap;
       border-radius: 10px;
       display: inline-flex;
       align-items: center;
@@ -1491,6 +1495,7 @@
     @media (orientation: portrait) {
       #game-root.touch-swapped .tn-mp-drawer,
       #game-root.layout-floating.touch-swapped .tn-mp-drawer {
+        right: auto;
         left: max(12px, var(--safe-left));
       }
     }

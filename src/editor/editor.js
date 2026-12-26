@@ -49,8 +49,8 @@ const EDITOR_PRESETS = [
     nameZh: '追蹤無人機 + 感應地刺區',
     nameEn: 'Seeker + Radar Spikes',
     build: (x, y) => [
-      { id: 'p_' + Math.random().toString(36).slice(2, 6), type: 'proximity_seeker', x, y: Math.max(60, y - 90), w: 26, h: 26, props: { range: 160, speed: 135, duration: 3.0 } },
-      { id: 'p_' + Math.random().toString(36).slice(2, 6), type: 'radar_spike_zone', x: x - 60, y: y - 40, w: 180, h: 120, props: { lockTime: 0.6, spikeH: 48 } }
+      { id: 'p_' + Math.random().toString(36).slice(2, 6), type: 'proximity_seeker', x, y: Math.max(60, y - 90), w: 26, h: 26, props: { range: 160, speed: 170, duration: 3.0 } },
+      { id: 'p_' + Math.random().toString(36).slice(2, 6), type: 'radar_spike_zone', x: x - 60, y: y - 40, w: 180, h: 120, props: { lockTime: 0.44, spikeH: 48 } }
     ]
   },
   {
@@ -59,8 +59,8 @@ const EDITOR_PRESETS = [
     nameEn: 'Surprise Trio',
     build: (x, y) => [
       { id: 'p_' + Math.random().toString(36).slice(2, 6), type: 'falling_text', x: x - 30, y: Math.max(60, y - 160), w: 120, h: 28, props: { textZh: '前方安全 ↓', textEn: 'SAFE AHEAD ↓', range: 64 } },
-      { id: 'p_' + Math.random().toString(36).slice(2, 6), type: 'launch_floor', x: x + 90, y: y + 30, w: 90, h: 30, props: { moveY: -140, speed: 360 } },
-      { id: 'p_' + Math.random().toString(36).slice(2, 6), type: 'rebel_sign', x: x - 110, y: y - 6, w: 34, h: 36, props: { textZh: '別看我', textEn: 'JUST A SIGN', range: 80, speed: 150, duration: 2.0 } }
+      { id: 'p_' + Math.random().toString(36).slice(2, 6), type: 'launch_floor', x: x + 90, y: y + 30, w: 90, h: 30, props: { moveY: -140, speed: 450 } },
+      { id: 'p_' + Math.random().toString(36).slice(2, 6), type: 'rebel_sign', x: x - 110, y: y - 6, w: 34, h: 36, props: { textZh: '別看我', textEn: 'JUST A SIGN', range: 100, speed: 205, duration: 2.0 } }
     ]
   }
 ];

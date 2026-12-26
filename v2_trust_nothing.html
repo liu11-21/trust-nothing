@@ -105,7 +105,8 @@
     }
     body.is-desktop .tn-app-tabbar { display: none !important; }
     body.is-desktop #game-root:not(.touch-forced) #btn-touch-style,
-    body.is-desktop #game-root:not(.touch-forced) #btn-touch-layout {
+    body.is-desktop #game-root:not(.touch-forced) #btn-touch-layout,
+    body.is-desktop #game-root:not(.touch-forced) #btn-touch-swap {
       display: none;
     }
     .tn-screen * { touch-action: pan-y manipulation; }
@@ -1413,7 +1414,10 @@
     .tn-em-card {
       min-block-size: 52px;
       padding: 6px;
-      font-size: 24px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      gap: 4px;
+      white-space: nowrap;
       border-radius: 10px;
       display: inline-flex;
       align-items: center;
@@ -1506,6 +1510,7 @@
     @media (orientation: portrait) {
       #game-root.touch-swapped .tn-mp-drawer,
       #game-root.layout-floating.touch-swapped .tn-mp-drawer {
+        right: auto;
         left: max(12px, var(--safe-left));
       }
     }
@@ -4324,7 +4329,11 @@ function triggerTrap(trap, engine) {
       trap.timer = trap.props.telegraph ?? 0.24;
       engine.emitSfx('laser');
     } else if (trap.type === 'crumble_floor') {
+      trap.timer = trap.props.fallDelay ?? 0.16;
       engine.emitSfx('crumble');
+    } else if (trap.type === 'flip_platform') {
+      trap.timer = trap.props.flipDelay ?? 0.16;
+      engine.emitSfx('switch');
     } else if (trap.type === 'rising_hazard') {
       engine.emitSfx('angry');
       if (engine.sound) engine.sound.setTension(true);
@@ -5165,6 +5174,7 @@ function updateTraps(engine, dt, rawInput = {}) {
         if (!t.triggered && (Math.abs(dx) < range || (range > 10 && Math.abs(leadDx(0.26)) < range)) && py > ty && py - ty < 520) {
           t.triggered = true;
           engine.emitSfx('spike');
+          engine.spawnParticles(tx, t.y + 4, '#bae6fd', 4);
           fireChain(t, engine);
         }
         if (t.triggered) {
@@ -5208,7 +5218,9 @@ function updateTraps(engine, dt, rawInput = {}) {
           const nextY = moveToward(t.y, targetY, p._vy * dt);
           const hitFloor = engine.isSolidAt(t.x + 8, nextY + t.h, Math.max(8, t.w - 16), 4, t.id);
           if (hitFloor || Math.abs(nextY - targetY) < 0.5) {
-            if (!hitFloor) t.y = nextY;
+            t.y = hitFloor
+              ? Math.min(targetY, Math.floor((nextY + t.h + 4) / TILE_SIZE) * TILE_SIZE - t.h)
+              : nextY;
             p._vy = 0;
             t.phase = 3;
             t.timer = 0.42;
@@ -5989,6 +6001,8 @@ function updateTraps(engine, dt, rawInput = {}) {
           if (hitDropY || hitFloor) {
             const snapY = Math.floor((nextY + t.h + 1) / TILE_SIZE) * TILE_SIZE - t.h;
             t.y = hitDropY ? p.dropY : snapY;
+            const hurt = { x: pBox.x + 3, y: pBox.y + 3, w: Math.max(4, pBox.w - 6), h: Math.max(4, pBox.h - 6) };
+            if (rectsOverlap(hurt, t)) engine.killPlayer('falling_text');
             t.phase = 3;
             t.lethal = false;
             t.solid = true;
@@ -7217,11 +7231,6 @@ class GameEngine {
 
   _updateExtraMode(dt) {
     if (!this.extraMode || this._isGhost || this.cleared) return;
-    if (this.extraGlitchTimer > 0) this.extraGlitchTimer = Math.max(0, this.extraGlitchTimer - dt);
-    if (this.extraHudPrankTimer > 0) {
-      this.extraHudPrankTimer = Math.max(0, this.extraHudPrankTimer - dt);
-      if (this.extraHudPrankTimer === 0) this.extraDeathFakeOffset = 0;
-    }
     this.extraEventTimer -= dt;
     if (this.extraEventTimer <= 0) {
       this.extraEventTimer = 7.5 + Math.random() * 5.5;
@@ -7241,12 +7250,6 @@ class GameEngine {
         this.emitNarrator('extra_enter', { extraMode: true });
       }
     }
-    if (this.fakeCountdownVal > 0 && !this.traps.some((t) => t.type === 'fake_countdown' && t.triggered && t.timer > 0)) {
-      this.fakeCountdownVal = Math.max(0, this.fakeCountdownVal - dt);
-      if (this.fakeCountdownVal === 0) {
-        this.showBanner(this.lang === 'zh-TW' ? '假的！繼續跑！' : 'BLUFF! KEEP RUNNING!', 1.0);
-      }
-    }
   }
 
   step(rawInput, dt = FIXED_DT) {
@@ -7258,6 +7261,22 @@ class GameEngine {
     if (this.fakeVictoryTimer > 0) this.fakeVictoryTimer = Math.max(0, this.fakeVictoryTimer - dt);
     if (this.fakeDeathTimer > 0) this.fakeDeathTimer = Math.max(0, this.fakeDeathTimer - dt);
     if (this.fakeInvincibleTimer > 0) this.fakeInvincibleTimer = Math.max(0, this.fakeInvincibleTimer - dt);
+    if (!this._isGhost && !this.cleared) {
+      if (this.extraGlitchTimer > 0) this.extraGlitchTimer = Math.max(0, this.extraGlitchTimer - dt);
+      if (this.extraHudPrankTimer > 0) {
+        this.extraHudPrankTimer = Math.max(0, this.extraHudPrankTimer - dt);
+        if (this.extraHudPrankTimer === 0) this.extraDeathFakeOffset = 0;
+      }
+      if (this.fakeCountdownVal > 0 && !this.traps.some((t) => t.type === 'fake_countdown' && t.triggered && t.timer > 0)) {
+        const prevSec = Math.ceil(this.fakeCountdownVal);
+        this.fakeCountdownVal = Math.max(0, this.fakeCountdownVal - dt);
+        if (this.fakeCountdownVal > 0 && Math.ceil(this.fakeCountdownVal) < prevSec) {
+          this.emitSfx('countdown');
+        } else if (this.fakeCountdownVal === 0) {
+          this.showBanner(this.lang === 'zh-TW' ? '假的！繼續跑！' : 'BLUFF! KEEP RUNNING!', 1.0);
+        }
+      }
+    }
     if (this.localBubbleTimer > 0) {
       this.localBubbleTimer = Math.max(0, this.localBubbleTimer - dt);
       if (this.localBubbleTimer === 0) this.localBubble = '';
@@ -7609,6 +7628,9 @@ class GameEngine {
       p.animState = (p.vy * this.gravityDir) < 0 ? 'jump' : 'fall';
     } else if (Math.abs(p.vx) > 25) {
       p.animState = (moveDir !== 0 && Math.sign(p.vx) !== moveDir) ? 'turn' : 'run';
+      if (p.animState === 'turn' && Math.abs(p.vx) > 95 && Math.random() < 0.45) {
+        this.spawnParticles(p.x + 10, p.y + (this.gravityDir > 0 ? p.h : 0), '#cbd5e1', 1);
+      }
       p.stepTimer -= simDt;
       if (p.stepTimer <= 0) {
         p.stepTimer = 0.22;
@@ -9837,6 +9859,23 @@ const PIPO_COLORS = {
   '-': '#64748b',
   B: '#1e293b'
 };
+const PIPO_SPANS = {};
+for (const [k, grid] of Object.entries(PIPO_FRAMES)) {
+  const spans = [];
+  for (let r = 0; r < grid.length; r++) {
+    const row = grid[r];
+    let c = 0;
+    while (c < row.length) {
+      const ch = row[c];
+      if (ch === '.') { c++; continue; }
+      let len = 1;
+      while (c + len < row.length && row[c + len] === ch) len++;
+      spans.push({ r, c, len, ch });
+      c += len;
+    }
+  }
+  PIPO_SPANS[k] = spans;
+}
 function renderMenuBackground(canvas, t) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
@@ -9892,6 +9931,10 @@ class GameRenderer {
     this.time = 0;
     this.ambient = [];
     this.transitionAlpha = 0;
+    this._visGrid = null;
+    this._visGridW = 0;
+    this._visGridH = 0;
+    this._skyGradCache = null;
     this._initAmbient();
   }
 
@@ -9982,19 +10025,20 @@ class GameRenderer {
     ctx.fillRect(-vw, lv.height * TILE_SIZE, lv.width * TILE_SIZE + vw * 2, 4);
 
     // 4-Neighbor Auto-Tiled Chapter Tilemap + Environmental Props
-    this._drawTiles(ctx, lv, pal, engine.cameraX, vw / zoom, quality, engine);
+    const visWorldW = vw / zoom;
+    this._buildVisualSolidGrid(lv, engine);
+    this._drawTiles(ctx, lv, pal, engine.cameraX, visWorldW, quality, engine);
 
     // Real Exit Portal
     this._drawExit(ctx, engine.exitPos, engine.exitLocked, pal);
 
     // Traps (all 80 types!)
-    this._drawTraps(ctx, engine, pal, antiFlash);
+    this._drawTraps(ctx, engine, pal, antiFlash, visWorldW);
     if(lv.rift)drawRift(ctx,engine);
     if (engine.eye) drawEye(ctx, engine, reduceMotion || antiFlash);
     if (engine.boss) drawWarden(ctx, engine, reduceMotion || antiFlash);
 
     // Projectiles (with V3.5 prank missile lock-on laser, pointed rocket & sender tag, and anvil style)
-    const visWorldW = vw / zoom;
     for (const pr of engine.projectiles) {
       if (pr.kind === 'prank_missile' && pr.telegraphTimer > 0) {
         const laneY = pr.y + pr.h * 0.5;
@@ -10345,19 +10389,6 @@ class GameRenderer {
       ctx.fillStyle='#fff';ctx.fillRect(left+w*frac-2,1,4,10);
     }
 
-    // Offscreen missile warnings
-    for (const t of engine.traps) {
-      if (t.type === 'offscreen_missile' && t.active && t.triggered && t.timer > 0) {
-        const y = Math.max(topY + 12, Math.min(vh - 36, (t.y - engine.cameraY) * zoom));
-        const pulse = antiFlash ? 0.85 : (0.5 + 0.5 * Math.sin(this.time * 24));
-        ctx.fillStyle = `rgba(239, 68, 68, ${pulse})`;
-        ctx.fillRect(vw - 38, y - 6, 30, 28);
-        ctx.fillStyle = '#fff';
-        ctx.font = 'bold 18px monospace';
-        ctx.fillText('!', vw - 28, y + 14);
-      }
-    }
-
     // Psychological Fake Countdown HUD
     const isTouchHud = !!engine.isTouchDevice;
     if (engine.fakeCountdownVal > 0) {
@@ -10592,14 +10623,18 @@ class GameRenderer {
       ctx.restore();
     }
 
-    // Offscreen Missile / Homing Spike Edge Warnings
+    // Offscreen Missile / Homing Spike Edge Warnings (unified left/right telegraph + flight chevron)
     for (const t of engine.traps) {
       if (!t.active || !t.triggered) continue;
       if (t.type !== 'offscreen_missile' && t.type !== 'homing_spike') continue;
       const sx = (t.x - engine.cameraX) * zoom;
-      const sy = Math.max(topY + 34, Math.min(vh - 46, (t.y - engine.cameraY) * zoom));
-      if (sx < -20 || sx > vw + 20) {
-        const onRight = sx > vw;
+      const isTelegraphing = t.type === 'offscreen_missile' && t.timer > 0;
+      if (isTelegraphing || sx < -20 || sx > vw + 20) {
+        const sy = Math.max(topY + 34, Math.min(vh - 46, (t.y - engine.cameraY) * zoom));
+        const midX = engine.cameraX + (vw / zoom) * 0.5;
+        const onRight = isTelegraphing
+          ? (Math.abs(t.x - midX) > 8 ? t.x > midX : (t.props.vx ?? -500) < 0)
+          : sx > vw;
         const ax = onRight ? vw - 28 : 28;
         ctx.save();
         ctx.fillStyle = antiFlash ? '#ef4444' : (Math.floor(this.time * 14) % 2 ? '#ef4444' : '#fde047');
@@ -10727,9 +10762,21 @@ class GameRenderer {
   }
 
   _drawParallax(ctx, ch, pal, camX, quality, vw = VIEW_W, vh = VIEW_H, topY = 10) {
-    const grad = ctx.createLinearGradient(0, 0, 0, vh);
-    grad.addColorStop(0, pal.skyTop);
-    grad.addColorStop(1, pal.skyBot);
+    let grad;
+    if (
+      this.ctx === ctx &&
+      this._skyGradCache &&
+      this._skyGradCache.skyTop === pal.skyTop &&
+      this._skyGradCache.skyBot === pal.skyBot &&
+      this._skyGradCache.vh === vh
+    ) {
+      grad = this._skyGradCache.grad;
+    } else {
+      grad = ctx.createLinearGradient(0, 0, 0, vh);
+      grad.addColorStop(0, pal.skyTop);
+      grad.addColorStop(1, pal.skyBot);
+      if (this.ctx === ctx) this._skyGradCache = { skyTop: pal.skyTop, skyBot: pal.skyBot, vh, grad };
+    }
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, vw, vh);
     const baseH = vh > 700 ? Math.round(vh * 0.72) : vh;
@@ -11030,16 +11077,32 @@ class GameRenderer {
     }
   }
 
-  _isVisualSolidAt(lv, tx, ty, engine) {
-    if (tx < 0 || tx >= lv.width || ty < 0 || ty >= lv.height) return true;
-    const c = lv.tiles[ty]?.[tx];
-    if (c === 1 || c === 2 || c === 3) return true;
-    if (!engine) return false;
-    const cx = tx * TILE_SIZE + 15;
-    const cy = ty * TILE_SIZE + 15;
+  _buildVisualSolidGrid(lv, engine) {
+    if (!lv) return;
+    const w = lv.width;
+    const h = lv.height;
+    const size = w * h;
+    if (!this._visGrid || this._visGrid.length !== size) {
+      this._visGrid = new Uint8Array(size);
+    } else {
+      this._visGrid.fill(0);
+    }
+    this._visGridW = w;
+    this._visGridH = h;
+    const grid = this._visGrid;
+    for (let y = 0; y < h; y++) {
+      const row = lv.tiles[y];
+      if (!row) continue;
+      const off = y * w;
+      for (let x = 0; x < w; x++) {
+        const c = row[x];
+        if (c === 1 || c === 2 || c === 3) grid[off + x] = 1;
+      }
+    }
+    if (!engine || !engine.traps) return;
     for (const t of engine.traps) {
       if (!t.active || !t.visible) continue;
-      if (
+      const isDisguised =
         t.type === 'disappear_floor' ||
         t.type === 'fake_solid' ||
         t.type === 'crumble_floor' ||
@@ -11048,26 +11111,44 @@ class GameRenderer {
         (t.type === 'betray_floor' && t.phase < 2) ||
         (t.type === 'launch_floor' && !t.triggered) ||
         (t.type === 'conveyor_betray' && !t.triggered) ||
-        (t.type === 'bumper_wall' && !t.triggered)
+        (t.type === 'bumper_wall' && !t.triggered);
+      if (!isDisguised) continue;
+      const tx0 = Math.max(0, Math.ceil((t.x - 15) / TILE_SIZE));
+      const tx1 = Math.min(w - 1, Math.ceil((t.x + t.w - 15) / TILE_SIZE) - 1);
+      const ty0 = Math.max(0, Math.ceil((t.y - 15) / TILE_SIZE));
+      const ty1 = Math.min(h - 1, Math.ceil((t.y + t.h - 15) / TILE_SIZE) - 1);
+      for (let ty = ty0; ty <= ty1; ty++) {
+        const off = ty * w;
+        for (let tx = tx0; tx <= tx1; tx++) grid[off + tx] = 1;
+      }
+      if (
+        (t.type === 'disappear_floor' || t.type === 'crumble_floor' || t.type === 'fake_solid' || t.type === 'launch_floor') &&
+        !t.triggered
       ) {
-        if (cx >= t.x && cx < t.x + t.w && cy >= t.y && cy < t.y + t.h) return true;
-        // Also treat hidden sub-ground column beneath untriggered ground-level floor traps as solid visually
-        if (
-          (t.type === 'disappear_floor' || t.type === 'crumble_floor' || t.type === 'fake_solid' || t.type === 'launch_floor') &&
-          !t.triggered &&
-          cx >= t.x && cx < t.x + t.w && cy >= t.y + t.h
-        ) {
-          const topTy = Math.floor(t.y / TILE_SIZE);
-          const leftCol = Math.floor(t.x / TILE_SIZE) - 1;
-          const rightCol = Math.ceil((t.x + t.w) / TILE_SIZE);
-          const hasSideGround =
-            (leftCol >= 0 && lv.tiles[topTy]?.[leftCol] === 1) ||
-            (rightCol < lv.width && lv.tiles[topTy]?.[rightCol] === 1);
-          if (hasSideGround) return true;
+        const topTy = Math.floor(t.y / TILE_SIZE);
+        const leftCol = Math.floor(t.x / TILE_SIZE) - 1;
+        const rightCol = Math.ceil((t.x + t.w) / TILE_SIZE);
+        const hasSideGround =
+          (leftCol >= 0 && lv.tiles[topTy]?.[leftCol] === 1) ||
+          (rightCol < w && lv.tiles[topTy]?.[rightCol] === 1);
+        if (hasSideGround) {
+          const subTy0 = Math.max(0, Math.ceil((t.y + t.h - 15) / TILE_SIZE));
+          for (let ty = subTy0; ty < h; ty++) {
+            const off = ty * w;
+            for (let tx = tx0; tx <= tx1; tx++) grid[off + tx] = 1;
+          }
         }
       }
     }
-    return false;
+  }
+
+  _isVisualSolidAt(lv, tx, ty) {
+    if (tx < 0 || tx >= lv.width || ty < 0 || ty >= lv.height) return true;
+    if (this._visGrid && this._visGridW === lv.width && this._visGridH === lv.height) {
+      return this._visGrid[ty * lv.width + tx] === 1;
+    }
+    const c = lv.tiles[ty]?.[tx];
+    return c === 1 || c === 2 || c === 3;
   }
 
   _drawSingleTile(ctx, px, py, tx, ty, ch, pal, quality, up, down, left, right) {
@@ -11257,10 +11338,23 @@ class GameRenderer {
     ctx.lineWidth = 1;
   }
 
-  _drawTraps(ctx, engine, pal, antiFlash) {
+  _drawTraps(ctx, engine, pal, antiFlash, visWorldW = VIEW_W) {
+    const cullLeft = engine.cameraX - 180;
+    const cullRight = engine.cameraX + visWorldW + 180;
     for (const t of engine.traps) {
       if (!t.active) continue;
       if (!t.visible && t.type !== 'invisible_platform') continue;
+      if (
+        (t.x + t.w < cullLeft || t.x > cullRight) &&
+        t.type !== 'tracking_laser' &&
+        t.type !== 'rising_hazard' &&
+        t.type !== 'offscreen_missile' &&
+        t.type !== 'homing_spike' &&
+        t.type !== 'proximity_seeker' &&
+        t.type !== 'vortex_tracker' &&
+        t.type !== 'radar_spike_zone' &&
+        t.type !== 'falling_text'
+      ) continue;
 
       switch (t.type) {
         case 'disappear_floor':
@@ -11418,12 +11512,15 @@ class GameRenderer {
             ctx.stroke();
             ctx.restore();
           }
-          const dir = t.vx < 0 ? -1 : 1;
+          const angle = t.type === 'homing_spike'
+            ? (t.angle || 0)
+            : Math.atan2(t.vy || 0, t.vx || (t.props.vx ?? -500));
           const cx = t.x + t.w / 2;
           const cy = t.y + t.h / 2;
           ctx.save();
           ctx.translate(cx, cy);
-          ctx.scale(dir, 1);
+          ctx.rotate(angle);
+          if (Math.abs(angle) > Math.PI * 0.5) ctx.scale(1, -1);
           // Pointed missile / homing thorn body
           ctx.fillStyle = '#ef4444';
           ctx.beginPath();
@@ -11552,7 +11649,7 @@ class GameRenderer {
           const spikeH = t.props.spikeH ?? 48;
           const tx = t.props._trackX ?? (t.x + t.w * 0.5);
           if (t.phase === 1) {
-            const pct = Math.min(1, t.timer / Math.max(0.1, t.props.lockTime ?? 0.58));
+            const pct = Math.min(1, t.timer / Math.max(0.1, t.props.lockTime ?? 0.40));
             ctx.fillStyle = 'rgba(250, 204, 21, 0.28)';
             ctx.fillRect(tx - spikeW * 0.5, t.y + t.h - 10, spikeW, 10);
             ctx.fillStyle = pct > 0.72 ? '#ef4444' : '#facc15';
@@ -11774,13 +11871,13 @@ class GameRenderer {
           const cx = t.x + t.w / 2;
           const cy = t.y + t.h / 2;
           if (t.type === 'bomb_apple' && t.triggered) {
-            const pct = 1 - Math.max(0, t.timer / 0.7);
+            const pct = 1 - Math.max(0, t.timer / 0.42);
             ctx.save();
             ctx.strokeStyle = antiFlash ? '#ef4444' : (Math.floor(this.time * 18) % 2 ? '#facc15' : '#ef4444');
             ctx.lineWidth = 2;
             ctx.setLineDash([6, 4]);
             ctx.beginPath();
-            ctx.arc(cx, cy, 64, 0, Math.PI * 2);
+            ctx.arc(cx, cy, 72, 0, Math.PI * 2);
             ctx.stroke();
             ctx.setLineDash([]);
             ctx.strokeStyle = '#fde047';
@@ -12098,26 +12195,23 @@ class GameRenderer {
   }
 
   _drawPipo(ctx, x, y, facing, gravDir, frameName, scale, sx, sy, spin, isShadow) {
-    const grid = PIPO_FRAMES[frameName] || PIPO_FRAMES.idle;
+    const spans = PIPO_SPANS[frameName] || PIPO_SPANS.idle;
     const pxSize = 2 * scale;
     const w = 12 * pxSize;
     const h = 12 * pxSize;
+    const pxH = Math.ceil(pxSize);
     ctx.save();
     ctx.translate(Math.floor(x + w / 2), Math.floor(y + h / 2));
     if (spin) ctx.rotate(spin);
     ctx.scale(facing * sx, gravDir * sy);
-    for (let r = 0; r < grid.length; r++) {
-      const row = grid[r];
-      for (let c = 0; c < row.length; c++) {
-        const ch = row[c];
-        if (ch === '.') continue;
-        ctx.fillStyle =
-          isShadow === 'ghost' ? '#22d3ee'
-            : typeof isShadow === 'string' && isShadow.startsWith('#')
-              ? (ch === 'E' || ch === 'D' ? (PIPO_COLORS[ch] || '#0f172a') : isShadow)
-              : isShadow ? '#0f172a' : (PIPO_COLORS[ch] || '#fff');
-        ctx.fillRect(-w / 2 + c * pxSize, -h / 2 + r * pxSize, Math.ceil(pxSize), Math.ceil(pxSize));
-      }
+    for (let i = 0; i < spans.length; i++) {
+      const sp = spans[i];
+      ctx.fillStyle =
+        isShadow === 'ghost' ? '#22d3ee'
+          : typeof isShadow === 'string' && isShadow.startsWith('#')
+            ? (sp.ch === 'E' || sp.ch === 'D' ? (PIPO_COLORS[sp.ch] || '#0f172a') : isShadow)
+            : isShadow ? '#0f172a' : (PIPO_COLORS[sp.ch] || '#fff');
+      ctx.fillRect(-w / 2 + sp.c * pxSize, -h / 2 + sp.r * pxSize, Math.ceil(sp.len * pxSize), pxH);
     }
     ctx.restore();
   }
@@ -12175,8 +12269,8 @@ const EDITOR_PRESETS = [
     nameZh: '追蹤無人機 + 感應地刺區',
     nameEn: 'Seeker + Radar Spikes',
     build: (x, y) => [
-      { id: 'p_' + Math.random().toString(36).slice(2, 6), type: 'proximity_seeker', x, y: Math.max(60, y - 90), w: 26, h: 26, props: { range: 160, speed: 135, duration: 3.0 } },
-      { id: 'p_' + Math.random().toString(36).slice(2, 6), type: 'radar_spike_zone', x: x - 60, y: y - 40, w: 180, h: 120, props: { lockTime: 0.6, spikeH: 48 } }
+      { id: 'p_' + Math.random().toString(36).slice(2, 6), type: 'proximity_seeker', x, y: Math.max(60, y - 90), w: 26, h: 26, props: { range: 160, speed: 170, duration: 3.0 } },
+      { id: 'p_' + Math.random().toString(36).slice(2, 6), type: 'radar_spike_zone', x: x - 60, y: y - 40, w: 180, h: 120, props: { lockTime: 0.44, spikeH: 48 } }
     ]
   },
   {
@@ -12185,8 +12279,8 @@ const EDITOR_PRESETS = [
     nameEn: 'Surprise Trio',
     build: (x, y) => [
       { id: 'p_' + Math.random().toString(36).slice(2, 6), type: 'falling_text', x: x - 30, y: Math.max(60, y - 160), w: 120, h: 28, props: { textZh: '前方安全 ↓', textEn: 'SAFE AHEAD ↓', range: 64 } },
-      { id: 'p_' + Math.random().toString(36).slice(2, 6), type: 'launch_floor', x: x + 90, y: y + 30, w: 90, h: 30, props: { moveY: -140, speed: 360 } },
-      { id: 'p_' + Math.random().toString(36).slice(2, 6), type: 'rebel_sign', x: x - 110, y: y - 6, w: 34, h: 36, props: { textZh: '別看我', textEn: 'JUST A SIGN', range: 80, speed: 150, duration: 2.0 } }
+      { id: 'p_' + Math.random().toString(36).slice(2, 6), type: 'launch_floor', x: x + 90, y: y + 30, w: 90, h: 30, props: { moveY: -140, speed: 450 } },
+      { id: 'p_' + Math.random().toString(36).slice(2, 6), type: 'rebel_sign', x: x - 110, y: y - 6, w: 34, h: 36, props: { textZh: '別看我', textEn: 'JUST A SIGN', range: 100, speed: 205, duration: 2.0 } }
     ]
   }
 ];
@@ -14157,6 +14251,9 @@ class TrustNothingApp {
     this.engine.setViewport(vp.worldWidth, vp.worldHeight, safeBottomLogical);
     const zb = this.root?.querySelector('#btn-zoom');
     if (zb && this.engine.getEffectiveZoom) zb.textContent = `🔍 ${this.engine.getEffectiveZoom().toFixed(1)}x`;
+    if (this.screen === 'play' && this.engine.level && (this.paused || this.modalPaused || this._portraitBlocked)) {
+      this.renderer.render(this.engine, 0);
+    }
     this._syncToastOffset();
   }
 
@@ -14800,18 +14897,18 @@ class TrustNothingApp {
       extras.push(`<label for="ed-p-unlockExit" class="tn-insp-check"><input id="ed-p-unlockExit" type="checkbox" data-prop="unlockExit" ${p.unlockExit ? 'checked' : ''} /> unlockExit</label>`);
     }
     if (obj.type === 'tracking_laser') {
-      extras.push(`<label for="ed-p-chargeTime">chargeTime <input id="ed-p-chargeTime" type="number" step="0.05" data-prop="chargeTime" value="${p.chargeTime ?? 0.85}" /></label>`);
-      extras.push(`<label for="ed-p-cooldown">cooldown <input id="ed-p-cooldown" type="number" step="0.1" data-prop="cooldown" value="${p.cooldown ?? 1.1}" /></label>`);
-      extras.push(`<label for="ed-p-turnSpeed">turnSpeed <input id="ed-p-turnSpeed" type="number" step="0.2" data-prop="turnSpeed" value="${p.turnSpeed ?? 2.8}" /></label>`);
+      extras.push(`<label for="ed-p-chargeTime">chargeTime <input id="ed-p-chargeTime" type="number" step="0.05" data-prop="chargeTime" value="${p.chargeTime ?? 0.62}" /></label>`);
+      extras.push(`<label for="ed-p-cooldown">cooldown <input id="ed-p-cooldown" type="number" step="0.1" data-prop="cooldown" value="${p.cooldown ?? 0.82}" /></label>`);
+      extras.push(`<label for="ed-p-turnSpeed">turnSpeed <input id="ed-p-turnSpeed" type="number" step="0.2" data-prop="turnSpeed" value="${p.turnSpeed ?? 3.8}" /></label>`);
     }
     if (obj.type === 'radar_spike_zone') {
-      extras.push(`<label for="ed-p-lockTime">lockTime <input id="ed-p-lockTime" type="number" step="0.05" data-prop="lockTime" value="${p.lockTime ?? 0.58}" /></label>`);
-      extras.push(`<label for="ed-p-cooldown">cooldown <input id="ed-p-cooldown" type="number" step="0.1" data-prop="cooldown" value="${p.cooldown ?? 0.7}" /></label>`);
+      extras.push(`<label for="ed-p-lockTime">lockTime <input id="ed-p-lockTime" type="number" step="0.05" data-prop="lockTime" value="${p.lockTime ?? 0.40}" /></label>`);
+      extras.push(`<label for="ed-p-cooldown">cooldown <input id="ed-p-cooldown" type="number" step="0.1" data-prop="cooldown" value="${p.cooldown ?? 0.52}" /></label>`);
     }
     if (obj.type === 'proximity_seeker') {
-      extras.push(`<label for="ed-p-lockTime">lockTime <input id="ed-p-lockTime" type="number" step="0.05" data-prop="lockTime" value="${p.lockTime ?? 0.32}" /></label>`);
+      extras.push(`<label for="ed-p-lockTime">lockTime <input id="ed-p-lockTime" type="number" step="0.05" data-prop="lockTime" value="${p.lockTime ?? 0.18}" /></label>`);
       extras.push(`<label for="ed-p-duration">duration <input id="ed-p-duration" type="number" step="0.2" data-prop="duration" value="${p.duration ?? 3.4}" /></label>`);
-      extras.push(`<label for="ed-p-turnSpeed">turnSpeed <input id="ed-p-turnSpeed" type="number" step="0.5" data-prop="turnSpeed" value="${p.turnSpeed ?? 5.5}" /></label>`);
+      extras.push(`<label for="ed-p-turnSpeed">turnSpeed <input id="ed-p-turnSpeed" type="number" step="0.5" data-prop="turnSpeed" value="${p.turnSpeed ?? 7.2}" /></label>`);
       extras.push(`<label for="ed-p-leashRange">leashRange <input id="ed-p-leashRange" type="number" data-prop="leashRange" value="${p.leashRange ?? Math.round((p.range ?? 160) * 1.85)}" /></label>`);
     }
     if (obj.type === 'vortex_tracker') {
@@ -14821,15 +14918,15 @@ class TrustNothingApp {
       extras.push(`<label for="ed-p-textZh">textZh <input id="ed-p-textZh" type="text" data-prop="textZh" value="${p.textZh ?? '前方安全 ↓'}" /></label>`);
       extras.push(`<label for="ed-p-textEn">textEn <input id="ed-p-textEn" type="text" data-prop="textEn" value="${p.textEn ?? 'SAFE AHEAD ↓'}" /></label>`);
       extras.push(`<label for="ed-p-dropY">dropY <input id="ed-p-dropY" type="number" data-prop="dropY" value="${p.dropY ?? ''}" /></label>`);
-      extras.push(`<label for="ed-p-rattleTime">rattleTime <input id="ed-p-rattleTime" type="number" step="0.02" data-prop="rattleTime" value="${p.rattleTime ?? 0.16}" /></label>`);
+      extras.push(`<label for="ed-p-rattleTime">rattleTime <input id="ed-p-rattleTime" type="number" step="0.02" data-prop="rattleTime" value="${p.rattleTime ?? 0.09}" /></label>`);
     }
     if (obj.type === 'launch_floor') {
-      extras.push(`<label for="ed-p-igniteDelay">igniteDelay <input id="ed-p-igniteDelay" type="number" step="0.02" data-prop="igniteDelay" value="${p.igniteDelay ?? 0.16}" /></label>`);
+      extras.push(`<label for="ed-p-igniteDelay">igniteDelay <input id="ed-p-igniteDelay" type="number" step="0.02" data-prop="igniteDelay" value="${p.igniteDelay ?? 0.07}" /></label>`);
       extras.push(`<label for="ed-p-ejectVy">ejectVy <input id="ed-p-ejectVy" type="number" data-prop="ejectVy" value="${p.ejectVy ?? -160}" /></label>`);
     }
     if (obj.type === 'mimic_cloud') {
       extras.push(`<label for="ed-p-dropDist">dropDist <input id="ed-p-dropDist" type="number" data-prop="dropDist" value="${p.dropDist ?? 170}" /></label>`);
-      extras.push(`<label for="ed-p-telegraph">telegraph <input id="ed-p-telegraph" type="number" step="0.02" data-prop="telegraph" value="${p.telegraph ?? 0.18}" /></label>`);
+      extras.push(`<label for="ed-p-telegraph">telegraph <input id="ed-p-telegraph" type="number" step="0.02" data-prop="telegraph" value="${p.telegraph ?? 0.11}" /></label>`);
     }
     if (obj.type === 'conveyor_betray') {
       extras.push(`<label for="ed-p-pushSpeed">pushSpeed <input id="ed-p-pushSpeed" type="number" data-prop="pushSpeed" value="${p.pushSpeed ?? -185}" /></label>`);
@@ -15144,6 +15241,9 @@ class TrustNothingApp {
           ' ×' + points.length + (this.lastTrail.length ? ' · ' + this.lastCause + ' · ' + (this.lastTrail.length/60).toFixed(1) + 's' : '');
         this._drawHistory(1);
       }
+    } else {
+      this.accumulator = 0;
+      this.lastTime = performance.now();
     }
     this._syncWakeLock(this.screen === 'play' && !this.paused);
   }
@@ -15307,7 +15407,12 @@ class TrustNothingApp {
       c.deathTxt = deathTxt;
     }
     if (this._hudEls.hint) {
-      const hintTxt = fakeOff > 0 ? this.narrator.getPrankHudLabel('hint', this.lang()) : ('💡 ' + this.t('hint'));
+      if (fakeOff > 0) {
+        if (!c.prankHintLabel) c.prankHintLabel = this.narrator.getPrankHudLabel('hint', this.lang());
+      } else {
+        c.prankHintLabel = '';
+      }
+      const hintTxt = fakeOff > 0 ? c.prankHintLabel : ('💡 ' + this.t('hint'));
       if (c.hintTxt !== hintTxt) {
         this._hudEls.hint.textContent = hintTxt;
         c.hintTxt = hintTxt;
@@ -15472,6 +15577,7 @@ class TrustNothingApp {
     const close = () => {
       ov.classList.add('hidden');
       this.modalPaused = false;
+      this.accumulator = 0;
       this.lastTime = performance.now();
     };
     cancelBtn.onclick = close;
@@ -15594,6 +15700,12 @@ class TrustNothingApp {
     const body = this.root.querySelector('#mp-body');
     const pill = this.root.querySelector('#mp-status-pill');
     if (!body || !pill) return;
+    const prevChatInp = body.querySelector('#mp-chat-inp');
+    const prevChatVal = prevChatInp ? prevChatInp.value : '';
+    const hadChatFocus = !!(prevChatInp && typeof document !== 'undefined' && document.activeElement === prevChatInp);
+    const selStart = prevChatInp?.selectionStart ?? null;
+    const selEnd = prevChatInp?.selectionEnd ?? null;
+    const safeColor = (col) => (typeof col === 'string' && /^#[0-9a-fA-F]{6}$/.test(col) ? col : '#38bdf8');
 
     const statusMap = {
       budget: this._mpNotice('budget'),
@@ -15619,8 +15731,8 @@ class TrustNothingApp {
           const blameTxt = curMode === 'shared_fate' && p.blame ? ` · 💥${p.blame}` : '';
           return `
             <div class="tn-mp-player">
-              <span><span class="tn-dot" style="display:inline-block;margin-right:6px;background:${p.color}"></span><b>${p.name}</b>${isMe ? ' (You)' : ''}${p.isHost ? ` <span class="tn-rank-badge tn-rank-S">${this.t('mpHostBadge')}</span>` : ''}${rdy}</span>
-              <span style="color:var(--muted)">${p.levelId} · ${p.progress || 0}% · 💀${p.deaths} · 🏆${p.clears}${scoreTxt}${blameTxt}</span>
+              <span><span class="tn-dot" style="display:inline-block;margin-right:6px;background:${safeColor(p.color)}"></span><b>${this._escHtml(p.name)}</b>${isMe ? ' (You)' : ''}${p.isHost ? ` <span class="tn-rank-badge tn-rank-S">${this.t('mpHostBadge')}</span>` : ''}${rdy}</span>
+              <span style="color:var(--muted)">${this._escHtml(p.levelId)} · ${p.progress || 0}% · 💀${p.deaths} · 🏆${p.clears}${scoreTxt}${blameTxt}</span>
             </div>
           `;
         }).join('')
@@ -15628,13 +15740,13 @@ class TrustNothingApp {
 
     const recHtml = this.mp.records.length
       ? this.mp.records.slice(0, 8).map((r) =>
-          `<div class="tn-mp-player"><span><b>${r.player_name}</b> · ${r.level_id}</span><span>⏱ ${Number(r.best_time).toFixed(2)}s · 💀${r.deaths}</span></div>`
+          `<div class="tn-mp-player"><span><b>${this._escHtml(r.player_name)}</b> · ${this._escHtml(r.level_id)}</span><span>⏱ ${Number(r.best_time).toFixed(2)}s · 💀${r.deaths}</span></div>`
         ).join('')
       : `<div class="tn-help-line">${this.t('mpNoRecords')}</div>`;
 
     const chatHtml = this.mp.chatLog.length
       ? this.mp.chatLog.slice(-10).map((c) =>
-          `<div><b style="color:${c.color}">${c.name}:</b> ${c.text}</div>`
+          `<div><b style="color:${safeColor(c.color)}">${this._escHtml(c.name)}:</b> ${this._escHtml(c.text)}</div>`
         ).join('')
       : `<div class="tn-help-line" style="margin:0">—</div>`;
 
@@ -15649,13 +15761,13 @@ class TrustNothingApp {
           <div class="tn-set-group">
             <label for="mp-server-url">${this.t('mpServerUrl')}</label>
             <div class="tn-mp-row">
-              <input id="mp-server-url" class="tn-input" type="text" placeholder="${this.t('mpServerPlaceholder')}" value="${s.mpServerUrl || ''}" ${connected ? 'disabled' : ''} />
+              <input id="mp-server-url" class="tn-input" type="text" placeholder="${this.t('mpServerPlaceholder')}" value="${this._escHtml(s.mpServerUrl || '')}" ${connected ? 'disabled' : ''} />
               <button id="mp-test-btn" class="tn-btn tn-btn-xs">${this.t('mpTestConn')}</button>
             </div>
           </div>
           <div class="tn-set-group">
             <label for="mp-name">${this.t('mpNickname')}</label>
-            <input id="mp-name" class="tn-input" type="text" maxlength="16" value="${s.mpName || 'Pipo'}" ${connected ? 'disabled' : ''} />
+            <input id="mp-name" class="tn-input" type="text" maxlength="16" value="${this._escHtml(s.mpName || 'Pipo')}" ${connected ? 'disabled' : ''} />
           </div>
           <div class="tn-set-group">
             <span id="mp-color-label" class="tn-field-label">${this.t('mpColor')}</span>
@@ -15666,7 +15778,7 @@ class TrustNothingApp {
           <div class="tn-set-group">
             <label for="mp-room-code">${this.t('mpRoomCode')}</label>
             <div class="tn-mp-row">
-              <input id="mp-room-code" class="tn-input" type="text" maxlength="12" value="${curRoom}" ${connected ? 'disabled' : ''} />
+              <input id="mp-room-code" class="tn-input" type="text" maxlength="12" value="${this._escHtml(curRoom)}" ${connected ? 'disabled' : ''} />
               <button id="mp-rand-code" class="tn-btn tn-btn-xs" ${connected ? 'disabled' : ''}>${this.t('mpRandomCode')}</button>
             </div>
           </div>
@@ -15720,6 +15832,15 @@ class TrustNothingApp {
         </div>
       </div>
     `;
+
+    const restoredChatInp = body.querySelector('#mp-chat-inp');
+    if (restoredChatInp && prevChatVal) restoredChatInp.value = prevChatVal;
+    if (restoredChatInp && hadChatFocus) {
+      restoredChatInp.focus();
+      if (selStart !== null && selEnd !== null) {
+        try { restoredChatInp.setSelectionRange(selStart, selEnd); } catch {}
+      }
+    }
 
     const urlInp = body.querySelector('#mp-server-url');
     const nameInp = body.querySelector('#mp-name');

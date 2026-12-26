@@ -62,7 +62,7 @@ const testJs = js.replace(
     encodeRLEInputs, decodeRLEInputs, encodeShareCode, decodeShareCode,
     NarratorSystem, EVENT_LINES, TRAP_REGISTRY, TRAP_MAP,
     MultiplayerClient, MP_COLORS, normalizeServerHttpUrl, toWebSocketBaseUrl, generateRoomCode,
-    Viewport2D, InputManager, GameEngine, FIXED_DT, TILE_SIZE, ALL_LEVELS,
+    Viewport2D, InputManager, GameEngine, GameRenderer, PIPO_FRAMES, PIPO_SPANS, FIXED_DT, TILE_SIZE, ALL_LEVELS,
     buildArena, makeLevel, quickSolvabilityCheck, validateLevel, updateTraps,
     riftRegion, riftHit, editorStarter, LevelEditor,
     dailyRun, stageGoals, sanitizeTrials, FrameBudget, PAR_FRAMES, TrustNothingApp, bossStage, verifyAuthorRun, archiveStage, archivesOpen
@@ -2075,6 +2075,153 @@ check('Editor: templates, gap-free brush, undo/redo, placement and zoom mapping'
   ed.setZoom(2);ed.viewport={screenToWorld:(x,y)=>({x,y})};
   assert.equal(ed._getCanvasPos({clientX:480,clientY:270}).x,480);
   ed.setZoom(1);assert.equal(ed.panX,0);
+});
+
+check('Optimizations: MP prank timers, falling_text crush, mimic_cloud snap, chained windups, PIPO_SPANS, O(1) solid grid & Rift-safe sky cache', () => {
+  // 1. MP fake_countdown and hud_scramble expire cleanly in normal mode (extraMode: false)
+  {
+    const tiles = T.buildArena(24, 14, 11);
+    const lv = T.makeLevel({
+      id: 'test-mp-timers', chapter: 1, index: 1, nameZh: 'MP', nameEn: 'MP', hintZh: '', hintEn: '',
+      width: 24, height: 14, spawn: { x: 40, y: 304 }, exit: { x: 640, y: 282 }, tiles, traps: []
+    });
+    const eng = new T.GameEngine({ extraMode: false });
+    eng.loadLevel(lv);
+    eng.receiveRemotePrank('fake_countdown', 'Bob');
+    eng.receiveRemotePrank('hud_scramble', 'Bob');
+    assert.ok(eng.fakeCountdownVal > 0 && eng.extraHudPrankTimer > 0 && eng.extraGlitchTimer > 0 && eng.extraDeathFakeOffset > 0);
+    for (let i = 0; i < 260; i++) eng.step({}, T.FIXED_DT);
+    assert.equal(eng.fakeCountdownVal, 0, 'fakeCountdownVal must expire to 0 in normal mode');
+    assert.equal(eng.extraHudPrankTimer, 0, 'extraHudPrankTimer must expire to 0 in normal mode');
+    assert.equal(eng.extraDeathFakeOffset, 0, 'extraDeathFakeOffset must reset to 0 in normal mode');
+    assert.equal(eng.extraGlitchTimer, 0, 'extraGlitchTimer must expire to 0 in normal mode');
+  }
+
+  // 2. falling_text kills player standing underneath on exact landing frame
+  {
+    const tiles = T.buildArena(24, 16, 12);
+    const floorY = 12 * T.TILE_SIZE;
+    const lv = T.makeLevel({
+      id: 'test-ft-crush', chapter: 1, index: 1, nameZh: 'FTC', nameEn: 'FTC', hintZh: '', hintEn: '',
+      width: 24, height: 16, spawn: { x: 40, y: floorY - 26 }, exit: { x: 640, y: floorY - 48 }, tiles,
+      traps: [{ id: 'ftc', type: 'falling_text', x: 210, y: 120, w: 120, h: 28, props: { range: 64 } }]
+    });
+    const eng = new T.GameEngine();
+    eng.loadLevel(lv);
+    const t = eng.traps[0];
+    eng.player.x = 260;
+    eng.player.y = floorY - 26;
+    eng.step({}, T.FIXED_DT);
+    eng.player.x = 40;
+    let placedForLanding = false;
+    for (let i = 0; i < 90 && t.phase < 3; i++) {
+      const nextStep = Math.min(840, (t.props._vy || 400) + 2400 * T.FIXED_DT) * T.FIXED_DT;
+      if (t.phase === 2 && !placedForLanding && t.y + t.h + nextStep >= floorY - 1) {
+        eng.player.x = 260;
+        eng.player.y = floorY - 26;
+        placedForLanding = true;
+      }
+      eng.step({}, T.FIXED_DT);
+    }
+    assert.equal(placedForLanding, true, 'Test should place player right before landing frame');
+    assert.equal(t.phase, 3, 'falling_text must reach landed phase 3');
+    assert.equal(eng.player.alive, false, 'falling_text must kill player underneath on exact landing frame');
+    assert.equal(eng.player.deathCause, 'falling_text', 'deathCause must be falling_text');
+  }
+
+  // 3. mimic_cloud snaps flush on tile floor when hitFloor triggers
+  {
+    const tiles = T.buildArena(24, 14, 11);
+    const floorY = 11 * T.TILE_SIZE;
+    const lv = T.makeLevel({
+      id: 'test-mc-snap', chapter: 2, index: 1, nameZh: 'MCS', nameEn: 'MCS', hintZh: '', hintEn: '',
+      width: 24, height: 14, spawn: { x: 40, y: floorY - 26 }, exit: { x: 640, y: floorY - 48 }, tiles,
+      traps: [{ id: 'mcs', type: 'mimic_cloud', x: 240, y: 180, w: 52, h: 30, props: { range: 85, telegraph: 0.11, dropDist: 200, speed: 450 } }]
+    });
+    const eng = new T.GameEngine();
+    eng.loadLevel(lv);
+    const t = eng.traps[0];
+    eng.player.x = 256;
+    eng.player.y = floorY - 26;
+    eng.step({}, T.FIXED_DT);
+    eng.player.x = 40;
+    for (let i = 0; i < 60 && t.phase < 3; i++) eng.step({}, T.FIXED_DT);
+    assert.equal(t.phase, 3, 'mimic_cloud should reach landed phase 3');
+    assert.ok(Math.abs(t.y + t.h - floorY) <= 1, `mimic_cloud must land flush on floor (got ${t.y + t.h} vs ${floorY})`);
+  }
+
+  // 4. Chained triggerTrap() preserves windup timers for crumble_floor, flip_platform & offscreen_missile
+  {
+    const tiles = T.buildArena(24, 14, 11);
+    const lv = T.makeLevel({
+      id: 'test-chain-windup', chapter: 3, index: 1, nameZh: 'CWU', nameEn: 'CWU', hintZh: '', hintEn: '',
+      width: 24, height: 14, spawn: { x: 40, y: 304 }, exit: { x: 640, y: 282 }, tiles,
+      traps: [
+        { id: 'cf', type: 'crumble_floor', x: 180, y: 330, w: 60, h: 30, props: { fallDelay: 0.22 } },
+        { id: 'fp', type: 'flip_platform', x: 270, y: 330, w: 60, h: 20, props: { flipDelay: 0.19 } },
+        { id: 'om', type: 'offscreen_missile', x: 690, y: 240, w: 32, h: 16, props: { reload: 1.1, telegraph: 0.27 } }
+      ]
+    });
+    const eng = new T.GameEngine();
+    eng.loadLevel(lv);
+    eng.fireTarget('cf');
+    eng.fireTarget('fp');
+    eng.fireTarget('om');
+    assert.ok(eng.traps[0].timer > 0.2, `crumble_floor chain trigger must preserve fallDelay (got ${eng.traps[0].timer})`);
+    assert.ok(eng.traps[1].timer > 0.15, `flip_platform chain trigger must preserve flipDelay (got ${eng.traps[1].timer})`);
+    assert.ok(eng.traps[2].timer > 0.25, `offscreen_missile chain trigger must preserve telegraph (got ${eng.traps[2].timer})`);
+  }
+
+  // 5. PIPO_SPANS matches PIPO_FRAMES pixel-for-pixel, _buildVisualSolidGrid is O(1) accurate, & _skyGradCache is Rift-safe
+  {
+    for (const [name, grid] of Object.entries(T.PIPO_FRAMES)) {
+      const spans = T.PIPO_SPANS[name];
+      assert.ok(Array.isArray(spans) && spans.length > 0, `PIPO_SPANS missing frame ${name}`);
+      const rebuilt = grid.map((row) => '.'.repeat(row.length).split(''));
+      for (const sp of spans) {
+        for (let k = 0; k < sp.len; k++) rebuilt[sp.r][sp.c + k] = sp.ch;
+      }
+      assert.deepEqual(rebuilt.map((r) => r.join('')), grid, `PIPO_SPANS mismatch on frame ${name}`);
+    }
+
+    const tiles = T.buildArena(24, 14, 11);
+    tiles[11][7] = 0; tiles[12][7] = 0; tiles[13][7] = 0;
+    tiles[11][8] = 0; tiles[12][8] = 0; tiles[13][8] = 0;
+    const lv = T.makeLevel({
+      id: 'test-visgrid', chapter: 1, index: 1, nameZh: 'VG', nameEn: 'VG', hintZh: '', hintEn: '',
+      width: 24, height: 14, spawn: { x: 40, y: 304 }, exit: { x: 640, y: 282 }, tiles,
+      traps: [{ id: 'df', type: 'disappear_floor', x: 7 * 30, y: 11 * 30, w: 60, h: 30, props: { delay: 0 } }]
+    });
+    const eng = new T.GameEngine();
+    eng.loadLevel(lv);
+    let gradCalls = 0;
+    const mockCtx = {
+      imageSmoothingEnabled: false,
+      fillStyle: '',
+      createLinearGradient: () => ({ id: ++gradCalls, addColorStop() {} }),
+      fillRect() {}, beginPath() {}, arc() {}, fill() {}, stroke() {}, moveTo() {}, lineTo() {}, closePath() {}, save() {}, restore() {}
+    };
+    const renderer = new T.GameRenderer({ getContext: () => mockCtx }, { quality: 'high' });
+    renderer._buildVisualSolidGrid(lv, eng);
+    assert.equal(renderer._isVisualSolidAt(lv, 6, 11), true, 'Static floor tile must be solid');
+    assert.equal(renderer._isVisualSolidAt(lv, 7, 11), true, 'Untriggered disappear_floor must appear solid');
+    assert.equal(renderer._isVisualSolidAt(lv, 7, 13), true, 'Hidden sub-ground column beneath untriggered floor trap must appear solid');
+    assert.equal(renderer._isVisualSolidAt(lv, 7, 10), false, 'Air tile above must be non-solid');
+    eng.fireTarget('df');
+    eng.step({}, T.FIXED_DT);
+    renderer._buildVisualSolidGrid(lv, eng);
+    assert.equal(renderer._isVisualSolidAt(lv, 7, 11), false, 'Vanished disappear_floor must become non-solid');
+    assert.equal(renderer._isVisualSolidAt(lv, 7, 13), false, 'Sub-ground column beneath vanished trap must become non-solid');
+
+    // Rift-safe sky gradient cache: same chapter with different skyTop/skyBot must rebuild gradient
+    renderer._drawParallax(mockCtx, 1, { skyTop: '#609be6', skyBot: '#ffd4dd' }, 0, 'low', 960, 540, 10);
+    const g1 = renderer._skyGradCache.grad;
+    renderer._drawParallax(mockCtx, 1, { skyTop: '#609be6', skyBot: '#ffd4dd' }, 0, 'low', 960, 540, 10);
+    assert.equal(renderer._skyGradCache.grad, g1, 'Identical sky gradient must reuse cache');
+    renderer._drawParallax(mockCtx, 1, { skyTop: '#03658f', skyBot: '#7dd9e5' }, 0, 'low', 960, 540, 10);
+    assert.notEqual(renderer._skyGradCache.grad, g1, 'Different Rift biome sky on same chapter must invalidate gradient cache');
+    assert.equal(gradCalls, 2);
+  }
 });
 
 // Diagnostic, not a difficulty metric. Passive zones need not set triggered.

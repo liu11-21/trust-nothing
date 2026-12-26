@@ -131,6 +131,23 @@ const PIPO_COLORS = {
   '-': '#64748b',
   B: '#1e293b'
 };
+const PIPO_SPANS = {};
+for (const [k, grid] of Object.entries(PIPO_FRAMES)) {
+  const spans = [];
+  for (let r = 0; r < grid.length; r++) {
+    const row = grid[r];
+    let c = 0;
+    while (c < row.length) {
+      const ch = row[c];
+      if (ch === '.') { c++; continue; }
+      let len = 1;
+      while (c + len < row.length && row[c + len] === ch) len++;
+      spans.push({ r, c, len, ch });
+      c += len;
+    }
+  }
+  PIPO_SPANS[k] = spans;
+}
 function renderMenuBackground(canvas, t) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
@@ -186,6 +203,10 @@ class GameRenderer {
     this.time = 0;
     this.ambient = [];
     this.transitionAlpha = 0;
+    this._visGrid = null;
+    this._visGridW = 0;
+    this._visGridH = 0;
+    this._skyGradCache = null;
     this._initAmbient();
   }
 
@@ -276,19 +297,20 @@ class GameRenderer {
     ctx.fillRect(-vw, lv.height * TILE_SIZE, lv.width * TILE_SIZE + vw * 2, 4);
 
     // 4-Neighbor Auto-Tiled Chapter Tilemap + Environmental Props
-    this._drawTiles(ctx, lv, pal, engine.cameraX, vw / zoom, quality, engine);
+    const visWorldW = vw / zoom;
+    this._buildVisualSolidGrid(lv, engine);
+    this._drawTiles(ctx, lv, pal, engine.cameraX, visWorldW, quality, engine);
 
     // Real Exit Portal
     this._drawExit(ctx, engine.exitPos, engine.exitLocked, pal);
 
     // Traps (all 80 types!)
-    this._drawTraps(ctx, engine, pal, antiFlash);
+    this._drawTraps(ctx, engine, pal, antiFlash, visWorldW);
     if(lv.rift)drawRift(ctx,engine);
     if (engine.eye) drawEye(ctx, engine, reduceMotion || antiFlash);
     if (engine.boss) drawWarden(ctx, engine, reduceMotion || antiFlash);
 
     // Projectiles (with V3.5 prank missile lock-on laser, pointed rocket & sender tag, and anvil style)
-    const visWorldW = vw / zoom;
     for (const pr of engine.projectiles) {
       if (pr.kind === 'prank_missile' && pr.telegraphTimer > 0) {
         const laneY = pr.y + pr.h * 0.5;
@@ -639,19 +661,6 @@ class GameRenderer {
       ctx.fillStyle='#fff';ctx.fillRect(left+w*frac-2,1,4,10);
     }
 
-    // Offscreen missile warnings
-    for (const t of engine.traps) {
-      if (t.type === 'offscreen_missile' && t.active && t.triggered && t.timer > 0) {
-        const y = Math.max(topY + 12, Math.min(vh - 36, (t.y - engine.cameraY) * zoom));
-        const pulse = antiFlash ? 0.85 : (0.5 + 0.5 * Math.sin(this.time * 24));
-        ctx.fillStyle = `rgba(239, 68, 68, ${pulse})`;
-        ctx.fillRect(vw - 38, y - 6, 30, 28);
-        ctx.fillStyle = '#fff';
-        ctx.font = 'bold 18px monospace';
-        ctx.fillText('!', vw - 28, y + 14);
-      }
-    }
-
     // Psychological Fake Countdown HUD
     const isTouchHud = !!engine.isTouchDevice;
     if (engine.fakeCountdownVal > 0) {
@@ -886,14 +895,18 @@ class GameRenderer {
       ctx.restore();
     }
 
-    // Offscreen Missile / Homing Spike Edge Warnings
+    // Offscreen Missile / Homing Spike Edge Warnings (unified left/right telegraph + flight chevron)
     for (const t of engine.traps) {
       if (!t.active || !t.triggered) continue;
       if (t.type !== 'offscreen_missile' && t.type !== 'homing_spike') continue;
       const sx = (t.x - engine.cameraX) * zoom;
-      const sy = Math.max(topY + 34, Math.min(vh - 46, (t.y - engine.cameraY) * zoom));
-      if (sx < -20 || sx > vw + 20) {
-        const onRight = sx > vw;
+      const isTelegraphing = t.type === 'offscreen_missile' && t.timer > 0;
+      if (isTelegraphing || sx < -20 || sx > vw + 20) {
+        const sy = Math.max(topY + 34, Math.min(vh - 46, (t.y - engine.cameraY) * zoom));
+        const midX = engine.cameraX + (vw / zoom) * 0.5;
+        const onRight = isTelegraphing
+          ? (Math.abs(t.x - midX) > 8 ? t.x > midX : (t.props.vx ?? -500) < 0)
+          : sx > vw;
         const ax = onRight ? vw - 28 : 28;
         ctx.save();
         ctx.fillStyle = antiFlash ? '#ef4444' : (Math.floor(this.time * 14) % 2 ? '#ef4444' : '#fde047');
@@ -1021,9 +1034,21 @@ class GameRenderer {
   }
 
   _drawParallax(ctx, ch, pal, camX, quality, vw = VIEW_W, vh = VIEW_H, topY = 10) {
-    const grad = ctx.createLinearGradient(0, 0, 0, vh);
-    grad.addColorStop(0, pal.skyTop);
-    grad.addColorStop(1, pal.skyBot);
+    let grad;
+    if (
+      this.ctx === ctx &&
+      this._skyGradCache &&
+      this._skyGradCache.skyTop === pal.skyTop &&
+      this._skyGradCache.skyBot === pal.skyBot &&
+      this._skyGradCache.vh === vh
+    ) {
+      grad = this._skyGradCache.grad;
+    } else {
+      grad = ctx.createLinearGradient(0, 0, 0, vh);
+      grad.addColorStop(0, pal.skyTop);
+      grad.addColorStop(1, pal.skyBot);
+      if (this.ctx === ctx) this._skyGradCache = { skyTop: pal.skyTop, skyBot: pal.skyBot, vh, grad };
+    }
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, vw, vh);
     const baseH = vh > 700 ? Math.round(vh * 0.72) : vh;
@@ -1324,16 +1349,32 @@ class GameRenderer {
     }
   }
 
-  _isVisualSolidAt(lv, tx, ty, engine) {
-    if (tx < 0 || tx >= lv.width || ty < 0 || ty >= lv.height) return true;
-    const c = lv.tiles[ty]?.[tx];
-    if (c === 1 || c === 2 || c === 3) return true;
-    if (!engine) return false;
-    const cx = tx * TILE_SIZE + 15;
-    const cy = ty * TILE_SIZE + 15;
+  _buildVisualSolidGrid(lv, engine) {
+    if (!lv) return;
+    const w = lv.width;
+    const h = lv.height;
+    const size = w * h;
+    if (!this._visGrid || this._visGrid.length !== size) {
+      this._visGrid = new Uint8Array(size);
+    } else {
+      this._visGrid.fill(0);
+    }
+    this._visGridW = w;
+    this._visGridH = h;
+    const grid = this._visGrid;
+    for (let y = 0; y < h; y++) {
+      const row = lv.tiles[y];
+      if (!row) continue;
+      const off = y * w;
+      for (let x = 0; x < w; x++) {
+        const c = row[x];
+        if (c === 1 || c === 2 || c === 3) grid[off + x] = 1;
+      }
+    }
+    if (!engine || !engine.traps) return;
     for (const t of engine.traps) {
       if (!t.active || !t.visible) continue;
-      if (
+      const isDisguised =
         t.type === 'disappear_floor' ||
         t.type === 'fake_solid' ||
         t.type === 'crumble_floor' ||
@@ -1342,26 +1383,44 @@ class GameRenderer {
         (t.type === 'betray_floor' && t.phase < 2) ||
         (t.type === 'launch_floor' && !t.triggered) ||
         (t.type === 'conveyor_betray' && !t.triggered) ||
-        (t.type === 'bumper_wall' && !t.triggered)
+        (t.type === 'bumper_wall' && !t.triggered);
+      if (!isDisguised) continue;
+      const tx0 = Math.max(0, Math.ceil((t.x - 15) / TILE_SIZE));
+      const tx1 = Math.min(w - 1, Math.ceil((t.x + t.w - 15) / TILE_SIZE) - 1);
+      const ty0 = Math.max(0, Math.ceil((t.y - 15) / TILE_SIZE));
+      const ty1 = Math.min(h - 1, Math.ceil((t.y + t.h - 15) / TILE_SIZE) - 1);
+      for (let ty = ty0; ty <= ty1; ty++) {
+        const off = ty * w;
+        for (let tx = tx0; tx <= tx1; tx++) grid[off + tx] = 1;
+      }
+      if (
+        (t.type === 'disappear_floor' || t.type === 'crumble_floor' || t.type === 'fake_solid' || t.type === 'launch_floor') &&
+        !t.triggered
       ) {
-        if (cx >= t.x && cx < t.x + t.w && cy >= t.y && cy < t.y + t.h) return true;
-        // Also treat hidden sub-ground column beneath untriggered ground-level floor traps as solid visually
-        if (
-          (t.type === 'disappear_floor' || t.type === 'crumble_floor' || t.type === 'fake_solid' || t.type === 'launch_floor') &&
-          !t.triggered &&
-          cx >= t.x && cx < t.x + t.w && cy >= t.y + t.h
-        ) {
-          const topTy = Math.floor(t.y / TILE_SIZE);
-          const leftCol = Math.floor(t.x / TILE_SIZE) - 1;
-          const rightCol = Math.ceil((t.x + t.w) / TILE_SIZE);
-          const hasSideGround =
-            (leftCol >= 0 && lv.tiles[topTy]?.[leftCol] === 1) ||
-            (rightCol < lv.width && lv.tiles[topTy]?.[rightCol] === 1);
-          if (hasSideGround) return true;
+        const topTy = Math.floor(t.y / TILE_SIZE);
+        const leftCol = Math.floor(t.x / TILE_SIZE) - 1;
+        const rightCol = Math.ceil((t.x + t.w) / TILE_SIZE);
+        const hasSideGround =
+          (leftCol >= 0 && lv.tiles[topTy]?.[leftCol] === 1) ||
+          (rightCol < w && lv.tiles[topTy]?.[rightCol] === 1);
+        if (hasSideGround) {
+          const subTy0 = Math.max(0, Math.ceil((t.y + t.h - 15) / TILE_SIZE));
+          for (let ty = subTy0; ty < h; ty++) {
+            const off = ty * w;
+            for (let tx = tx0; tx <= tx1; tx++) grid[off + tx] = 1;
+          }
         }
       }
     }
-    return false;
+  }
+
+  _isVisualSolidAt(lv, tx, ty) {
+    if (tx < 0 || tx >= lv.width || ty < 0 || ty >= lv.height) return true;
+    if (this._visGrid && this._visGridW === lv.width && this._visGridH === lv.height) {
+      return this._visGrid[ty * lv.width + tx] === 1;
+    }
+    const c = lv.tiles[ty]?.[tx];
+    return c === 1 || c === 2 || c === 3;
   }
 
   _drawSingleTile(ctx, px, py, tx, ty, ch, pal, quality, up, down, left, right) {
@@ -1551,10 +1610,23 @@ class GameRenderer {
     ctx.lineWidth = 1;
   }
 
-  _drawTraps(ctx, engine, pal, antiFlash) {
+  _drawTraps(ctx, engine, pal, antiFlash, visWorldW = VIEW_W) {
+    const cullLeft = engine.cameraX - 180;
+    const cullRight = engine.cameraX + visWorldW + 180;
     for (const t of engine.traps) {
       if (!t.active) continue;
       if (!t.visible && t.type !== 'invisible_platform') continue;
+      if (
+        (t.x + t.w < cullLeft || t.x > cullRight) &&
+        t.type !== 'tracking_laser' &&
+        t.type !== 'rising_hazard' &&
+        t.type !== 'offscreen_missile' &&
+        t.type !== 'homing_spike' &&
+        t.type !== 'proximity_seeker' &&
+        t.type !== 'vortex_tracker' &&
+        t.type !== 'radar_spike_zone' &&
+        t.type !== 'falling_text'
+      ) continue;
 
       switch (t.type) {
         case 'disappear_floor':
@@ -1712,12 +1784,15 @@ class GameRenderer {
             ctx.stroke();
             ctx.restore();
           }
-          const dir = t.vx < 0 ? -1 : 1;
+          const angle = t.type === 'homing_spike'
+            ? (t.angle || 0)
+            : Math.atan2(t.vy || 0, t.vx || (t.props.vx ?? -500));
           const cx = t.x + t.w / 2;
           const cy = t.y + t.h / 2;
           ctx.save();
           ctx.translate(cx, cy);
-          ctx.scale(dir, 1);
+          ctx.rotate(angle);
+          if (Math.abs(angle) > Math.PI * 0.5) ctx.scale(1, -1);
           // Pointed missile / homing thorn body
           ctx.fillStyle = '#ef4444';
           ctx.beginPath();
@@ -1846,7 +1921,7 @@ class GameRenderer {
           const spikeH = t.props.spikeH ?? 48;
           const tx = t.props._trackX ?? (t.x + t.w * 0.5);
           if (t.phase === 1) {
-            const pct = Math.min(1, t.timer / Math.max(0.1, t.props.lockTime ?? 0.58));
+            const pct = Math.min(1, t.timer / Math.max(0.1, t.props.lockTime ?? 0.40));
             ctx.fillStyle = 'rgba(250, 204, 21, 0.28)';
             ctx.fillRect(tx - spikeW * 0.5, t.y + t.h - 10, spikeW, 10);
             ctx.fillStyle = pct > 0.72 ? '#ef4444' : '#facc15';
@@ -2068,13 +2143,13 @@ class GameRenderer {
           const cx = t.x + t.w / 2;
           const cy = t.y + t.h / 2;
           if (t.type === 'bomb_apple' && t.triggered) {
-            const pct = 1 - Math.max(0, t.timer / 0.7);
+            const pct = 1 - Math.max(0, t.timer / 0.42);
             ctx.save();
             ctx.strokeStyle = antiFlash ? '#ef4444' : (Math.floor(this.time * 18) % 2 ? '#facc15' : '#ef4444');
             ctx.lineWidth = 2;
             ctx.setLineDash([6, 4]);
             ctx.beginPath();
-            ctx.arc(cx, cy, 64, 0, Math.PI * 2);
+            ctx.arc(cx, cy, 72, 0, Math.PI * 2);
             ctx.stroke();
             ctx.setLineDash([]);
             ctx.strokeStyle = '#fde047';
@@ -2392,26 +2467,23 @@ class GameRenderer {
   }
 
   _drawPipo(ctx, x, y, facing, gravDir, frameName, scale, sx, sy, spin, isShadow) {
-    const grid = PIPO_FRAMES[frameName] || PIPO_FRAMES.idle;
+    const spans = PIPO_SPANS[frameName] || PIPO_SPANS.idle;
     const pxSize = 2 * scale;
     const w = 12 * pxSize;
     const h = 12 * pxSize;
+    const pxH = Math.ceil(pxSize);
     ctx.save();
     ctx.translate(Math.floor(x + w / 2), Math.floor(y + h / 2));
     if (spin) ctx.rotate(spin);
     ctx.scale(facing * sx, gravDir * sy);
-    for (let r = 0; r < grid.length; r++) {
-      const row = grid[r];
-      for (let c = 0; c < row.length; c++) {
-        const ch = row[c];
-        if (ch === '.') continue;
-        ctx.fillStyle =
-          isShadow === 'ghost' ? '#22d3ee'
-            : typeof isShadow === 'string' && isShadow.startsWith('#')
-              ? (ch === 'E' || ch === 'D' ? (PIPO_COLORS[ch] || '#0f172a') : isShadow)
-              : isShadow ? '#0f172a' : (PIPO_COLORS[ch] || '#fff');
-        ctx.fillRect(-w / 2 + c * pxSize, -h / 2 + r * pxSize, Math.ceil(pxSize), Math.ceil(pxSize));
-      }
+    for (let i = 0; i < spans.length; i++) {
+      const sp = spans[i];
+      ctx.fillStyle =
+        isShadow === 'ghost' ? '#22d3ee'
+          : typeof isShadow === 'string' && isShadow.startsWith('#')
+            ? (sp.ch === 'E' || sp.ch === 'D' ? (PIPO_COLORS[sp.ch] || '#0f172a') : isShadow)
+            : isShadow ? '#0f172a' : (PIPO_COLORS[sp.ch] || '#fff');
+      ctx.fillRect(-w / 2 + sp.c * pxSize, -h / 2 + sp.r * pxSize, Math.ceil(sp.len * pxSize), pxH);
     }
     ctx.restore();
   }

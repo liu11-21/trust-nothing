@@ -1217,6 +1217,9 @@ class TrustNothingApp {
     this.engine.setViewport(vp.worldWidth, vp.worldHeight, safeBottomLogical);
     const zb = this.root?.querySelector('#btn-zoom');
     if (zb && this.engine.getEffectiveZoom) zb.textContent = `🔍 ${this.engine.getEffectiveZoom().toFixed(1)}x`;
+    if (this.screen === 'play' && this.engine.level && (this.paused || this.modalPaused || this._portraitBlocked)) {
+      this.renderer.render(this.engine, 0);
+    }
     this._syncToastOffset();
   }
 
@@ -1860,18 +1863,18 @@ class TrustNothingApp {
       extras.push(`<label for="ed-p-unlockExit" class="tn-insp-check"><input id="ed-p-unlockExit" type="checkbox" data-prop="unlockExit" ${p.unlockExit ? 'checked' : ''} /> unlockExit</label>`);
     }
     if (obj.type === 'tracking_laser') {
-      extras.push(`<label for="ed-p-chargeTime">chargeTime <input id="ed-p-chargeTime" type="number" step="0.05" data-prop="chargeTime" value="${p.chargeTime ?? 0.85}" /></label>`);
-      extras.push(`<label for="ed-p-cooldown">cooldown <input id="ed-p-cooldown" type="number" step="0.1" data-prop="cooldown" value="${p.cooldown ?? 1.1}" /></label>`);
-      extras.push(`<label for="ed-p-turnSpeed">turnSpeed <input id="ed-p-turnSpeed" type="number" step="0.2" data-prop="turnSpeed" value="${p.turnSpeed ?? 2.8}" /></label>`);
+      extras.push(`<label for="ed-p-chargeTime">chargeTime <input id="ed-p-chargeTime" type="number" step="0.05" data-prop="chargeTime" value="${p.chargeTime ?? 0.62}" /></label>`);
+      extras.push(`<label for="ed-p-cooldown">cooldown <input id="ed-p-cooldown" type="number" step="0.1" data-prop="cooldown" value="${p.cooldown ?? 0.82}" /></label>`);
+      extras.push(`<label for="ed-p-turnSpeed">turnSpeed <input id="ed-p-turnSpeed" type="number" step="0.2" data-prop="turnSpeed" value="${p.turnSpeed ?? 3.8}" /></label>`);
     }
     if (obj.type === 'radar_spike_zone') {
-      extras.push(`<label for="ed-p-lockTime">lockTime <input id="ed-p-lockTime" type="number" step="0.05" data-prop="lockTime" value="${p.lockTime ?? 0.58}" /></label>`);
-      extras.push(`<label for="ed-p-cooldown">cooldown <input id="ed-p-cooldown" type="number" step="0.1" data-prop="cooldown" value="${p.cooldown ?? 0.7}" /></label>`);
+      extras.push(`<label for="ed-p-lockTime">lockTime <input id="ed-p-lockTime" type="number" step="0.05" data-prop="lockTime" value="${p.lockTime ?? 0.40}" /></label>`);
+      extras.push(`<label for="ed-p-cooldown">cooldown <input id="ed-p-cooldown" type="number" step="0.1" data-prop="cooldown" value="${p.cooldown ?? 0.52}" /></label>`);
     }
     if (obj.type === 'proximity_seeker') {
-      extras.push(`<label for="ed-p-lockTime">lockTime <input id="ed-p-lockTime" type="number" step="0.05" data-prop="lockTime" value="${p.lockTime ?? 0.32}" /></label>`);
+      extras.push(`<label for="ed-p-lockTime">lockTime <input id="ed-p-lockTime" type="number" step="0.05" data-prop="lockTime" value="${p.lockTime ?? 0.18}" /></label>`);
       extras.push(`<label for="ed-p-duration">duration <input id="ed-p-duration" type="number" step="0.2" data-prop="duration" value="${p.duration ?? 3.4}" /></label>`);
-      extras.push(`<label for="ed-p-turnSpeed">turnSpeed <input id="ed-p-turnSpeed" type="number" step="0.5" data-prop="turnSpeed" value="${p.turnSpeed ?? 5.5}" /></label>`);
+      extras.push(`<label for="ed-p-turnSpeed">turnSpeed <input id="ed-p-turnSpeed" type="number" step="0.5" data-prop="turnSpeed" value="${p.turnSpeed ?? 7.2}" /></label>`);
       extras.push(`<label for="ed-p-leashRange">leashRange <input id="ed-p-leashRange" type="number" data-prop="leashRange" value="${p.leashRange ?? Math.round((p.range ?? 160) * 1.85)}" /></label>`);
     }
     if (obj.type === 'vortex_tracker') {
@@ -1881,15 +1884,15 @@ class TrustNothingApp {
       extras.push(`<label for="ed-p-textZh">textZh <input id="ed-p-textZh" type="text" data-prop="textZh" value="${p.textZh ?? '前方安全 ↓'}" /></label>`);
       extras.push(`<label for="ed-p-textEn">textEn <input id="ed-p-textEn" type="text" data-prop="textEn" value="${p.textEn ?? 'SAFE AHEAD ↓'}" /></label>`);
       extras.push(`<label for="ed-p-dropY">dropY <input id="ed-p-dropY" type="number" data-prop="dropY" value="${p.dropY ?? ''}" /></label>`);
-      extras.push(`<label for="ed-p-rattleTime">rattleTime <input id="ed-p-rattleTime" type="number" step="0.02" data-prop="rattleTime" value="${p.rattleTime ?? 0.16}" /></label>`);
+      extras.push(`<label for="ed-p-rattleTime">rattleTime <input id="ed-p-rattleTime" type="number" step="0.02" data-prop="rattleTime" value="${p.rattleTime ?? 0.09}" /></label>`);
     }
     if (obj.type === 'launch_floor') {
-      extras.push(`<label for="ed-p-igniteDelay">igniteDelay <input id="ed-p-igniteDelay" type="number" step="0.02" data-prop="igniteDelay" value="${p.igniteDelay ?? 0.16}" /></label>`);
+      extras.push(`<label for="ed-p-igniteDelay">igniteDelay <input id="ed-p-igniteDelay" type="number" step="0.02" data-prop="igniteDelay" value="${p.igniteDelay ?? 0.07}" /></label>`);
       extras.push(`<label for="ed-p-ejectVy">ejectVy <input id="ed-p-ejectVy" type="number" data-prop="ejectVy" value="${p.ejectVy ?? -160}" /></label>`);
     }
     if (obj.type === 'mimic_cloud') {
       extras.push(`<label for="ed-p-dropDist">dropDist <input id="ed-p-dropDist" type="number" data-prop="dropDist" value="${p.dropDist ?? 170}" /></label>`);
-      extras.push(`<label for="ed-p-telegraph">telegraph <input id="ed-p-telegraph" type="number" step="0.02" data-prop="telegraph" value="${p.telegraph ?? 0.18}" /></label>`);
+      extras.push(`<label for="ed-p-telegraph">telegraph <input id="ed-p-telegraph" type="number" step="0.02" data-prop="telegraph" value="${p.telegraph ?? 0.11}" /></label>`);
     }
     if (obj.type === 'conveyor_betray') {
       extras.push(`<label for="ed-p-pushSpeed">pushSpeed <input id="ed-p-pushSpeed" type="number" data-prop="pushSpeed" value="${p.pushSpeed ?? -185}" /></label>`);
@@ -2204,6 +2207,9 @@ class TrustNothingApp {
           ' ×' + points.length + (this.lastTrail.length ? ' · ' + this.lastCause + ' · ' + (this.lastTrail.length/60).toFixed(1) + 's' : '');
         this._drawHistory(1);
       }
+    } else {
+      this.accumulator = 0;
+      this.lastTime = performance.now();
     }
     this._syncWakeLock(this.screen === 'play' && !this.paused);
   }
@@ -2367,7 +2373,12 @@ class TrustNothingApp {
       c.deathTxt = deathTxt;
     }
     if (this._hudEls.hint) {
-      const hintTxt = fakeOff > 0 ? this.narrator.getPrankHudLabel('hint', this.lang()) : ('💡 ' + this.t('hint'));
+      if (fakeOff > 0) {
+        if (!c.prankHintLabel) c.prankHintLabel = this.narrator.getPrankHudLabel('hint', this.lang());
+      } else {
+        c.prankHintLabel = '';
+      }
+      const hintTxt = fakeOff > 0 ? c.prankHintLabel : ('💡 ' + this.t('hint'));
       if (c.hintTxt !== hintTxt) {
         this._hudEls.hint.textContent = hintTxt;
         c.hintTxt = hintTxt;
@@ -2532,6 +2543,7 @@ class TrustNothingApp {
     const close = () => {
       ov.classList.add('hidden');
       this.modalPaused = false;
+      this.accumulator = 0;
       this.lastTime = performance.now();
     };
     cancelBtn.onclick = close;
@@ -2654,6 +2666,12 @@ class TrustNothingApp {
     const body = this.root.querySelector('#mp-body');
     const pill = this.root.querySelector('#mp-status-pill');
     if (!body || !pill) return;
+    const prevChatInp = body.querySelector('#mp-chat-inp');
+    const prevChatVal = prevChatInp ? prevChatInp.value : '';
+    const hadChatFocus = !!(prevChatInp && typeof document !== 'undefined' && document.activeElement === prevChatInp);
+    const selStart = prevChatInp?.selectionStart ?? null;
+    const selEnd = prevChatInp?.selectionEnd ?? null;
+    const safeColor = (col) => (typeof col === 'string' && /^#[0-9a-fA-F]{6}$/.test(col) ? col : '#38bdf8');
 
     const statusMap = {
       budget: this._mpNotice('budget'),
@@ -2679,8 +2697,8 @@ class TrustNothingApp {
           const blameTxt = curMode === 'shared_fate' && p.blame ? ` · 💥${p.blame}` : '';
           return `
             <div class="tn-mp-player">
-              <span><span class="tn-dot" style="display:inline-block;margin-right:6px;background:${p.color}"></span><b>${p.name}</b>${isMe ? ' (You)' : ''}${p.isHost ? ` <span class="tn-rank-badge tn-rank-S">${this.t('mpHostBadge')}</span>` : ''}${rdy}</span>
-              <span style="color:var(--muted)">${p.levelId} · ${p.progress || 0}% · 💀${p.deaths} · 🏆${p.clears}${scoreTxt}${blameTxt}</span>
+              <span><span class="tn-dot" style="display:inline-block;margin-right:6px;background:${safeColor(p.color)}"></span><b>${this._escHtml(p.name)}</b>${isMe ? ' (You)' : ''}${p.isHost ? ` <span class="tn-rank-badge tn-rank-S">${this.t('mpHostBadge')}</span>` : ''}${rdy}</span>
+              <span style="color:var(--muted)">${this._escHtml(p.levelId)} · ${p.progress || 0}% · 💀${p.deaths} · 🏆${p.clears}${scoreTxt}${blameTxt}</span>
             </div>
           `;
         }).join('')
@@ -2688,13 +2706,13 @@ class TrustNothingApp {
 
     const recHtml = this.mp.records.length
       ? this.mp.records.slice(0, 8).map((r) =>
-          `<div class="tn-mp-player"><span><b>${r.player_name}</b> · ${r.level_id}</span><span>⏱ ${Number(r.best_time).toFixed(2)}s · 💀${r.deaths}</span></div>`
+          `<div class="tn-mp-player"><span><b>${this._escHtml(r.player_name)}</b> · ${this._escHtml(r.level_id)}</span><span>⏱ ${Number(r.best_time).toFixed(2)}s · 💀${r.deaths}</span></div>`
         ).join('')
       : `<div class="tn-help-line">${this.t('mpNoRecords')}</div>`;
 
     const chatHtml = this.mp.chatLog.length
       ? this.mp.chatLog.slice(-10).map((c) =>
-          `<div><b style="color:${c.color}">${c.name}:</b> ${c.text}</div>`
+          `<div><b style="color:${safeColor(c.color)}">${this._escHtml(c.name)}:</b> ${this._escHtml(c.text)}</div>`
         ).join('')
       : `<div class="tn-help-line" style="margin:0">—</div>`;
 
@@ -2709,13 +2727,13 @@ class TrustNothingApp {
           <div class="tn-set-group">
             <label for="mp-server-url">${this.t('mpServerUrl')}</label>
             <div class="tn-mp-row">
-              <input id="mp-server-url" class="tn-input" type="text" placeholder="${this.t('mpServerPlaceholder')}" value="${s.mpServerUrl || ''}" ${connected ? 'disabled' : ''} />
+              <input id="mp-server-url" class="tn-input" type="text" placeholder="${this.t('mpServerPlaceholder')}" value="${this._escHtml(s.mpServerUrl || '')}" ${connected ? 'disabled' : ''} />
               <button id="mp-test-btn" class="tn-btn tn-btn-xs">${this.t('mpTestConn')}</button>
             </div>
           </div>
           <div class="tn-set-group">
             <label for="mp-name">${this.t('mpNickname')}</label>
-            <input id="mp-name" class="tn-input" type="text" maxlength="16" value="${s.mpName || 'Pipo'}" ${connected ? 'disabled' : ''} />
+            <input id="mp-name" class="tn-input" type="text" maxlength="16" value="${this._escHtml(s.mpName || 'Pipo')}" ${connected ? 'disabled' : ''} />
           </div>
           <div class="tn-set-group">
             <span id="mp-color-label" class="tn-field-label">${this.t('mpColor')}</span>
@@ -2726,7 +2744,7 @@ class TrustNothingApp {
           <div class="tn-set-group">
             <label for="mp-room-code">${this.t('mpRoomCode')}</label>
             <div class="tn-mp-row">
-              <input id="mp-room-code" class="tn-input" type="text" maxlength="12" value="${curRoom}" ${connected ? 'disabled' : ''} />
+              <input id="mp-room-code" class="tn-input" type="text" maxlength="12" value="${this._escHtml(curRoom)}" ${connected ? 'disabled' : ''} />
               <button id="mp-rand-code" class="tn-btn tn-btn-xs" ${connected ? 'disabled' : ''}>${this.t('mpRandomCode')}</button>
             </div>
           </div>
@@ -2780,6 +2798,15 @@ class TrustNothingApp {
         </div>
       </div>
     `;
+
+    const restoredChatInp = body.querySelector('#mp-chat-inp');
+    if (restoredChatInp && prevChatVal) restoredChatInp.value = prevChatVal;
+    if (restoredChatInp && hadChatFocus) {
+      restoredChatInp.focus();
+      if (selStart !== null && selEnd !== null) {
+        try { restoredChatInp.setSelectionRange(selStart, selEnd); } catch {}
+      }
+    }
 
     const urlInp = body.querySelector('#mp-server-url');
     const nameInp = body.querySelector('#mp-name');

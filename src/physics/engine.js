@@ -587,11 +587,6 @@ class GameEngine {
 
   _updateExtraMode(dt) {
     if (!this.extraMode || this._isGhost || this.cleared) return;
-    if (this.extraGlitchTimer > 0) this.extraGlitchTimer = Math.max(0, this.extraGlitchTimer - dt);
-    if (this.extraHudPrankTimer > 0) {
-      this.extraHudPrankTimer = Math.max(0, this.extraHudPrankTimer - dt);
-      if (this.extraHudPrankTimer === 0) this.extraDeathFakeOffset = 0;
-    }
     this.extraEventTimer -= dt;
     if (this.extraEventTimer <= 0) {
       this.extraEventTimer = 7.5 + Math.random() * 5.5;
@@ -611,12 +606,6 @@ class GameEngine {
         this.emitNarrator('extra_enter', { extraMode: true });
       }
     }
-    if (this.fakeCountdownVal > 0 && !this.traps.some((t) => t.type === 'fake_countdown' && t.triggered && t.timer > 0)) {
-      this.fakeCountdownVal = Math.max(0, this.fakeCountdownVal - dt);
-      if (this.fakeCountdownVal === 0) {
-        this.showBanner(this.lang === 'zh-TW' ? '假的！繼續跑！' : 'BLUFF! KEEP RUNNING!', 1.0);
-      }
-    }
   }
 
   step(rawInput, dt = FIXED_DT) {
@@ -628,6 +617,22 @@ class GameEngine {
     if (this.fakeVictoryTimer > 0) this.fakeVictoryTimer = Math.max(0, this.fakeVictoryTimer - dt);
     if (this.fakeDeathTimer > 0) this.fakeDeathTimer = Math.max(0, this.fakeDeathTimer - dt);
     if (this.fakeInvincibleTimer > 0) this.fakeInvincibleTimer = Math.max(0, this.fakeInvincibleTimer - dt);
+    if (!this._isGhost && !this.cleared) {
+      if (this.extraGlitchTimer > 0) this.extraGlitchTimer = Math.max(0, this.extraGlitchTimer - dt);
+      if (this.extraHudPrankTimer > 0) {
+        this.extraHudPrankTimer = Math.max(0, this.extraHudPrankTimer - dt);
+        if (this.extraHudPrankTimer === 0) this.extraDeathFakeOffset = 0;
+      }
+      if (this.fakeCountdownVal > 0 && !this.traps.some((t) => t.type === 'fake_countdown' && t.triggered && t.timer > 0)) {
+        const prevSec = Math.ceil(this.fakeCountdownVal);
+        this.fakeCountdownVal = Math.max(0, this.fakeCountdownVal - dt);
+        if (this.fakeCountdownVal > 0 && Math.ceil(this.fakeCountdownVal) < prevSec) {
+          this.emitSfx('countdown');
+        } else if (this.fakeCountdownVal === 0) {
+          this.showBanner(this.lang === 'zh-TW' ? '假的！繼續跑！' : 'BLUFF! KEEP RUNNING!', 1.0);
+        }
+      }
+    }
     if (this.localBubbleTimer > 0) {
       this.localBubbleTimer = Math.max(0, this.localBubbleTimer - dt);
       if (this.localBubbleTimer === 0) this.localBubble = '';
@@ -979,6 +984,9 @@ class GameEngine {
       p.animState = (p.vy * this.gravityDir) < 0 ? 'jump' : 'fall';
     } else if (Math.abs(p.vx) > 25) {
       p.animState = (moveDir !== 0 && Math.sign(p.vx) !== moveDir) ? 'turn' : 'run';
+      if (p.animState === 'turn' && Math.abs(p.vx) > 95 && Math.random() < 0.45) {
+        this.spawnParticles(p.x + 10, p.y + (this.gravityDir > 0 ? p.h : 0), '#cbd5e1', 1);
+      }
       p.stepTimer -= simDt;
       if (p.stepTimer <= 0) {
         p.stepTimer = 0.22;
