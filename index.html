@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>別相信任何東西 V3.10.0 | Trust Nothing</title>
+  <title>別相信任何東西 V3.11.0 | Trust Nothing</title>
   <style>
     :root {
       color-scheme: dark;
@@ -1265,6 +1265,11 @@
     .tn-modal-wide { max-width: 580px; }
     .tn-modal h2, .tn-modal h3 { margin-bottom: 10px; font-size: 1.3rem; }
     .tn-modal-sub { font-size: 0.98rem; color: #cbd5e1; margin-bottom: 14px; line-height: 1.52; white-space: pre-line; }
+    #clear-chapter{color:#ffb477;font-size:14px;font-weight:800;letter-spacing:.055em;margin-bottom:6px}
+    #clear-stage{font-size:1.12rem;color:#e0f2fe;font-weight:800;margin-bottom:8px;overflow-wrap:anywhere}
+    #clear-feats:not(:empty){font-size:14px;color:#fcd34d;line-height:1.5;margin:6px 0}
+    #clear-comment:not(:empty){font-size:14px;line-height:1.5;color:#a5f3fc;border-top:1px solid #334155;padding-top:6px}
+    .tn-insp-grid label[hidden]{display:none}
     .tn-modal-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
     .tn-modal-row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
     .tn-textarea { width: 100%; background: #0b0f19; color: #e2e8f0; border: 1px solid var(--border); border-radius: 8px; padding: 8px; font-family: monospace; font-size: 0.92rem; user-select: text; -webkit-user-select: text; }
@@ -2100,7 +2105,7 @@ function drawWarden(ctx,g,reduced) {
 const TRANSLATIONS = {
   'zh-TW': {
     title: '別相信任何東西',
-    subtitle: 'TRUST NOTHING · V3.10.0',
+    subtitle: 'TRUST NOTHING · V3.11.0',
     tagline: '每一塊地板都在說謊，連旁白也在等你犯錯',
     play: '開始遊戲',
     continue: '繼續遊戲',
@@ -2393,7 +2398,7 @@ const TRANSLATIONS = {
   },
   en: {
     title: 'Trust Nothing',
-    subtitle: '別相信任何東西 · V3.10.0',
+    subtitle: '別相信任何東西 · V3.11.0',
     tagline: 'Every floor lies — and the narrator is rooting against you.',
     play: 'Play Game',
     continue: 'Continue',
@@ -2710,6 +2715,26 @@ const ACHIEVEMENTS = [
   { id: 'full_speedrun', nameZh: '全線速通王', nameEn: 'Speedrun Finisher', descZh: '於速通模式完成全部 50 關', descEn: 'Finish all 50 levels in Speedrun Mode', icon: '⏱️' },
   { id: 'extra_clear', nameZh: '崩壞主宰', nameEn: 'Glitch Sovereign', descZh: '於額外挑戰模式通關至少 10 關', descEn: 'Clear 10+ stages in Extra Glitch Mirror mode', icon: '👾' }
 ];
+for(const [id,icon,nameZh,nameEn,descZh,descEn] of [
+  ['kiln_win','K','磚家出走','Kiln Escape','通過磚窟機關道','Escape the Crooked Kiln'],
+  ['kiln_clean','K+','無須重燒','First Firing','磚窟零死亡通關','Clear the Kiln without dying'],
+  ['rift_first','∞','青色座標','First Beacon','觸碰首個無盡信標','Reach the first Rift beacon'],
+  ['rift_loop','∞Ⅰ','四季之外','Beyond Seasons','穿越無盡裂旅八個世界','Cross eight Rift worlds'],
+  ['rift_triple','∞Ⅲ','輪迴常客','Third Orbit','穿越無盡裂旅二十四個世界','Cross 24 Rift worlds'],
+  ['archive_first','X','拆封','Unsealed','首次通過外傳','Clear an archive stage'],
+  ['archive_ten','X10','失落的十頁','Ten Lost Pages','通過十個不同外傳關卡','Clear ten distinct archive stages'],
+  ['archive_full','X50','典藏完整','Full Collection','通過全部五十個外傳關卡','Clear all 50 archive stages'],
+  ['boss_first','VI','叩關','Gatecrasher','打敗第一位守關者','Defeat any warden'],
+  ['boss_full','♜','換我守門','My Watch','擊敗六位不同守關者','Defeat all six wardens'],
+  ['daily_set','Ⅲ','今日事今日畢','Day Trip','完成一次每日三關','Complete a daily triple'],
+  ['echo_win','◎','跑贏昨天','Ahead of Time','通過一關回聲追獵','Clear an echo stage'],
+  ['rank_plus','S+','比旁白還快','Beat the Punchline','主線獲得 S+','Earn S+ in the campaign'],
+  ['no_air','↑','腳踏實地','Grounded','主線有起跳且沒用空中補跳通關','Jump but never double-jump in a campaign clear'],
+  ['comeback','↺','今天非過不可','Not Leaving','同一主線關卡死五次以上後通關','Clear a campaign stage after five deaths in the same run'],
+  ['boo_clean','!','心臟夠大','Unflinching','遇到無傷驚嚇並零死亡過關','Survive a scare and finish without dying'],
+  ['chain_win','↗','骨牌終結者','Last Domino','在通關那條命中觸發至少兩段連動','Clear after two chain links in the winning life'],
+  ['no_hint_all','?','不需要說明書','No Manual','主線五十關皆曾不用提示通關','Clear all 50 campaign stages without hints']
+])ACHIEVEMENTS.push({id,icon,nameZh,nameEn,descZh,descEn});
 
 // === MODULE: src/save/saveManager.js ===
 // V3 Persistent SaveManager with strict schema validation, V1->V2->V3 migration, ghost RLE storage & narrator memory
@@ -2739,10 +2764,13 @@ function createDefaultSettings() {
     sfxVol: 0.85,
     muted: false,
     narratorOn: true,
+    chatter: true,
     screenShake: true,
     reduceMotion: false,
     antiFlash: false,
-    brickStyle: false,
+    brickStyle: true,
+    brickDefaultV2: true,
+    scares: true,
     showTouchDock: true,
     deathMarkers: true,
     ghostReplay: true,
@@ -2909,7 +2937,11 @@ function validateAndMigrateSave(raw) {
     screenShake: sRaw.screenShake !== undefined ? !!sRaw.screenShake : true,
     reduceMotion: !!sRaw.reduceMotion,
     antiFlash: !!sRaw.antiFlash,
-    brickStyle: !!sRaw.brickStyle,
+    // Before 3.11, false was written even when the theme had never been selected.
+    brickStyle: !sRaw.brickDefaultV2 || sRaw.brickStyle!==false,
+    brickDefaultV2: true,
+    scares: sRaw.scares!==false,
+    chatter: sRaw.chatter!==false,
     showTouchDock: sRaw.showTouchDock !== undefined ? !!sRaw.showTouchDock : true,
     deathMarkers: sRaw.deathMarkers !== undefined ? !!sRaw.deathMarkers : true,
     ghostReplay: sRaw.ghostReplay !== undefined ? !!sRaw.ghostReplay : true,
@@ -2976,6 +3008,7 @@ class SaveManager {
     this.onAchievement = null;
     this.onSettingsChanged = null;
     this._loadInitial();
+    this.checkFeats();
   }
 
   _loadInitial() {
@@ -3130,6 +3163,23 @@ class SaveManager {
     }
   }
 
+  checkFeats(run={}){
+    const d=this.data,t=d.trials;
+    const a=Object.keys(t.archives).length,b=Object.keys(t.bosses).length;
+    const rules={
+      kiln_win:t.kiln>0,kiln_clean:run.mode==='kiln'&&run.deaths===0,
+      rift_first:t.endless>=1,rift_loop:t.endless>=16,rift_triple:t.endless>=48,
+      archive_first:a>0,archive_ten:a>=10,archive_full:a>=50,
+      boss_first:b>0,boss_full:b>=6,daily_set:Object.keys(t.daily).length>0,
+      echo_win:Object.keys(t.echo).length>0,
+      rank_plus:Object.values(d.clearedLevels).some(l=>l.rank==='S+'),
+      no_air:run.story&&run.jumped&&!run.airUsed,comeback:run.story&&run.deaths>=5,
+      boo_clean:run.scared&&run.deaths===0,chain_win:run.links>=2,
+      no_hint_all:ALL_LEVELS.every(l=>d.noHintClears.includes(l.id))
+    };
+    for(const [id,earned] of Object.entries(rules))if(earned)this.unlockAchievement(id);
+  }
+
   unlockAchievement(id) {
     if (!this.data.achievements.includes(id)) {
       this.data.achievements.push(id);
@@ -3179,6 +3229,7 @@ class SaveManager {
       if (!migrated) return false;
       migrated.narratorMemory.saveImports += 1;
       this._applyDataInPlace(migrated);
+      this.checkFeats();
       this.save();
       return true;
     } catch {
@@ -4092,6 +4143,11 @@ class SoundEngine {
       case 'step':
         this._tone(155 + Math.random() * 35, 0.028, 'triangle', v * 0.045);
         break;
+      case 'boo':
+        this._noise(.055,v*.07);
+        this._tone(145,.16,'triangle',v*.15,665);
+        this._tone(480,.2,'sine',v*.11,110,.075);
+        break;
       case 'spike':
         this._tone(540, 0.075, 'sawtooth', v * 0.14, 175);
         break;
@@ -4213,7 +4269,7 @@ const EVENT_LINES = {
   death_spike: [
     { id: 'ds1', zh: '噗哧！那根尖刺出現的時機簡直是藝術品。', en: 'Pfft! The timing on that spike was pure art.' },
     { id: 'ds2', zh: '痛嗎？記住這個位置，下次我可能會換個地方藏喔。', en: 'Ouch! Memorize that spot—next time I might move it.' },
-    { id: 'ds3', zh: '你的反應速度比這根刺慢了整整 0.2 秒。', en: 'Your reflexes were a full 0.2 seconds behind that spike.' },
+    { id: 'ds3', zh: '你跟地刺同時抵達。它先簽到了。', en: 'A photo finish. The spike checked in first.' },
     { id: 'ds4', zh: '剛才地板好像特別熱情地親了你的腳底一下。', en: 'That floor sure gave your boots an enthusiastic kiss.' },
     { id: 'ds5', zh: '統計顯示：大多數玩家在這裡會喊出同一個字。', en: 'Statistically, most players say the exact same word here.' }
   ],
@@ -4341,6 +4397,72 @@ const PRANK_HUD_LABELS = {
   ]
 };
 
+// Hand-authored reactions, chosen from actual local run events. No network calls.
+const REACTIONS={
+  boo_jump:[
+    ['它沒碰你，你先跳了。這筆算誰的？','It never touched you. Who pressed jump?'],
+    ['剛才那是道具。你的起跳倒是真的。','Fake monster. Very real jump.'],
+    ['我只請它露個臉，你怎麼飛起來了？','I asked for a cameo. You took flight.']],
+  boo_run:[
+    ['你連看都沒回頭看。它有點受傷。','You kept running. Its feelings are hurt.'],
+    ['跑得這麼直，剛剛那隻算白演了。','Our actor got no reaction at all.'],
+    ['你走你的，牠嚇牠的。合作愉快。','You run, it screams. Great teamwork.']],
+  boo_calm:[
+    ['連跳都不跳一下？我得跟道具組談談。','Not even a hop? I need a word with props.'],
+    ['你在等它謝幕嗎？','Waiting for the curtain call?'],
+    ['這隻不咬人。別替下一隻下結論。','This one is harmless. No promises about the next.']],
+  domino:[
+    ['聽見第二聲了嗎？第一個開關只是負責叫醒它。','Hear that second click? The first was just a wake-up call.'],
+    ['一個按鈕，一串後果。','One button. Quite a few consequences.'],
+    ['有人按了門鈴，整棟樓都醒了。','Someone rang the bell. The whole building woke up.']],
+  same_spot:[
+    ['又是這一格。先換個起跳點試試。','Same spot. Try changing where you take off.'],
+    ['我們又見面了。這次先讓機關走一步？','Back here again. Let the trap move first?'],
+    ['這塊地我都會背了。換個節奏吧。','I know this tile by heart. Try another rhythm.']],
+  same_pit:[
+    ['又掉進同一個洞。試試從更遠處起跑。','Same pit. Try a longer run-up.'],
+    ['這個坑見過你了。先看對岸的落腳處。','This pit knows you. Check the far edge first.']],
+  past_spot:[
+    ['過了！上次我們就是在這裡打住的。','Past it! This is where we stopped last time.'],
+    ['剛剛那一格，上次還很囂張。','That tile was a lot cockier last time.'],
+    ['這次換你騙過它了。','You got the better of it this time.']],
+  close_exit:[
+    ['門就在旁邊。我剛剛連賀詞都準備好了。','Right by the door. I had a speech ready.'],
+    ['差一點就能讓我閉嘴了。','So close to shutting me up.']],
+  last_jump:[
+    ['你剛剛在空中又蹬了一腳。別再找第三下。','That was your midair jump. There is no third.'],
+    ['第二跳交出去了，接下來找塊地。','Second jump spent. Find a landing.']],
+  gravity_turn:[
+    ['先找腳下。對，現在是上面。','Look under your feet. Yes, up there.'],
+    ['天花板今天代班當地板。','The ceiling is filling in for the floor.']],
+  scout:[
+    ['你在等它先動？這倒是個好主意。','Waiting for it to move first? Smart.'],
+    ['你盯著開關，開關也在盯著你。','You are watching the switch. It is watching you.']],
+  turn_back:[
+    ['折返了？剛剛走過的路還算數嗎？','Backtracking? Is the old route still safe?'],
+    ['等等，你是不是發現我漏講了什麼？','Wait, did you spot something I left out?']],
+  save_mark:[
+    ['這裡是真的。我偶爾也會講實話。','This save is real. I do tell the truth sometimes.'],
+    ['這一段不用重走了。下一段另當別論。','No need to repeat that stretch. The next one, though…']],
+  clean_finish:[
+    ['零死亡。連我的笑話都沒機會用。','No deaths. I wasted a perfectly good joke.'],
+    ['你沒死，我得把剛才的劇本重寫了。','You survived. Time to rewrite the script.']],
+  comeback_finish:[
+    ['門開了。這次不用從頭再來。','Door open. No more restarts.'],
+    ['我一直在數你重來幾次。你只需要成功一次。','I counted every retry. You only needed one win.']],
+  finish:[
+    ['好，這扇門是真的。下一扇我沒檢查。','This door is real. I have not checked the next.'],
+    ['路牌說不行，你偏偏就過了。','The signs said no. You went anyway.']],
+  kiln_enter:[
+    ['你在看尖刺吧？我比較在意那些磚。','Watching the spikes? I am watching the bricks.'],
+    ['這裡連牆都有自己的行程表。','Even the walls here have a schedule.']],
+  quiet_run:[
+    ['這麼久沒出事，反而有點可疑。','It has been quiet. Suspiciously quiet.'],
+    ['別問我哪裡安全。上次我也猜錯。','Do not ask me what is safe. I guessed wrong too.']]
+};
+for(const [key,lines] of Object.entries(REACTIONS))
+  EVENT_LINES[key]=lines.map(([zh,en],i)=>({id:key+'_'+i,zh,en}));
+
 class NarratorSystem {
   constructor(settings, sound, persistentMemory = null) {
     this.settings = settings;
@@ -4350,6 +4472,9 @@ class NarratorSystem {
     this.timer = 0;
     this.cooldown = 0;
     this.outsmartCount = 0;
+    this.lastLine='';
+    this.pending=null;
+    this.lastFall=null;
     this.onOutsmartMilestone = null;
     // Persistent reference straight to SaveManager.data.narratorMemory when provided
     this.memory = persistentMemory || {
@@ -4365,6 +4490,7 @@ class NarratorSystem {
   }
 
   resetSession() {
+    this.pending=this.lastFall=null;
     this.usedIds.clear();
     this.outsmartCount = 0;
     this.currentText = '';
@@ -4373,15 +4499,21 @@ class NarratorSystem {
   }
 
   update(dt) {
+    if(!this.settings.narratorOn){this.pending=null;this.timer=0;return;}
     if (this.timer > 0) this.timer = Math.max(0, this.timer - dt);
     if (this.cooldown > 0) this.cooldown = Math.max(0, this.cooldown - dt);
+    if(this.pending && (this.pending.ttl-=dt)<=0)this.pending=null;
+    if(this.pending && this.cooldown<=0){
+      const event=this.pending.event;this.pending=null;this.react(event);
+    }
   }
 
   _pick(pool) {
     if (!pool || !pool.length) return null;
     const fresh = pool.filter((x) => !this.usedIds.has(x.id));
-    const list = fresh.length ? fresh : pool;
+    const list = fresh.length ? fresh : pool.length>1?pool.filter(x=>x.id!==this.lastLine):pool;
     const chosen = list[Math.floor(Math.random() * list.length)];
+    this.lastLine=chosen.id;
     this.usedIds.add(chosen.id);
     if (this.usedIds.size > 64) this.usedIds.clear();
     return chosen;
@@ -4391,7 +4523,7 @@ class NarratorSystem {
     if (!this.settings.narratorOn) return;
     this.currentText = this.settings.lang === 'en' ? en : zh;
     this.timer = dur;
-    this.cooldown = 1.4;
+    this.cooldown = this.settings.chatter===false?4:2.05;
     if (this.sound) this.sound.play('narrator');
   }
 
@@ -4402,8 +4534,68 @@ class NarratorSystem {
     return lang === 'en' ? item.en : item.zh;
   }
 
+  line(key){
+    const line=this._pick(EVENT_LINES[key]);
+    return this.settings.lang==='en'?line.en:line.zh;
+  }
+
+  react(event){
+    if(!this.settings.narratorOn||this.settings.chatter===false)return;
+    if(this.cooldown>0){
+      if(!this.pending||event.startsWith('boo_')||event==='past_spot')this.pending={event,ttl:2.3};
+      return;
+    }
+    const item=this._pick(EVENT_LINES[event]);
+    if(item)this.sayCustom(item.zh,item.en,2.4);
+  }
+
+  observe(g,dt){
+    if(!this.settings.narratorOn||this.settings.chatter===false||g._isGhost)return;
+    const p=g.player,f=this.lastFall;
+    if(g.elapsed<.04){this.prevDir=0;this.prevGrav=1;this.turnAt=-10;this.scouted=false;this.nextAside=10;}
+    if(f&&!f.passed&&f.id===g.level.id && Math.abs(f.x-g.level.spawn.x)>45 &&
+       (p.x-f.x)*Math.sign(f.x-g.level.spawn.x)>34){
+      f.passed=true;this.react('past_spot');
+    }
+    if(this.prevGrav!==g.gravityDir){this.prevGrav=g.gravityDir;this.react('gravity_turn');}
+    if(Math.abs(p.vx)>115){
+      const dir=Math.sign(p.vx);
+      if(this.prevDir&&dir!==this.prevDir&&g.elapsed-this.turnAt>6){this.turnAt=g.elapsed;this.react('turn_back');}
+      this.prevDir=dir;
+    }
+    if(!this.scouted && p.onGround && p.idleTimer>1.2 && g.elapsed>2 &&
+       (g.traps.some(t=>t.active&&t.triggered&&Math.abs(t.x-p.x)<180)||g.scanners?.some(s=>s.phase&&Math.abs(s.x-p.x)<200))){
+      this.scouted=true;this.react('scout');
+    }
+    if(g.elapsed>this.nextAside && this.cooldown<=0 && this.timer<=0){
+      this.nextAside=g.elapsed+14;this.react('quiet_run');
+    }
+  }
+
   emit(eventType, ctx = {}) {
     if (!this.settings.narratorOn) return;
+    if(eventType==='level_enter'){
+      this.pending=null;this.lastFall=null;this.cooldown=0;this.timer=0;
+      if(ctx.levelId==='K')eventType='kiln_enter';
+    }
+    if(eventType==='true_exit')this.memory.levelsClearedSession++;
+    if(eventType==='trap_outsmarted'){
+      this.outsmartCount++;
+      if(this.outsmartCount===10)this.onOutsmartMilestone?.();
+    }
+    if(['death_at_spot','repeated_death','death_fake_star'].includes(eventType)){
+      this.memory.totalSessionDeaths++;
+      this.pending=null;
+      const prev=this.lastFall;
+      const same=prev && prev.id===ctx.levelId && Math.hypot(prev.x-ctx.x,prev.y-ctx.y)<52;
+      this.lastFall={x:ctx.x,y:ctx.y,id:ctx.levelId,passed:false};
+      if(this.settings.chatter!==false&&(same||ctx.nearExit)){
+        this.cooldown=0;
+        this.react(same?(ctx.cause==='pit'?'same_pit':'same_spot'):'close_exit');
+        return;
+      }
+    }
+    if(REACTIONS[eventType]&&eventType!=='kiln_enter'){this.react(eventType);return;}
     const highPriority =
       eventType === 'true_exit' ||
       eventType === 'secret_found' ||
@@ -4451,18 +4643,13 @@ class NarratorSystem {
         ? this._pick(EVENT_LINES.extra_enter)
         : this._pick(CHAPTER_ARCS[ctx.chapter || 1] || CHAPTER_ARCS[1]);
     } else if (eventType === 'death_at_spot') {
-      this.memory.totalSessionDeaths = (this.memory.totalSessionDeaths || 0) + 1;
       const key = `death_${ctx.cause}`;
       item = this._pick(EVENT_LINES[key] || EVENT_LINES.death_generic);
     } else if (eventType === 'repeated_death') {
-      this.memory.totalSessionDeaths = (this.memory.totalSessionDeaths || 0) + 1;
       item = this._pick(EVENT_LINES.repeated_death);
     } else if (eventType === 'trap_outsmarted') {
-      this.outsmartCount += 1;
-      if (this.outsmartCount >= 10 && this.onOutsmartMilestone) this.onOutsmartMilestone();
       if (this.outsmartCount % 2 === 1) item = this._pick(EVENT_LINES.trap_outsmarted);
     } else if (eventType === 'true_exit') {
-      this.memory.levelsClearedSession = (this.memory.levelsClearedSession || 0) + 1;
       item = ctx.isFinal ? EVENT_LINES.final_ending[0] : this._pick(EVENT_LINES.true_exit);
     } else if (EVENT_LINES[eventType]) {
       item = this._pick(EVENT_LINES[eventType]);
@@ -4471,7 +4658,7 @@ class NarratorSystem {
     if (item) {
       this.currentText = this.settings.lang === 'en' ? item.en : item.zh;
       this.timer = eventType === 'true_exit' && ctx.isFinal ? 5.0 : 3.2;
-      this.cooldown = 1.8;
+      this.cooldown = this.settings.chatter===false?4:1.9;
       if (this.sound) this.sound.play('narrator');
     }
   }
@@ -4480,6 +4667,8 @@ class NarratorSystem {
 // === MODULE: src/traps/registry.js ===
 // V3.5 Registry of 80 distinct trap mechanisms across 6 categories (64 V1 + 6 V2 psych/meta + 4 V3.2 range-tracking + 6 V3.5 unexpected specials)
 const TRAP_REGISTRY = [
+  {type:'scare_pop',category:'psych',nameZh:'無傷驚嚇',nameEn:'Harmless Scare',descZh:'突然竄出的幽靈、蝙蝠或假尖牙。無碰撞，不觸發傷害。',descEn:'A ghost, bats or false jaws. No contact or outgoing chain.',color:'#d8b4fe',defaultW:42,defaultH:42,lethal:false,solid:false},
+  {type:'trick_relay',category:'psych',nameZh:'整人接力鈕',nameEn:'Trick Relay',descZh:'踩入或由前一機關啟動，倒數後喚醒連鎖目標。',descEn:'Enter or chain into this pad. It wakes the linked target after a short fuse.',color:'#facc15',defaultW:60,defaultH:24,lethal:false,solid:false},
   // === 1. TERRAIN DECEPTION (15) ===
   { type: 'disappear_floor', category: 'terrain', nameZh: '消失地板', nameEn: 'Vanishing Floor', descZh: '角色靠近或踩上時瞬間消失', descEn: 'Vanishes when stepped on or approached', color: '#8d6e63', defaultW: 60, defaultH: 30, lethal: false, solid: true },
   { type: 'crumble_floor', category: 'terrain', nameZh: '塌陷裂磚', nameEn: 'Crumble Brick', descZh: '踩踏後震動並在短暫延遲後墜落', descEn: 'Shakes and collapses shortly after contact', color: '#a1887f', defaultW: 60, defaultH: 30, lethal: false, solid: true },
@@ -4634,6 +4823,7 @@ function segmentIntersectsRect(x1, y1, x2, y2, r) {
 function initTrapState(spec) {
   const def = TRAP_MAP[spec.type] || { solid: false, lethal: false };
   const p = spec.props || {};
+  const propOnly=spec.type==='scare_pop'||spec.type==='trick_relay';
   return {
     id: spec.id,
     type: spec.type,
@@ -4647,8 +4837,8 @@ function initTrapState(spec) {
     oh: spec.h,
     vx: 0,
     vy: 0,
-    solid: p.solid !== undefined ? p.solid : !!def.solid,
-    lethal: p.lethal !== undefined ? p.lethal : !!def.lethal,
+    solid: !propOnly && (p.solid !== undefined ? p.solid : !!def.solid),
+    lethal: !propOnly && (p.lethal !== undefined ? p.lethal : !!def.lethal),
     active: true,
     visible: spec.type !== 'invisible_platform' && spec.type !== 'chain_spike',
     triggered: false,
@@ -4662,12 +4852,13 @@ function initTrapState(spec) {
     pathDir: 1,
     props: { ...p },
     triggerId: spec.triggerId || null,
-    chainTo: spec.chainTo || null,
+    chainTo: spec.type==='scare_pop'?null:spec.chainTo || null,
     delay: spec.delay || 0,
     path: spec.path ? spec.path.map((pt) => ({ ...pt })) : null
   };
 }
 function triggerTrap(trap, engine) {
+  if(trap.delayTimer>0)return;
   if (trap.delay > 0 && trap.delayTimer < 0 && !trap.triggered) {
     trap.delayTimer = trap.delay;
     return;
@@ -4676,7 +4867,21 @@ function triggerTrap(trap, engine) {
     trap.triggered = true;
     trap.phase = 1;
     trap.timer = 0;
-    if (trap.type === 'chain_spike' || trap.type === 'hidden_spike' || trap.type === 'jump_triggered_spike') {
+    if(trap.type==='scare_pop'){
+      trap.timer=.74;
+      trap.props._startX=engine.player.x;
+      trap.props._jump=false;
+      if(engine.scareQuiet>0||engine.narrator?.settings?.scares===false){
+        trap.phase=2;trap.timer=0;
+      }else{
+        engine.scareQuiet=1.6;
+        engine.scareCount++;
+        if(!engine.narrator?.settings?.reduceMotion && !engine.narrator?.settings?.antiFlash)engine.emitSfx('boo');
+      }
+    }else if(trap.type==='trick_relay'){
+      trap.timer=Math.max(.25,Math.min(4,Number(trap.props.fuse)||.55));
+      engine.emitSfx('switch');
+    }else if (trap.type === 'chain_spike' || trap.type === 'hidden_spike' || trap.type === 'jump_triggered_spike') {
       trap.visible = true;
       trap.lethal = true;
       trap.timer = trap.props.retract || 0;
@@ -4712,6 +4917,8 @@ function triggerTrap(trap, engine) {
 function fireChain(trap, engine) {
   if (trap.chainTo && !trap.chained) {
     trap.chained = true;
+    engine.chainCount++;
+    if(engine.chainCount===2)engine.emitNarrator('domino');
     engine.fireTarget(trap.chainTo);
   }
 }
@@ -4733,6 +4940,7 @@ function evaluatePassiveZones(engine) {
   }
 }
 function updateTraps(engine, dt, rawInput = {}) {
+  engine.scareQuiet=Math.max(0,engine.scareQuiet-dt);
   const player = engine.player;
   const pBox = engine.getPlayerHitbox();
 
@@ -4791,6 +4999,34 @@ function updateTraps(engine, dt, rawInput = {}) {
 
     const wasTriggeredBeforeStep = t.triggered;
     switch (t.type) {
+      case 'scare_pop': {
+        // A terminal effect. It cannot alter the player, terrain or another trap.
+        if(!t.triggered&&!p.linkOnly&&Math.abs(dx)<(p.range??85)&&Math.abs(dy)<165)triggerTrap(t,engine);
+        if(t.phase===1){
+          t.timer=Math.max(0,t.timer-dt);
+          if(rawInput.jumpPressed)p._jump=true;
+          if(!t.timer){
+            t.phase=2;
+            engine.emitNarrator(p._jump?'boo_jump':Math.abs(player.x-p._startX)>65?'boo_run':'boo_calm');
+          }
+        }else if(t.phase===2&&!p.linkOnly&&Math.abs(dx)>(p.range??85)+90&&engine.scareQuiet<=0){
+          t.triggered=false;t.phase=0;
+        }
+        break;
+      }
+      case 'trick_relay': {
+        if(!t.triggered&&!p.linkOnly&&rectsOverlap(pBox,t))triggerTrap(t,engine);
+        if(t.phase===1){
+          if(p.jumpTo && rawInput.jumpPressed)p._jumped=true;
+          t.timer-=dt;
+          if(t.timer<=0){
+            t.phase=2;t.timer=0;
+            if(p._jumped)t.chainTo=p.jumpTo;
+            fireChain(t,engine);
+          }
+        }
+        break;
+      }
       // === TERRAIN ===
       case 'disappear_floor': {
         const range = p.range ?? 58;
@@ -6379,10 +6615,15 @@ function updateTraps(engine, dt, rawInput = {}) {
 
     // Repeat cycles are local. Never amplify prank traffic or sync lane timing.
     if (!wasTriggeredBeforeStep && t.triggered && !t.sentThisLife && !p.highWire && !p.trip &&
+        t.type!=='scare_pop' && t.type!=='trick_relay' &&
         !engine._applyingRemoteTrap && engine.onTrapTrigger) {
       t.sentThisLife=true;
       engine.onTrapTrigger(t.id, t.type);
     }
+  }
+  // Propagate externally activated nodes without recursion. Each edge fires once.
+  for(const t of engine.traps){
+    if(t.triggered && t.chainTo && !t.chained && t.type!=='trick_relay')fireChain(t,engine);
   }
 }
 
@@ -7052,6 +7293,12 @@ class GameEngine {
   }
 
   resetInternalState() {
+    this.scareCount=0;
+    this.chainCount=0;
+    this.airUsed=false;
+    this.airUsedNarrated=false;
+    this.jumped=false;
+    this.scareQuiet=0;
     this.eye = null;
     this.nextEye = 0.65;
     this.player = {
@@ -7141,6 +7388,12 @@ class GameEngine {
   cloneState() {
     const copy = new GameEngine({ lang: this.lang, extraMode: this.extraMode });
     copy.level = this.level;
+    copy.scareCount=this.scareCount;
+    copy.chainCount=this.chainCount;
+    copy.airUsed=this.airUsed;
+    copy.airUsedNarrated=this.airUsedNarrated;
+    copy.jumped=this.jumped;
+    copy.scareQuiet=this.scareQuiet;
     if(this.kiln)copy.kiln={...this.kiln};
     if(this.level?.rift){
       copy.level={...this.level,rift:{...this.level.rift}};
@@ -7355,7 +7608,9 @@ class GameEngine {
   }
 
   emitNarrator(event, ctx) {
-    if (this.narrator) this.narrator.emit(event, ctx);
+    if(this.narrator)this.narrator.emit(event,{...ctx,x:this.player.x,y:this.player.y,
+      time:this.elapsed,levelId:this.level?.id,gravity:this.gravityDir,
+      nearExit:Math.hypot(this.player.x-this.exitPos.x,this.player.y-this.exitPos.y)<90});
   }
 
   showBanner(text, dur = 1.8) {
@@ -7754,6 +8009,7 @@ class GameEngine {
     if(this.kiln)stepKiln(this,dt);
     if (this.boss) tickBoss(this);
     if (!this.player.alive) return;
+    this.narrator?.observe?.(this,dt);
     if (this.player.emotionTimer > 0) {
       this.player.emotionTimer = Math.max(0, this.player.emotionTimer - dt);
       if (this.player.emotionTimer === 0) this.player.emotion = 'normal';
@@ -7892,9 +8148,11 @@ class GameEngine {
       p.squashX = 0.8;
       p.squashY = 1.24;
       this.emitSfx('jump');
+      this.jumped=true;
       if (!this._isGhost) this.onHaptic?.('jump');
       this.spawnParticles(p.x + 10, p.y + (this.gravityDir > 0 ? p.h : 0), '#e0f7fa', 6);
     } else if (input.jumpPressed && p.coyoteTimer <= 0 && p.airJumpsLeft > 0) {
+      this.airUsed=true;
       p.airJumpsLeft -= 1;
       p.vy = -345 * totalJumpScale * this.gravityDir;
       p.jumpBufferTimer = 0;
@@ -7905,6 +8163,7 @@ class GameEngine {
         p.vx = moveDir * Math.max(175, Math.abs(p.vx) * 0.85);
       }
       this.emitSfx('double_jump');
+      if(!this.airUsedNarrated){this.airUsedNarrated=true;this.emitNarrator('last_jump');}
       if (!this._isGhost) this.onHaptic?.('double_jump');
       this.spawnParticles(p.x + 10, p.y + (this.gravityDir > 0 ? p.h : 0), '#38bdf8', 10);
       this.spawnParticles(p.x + 10, p.y + (this.gravityDir > 0 ? p.h : 0), '#ffffff', 5);
@@ -8163,6 +8422,12 @@ function jumpWire(x, floor, w, inverted=false) {
 }
 function pulseGate(x, floor) {
   return {id:'pulse'+x,type:'laser_beam',x,y:floor-300,w:30,h:300,props:{trip:165}};
+}
+function scareAt(id,x,y,variant=0,linkOnly=false){
+  return {id,type:'scare_pop',x,y,w:42,h:42,props:{variant,linkOnly,range:86}};
+}
+function relayAt(id,x,y,chainTo,fuse=.55,linkOnly=false){
+  return {id,type:'trick_relay',x,y,w:60,h:24,chainTo,props:{fuse,linkOnly}};
 }
 function makeLevel(cfg) {
   const w = cfg.width || 32;
@@ -9601,6 +9866,36 @@ const ALL_LEVELS = [
   ...buildChapter5(),
   ...buildChapter6()
 ];
+// Hand-placed feints. Never attach a damaging output to a scare.
+for(const lv of ALL_LEVELS){
+  const add=(...items)=>lv.traps.push(...items);
+  const link=(from,to)=>{lv.traps.find(t=>t.id===from).chainTo=to;};
+  switch(lv.id){
+    case '1-1': add(scareAt('boo',326,346));break;
+    case '1-5': add(scareAt('boo',185,415,1));break;
+    case '1-7': link('cs1','boo');add(scareAt('boo',690,360,2,true));break;
+    case '2-1': link('fp1','boo');add(scareAt('boo',285,330,1,true));break;
+    case '2-5':
+      link('pb1','relay');
+      add(relayAt('relay',906,426,'boo',.45,true),scareAt('boo',945,345,2,true),
+        {id:'thorn',type:'falling_spike',x:1090,y:95,w:26,h:34,props:{range:0}});
+      lv.traps.find(t=>t.id==='relay').props.jumpTo='thorn';break;
+    case '2-6': link('rest','boo');add(scareAt('boo',755,275,0,true));break;
+    case '3-4': link('cs1','boo');add(scareAt('boo',420,470,1,true));break;
+    case '3-6': link('bs1','boo');add(scareAt('boo',545,303,2,true));break;
+    case '4-4':
+      link('cr1','relay');
+      add(relayAt('relay',624,486,'boo',.48,true),scareAt('boo',675,395,0,true),
+        {id:'backstab',type:'falling_spike',x:528,y:150,w:26,h:34,props:{range:0}});
+      lv.traps.find(t=>t.id==='relay').props.jumpTo='backstab';break;
+    case '4-7': add(scareAt('boo',703,340,2));break;
+    case '5-1': add(scareAt('boo',345,356,1));break;
+    case '5-5': link('sh1','relay');add(relayAt('relay',273,486,'boo',.48,true),scareAt('boo',330,395,0,true));break;
+    case '6-2': add(scareAt('boo',741,356,2));break;
+    case '6-7': link('ch4','boo');add(scareAt('boo',685,348,1,true));break;
+    case '6-9': add(scareAt('boo',993,398));break;
+  }
+}
 
 // === MODULE: src/levels/archives.js ===
 // Each character is a four-tile room. Layouts are authored, never rolled on load.
@@ -9719,6 +10014,7 @@ function riftRegion(anchor) {
   }
   [10,41,60,90].forEach((col,i)=>add(sky&&i%2?col+2:col+(cycle?pick()%3-1:0),order[i]));
   if(sky){add(25,biome===4?'duck':'jump',true);add(75,biome===4?'jump':'duck',true);}
+  if(!sky)traps.push(scareAt('rift_boo',at(25*30)-21,floor(25)*30-80,n%3));
   const spawnAt=col=>({x:at(col*30)-10,y:floor(col)*30-26});
   const mid=spawnAt(49),end=spawnAt(95);
   const lv=makeLevel({id:'∞',chapter,index:1,nameZh:zh,nameEn:en,width,height,tiles,traps,
@@ -9969,7 +10265,7 @@ function kilnStage(){
   const lv=makeLevel({id:'K',chapter:3,index:1,nameZh:'磚窟機關道',nameEn:'The Crooked Kiln',
     hintZh:'裂縫會翻面，先引它出手。矮通道用走的。藍箭頭會把你送上天花板，紅鈕是存檔點。門跑掉了就追！',
     hintEn:'Bait the cracked bricks. Walk under low teeth. Blue arrows flip gravity, red switches save. Chase the runaway door!',
-    width:w,height:h,tiles,traps:[],spawn:{x:280,y:424},exit:{x:4330,y:402,w:38,h:48}});
+    width:w,height:h,tiles,traps:[scareAt('hatch',2175,252,1),scareAt('bite',4125,356,2)],spawn:{x:280,y:424},exit:{x:4330,y:402,w:38,h:48}});
   lv[KILN]=true;
   return lv;
 }
@@ -10033,7 +10329,7 @@ function stepKiln(g,dt){
     kilnQuip(g,dir<0?'地板在上面！':'還是下面好。',dir<0?'Floor upstairs!':'Back down.');
   }
   if(k.stop+1<KILN_STOPS.length && x>=KILN_STOPS[k.stop+1][0]){
-    k.stop++;g.emitSfx('secret');kilnQuip(g,'記住這裡。','Saved here.');
+    k.stop++;g.emitSfx('secret');g.emitNarrator('save_mark');kilnQuip(g,'記住這裡。','Saved here.');
   }
   for(const [key,start] of [['flip',405],['press',685],['ceiling',2875],['blade',3450]]){
     if(!k[key]&&x>=start&&x<start+80){g.emitSfx('crumble');k[key]=dt;}
@@ -11059,7 +11355,7 @@ class GameRenderer {
       ctx.restore();
     }
 
-    const hasNarrator = !engine.kiln && !!(engine.narrator && engine.narrator.timer > 0 && engine.narrator.currentText);
+    const hasNarrator = this.settings.narratorOn!==false && !!(engine.narrator && engine.narrator.timer > 0 && engine.narrator.currentText);
     const hasPeers = !!(engine.remotePeers && engine.remotePeers.length);
     const narrH = isTouchHud ? 34 : 32;
     const progressBarY = hasNarrator ? topY + narrH + 4 : topY + 2;
@@ -12002,6 +12298,59 @@ class GameRenderer {
       ) continue;
 
       switch (t.type) {
+        case 'scare_pop': {
+          if(t.phase!==1||this.settings.scares===false)break;
+          const calm=this.settings.reduceMotion||antiFlash;
+          const age=1-t.timer/.74,variant=t.props.variant||0,p=engine.player;
+          ctx.save();
+          ctx.translate(t.x+t.w/2,engine.gravityDir>0?Math.min(t.y,p.y-52):Math.max(t.y,p.y+78));
+          ctx.globalAlpha=Math.max(0,Math.min(1,t.timer*5))*(calm?.65:1);
+          const size=calm?.65:Math.min(1,age*7)*(1+.14*Math.sin(age*6));
+          ctx.scale(size,size);
+          const rect=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h);};
+          const ink='#271933',white='#fff4da',red='#ff4757';
+          if(variant===1){
+            for(let i=-1;i<=1;i++){
+              ctx.save();ctx.translate(i*(calm?23:12+age*55),calm?0:-age*44+12*i*i);
+              const lift=calm?0:Math.sin(age*24+i)*6;
+              rect(-7,-6,14,14,ink);
+              for(const side of [-1,1]){
+                ctx.save();ctx.scale(side,1);
+                rect(3,-11,4,6,ink);rect(6,-4+lift*.3,9,8,ink);rect(12,-8+lift,9,7,ink);
+                rect(19,-11+lift,5,5,ink);rect(1,-2,4,3,'#ffcf3c');ctx.restore();
+              }
+              ctx.restore();
+            }
+          }else if(variant===2){
+            const gap=calm?8:5+Math.abs(Math.cos(age*7))*14;
+            for(const side of [-1,1]){
+              ctx.save();ctx.scale(1,side);
+              rect(-32,gap,64,10,ink);rect(-28,gap+3,56,4,red);
+              for(let i=-3;i<=3;i++){
+                rect(i*8-3,gap-6,6,8,white);rect(i*8-1,gap-10,2,5,white);
+              }
+              ctx.restore();
+            }
+          }else{
+            rect(-22,-17,44,36,ink);rect(-16,-24,32,42,ink);
+            rect(-17,-13,34,23,white);rect(-13,-19,26,29,white);
+            for(const x of [-14,4]){rect(x,-10,10,12,ink);rect(x+3,-7,4,5,red);}
+            rect(-6,4,12,8,ink);rect(-3,10,6,5,red);
+            for(let i=-1;i<=1;i++)rect(i*16-5,15,10,9,ink);
+          }
+          ctx.restore();break;
+        }
+        case 'trick_relay': {
+          ctx.fillStyle='#221d2b';ctx.fillRect(t.x,t.y+t.h-10,t.w,10);
+          ctx.fillStyle=t.phase===2?'#a8adb5':t.props._jumped?'#f43f5e':t.phase===1?'#ff7344':'#ffd75d';
+          ctx.fillRect(t.x+3,t.y+t.h-8,t.w-6,4);
+          if(t.phase!==2){
+            ctx.fillRect(t.x+9,t.y+t.h-17,t.w-18,7);
+            ctx.fillStyle='#fff2b4';
+            ctx.fillRect(t.x+9,t.y+t.h-17,(t.w-18)*(t.phase?Math.min(1,t.timer/(t.props.fuse||.55)):1),3);
+          }
+          break;
+        }
         case 'disappear_floor':
         case 'fake_solid':
         case 'pattern_breaker':
@@ -12865,6 +13214,25 @@ class GameRenderer {
 // === MODULE: src/editor/editor.js ===
 // V2 Production-Grade Local Level Editor: Multi-select, Copy/Paste, Property Inspector, Layers, Map Resize, Presets, Thumbnail & Full Validator
 const EDITOR_PRESETS = [
+  {id:'jump_fork',nameZh:'分岔：跳出落刺，不跳鬼臉',nameEn:'Jump: drop / stay: mask',
+    build:(x,y)=>{
+      const tag='fork_'+Math.random().toString(36).slice(2,9);
+      const plate=relayAt(tag+'r',x,y,tag+'m',.6);
+      plate.props.jumpTo=tag+'s';
+      return [plate,scareAt(tag+'m',x+90,y-60,0,true),
+        {id:tag+'s',type:'falling_spike',x:x+240,y:Math.max(30,y-180),w:26,h:34,props:{range:0}}];
+    }},
+  {id:'false_alarm',nameZh:'接力鈕＋無傷驚嚇',nameEn:'Relay + harmless scare',
+    build:(x,y)=>{
+      const tag='boo_'+Math.random().toString(36).slice(2,9);
+      return [relayAt(tag+'r',x,y,tag,.48),scareAt(tag,x+90,y-64,1,true)];
+    }},
+  {id:'double_cross',nameZh:'真陷阱：雙鈕接力落刺',nameEn:'Danger: domino drop',
+    build:(x,y)=>{
+      const tag='dom_'+Math.random().toString(36).slice(2,9);
+      return [relayAt(tag+'a',x,y,tag+'b',.35),relayAt(tag+'b',x+90,y,tag+'c',.35,true),
+        {id:tag+'c',type:'falling_spike',x:x+240,y:Math.max(30,y-180),w:26,h:34,props:{range:0}}];
+    }},
   {
     id: 'disappear_chain',
     nameZh: '消失橋 + 補刀刺',
@@ -13234,9 +13602,9 @@ class LevelEditor {
       obj.chainTo = String(val || '').trim() || null;
     } else {
       obj.props = obj.props || {};
-      if (key === 'textZh' || key === 'textEn' || key === 'breakId' || key === 'removeId') {
+      if (key === 'textZh' || key === 'textEn' || key === 'breakId' || key === 'removeId' || key==='jumpTo') {
         obj.props[key] = String(val ?? '');
-      } else if (key === 'unlockExit' || key === 'flipGravity' || key === 'explode') {
+      } else if (key === 'unlockExit' || key === 'flipGravity' || key === 'explode' || key==='linkOnly') {
         obj.props[key] = !!val;
       } else {
         obj.props[key] = Number(val) || 0;
@@ -13461,7 +13829,7 @@ class LevelEditor {
       const hit = this._findTrapAt(x, y);
       if (hit) {
         if (!this.chainSource) {
-          this.chainSource = hit;
+          this.chainSource = hit.type==='scare_pop'?null:hit;
         } else if (this.chainSource !== hit) {
           this._snapshot();
           this.chainSource.chainTo = hit.id;
@@ -13804,6 +14172,8 @@ class TrustNothingApp {
       const progress=this.save.data.trials;
       const practice=progress.endless>anchor;
       progress.endless=Math.max(progress.endless||0,anchor);
+      this.save.checkFeats();
+      this.engine.emitNarrator('save_mark');
       const saved=this.save.save();
       this.engine.showBanner((anchor%2?'':(zh?lv.nameZh:lv.nameEn)+' · ')+
         (practice?(zh?'練習信標':'Practice'):saved?(zh?'已存檔':'Saved'):(zh?'僅本次有效':'Session only'))+' #'+anchor,1.45);
@@ -14197,7 +14567,7 @@ class TrustNothingApp {
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
             <div class="tn-menu-brand">
-              <div class="tn-badge">V3.10.0 • 50 + 50 STAGES • 6 BOSSES • ∞</div>
+              <div class="tn-badge">V3.11.0 • 50 + 50 STAGES • 6 BOSSES • ∞</div>
               <h1 id="menu-title" class="tn-title"></h1>
               <div id="menu-subtitle" class="tn-subtitle"></div>
               <p id="menu-tagline" class="tn-tagline"></p>
@@ -14380,9 +14750,13 @@ class TrustNothingApp {
               <div class="tn-modal tn-modal-split">
                 <div class="tn-modal-info">
                   <div class="tn-modal-grabber" aria-hidden="true"></div>
+                  <div id="clear-chapter"></div>
                   <h2 id="clear-title"></h2>
+                  <div id="clear-stage"></div>
                   <p id="clear-stats" class="tn-modal-sub"></p>
                   <p id="run-result" class="tn-modal-sub"></p>
+                  <div id="clear-feats"></div>
+                  <div id="clear-comment"></div>
                 </div>
                 <div class="tn-modal-actions">
                   <button id="btn-next-level" class="tn-btn tn-btn-primary"></button>
@@ -14726,7 +15100,7 @@ class TrustNothingApp {
       const pal=CHAPTER_PALETTES[lv.chapter] || CHAPTER_PALETTES[1];
       g.fillStyle='#0c1221';g.fillRect(0,0,c.width,c.height);
       g.fillStyle=pal.accent;g.fillRect(0,0,1200,12);
-      g.font='bold 30px monospace';g.fillText('TRUST NOTHING  /  '+this.playMode.toUpperCase(),60,80);
+      g.font='bold 30px sans-serif';g.fillText('TRUST NOTHING  /  '+this._chapterLabel(lv),60,80,1080);
       g.fillStyle='#fff';g.font='bold 56px sans-serif';
       g.fillText(lv.id+'   '+(this.lang()==='en'?lv.nameEn:lv.nameZh),60,172,1080);
       g.fillStyle=pal.accent;g.font='bold 92px monospace';
@@ -15473,7 +15847,10 @@ class TrustNothingApp {
     const displayCard = `
       <section class="tn-set-card">
         <div class="tn-set-card-title">🎨 ${this.t('setDisplaySec')}</div>
-        <div class="tn-set-row"><label for="set-bricks"><input type="checkbox" id="set-bricks" ${s.brickStyle?'checked':''} /> ${this.lang()==='zh-TW'?'其他關卡也使用磚窟像素畫風':'Use kiln pixel art in other stages'}</label></div>
+        <div class="tn-set-row">
+          <label for="set-bricks"><input type="checkbox" id="set-bricks" ${s.brickStyle?'checked':''} /> ${zh?'磚瓦像素畫風（關閉可恢復章節美術）':'Brick theme (off for chapter art)'}</label>
+          <label for="set-scares"><input type="checkbox" id="set-scares" ${s.scares?'checked':''} /> ${zh?'無傷驚嚇與音效':'Harmless scares and stings'}</label>
+        </div>
         <div class="tn-set-grid-2">
           <div class="tn-set-group">
             <label for="set-lang">${this.t('language')}</label>
@@ -15519,6 +15896,7 @@ class TrustNothingApp {
         <div class="tn-set-row">
           <label for="set-mute"><input id="set-mute" type="checkbox" ${s.muted ? 'checked' : ''} /> ${this.t('mute')}</label>
           <label for="set-narrator"><input id="set-narrator" type="checkbox" ${s.narratorOn !== false ? 'checked' : ''} /> ${this.t('narratorOn')}</label>
+          <label for="set-chatter"><input id="set-chatter" type="checkbox" ${s.chatter?'checked':''} /> ${zh?'旁白多話模式：依操作即時吐槽':'More commentary: react to my play'}</label>
           <label for="set-shake"><input id="set-shake" type="checkbox" ${s.screenShake ? 'checked' : ''} /> ${this.t('screenShake')}</label>
           <label for="set-motion"><input id="set-motion" type="checkbox" ${s.reduceMotion ? 'checked' : ''} /> ${this.t('reduceMotion')}</label>
           <label for="set-flash"><input id="set-flash" type="checkbox" ${s.antiFlash ? 'checked' : ''} /> ${this.t('antiFlash')}</label>
@@ -15584,6 +15962,8 @@ class TrustNothingApp {
     bindRange('#set-sfxvol', '#lbl-sfxvol', (v) => `${Math.round(v * 100)}%`, (v, saveNow) => { s.sfxVol = v; if (saveNow) this.save.save(); });
     bind('#set-mute', (e) => { s.muted = e.target.checked; this.save.save(); });
     bind('#set-narrator', (e) => { s.narratorOn = e.target.checked; this.save.save(); });
+    bind('#set-chatter',e=>{s.chatter=e.target.checked;this.narrator.pending=null;this.save.save();});
+    bind('#set-scares',e=>{s.scares=e.target.checked;this.save.save();});
     bind('#set-shake', (e) => { s.screenShake = e.target.checked; this.save.save(); });
     bind('#set-motion', (e) => { s.reduceMotion = e.target.checked; this.save.save(); this._refreshTexts(); });
     bind('#set-bricks',e=>{s.brickStyle=e.target.checked;this.save.save();this._refreshTexts();});
@@ -15706,6 +16086,16 @@ class TrustNothingApp {
     const chainOpts = ['', ...this.editor.level.traps.filter((t) => t.id !== obj.id).map((t) => t.id)]
       .map((id) => `<option value="${id}" ${obj.chainTo === id ? 'selected' : ''}>${id || '(none)'}</option>`).join('');
     const extras = [];
+    if(obj.type==='scare_pop'){
+      const zh=this.lang()==='zh-TW';
+      extras.push(`<label>${zh?'驚嚇造型':'Scare'}<select data-prop="variant">${(zh?['鬼臉','蝙蝠群','假尖牙']:['Mask','Bats','Jaws']).map((n,i)=>'<option value="'+i+'" '+((p.variant||0)===i?'selected':'')+'>'+n+'</option>').join('')}</select></label>`);
+    }
+    if(obj.type==='trick_relay')extras.push(`<label>${this.lang()==='zh-TW'?'接力秒數':'Fuse (s)'}<input type="number" min=".25" max="4" step=".05" data-prop="fuse" value="${p.fuse??.55}"></label>`);
+    if(obj.type==='trick_relay'){
+      const options=['',...this.editor.level.traps.filter(t=>t.id!==obj.id).map(t=>t.id)];
+      extras.push(`<label>${this.lang()==='zh-TW'?'倒數時按跳改連':'On jump'}<select data-prop="jumpTo">${options.map(id=>`<option value="${id}" ${p.jumpTo===id?'selected':''}>${id||'(none)'}</option>`).join('')}</select></label>`);
+    }
+    if(['scare_pop','trick_relay'].includes(obj.type))extras.push(`<label class="tn-insp-check"><input type="checkbox" data-prop="linkOnly" ${p.linkOnly?'checked':''}>${this.lang()==='zh-TW'?'僅連動啟動':'Chain only'}</label>`);
     if(['offscreen_missile','falling_spike','jump_triggered_spike'].includes(obj.type)){
       const key=obj.type==='jump_triggered_spike'?'retract':'reload';
       extras.push(`<label>${this.lang()==='zh-TW'?'再觸發秒數（0 關）':'Rearm s (0 off)'}<input type="number" min="0" step="0.1" data-prop="${key}" value="${p[key]||0}"></label>`);
@@ -15787,6 +16177,7 @@ class TrustNothingApp {
       </div>
     `;
     insp.querySelectorAll('[data-prop]').forEach((inp) => {
+      if(obj.type==='scare_pop'&&['chainTo','moveX','moveY','speed'].includes(inp.dataset.prop))inp.parentNode.hidden=true;
       const labels={w:'寬度',h:'高度',range:'範圍',speed:'速度',delay:'延遲（秒）',moveX:'水平位移',moveY:'垂直位移',chainTo:'連鎖目標'};
       if(this.lang()==='zh-TW'&&labels[inp.dataset.prop])inp.parentNode.firstChild.textContent=labels[inp.dataset.prop];
       inp.addEventListener('change', () => {
@@ -15832,7 +16223,7 @@ class TrustNothingApp {
   _renderEditorUI() {
     const zh=this.lang()==='zh-TW',q=id=>this.root.querySelector('#ed-'+id);
     q('start').textContent=zh?'範本':'Templates';
-    q('find').placeholder=zh?'搜尋全部 80 種機關':'Search all 80 traps';
+    q('find').placeholder=zh?'搜尋全部 '+TRAP_REGISTRY.length+' 種機關':'Search all '+TRAP_REGISTRY.length+' traps';
     q('tabs').innerHTML=(zh?['地圖工具','機關庫']:['Build','Traps']).map((name,i)=>
       '<button class="tn-cat-btn '+(!!i===!!this.edCatalog?'active':'')+'">'+name+'</button>').join('');
     q('tabs').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{this.edCatalog=!!i;this._renderEditorUI();});
@@ -15971,6 +16362,7 @@ class TrustNothingApp {
     if (this.zeroDeathTimer) { clearTimeout(this.zeroDeathTimer); this.zeroDeathTimer = null; }
     this.currentLevelIdx = idx;
     this.playMode = mode;
+    this.achAtStart=new Set(this.save.data.achievements);
     this.engine.echoMode = mode === 'echo';
     this.engine.bossMode = mode === 'boss';
     this.lastTrail = [];
@@ -16128,6 +16520,19 @@ class TrustNothingApp {
     }
   }
 
+  _chapterLabel(lv){
+    const zh=this.lang()==='zh-TW';
+    if(this.playMode==='kiln')return zh?'特別篇 · 磚窟':'Special · Kiln';
+    if(this.playMode==='playtest')return zh?'自訂 · 試玩':'Custom · Test';
+    if(this.playMode==='archive'){
+      const pack=Math.floor(this.currentLevelIdx/10);
+      return (zh?'外傳第 '+(pack+1)+' 章':'Archive '+(pack+1))+' · '+ARCHIVES[pack]?.[zh?0:1];
+    }
+    const ch=this.t('chaptersList').find(c=>c.id===lv.chapter);
+    const mode=({boss:zh?'守關戰':'Warden',daily:zh?'每日':'Daily',echo:zh?'回聲':'Echo'})[this.playMode];
+    return (mode?mode+' · ':'')+(ch?.name||'');
+  }
+
   _onLevelClear(levelElapsed, ghostFrames = []) {
     const lv = this.engine.level;
     const noHint = !this.levelHintUsed;
@@ -16135,6 +16540,8 @@ class TrustNothingApp {
     const stats = this.save.data.trials;
     const zh = this.lang() === 'zh-TW';
     const result = this.root.querySelector('#run-result');
+    this.root.querySelector('#clear-chapter').textContent=this._chapterLabel(lv);
+    this.root.querySelector('#clear-stage').textContent=(this.playMode==='playtest'?'':lv.id+' · ')+(zh?lv.nameZh:lv.nameEn);
     const prev = this.playMode === 'echo' ? stats.echo[lv.id] : this.save.data.clearedLevels[lv.id]?.bestTime;
     result.textContent = this.playMode === 'playtest' ? '' : 'S+ ' + stageGoals(lv.id).plus + 's · S ' + stageGoals(lv.id).s + 's' +
       (prev ? ' · PB ' + prev.toFixed(2) + 's (' + (levelElapsed>prev?'+':'') + (levelElapsed-prev).toFixed(2) + 's)' : '');
@@ -16225,6 +16632,15 @@ class TrustNothingApp {
       this.root.querySelector('#btn-next-level').textContent=this.t('mainMenu');
       this.root.querySelector('#clear-stats').textContent=levelElapsed.toFixed(2)+'s · '+this.t('deaths')+' '+this.sessionDeaths;
     }
+    if(this.playMode!=='playtest'){
+      this.save.checkFeats({mode:this.playMode,story:ALL_LEVELS.includes(lv)&&!['daily','echo'].includes(this.playMode),
+        jumped:this.engine.jumped,airUsed:this.engine.airUsed,deaths:this.sessionDeaths,
+        scared:this.engine.scareCount>0,links:this.engine.chainCount});
+    }
+    const gained=this.playMode==='playtest'?[]:ACHIEVEMENTS.filter(a=>this.save.data.achievements.includes(a.id)&&!this.achAtStart?.has(a.id));
+    this.root.querySelector('#clear-feats').textContent=gained.length?(zh?'新成就：':'Unlocked: ')+gained.map(a=>zh?a.nameZh:a.nameEn).join(' · '):'';
+    const talk=this.save.data.settings.narratorOn&&this.save.data.settings.chatter;
+    this.root.querySelector('#clear-comment').textContent=talk?this.narrator.line(this.sessionDeaths>=5?'comeback_finish':this.sessionDeaths?'finish':'clean_finish'):'';
     this.root.querySelector('#overlay-clear').classList.remove('hidden');
   }
 

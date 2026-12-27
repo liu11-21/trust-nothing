@@ -698,7 +698,7 @@ class GameRenderer {
       ctx.restore();
     }
 
-    const hasNarrator = !engine.kiln && !!(engine.narrator && engine.narrator.timer > 0 && engine.narrator.currentText);
+    const hasNarrator = this.settings.narratorOn!==false && !!(engine.narrator && engine.narrator.timer > 0 && engine.narrator.currentText);
     const hasPeers = !!(engine.remotePeers && engine.remotePeers.length);
     const narrH = isTouchHud ? 34 : 32;
     const progressBarY = hasNarrator ? topY + narrH + 4 : topY + 2;
@@ -1641,6 +1641,59 @@ class GameRenderer {
       ) continue;
 
       switch (t.type) {
+        case 'scare_pop': {
+          if(t.phase!==1||this.settings.scares===false)break;
+          const calm=this.settings.reduceMotion||antiFlash;
+          const age=1-t.timer/.74,variant=t.props.variant||0,p=engine.player;
+          ctx.save();
+          ctx.translate(t.x+t.w/2,engine.gravityDir>0?Math.min(t.y,p.y-52):Math.max(t.y,p.y+78));
+          ctx.globalAlpha=Math.max(0,Math.min(1,t.timer*5))*(calm?.65:1);
+          const size=calm?.65:Math.min(1,age*7)*(1+.14*Math.sin(age*6));
+          ctx.scale(size,size);
+          const rect=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h);};
+          const ink='#271933',white='#fff4da',red='#ff4757';
+          if(variant===1){
+            for(let i=-1;i<=1;i++){
+              ctx.save();ctx.translate(i*(calm?23:12+age*55),calm?0:-age*44+12*i*i);
+              const lift=calm?0:Math.sin(age*24+i)*6;
+              rect(-7,-6,14,14,ink);
+              for(const side of [-1,1]){
+                ctx.save();ctx.scale(side,1);
+                rect(3,-11,4,6,ink);rect(6,-4+lift*.3,9,8,ink);rect(12,-8+lift,9,7,ink);
+                rect(19,-11+lift,5,5,ink);rect(1,-2,4,3,'#ffcf3c');ctx.restore();
+              }
+              ctx.restore();
+            }
+          }else if(variant===2){
+            const gap=calm?8:5+Math.abs(Math.cos(age*7))*14;
+            for(const side of [-1,1]){
+              ctx.save();ctx.scale(1,side);
+              rect(-32,gap,64,10,ink);rect(-28,gap+3,56,4,red);
+              for(let i=-3;i<=3;i++){
+                rect(i*8-3,gap-6,6,8,white);rect(i*8-1,gap-10,2,5,white);
+              }
+              ctx.restore();
+            }
+          }else{
+            rect(-22,-17,44,36,ink);rect(-16,-24,32,42,ink);
+            rect(-17,-13,34,23,white);rect(-13,-19,26,29,white);
+            for(const x of [-14,4]){rect(x,-10,10,12,ink);rect(x+3,-7,4,5,red);}
+            rect(-6,4,12,8,ink);rect(-3,10,6,5,red);
+            for(let i=-1;i<=1;i++)rect(i*16-5,15,10,9,ink);
+          }
+          ctx.restore();break;
+        }
+        case 'trick_relay': {
+          ctx.fillStyle='#221d2b';ctx.fillRect(t.x,t.y+t.h-10,t.w,10);
+          ctx.fillStyle=t.phase===2?'#a8adb5':t.props._jumped?'#f43f5e':t.phase===1?'#ff7344':'#ffd75d';
+          ctx.fillRect(t.x+3,t.y+t.h-8,t.w-6,4);
+          if(t.phase!==2){
+            ctx.fillRect(t.x+9,t.y+t.h-17,t.w-18,7);
+            ctx.fillStyle='#fff2b4';
+            ctx.fillRect(t.x+9,t.y+t.h-17,(t.w-18)*(t.phase?Math.min(1,t.timer/(t.props.fuse||.55)):1),3);
+          }
+          break;
+        }
         case 'disappear_floor':
         case 'fake_solid':
         case 'pattern_breaker':

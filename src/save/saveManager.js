@@ -25,10 +25,13 @@ function createDefaultSettings() {
     sfxVol: 0.85,
     muted: false,
     narratorOn: true,
+    chatter: true,
     screenShake: true,
     reduceMotion: false,
     antiFlash: false,
-    brickStyle: false,
+    brickStyle: true,
+    brickDefaultV2: true,
+    scares: true,
     showTouchDock: true,
     deathMarkers: true,
     ghostReplay: true,
@@ -195,7 +198,11 @@ function validateAndMigrateSave(raw) {
     screenShake: sRaw.screenShake !== undefined ? !!sRaw.screenShake : true,
     reduceMotion: !!sRaw.reduceMotion,
     antiFlash: !!sRaw.antiFlash,
-    brickStyle: !!sRaw.brickStyle,
+    // Before 3.11, false was written even when the theme had never been selected.
+    brickStyle: !sRaw.brickDefaultV2 || sRaw.brickStyle!==false,
+    brickDefaultV2: true,
+    scares: sRaw.scares!==false,
+    chatter: sRaw.chatter!==false,
     showTouchDock: sRaw.showTouchDock !== undefined ? !!sRaw.showTouchDock : true,
     deathMarkers: sRaw.deathMarkers !== undefined ? !!sRaw.deathMarkers : true,
     ghostReplay: sRaw.ghostReplay !== undefined ? !!sRaw.ghostReplay : true,
@@ -262,6 +269,7 @@ class SaveManager {
     this.onAchievement = null;
     this.onSettingsChanged = null;
     this._loadInitial();
+    this.checkFeats();
   }
 
   _loadInitial() {
@@ -416,6 +424,23 @@ class SaveManager {
     }
   }
 
+  checkFeats(run={}){
+    const d=this.data,t=d.trials;
+    const a=Object.keys(t.archives).length,b=Object.keys(t.bosses).length;
+    const rules={
+      kiln_win:t.kiln>0,kiln_clean:run.mode==='kiln'&&run.deaths===0,
+      rift_first:t.endless>=1,rift_loop:t.endless>=16,rift_triple:t.endless>=48,
+      archive_first:a>0,archive_ten:a>=10,archive_full:a>=50,
+      boss_first:b>0,boss_full:b>=6,daily_set:Object.keys(t.daily).length>0,
+      echo_win:Object.keys(t.echo).length>0,
+      rank_plus:Object.values(d.clearedLevels).some(l=>l.rank==='S+'),
+      no_air:run.story&&run.jumped&&!run.airUsed,comeback:run.story&&run.deaths>=5,
+      boo_clean:run.scared&&run.deaths===0,chain_win:run.links>=2,
+      no_hint_all:ALL_LEVELS.every(l=>d.noHintClears.includes(l.id))
+    };
+    for(const [id,earned] of Object.entries(rules))if(earned)this.unlockAchievement(id);
+  }
+
   unlockAchievement(id) {
     if (!this.data.achievements.includes(id)) {
       this.data.achievements.push(id);
@@ -465,6 +490,7 @@ class SaveManager {
       if (!migrated) return false;
       migrated.narratorMemory.saveImports += 1;
       this._applyDataInPlace(migrated);
+      this.checkFeats();
       this.save();
       return true;
     } catch {

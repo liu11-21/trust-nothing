@@ -57,6 +57,7 @@ function segmentIntersectsRect(x1, y1, x2, y2, r) {
 function initTrapState(spec) {
   const def = TRAP_MAP[spec.type] || { solid: false, lethal: false };
   const p = spec.props || {};
+  const propOnly=spec.type==='scare_pop'||spec.type==='trick_relay';
   return {
     id: spec.id,
     type: spec.type,
@@ -70,8 +71,8 @@ function initTrapState(spec) {
     oh: spec.h,
     vx: 0,
     vy: 0,
-    solid: p.solid !== undefined ? p.solid : !!def.solid,
-    lethal: p.lethal !== undefined ? p.lethal : !!def.lethal,
+    solid: !propOnly && (p.solid !== undefined ? p.solid : !!def.solid),
+    lethal: !propOnly && (p.lethal !== undefined ? p.lethal : !!def.lethal),
     active: true,
     visible: spec.type !== 'invisible_platform' && spec.type !== 'chain_spike',
     triggered: false,
@@ -85,12 +86,13 @@ function initTrapState(spec) {
     pathDir: 1,
     props: { ...p },
     triggerId: spec.triggerId || null,
-    chainTo: spec.chainTo || null,
+    chainTo: spec.type==='scare_pop'?null:spec.chainTo || null,
     delay: spec.delay || 0,
     path: spec.path ? spec.path.map((pt) => ({ ...pt })) : null
   };
 }
 function triggerTrap(trap, engine) {
+  if(trap.delayTimer>0)return;
   if (trap.delay > 0 && trap.delayTimer < 0 && !trap.triggered) {
     trap.delayTimer = trap.delay;
     return;
@@ -99,7 +101,21 @@ function triggerTrap(trap, engine) {
     trap.triggered = true;
     trap.phase = 1;
     trap.timer = 0;
-    if (trap.type === 'chain_spike' || trap.type === 'hidden_spike' || trap.type === 'jump_triggered_spike') {
+    if(trap.type==='scare_pop'){
+      trap.timer=.74;
+      trap.props._startX=engine.player.x;
+      trap.props._jump=false;
+      if(engine.scareQuiet>0||engine.narrator?.settings?.scares===false){
+        trap.phase=2;trap.timer=0;
+      }else{
+        engine.scareQuiet=1.6;
+        engine.scareCount++;
+        if(!engine.narrator?.settings?.reduceMotion && !engine.narrator?.settings?.antiFlash)engine.emitSfx('boo');
+      }
+    }else if(trap.type==='trick_relay'){
+      trap.timer=Math.max(.25,Math.min(4,Number(trap.props.fuse)||.55));
+      engine.emitSfx('switch');
+    }else if (trap.type === 'chain_spike' || trap.type === 'hidden_spike' || trap.type === 'jump_triggered_spike') {
       trap.visible = true;
       trap.lethal = true;
       trap.timer = trap.props.retract || 0;
@@ -135,6 +151,8 @@ function triggerTrap(trap, engine) {
 function fireChain(trap, engine) {
   if (trap.chainTo && !trap.chained) {
     trap.chained = true;
+    engine.chainCount++;
+    if(engine.chainCount===2)engine.emitNarrator('domino');
     engine.fireTarget(trap.chainTo);
   }
 }
@@ -156,6 +174,7 @@ function evaluatePassiveZones(engine) {
   }
 }
 function updateTraps(engine, dt, rawInput = {}) {
+  engine.scareQuiet=Math.max(0,engine.scareQuiet-dt);
   const player = engine.player;
   const pBox = engine.getPlayerHitbox();
 
@@ -214,6 +233,34 @@ function updateTraps(engine, dt, rawInput = {}) {
 
     const wasTriggeredBeforeStep = t.triggered;
     switch (t.type) {
+      case 'scare_pop': {
+        // A terminal effect. It cannot alter the player, terrain or another trap.
+        if(!t.triggered&&!p.linkOnly&&Math.abs(dx)<(p.range??85)&&Math.abs(dy)<165)triggerTrap(t,engine);
+        if(t.phase===1){
+          t.timer=Math.max(0,t.timer-dt);
+          if(rawInput.jumpPressed)p._jump=true;
+          if(!t.timer){
+            t.phase=2;
+            engine.emitNarrator(p._jump?'boo_jump':Math.abs(player.x-p._startX)>65?'boo_run':'boo_calm');
+          }
+        }else if(t.phase===2&&!p.linkOnly&&Math.abs(dx)>(p.range??85)+90&&engine.scareQuiet<=0){
+          t.triggered=false;t.phase=0;
+        }
+        break;
+      }
+      case 'trick_relay': {
+        if(!t.triggered&&!p.linkOnly&&rectsOverlap(pBox,t))triggerTrap(t,engine);
+        if(t.phase===1){
+          if(p.jumpTo && rawInput.jumpPressed)p._jumped=true;
+          t.timer-=dt;
+          if(t.timer<=0){
+            t.phase=2;t.timer=0;
+            if(p._jumped)t.chainTo=p.jumpTo;
+            fireChain(t,engine);
+          }
+        }
+        break;
+      }
       // === TERRAIN ===
       case 'disappear_floor': {
         const range = p.range ?? 58;
@@ -1802,9 +1849,14 @@ function updateTraps(engine, dt, rawInput = {}) {
 
     // Repeat cycles are local. Never amplify prank traffic or sync lane timing.
     if (!wasTriggeredBeforeStep && t.triggered && !t.sentThisLife && !p.highWire && !p.trip &&
+        t.type!=='scare_pop' && t.type!=='trick_relay' &&
         !engine._applyingRemoteTrap && engine.onTrapTrigger) {
       t.sentThisLife=true;
       engine.onTrapTrigger(t.id, t.type);
     }
+  }
+  // Propagate externally activated nodes without recursion. Each edge fires once.
+  for(const t of engine.traps){
+    if(t.triggered && t.chainTo && !t.chained && t.type!=='trick_relay')fireChain(t,engine);
   }
 }

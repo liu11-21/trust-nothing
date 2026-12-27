@@ -87,7 +87,7 @@ console.log('Running Trust Nothing V3 verification suite...\n');
 // 1. HTML build & syntax integrity
 check('Single-file HTML contains script & zero unclosed inline </script>', () => {
   const html = fs.readFileSync(path.join(ROOT, 'v2_trust_nothing.html'), 'utf8');
-  assert.ok(html.includes('<title>別相信任何東西 V3.10.0 | Trust Nothing</title>'), 'Title should be V3.10.0');
+  assert.ok(html.includes('<title>別相信任何東西 V3.11.0 | Trust Nothing</title>'), 'Title should be V3.11.0');
   assert.equal((html.match(/<\/script>/gi) || []).length, 1, 'Exactly one closing script tag');
 });
 
@@ -103,8 +103,8 @@ check('All 50 levels exist with unique IDs and valid spawn/exit', () => {
   }
 });
 
-check('All 80 traps registered, have behavior case, renderer case & campaign usage', () => {
-  assert.equal(T.TRAP_REGISTRY.length, 80);
+check('All 82 traps registered, have behavior case, renderer case & campaign usage', () => {
+  assert.equal(T.TRAP_REGISTRY.length, 82);
   const behSrc = fs.readFileSync(path.join(ROOT, 'src/traps/behaviors.js'), 'utf8');
   const renSrc = fs.readFileSync(path.join(ROOT, 'src/render/renderer.js'), 'utf8');
   for (const tr of T.TRAP_REGISTRY) {
@@ -128,11 +128,12 @@ check('All 50 levels have valid chainTo references', () => {
   }
 });
 
-check('Translations cover key zh-TW & en parity & 22 achievements', () => {
+check('Translations cover key zh-TW & en parity & 40 achievements', () => {
   const zhKeys = Object.keys(T.TRANSLATIONS['zh-TW']).sort();
   const enKeys = Object.keys(T.TRANSLATIONS.en).sort();
   assert.deepEqual(zhKeys, enKeys, 'zh-TW and en translation keys must match');
-  assert.equal(T.ACHIEVEMENTS.length, 22);
+  assert.equal(T.ACHIEVEMENTS.length, 40);
+  assert.equal(new Set(T.ACHIEVEMENTS.map(a=>a.id)).size,40);
 });
 
 // 3. Physics bug-fix verification
@@ -1575,7 +1576,7 @@ check('Director race keeps host in lobby and sends one attack per cooldown to ru
 
 check('Trial results never unlock campaign levels or overwrite campaign ghosts',()=>{
   const app=new T.TrustNothingApp();
-  app.root={querySelector:()=>({classList:{remove(){}}})};
+  app.root={querySelector:()=>({classList:{remove(){},add(){}}})};
   app.save.data.unlockedLevel=1;
   const before=JSON.stringify(app.save.data.clearedLevels);
   app.daily=T.dailyRun();
@@ -2358,6 +2359,88 @@ check('Kiln: bait catches blind sprint, four local respawns, clean campaign hand
   assert.equal(T.sanitizeTrials({kiln:-1}).kiln,undefined);
   const data=T.createDefaultSave();data.settings.brickStyle=true;
   assert.ok(T.validateAndMigrateSave(data).settings.brickStyle);
+});
+
+check('3.11 defaults: opt out of brick art once, keep it across reload and import',()=>{
+  const d=T.createDefaultSave();
+  assert.ok(d.settings.brickStyle&&d.settings.chatter&&d.settings.scares);
+  d.settings.brickStyle=false;d.settings.scares=false;d.settings.chatter=false;
+  const current=T.validateAndMigrateSave(JSON.parse(JSON.stringify(d)));
+  assert.ok(!current.settings.brickStyle&&!current.settings.scares&&!current.settings.chatter);
+  delete d.settings.brickDefaultV2;
+  assert.equal(T.validateAndMigrateSave(d).settings.brickStyle,true);
+});
+
+check('All three scares are terminal and match no-trap movement on every tick, including malformed flags',()=>{
+  for(const variant of [0,1,2])for(const touch of [false,true]){
+    const src=T.ALL_LEVELS.find(l=>l.id==='1-4');
+    const scare={type:'scare_pop',x:78,y:360,w:42,h:42,id:'boo',chainTo:'bad',props:{variant,lethal:true,solid:true}};
+    const spike={type:'chain_spike',id:'bad',x:90,y:420,w:30,h:30};
+    const base=new T.GameEngine({isTouchDevice:touch}),g=new T.GameEngine({isTouchDevice:touch,onTrapTrigger:()=>assert.fail('network')});
+    base.loadLevel({...src,traps:[]});g.loadLevel({...src,traps:[scare,spike]});
+    for(let f=0;f<145;f++){
+      const input={right:f>22,autoSprint:touch,jumpHeld:f>=27&&f<45,jumpPressed:f===27,jumpReleased:f===45};
+      base.step(input);g.step(input);
+      for(const k of ['x','y','vx','vy','onGround','alive','airJumpsLeft'])assert.equal(g.player[k],base.player[k],k);
+      assert.ok(!g.traps[0].lethal&&!g.traps[0].solid&&!g.traps[1].triggered);
+    }
+    assert.equal(g.scareCount,1);
+  }
+});
+
+check('Relay forks, timed domino propagation and cycles resolve once without recursion',()=>{
+  for(const jump of [false,true]){
+    const g=new T.GameEngine();
+    g.loadLevel(T.ALL_LEVELS.find(l=>l.id==='2-5'));
+    g.fireTarget('relay');
+    for(let i=0;i<35;i++)T.updateTraps(g,1/60,{jumpPressed:jump&&i===6});
+    assert.equal(g.traps.find(t=>t.id==='thorn').triggered,jump);
+    assert.equal(g.traps.find(t=>t.id==='boo').triggered,!jump);
+  }
+  const g=new T.GameEngine();
+  g.loadLevel(T.ALL_LEVELS.find(l=>l.id==='6-7'));
+  g.fireTarget('ch1');
+  for(let f=0;f<7;f++)T.updateTraps(g,1/60);
+  assert.ok(!g.traps.find(t=>t.id==='ch2').triggered);
+  for(let f=0;f<90;f++)T.updateTraps(g,1/60);
+  for(const id of ['ch2','ch3','ch4','boo'])assert.ok(g.traps.find(t=>t.id===id).triggered,id);
+  assert.equal(g.chainCount,4);
+  g.loadLevel({...g.level,traps:['a','b'].map((id,i)=>({type:'trick_relay',id,x:200,y:90,w:60,h:24,props:{linkOnly:true},chainTo:i?'a':'b'}))});
+  g.fireTarget('a');
+  for(let f=0;f<240;f++)T.updateTraps(g,1/60);
+  assert.equal(g.chainCount,2);
+});
+
+check('Narrator remembers missed events during cooldown, recognizes repeated falls and recovery, and respects mute',()=>{
+  const n=new T.NarratorSystem(T.createDefaultSettings(),null);
+  n.emit('level_enter',{chapter:1,levelId:'1-1'});
+  for(let i=0;i<2;i++)n.emit('death_at_spot',{cause:'pit',x:325,y:400,levelId:'1-1'});
+  assert.equal(n.memory.totalSessionDeaths,2);
+  assert.ok(T.EVENT_LINES.same_pit.some(l=>l.zh===n.currentText));
+  n.update(3);
+  n.observe({elapsed:2,gravityDir:1,player:{x:380,vx:180},level:{id:'1-1',spawn:{x:60}},traps:[]},1/60);
+  assert.ok(T.EVENT_LINES.past_spot.some(l=>l.zh===n.currentText));
+  n.emit('boo_jump');n.update(2.1);
+  assert.ok(T.EVENT_LINES.boo_jump.some(l=>l.zh===n.currentText));
+  n.settings.narratorOn=false;n.update(.01);n.emit('domino');
+  assert.equal(n.timer,0);
+  assert.equal(n.pending,null);
+});
+
+check('New feats cover existing records and actual run conditions without duplicate unlocks',()=>{
+  const s=new T.SaveManager();s.data=T.createDefaultSave();
+  const before=s.data.achievements.length;
+  s.checkFeats();assert.equal(s.data.achievements.length,before);
+  s.data.trials.endless=48;s.data.trials.kiln=20;
+  s.checkFeats({mode:'kiln',deaths:0,scared:true,links:2});
+  s.checkFeats({story:true,jumped:true,airUsed:false,deaths:5});
+  for(const id of ['kiln_win','kiln_clean','rift_first','rift_loop','rift_triple','comeback','no_air','boo_clean','chain_win'])
+    assert.equal(s.data.achievements.filter(a=>a===id).length,1,id);
+  const a=new T.TrustNothingApp();
+  for(const lang of ['en','zh-TW']){
+    a.save.data.settings.lang=lang;
+    for(const lv of T.ALL_LEVELS)assert.equal(a._chapterLabel(lv),T.TRANSLATIONS[lang].chaptersList[lv.chapter-1].name);
+  }
 });
 
 // Diagnostic, not a difficulty metric. Passive zones need not set triggered.

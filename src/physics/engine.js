@@ -52,6 +52,12 @@ class GameEngine {
   }
 
   resetInternalState() {
+    this.scareCount=0;
+    this.chainCount=0;
+    this.airUsed=false;
+    this.airUsedNarrated=false;
+    this.jumped=false;
+    this.scareQuiet=0;
     this.eye = null;
     this.nextEye = 0.65;
     this.player = {
@@ -141,6 +147,12 @@ class GameEngine {
   cloneState() {
     const copy = new GameEngine({ lang: this.lang, extraMode: this.extraMode });
     copy.level = this.level;
+    copy.scareCount=this.scareCount;
+    copy.chainCount=this.chainCount;
+    copy.airUsed=this.airUsed;
+    copy.airUsedNarrated=this.airUsedNarrated;
+    copy.jumped=this.jumped;
+    copy.scareQuiet=this.scareQuiet;
     if(this.kiln)copy.kiln={...this.kiln};
     if(this.level?.rift){
       copy.level={...this.level,rift:{...this.level.rift}};
@@ -355,7 +367,9 @@ class GameEngine {
   }
 
   emitNarrator(event, ctx) {
-    if (this.narrator) this.narrator.emit(event, ctx);
+    if(this.narrator)this.narrator.emit(event,{...ctx,x:this.player.x,y:this.player.y,
+      time:this.elapsed,levelId:this.level?.id,gravity:this.gravityDir,
+      nearExit:Math.hypot(this.player.x-this.exitPos.x,this.player.y-this.exitPos.y)<90});
   }
 
   showBanner(text, dur = 1.8) {
@@ -754,6 +768,7 @@ class GameEngine {
     if(this.kiln)stepKiln(this,dt);
     if (this.boss) tickBoss(this);
     if (!this.player.alive) return;
+    this.narrator?.observe?.(this,dt);
     if (this.player.emotionTimer > 0) {
       this.player.emotionTimer = Math.max(0, this.player.emotionTimer - dt);
       if (this.player.emotionTimer === 0) this.player.emotion = 'normal';
@@ -892,9 +907,11 @@ class GameEngine {
       p.squashX = 0.8;
       p.squashY = 1.24;
       this.emitSfx('jump');
+      this.jumped=true;
       if (!this._isGhost) this.onHaptic?.('jump');
       this.spawnParticles(p.x + 10, p.y + (this.gravityDir > 0 ? p.h : 0), '#e0f7fa', 6);
     } else if (input.jumpPressed && p.coyoteTimer <= 0 && p.airJumpsLeft > 0) {
+      this.airUsed=true;
       p.airJumpsLeft -= 1;
       p.vy = -345 * totalJumpScale * this.gravityDir;
       p.jumpBufferTimer = 0;
@@ -905,6 +922,7 @@ class GameEngine {
         p.vx = moveDir * Math.max(175, Math.abs(p.vx) * 0.85);
       }
       this.emitSfx('double_jump');
+      if(!this.airUsedNarrated){this.airUsedNarrated=true;this.emitNarrator('last_jump');}
       if (!this._isGhost) this.onHaptic?.('double_jump');
       this.spawnParticles(p.x + 10, p.y + (this.gravityDir > 0 ? p.h : 0), '#38bdf8', 10);
       this.spawnParticles(p.x + 10, p.y + (this.gravityDir > 0 ? p.h : 0), '#ffffff', 5);

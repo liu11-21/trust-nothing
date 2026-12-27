@@ -1,5 +1,24 @@
 // V2 Production-Grade Local Level Editor: Multi-select, Copy/Paste, Property Inspector, Layers, Map Resize, Presets, Thumbnail & Full Validator
 const EDITOR_PRESETS = [
+  {id:'jump_fork',nameZh:'分岔：跳出落刺，不跳鬼臉',nameEn:'Jump: drop / stay: mask',
+    build:(x,y)=>{
+      const tag='fork_'+Math.random().toString(36).slice(2,9);
+      const plate=relayAt(tag+'r',x,y,tag+'m',.6);
+      plate.props.jumpTo=tag+'s';
+      return [plate,scareAt(tag+'m',x+90,y-60,0,true),
+        {id:tag+'s',type:'falling_spike',x:x+240,y:Math.max(30,y-180),w:26,h:34,props:{range:0}}];
+    }},
+  {id:'false_alarm',nameZh:'接力鈕＋無傷驚嚇',nameEn:'Relay + harmless scare',
+    build:(x,y)=>{
+      const tag='boo_'+Math.random().toString(36).slice(2,9);
+      return [relayAt(tag+'r',x,y,tag,.48),scareAt(tag,x+90,y-64,1,true)];
+    }},
+  {id:'double_cross',nameZh:'真陷阱：雙鈕接力落刺',nameEn:'Danger: domino drop',
+    build:(x,y)=>{
+      const tag='dom_'+Math.random().toString(36).slice(2,9);
+      return [relayAt(tag+'a',x,y,tag+'b',.35),relayAt(tag+'b',x+90,y,tag+'c',.35,true),
+        {id:tag+'c',type:'falling_spike',x:x+240,y:Math.max(30,y-180),w:26,h:34,props:{range:0}}];
+    }},
   {
     id: 'disappear_chain',
     nameZh: '消失橋 + 補刀刺',
@@ -369,9 +388,9 @@ class LevelEditor {
       obj.chainTo = String(val || '').trim() || null;
     } else {
       obj.props = obj.props || {};
-      if (key === 'textZh' || key === 'textEn' || key === 'breakId' || key === 'removeId') {
+      if (key === 'textZh' || key === 'textEn' || key === 'breakId' || key === 'removeId' || key==='jumpTo') {
         obj.props[key] = String(val ?? '');
-      } else if (key === 'unlockExit' || key === 'flipGravity' || key === 'explode') {
+      } else if (key === 'unlockExit' || key === 'flipGravity' || key === 'explode' || key==='linkOnly') {
         obj.props[key] = !!val;
       } else {
         obj.props[key] = Number(val) || 0;
@@ -596,7 +615,7 @@ class LevelEditor {
       const hit = this._findTrapAt(x, y);
       if (hit) {
         if (!this.chainSource) {
-          this.chainSource = hit;
+          this.chainSource = hit.type==='scare_pop'?null:hit;
         } else if (this.chainSource !== hit) {
           this._snapshot();
           this.chainSource.chainTo = hit.id;

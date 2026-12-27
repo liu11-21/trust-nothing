@@ -63,6 +63,7 @@ function riftRegion(anchor) {
   }
   [10,41,60,90].forEach((col,i)=>add(sky&&i%2?col+2:col+(cycle?pick()%3-1:0),order[i]));
   if(sky){add(25,biome===4?'duck':'jump',true);add(75,biome===4?'jump':'duck',true);}
+  if(!sky)traps.push(scareAt('rift_boo',at(25*30)-21,floor(25)*30-80,n%3));
   const spawnAt=col=>({x:at(col*30)-10,y:floor(col)*30-26});
   const mid=spawnAt(49),end=spawnAt(95);
   const lv=makeLevel({id:'∞',chapter,index:1,nameZh:zh,nameEn:en,width,height,tiles,traps,

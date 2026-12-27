@@ -335,6 +335,11 @@ class SoundEngine {
       case 'step':
         this._tone(155 + Math.random() * 35, 0.028, 'triangle', v * 0.045);
         break;
+      case 'boo':
+        this._noise(.055,v*.07);
+        this._tone(145,.16,'triangle',v*.15,665);
+        this._tone(480,.2,'sine',v*.11,110,.075);
+        break;
       case 'spike':
         this._tone(540, 0.075, 'sawtooth', v * 0.14, 175);
         break;
