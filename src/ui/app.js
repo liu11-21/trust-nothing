@@ -439,7 +439,7 @@ class TrustNothingApp {
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
             <div class="tn-menu-brand">
-              <div class="tn-badge">V4.1.0 • 50 + 12 + 50 STAGES • 6 BOSSES • ∞</div>
+              <div class="tn-badge">V4.1.1 • 50 + 12 + 50 STAGES • 6 BOSSES • ∞</div>
               <h1 id="menu-title" class="tn-title"></h1>
               <div id="menu-subtitle" class="tn-subtitle"></div>
               <p id="menu-tagline" class="tn-tagline"></p>
@@ -449,6 +449,7 @@ class TrustNothingApp {
             <div class="tn-menu-actions">
               <div class="tn-menu-grid">
                 <button id="btn-continue" class="tn-btn tn-btn-primary"></button>
+                <button id="btn-midway" class="tn-btn"></button>
                 <button id="btn-kiln" class="tn-btn"></button>
                 <button id="btn-chapters" class="tn-btn"></button>
                 <button id="btn-modes" class="tn-btn"></button>
@@ -796,7 +797,16 @@ class TrustNothingApp {
       const idx = Math.min(ALL_LEVELS.length - 1, Math.max(0, this.save.data.unlockedLevel - 1));
       this.startLevel(idx, 'normal');
     });
-    $('#btn-chapters').addEventListener('click', () => { this.sound.unlock(); this.sound.play('ui'); this.showScreen('chapters'); });
+    $('#btn-midway').addEventListener('click',()=>{
+      this.sound.unlock();this.sound.play('ui');
+      this.selectedChapterTab=0;
+      this.showScreen('chapters');
+    });
+    $('#btn-chapters').addEventListener('click', () => {
+      this.sound.unlock();this.sound.play('ui');
+      if(this.selectedChapterTab===0)this.selectedChapterTab=1;
+      this.showScreen('chapters');
+    });
     $('#btn-modes').addEventListener('click', () => { this.sound.unlock(); this.sound.play('ui'); this.showScreen('modes'); });
     $('#btn-editor').addEventListener('click', () => { this.sound.unlock(); this.sound.play('ui'); this.showScreen('editor'); });
     $('#btn-achievements').addEventListener('click', () => { this.sound.unlock(); this.sound.play('ui'); this.showScreen('achievements'); });
@@ -1007,7 +1017,7 @@ class TrustNothingApp {
       const nextIdx = this.currentLevelIdx + 1;
       if(this.playMode==='midway'){
         if(nextIdx<MID_ROUTES.length)this.startLevel(nextIdx,'midway');
-        else {this.sound.stopMusic();this.showScreen('modes');}
+        else {this.sound.stopMusic();this.selectedChapterTab=0;this.showScreen('chapters');}
         return;
       }
       if (this.playMode === 'archive') {
@@ -1335,6 +1345,7 @@ class TrustNothingApp {
     $('#menu-tagline').textContent = this.t('tagline');
     $('#btn-continue').textContent = hasProgress ? `${this.t('continue')} (${this.save.data.unlockedLevel}/50)` : this.t('play');
     $('#btn-kiln').textContent=this.lang()==='zh-TW'?'磚窟機關道  ›':'The Crooked Kiln  ›';
+    $('#btn-midway').textContent=this.lang()==='zh-TW'?'中程篇 · 12 關':'Midway · 12 stages';
     $('#btn-chapters').textContent = this.t('chapters');
     $('#btn-modes').textContent = this.t('modes');
     $('#btn-editor').textContent = this.t('editor');
@@ -1503,7 +1514,10 @@ class TrustNothingApp {
     const gridEl = this.root.querySelector('#ch-levels-grid');
     const chapters = this.t('chaptersList');
 
-    tabsEl.innerHTML = chapters
+    const zh=this.lang()==='zh-TW',mid=this.selectedChapterTab===0;
+    const midTitle=zh?'中程篇 · 幕後磚廊':'Midway · Behind the Bricks';
+    this.root.querySelector('#ch-heading').textContent=mid?midTitle:this.t('chapters');
+    tabsEl.innerHTML = [{id:0,name:zh?'中程篇 · 12 關':'Midway · 12 stages',color:'#fbbf24'},...chapters]
       .map((c) => `<button class="tn-tab ${c.id === this.selectedChapterTab ? 'active' : ''}" data-ch="${c.id}" style="--ch-col:${c.color}">${c.name}</button>`)
       .join('');
     tabsEl.querySelectorAll('.tn-tab').forEach((b) => {
@@ -1513,6 +1527,28 @@ class TrustNothingApp {
       });
     });
 
+    gridEl.classList.toggle('tn-mid-grid',mid);
+    this.root.querySelector('#screen-chapters').scrollTop=0;
+    if(mid){
+      tabsEl.scrollLeft=0;
+      const times=this.save.data.trials.midway,locked=this.mp.isConnected();
+      descEl.textContent=locked?(zh?'請先離開聯機房間，再開始單人中程篇。':'Leave multiplayer to play Midway.'):
+        (zh?'可直接選關 · 每關都有中途復活點 · 已通關 ':'Choose any stage · Midpoint saves · Cleared ')+Object.keys(times).length+'/12';
+      gridEl.innerHTML=MID_BOOK.map((book,k)=>
+        `<h3 class="tn-mid-title">${zh?'第 '+(k+1)+' 章':'Act '+(k+1)} · ${book[zh?0:1]}</h3>`+
+        MID_ROUTES.slice(4*k,4*k+4).map((route,j)=>{
+          const i=k*4+j,id=midId(i),best=times[id];
+          return `<button class="tn-level-card ${best?'cleared':''}" data-mid="${i}" ${locked?'disabled':''}>
+            <div class="tn-lv-id">${id}</div><div class="tn-lv-name">${route[zh?0:1]}</div>
+            <div class="tn-lv-meta">${best?'PB '+best.toFixed(2)+'s':'S '+stageGoals(id).s+'s'}</div></button>`;
+        }).join('')).join('');
+      gridEl.querySelectorAll('[data-mid]').forEach(btn=>btn.addEventListener('click',()=>{
+        this.sound.unlock();this.sound.play('ui');
+        if(document.body.classList.contains('is-touch')&&this.save.data.settings.enforceLandscape!==false)this._enterFullscreenAndLandscape();
+        this.startLevel(Number(btn.dataset.mid),'midway');
+      }));
+      return;
+    }
     const curCh = chapters.find((c) => c.id === this.selectedChapterTab) || chapters[0];
     descEl.textContent = curCh.desc;
 
@@ -1575,13 +1611,7 @@ class TrustNothingApp {
     const open = archivesOpen(archives);
     const solo = this.mp.isConnected();
     const checkpoint=this.save.data.trials.endless||0;
-    const mid=this.save.data.trials.midway;
-    const nextMid=MID_ROUTES.findIndex((_,i)=>!mid[midId(i)]);
     const modes = [
-      {id:'midway',title:zh?'中程篇 · 幕後磚廊':'Midway · Behind the Bricks',icon:'M',locked:solo,
-        desc:solo?(zh?'請先離開聯機房間':'Leave the room first'):
-          (zh?'三章長廊。靠近看穿磚柱，聽第二聲再動。每關中途可復活。':'Three acts. Approach pillars to see through. Listen for the second click. Midpoint saves.')+
-          ' '+Object.keys(mid).length+'/'+MID_ROUTES.length},
       {id:'endless',title:zh?'無盡裂旅':'Endless Rift',icon:'∞',locked:solo,
         desc:solo?(zh?'請先離開聯機房間':'Leave the room first'):
         (zh?'八個世界，十一種機關。看地上黃線，站在線外觀察。裂橋要跑過，青色信標自動存檔。':'Eight worlds, eleven hazards. Watch from outside the amber marks. Run over cracks. Teal beacons save.')},
@@ -1612,11 +1642,6 @@ class TrustNothingApp {
           <div class="tn-mode-icon">${m.icon}</div>
           <h3>${m.title}</h3>
           <p>${m.desc}</p>
-          ${m.id==='midway'?'<select class="tn-select" id="mid-pick" aria-label="Midway">'+
-            MID_BOOK.map((book,k)=>'<optgroup label="'+book[zh?0:1]+'">'+MID_ROUTES.slice(4*k,4*k+4).map((route,j)=>{
-              const i=k*4+j,id=midId(i);
-              return '<option value="'+i+'" '+(i===nextMid?'selected':'')+'>'+id+' '+route[zh?0:1]+(mid[id]?' · '+mid[id].toFixed(2)+'s':'')+'</option>';
-            }).join('')+'</optgroup>').join('')+'</select>':''}
           ${m.id==='endless'&&checkpoint?'<select class="tn-select" id="rift-pick" aria-label="Checkpoint"><option value="'+checkpoint+'">'+(zh?'繼續':'Resume')+' #'+checkpoint+' · '+RIFT_WORLDS[Math.floor(checkpoint/2)%8][zh?0:1]+'</option><option value="0">'+(zh?'從頭練習（保留最遠紀錄）':'Practice from start (keep best)')+'</option></select>':''}
           ${m.id==='archive'?'<select class="tn-select" id="archive-pick" aria-label="Archives">'+
             ARCHIVES.map((pack,p)=>'<optgroup label="'+pack[zh?0:1]+'">'+pack[5].map((_,n)=>{
@@ -1636,9 +1661,6 @@ class TrustNothingApp {
         }
         this.speedrunTotal = 0;
         this.splits = [];
-        if(m==='midway'){
-          this.startLevel(Number(grid.querySelector('#mid-pick').value),m);return;
-        }
         if(m==='endless'){
           if(!this.mp.isConnected())this.startLevel(Number(grid.querySelector('#rift-pick')?.value||0),m);
           return;
@@ -2544,7 +2566,7 @@ class TrustNothingApp {
     this.root.querySelector('#btn-next-level').textContent =
       this.playMode === 'playtest' ? this.t('stopTest') : isFinal ? this.t('mainMenu') : this.t('nextLevel');
     if (this.playMode === 'daily' && this.daily.index === 2) this.root.querySelector('#btn-next-level').textContent = this.t('modes');
-    if(this.playMode==='midway'&&this.currentLevelIdx===MID_ROUTES.length-1)this.root.querySelector('#btn-next-level').textContent=this.t('modes');
+    if(this.playMode==='midway'&&this.currentLevelIdx===MID_ROUTES.length-1)this.root.querySelector('#btn-next-level').textContent=zh?'中程篇選關':'Midway stages';
     if (this.playMode === 'archive') {
       this.root.querySelector('#clear-stats').textContent=lv.id+' · '+levelElapsed.toFixed(2)+'s · '+this.t('deaths')+' '+this.sessionDeaths;
       if (this.currentLevelIdx===49 || (this.currentLevelIdx===39 && !archivesOpen(stats.archives))) {
