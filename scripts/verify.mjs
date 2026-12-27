@@ -61,6 +61,7 @@ const testJs = js.replace(
     TRANSLATIONS, ACHIEVEMENTS, SaveManager, createDefaultSave, createDefaultSettings, validateAndMigrateSave,
     encodeRLEInputs, decodeRLEInputs, encodeShareCode, decodeShareCode,
     NarratorSystem, EVENT_LINES, TRAP_REGISTRY, TRAP_MAP,
+    SoundEngine, AUDIO_BANK, DUB_LINES, TRAP_AUDIO, CHAPTER_ARCS,
     MultiplayerClient, MP_COLORS, normalizeServerHttpUrl, toWebSocketBaseUrl, generateRoomCode,
     Viewport2D, InputManager, GameEngine, GameRenderer, PIPO_FRAMES, PIPO_SPANS, FIXED_DT, TILE_SIZE, ALL_LEVELS,
     buildArena, makeLevel, quickSolvabilityCheck, validateLevel, updateTraps,
@@ -82,12 +83,12 @@ function check(name, fn) {
   console.log(`  PASS  ${name}`);
 }
 
-console.log('Running Trust Nothing V3 verification suite...\n');
+console.log('Running Trust Nothing V4 verification suite...\n');
 
 // 1. HTML build & syntax integrity
 check('Single-file HTML contains script & zero unclosed inline </script>', () => {
   const html = fs.readFileSync(path.join(ROOT, 'v2_trust_nothing.html'), 'utf8');
-  assert.ok(html.includes('<title>別相信任何東西 V3.11.0 | Trust Nothing</title>'), 'Title should be V3.11.0');
+  assert.ok(html.includes('<title>別相信任何東西 V4.0.0 | Trust Nothing</title>'), 'Title should be V4.0.0');
   assert.equal((html.match(/<\/script>/gi) || []).length, 1, 'Exactly one closing script tag');
 });
 
@@ -2441,6 +2442,35 @@ check('New feats cover existing records and actual run conditions without duplic
     a.save.data.settings.lang=lang;
     for(const lv of T.ALL_LEVELS)assert.equal(a._chapterLabel(lv),T.TRANSLATIONS[lang].chaptersList[lv.chapter-1].name);
   }
+});
+
+check('4.0 local sound bank: six dubbed chapter entries, event captions, trap variants and beds',()=>{
+  const lines=[...Object.values(T.CHAPTER_ARCS),...Object.values(T.EVENT_LINES)].flat().map(x=>x.zh);
+  assert.equal(new Set(T.DUB_LINES).size,20);
+  T.DUB_LINES.forEach((line,i)=>{
+    assert.ok(lines.includes(line),line);
+    assert.ok(T.AUDIO_BANK['v'+i].length>5000);
+  });
+  for(const key of [...T.TRAP_AUDIO.flatMap(k=>[k+1,k+2]),'wind','rain'])assert.ok(T.AUDIO_BANK[key].length>500,key);
+  const spoken=[],n=new T.NarratorSystem(T.createDefaultSettings(),{speak:t=>spoken.push(t)});
+  for(let chapter=1;chapter<=6;chapter++){
+    n.emit('level_enter',{chapter});
+    assert.equal(spoken.at(-1),T.DUB_LINES[chapter-1]);
+  }
+  n.settings.narratorOn=false;n.sayCustom('不應發音','muted');assert.equal(spoken.length,6);
+});
+
+check('4.0 voice and ambience settings migrate independently; mute cancels pending speech',()=>{
+  const d=T.createDefaultSave();
+  delete d.settings.voiceOn;delete d.settings.ambienceVol;
+  assert.equal(T.validateAndMigrateSave(d).settings.voiceOn,true);
+  Object.assign(d.settings,{voiceOn:false,voiceVol:4,ambienceVol:-1,masterVol:.5});
+  const s=T.validateAndMigrateSave(d).settings;
+  const a=new T.SoundEngine(s);
+  assert.equal(s.voiceOn,false);assert.equal(a._vol('voice'),.5);assert.equal(a._vol('ambience'),0);
+  s.muted=true;
+  for(const k of ['music','sfx','voice','ambience'])assert.equal(a._vol(k),0);
+  const token=a.voiceId;a.stopVoice();assert.ok(a.voiceId>token&&!a.talking);
 });
 
 // Diagnostic, not a difficulty metric. Passive zones need not set triggered.

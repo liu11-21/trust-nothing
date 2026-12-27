@@ -38,7 +38,7 @@ class TrustNothingApp {
       const zh=this.lang()==='zh-TW',lv=this.engine.level;
       if(anchor%2===0){
         this.renderer.triggerTransition();
-        this.sound.startMusic(lv.chapter);
+        this.sound.startMusic(lv.chapter,'endless');
         this.trail.length=0;
       }
       const progress=this.save.data.trials;
@@ -439,7 +439,7 @@ class TrustNothingApp {
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
             <div class="tn-menu-brand">
-              <div class="tn-badge">V3.11.0 • 50 + 50 STAGES • 6 BOSSES • ∞</div>
+              <div class="tn-badge">V4.0.0 • 50 + 50 STAGES • 6 BOSSES • ∞</div>
               <h1 id="menu-title" class="tn-title"></h1>
               <div id="menu-subtitle" class="tn-subtitle"></div>
               <p id="menu-tagline" class="tn-tagline"></p>
@@ -1201,6 +1201,7 @@ class TrustNothingApp {
   }
 
   showScreen(name) {
+    if(name!=='play'||(this.screen==='settings'&&this.paused))this.sound.stopVoice();
     this.screen = name;
     this._setHudMoreOpen(false);
     this.root.querySelectorAll('.tn-screen').forEach((el) => el.classList.add('hidden'));
@@ -1764,6 +1765,18 @@ class TrustNothingApp {
             <label for="set-sfxvol">${this.t('sfxVol')} (<span id="lbl-sfxvol">${Math.round(s.sfxVol * 100)}%</span>)</label>
             <input id="set-sfxvol" type="range" min="0" max="1" step="0.05" value="${s.sfxVol}" />
           </div>
+          <div class="tn-set-group">
+            <label for="set-amb">${zh?'環境聲':'Ambience'} (<span id="lbl-amb">${Math.round(s.ambienceVol*100)}%</span>)</label>
+            <input id="set-amb" type="range" min="0" max="1" step=".05" value="${s.ambienceVol}">
+          </div>
+          <div class="tn-set-group">
+            <label for="set-voicevol">${zh?'旁白音量':'Voice volume'} (<span id="lbl-voicevol">${Math.round(s.voiceVol*100)}%</span>)</label>
+            <input id="set-voicevol" type="range" min="0" max="1" step=".05" value="${s.voiceVol}">
+          </div>
+          <div class="tn-set-group">
+            <label><input type="checkbox" id="set-voice" ${s.voiceOn?'checked':''}> ${zh?'旁白配音':'Voice acting'}</label>
+            <button class="tn-btn tn-btn-sm" id="voice-test">${zh?'試聽旁白':'Test local voice'}</button>
+          </div>
         </div>
         <div class="tn-set-row">
           <label for="set-mute"><input id="set-mute" type="checkbox" ${s.muted ? 'checked' : ''} /> ${this.t('mute')}</label>
@@ -1828,12 +1841,26 @@ class TrustNothingApp {
       this._syncViewportMetrics();
     });
 
-    bind('#set-lang', (e) => { s.lang = e.target.value; this.engine.lang = s.lang; this.save.save(); this._refreshTexts(); this._renderSettings(); });
+    bind('#set-lang', (e) => { this.sound.stopVoice();s.lang = e.target.value; this.engine.lang = s.lang; this.save.save(); this._refreshTexts(); this._renderSettings(); });
     bindRange('#set-mvol', '#lbl-mvol', (v) => `${Math.round(v * 100)}%`, (v, saveNow) => { s.masterVol = v; if (saveNow) this.save.save(); });
     bindRange('#set-bgmvol', '#lbl-bgmvol', (v) => `${Math.round(v * 100)}%`, (v, saveNow) => { s.musicVol = v; if (saveNow) this.save.save(); });
     bindRange('#set-sfxvol', '#lbl-sfxvol', (v) => `${Math.round(v * 100)}%`, (v, saveNow) => { s.sfxVol = v; if (saveNow) this.save.save(); });
-    bind('#set-mute', (e) => { s.muted = e.target.checked; this.save.save(); });
-    bind('#set-narrator', (e) => { s.narratorOn = e.target.checked; this.save.save(); });
+    for(const [key,prop] of [['amb','ambienceVol'],['voicevol','voiceVol']]){
+      bindRange('#set-'+key,'#lbl-'+key,v=>Math.round(v*100)+'%',(v,save)=>{
+        s[prop]=v; this.sound.mix(); if(save)this.save.save();
+      });
+    }
+    body.querySelector('#set-mvol').addEventListener('input',()=>this.sound.mix());
+    for(const [key,prop] of [['mute','muted'],['narrator','narratorOn'],['voice','voiceOn']]){
+      bind('#set-'+key,e=>{s[prop]=e.target.checked;this.sound.stopVoice();this.save.save();});
+    }
+    body.querySelector('#voice-test').addEventListener('click',()=>{
+      this.sound.unlock();
+      if(!s.narratorOn||!s.voiceOn||!this.sound._vol('voice'))
+        return this.showToast(zh?'請開啟旁白、配音與音量':'Enable narration, voice and volume first.');
+      if(!zh&&!this.sound.localVoice())return this.showToast('Install a local English voice for speech. Captions remain available.');
+      this.sound.speak(zh?DUB_LINES[7]:'It never touched you. Who pressed jump?');
+    });
     bind('#set-chatter',e=>{s.chatter=e.target.checked;this.narrator.pending=null;this.save.save();});
     bind('#set-scares',e=>{s.scares=e.target.checked;this.save.save();});
     bind('#set-shake', (e) => { s.screenShake = e.target.checked; this.save.save(); });
@@ -2262,7 +2289,7 @@ class TrustNothingApp {
     if (mode === 'boss') this.narrator.sayCustom('紅區會傷人，白線縮完前快離開！','Get out of red zones before the white timer runs out!');
     if (mode === 'archive') this.narrator.sayCustom(lv.hintZh,lv.hintEn);
     this.renderer.triggerTransition();
-    this.sound.startMusic(lv.chapter);
+    this.sound.startMusic(lv.chapter,mode);
     this.showScreen('play');
     this.root.querySelector('#overlay-pause').classList.add('hidden');
     this.root.querySelector('#overlay-clear').classList.add('hidden');
@@ -2322,6 +2349,7 @@ class TrustNothingApp {
 
   togglePause(force) {
     this.paused = force !== undefined ? force : !this.paused;
+    if(this.paused)this.sound.stopVoice();
     this.root.querySelector('#overlay-pause').classList.toggle('hidden', !this.paused);
     if (this.paused) {
       const lv = this.engine.level;
