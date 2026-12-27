@@ -99,32 +99,12 @@ const CHAPTER_THEMES = {
   }
 };
 
-const DUB_LINES = [
-  "歡迎來到樂園！別緊張，這只是輕鬆的基礎教學關卡。",
-  "森林裡有些牆壁只是幻覺，但也有些地板只是空氣。祝你好運！",
-  "齒輪不會撒謊，但放在齒輪旁邊的我會。",
-  "溫馨提醒：天花板現在是地板，但尖刺還是尖刺。",
-  "既然地形困不住你，我只好直接動手改你的操作按鍵和視角了！",
-  "住手！你已經闖進核心控制室了！為什麼你還在往前走？！",
-  "你在看尖刺吧？我比較在意那些磚。",
-  "它沒碰你，你先跳了。這筆算誰的？",
-  "又是這一格。先換個起跳點試試。",
-  "這次換你騙過它了。",
-  "一個按鈕，一串後果。",
-  "切……算你過關。下一張地圖絕對讓你懷疑人生。",
-  "又掉進同一個洞。試試從更遠處起跑。",
-  "這裡連牆都有自己的行程表。",
-  "噗哧！那根尖刺出現的時機簡直是藝術品。",
-  "地心引力永遠是你最誠實的朋友！",
-  "系統紀錄：一次充滿戲劇張力的失誤。",
-  "你該不會愛上這個重生音效了吧？",
-  "太快了吧？！我連台詞都還沒唸完你就過關了！",
-  "咚！命中紅心，砲台今天加班加得很開心。"
-];
+const DUB_CLIPS = new Map(DUB_PAIRS.flatMap(([zh,en],i)=>[[zh,'v'+i],[en,'en'+i]]));
 const TRAP_AUDIO = ['spike','switch','crumble','laser','boo','gravity','relay'];
 class SoundEngine {
   constructor(settings) {
     this.buffers=new Map();
+    this.voiceCache=[];
     this.voiceId=0;
     this.variants={};
     this.sceneId=0;
@@ -214,6 +194,12 @@ class SoundEngine {
 
   _buffer(id) {
     if(!this.ctx || !AUDIO_BANK[id])return Promise.resolve(null);
+    // Keep at most six decoded lines. The compressed bank stays offline.
+    if(/^(v|en)\d+$/.test(id)){
+      this.voiceCache=this.voiceCache.filter(k=>k!==id);
+      this.voiceCache.push(id);
+      if(this.voiceCache.length>6)this.buffers.delete(this.voiceCache.shift());
+    }
     if(!this.buffers.has(id)){
       const decoded = new Promise((resolve,reject)=>{
         const bytes=Uint8Array.from(atob(AUDIO_BANK[id]),c=>c.charCodeAt(0));
@@ -245,18 +231,9 @@ class SoundEngine {
     this.voiceId++;
     clearTimeout(this.voiceTimeout);
     try{this.voice?.src.stop();}catch{}
-    if(this.utterance)window.speechSynthesis?.cancel();
-    this.voice=this.utterance=null;
+    this.voice=null;
     this.talking=false;
     this.mix();
-  }
-
-  localVoice(){
-    if(typeof window==='undefined'||!window.SpeechSynthesisUtterance)return null;
-    const lang=this.settings.lang==='en'?'en-US':'zh-TW';
-    const voices=window.speechSynthesis?.getVoices().filter(v=>v.localService)||[];
-    return voices.find(v=>v.lang.replace('_','-')===lang) ||
-      voices.find(v=>v.lang.startsWith(lang.slice(0,2)));
   }
 
   async speak(text){
@@ -265,22 +242,15 @@ class SoundEngine {
     if(!text||!this.ctx||!s.narratorOn||!s.voiceOn||!this._vol('voice'))return;
     const end=()=>{if(id===this.voiceId)this.stopVoice();};
     try{
-      const i=DUB_LINES.indexOf(text);
-      const buf=i<0?null:await this._buffer('v'+i);
+      const clip=DUB_CLIPS.get(text);
+      if(!clip)return;
+      const buf=await this._buffer(clip);
       if(id!==this.voiceId||!this._vol('voice'))return;
-      if(buf){
-        this.voice=this._sample(buf,this._vol('voice'));
-        this.voice.src.onended=end;
-      }else{
-        const voice=this.localVoice();
-        if(!voice){this.play('narrator');return;}
-        const u=this.utterance=new window.SpeechSynthesisUtterance(text);
-        u.lang=voice.lang;u.voice=voice;u.volume=this._vol('voice');
-        u.onend=u.onerror=()=>{if(id===this.voiceId){this.utterance=null;end();}};
-        window.speechSynthesis.speak(u);
-      }
+      if(!buf)return;
+      this.voice=this._sample(buf,this._vol('voice'));
+      this.voice.src.onended=end;
       this.talking=true;this.mix();
-      this.voiceTimeout=setTimeout(end,Math.max(12000,text.length*320));
+      this.voiceTimeout=setTimeout(end,(buf.duration+2)*1000);
     }catch{end();}
   }
 

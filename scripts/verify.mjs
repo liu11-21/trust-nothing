@@ -61,7 +61,7 @@ const testJs = js.replace(
     TRANSLATIONS, ACHIEVEMENTS, SaveManager, createDefaultSave, createDefaultSettings, validateAndMigrateSave,
     encodeRLEInputs, decodeRLEInputs, encodeShareCode, decodeShareCode,
     NarratorSystem, EVENT_LINES, TRAP_REGISTRY, TRAP_MAP,
-    SoundEngine, AUDIO_BANK, DUB_LINES, TRAP_AUDIO, CHAPTER_ARCS,
+    SoundEngine, AUDIO_BANK, DUB_PAIRS, DUB_CLIPS, TRAP_AUDIO, CHAPTER_ARCS,
     MultiplayerClient, MP_COLORS, normalizeServerHttpUrl, toWebSocketBaseUrl, generateRoomCode,
     Viewport2D, InputManager, GameEngine, GameRenderer, PIPO_FRAMES, PIPO_SPANS, FIXED_DT, TILE_SIZE, ALL_LEVELS,
     buildArena, makeLevel, quickSolvabilityCheck, validateLevel, updateTraps,
@@ -88,7 +88,7 @@ console.log('Running Trust Nothing V4 verification suite...\n');
 // 1. HTML build & syntax integrity
 check('Single-file HTML contains script & zero unclosed inline </script>', () => {
   const html = fs.readFileSync(path.join(ROOT, 'v2_trust_nothing.html'), 'utf8');
-  assert.ok(html.includes('<title>別相信任何東西 V4.0.0 | Trust Nothing</title>'), 'Title should be V4.0.0');
+  assert.ok(html.includes('<title>別相信任何東西 V4.0.1 | Trust Nothing</title>'), 'Title should be V4.0.1');
   assert.equal((html.match(/<\/script>/gi) || []).length, 1, 'Exactly one closing script tag');
 });
 
@@ -2444,18 +2444,68 @@ check('New feats cover existing records and actual run conditions without duplic
   }
 });
 
-check('4.0 local sound bank: six dubbed chapter entries, event captions, trap variants and beds',()=>{
-  const lines=[...Object.values(T.CHAPTER_ARCS),...Object.values(T.EVENT_LINES)].flat().map(x=>x.zh);
-  assert.equal(new Set(T.DUB_LINES).size,20);
-  T.DUB_LINES.forEach((line,i)=>{
-    assert.ok(lines.includes(line),line);
-    assert.ok(T.AUDIO_BANK['v'+i].length>5000);
-  });
+check('5-2 prism: no timer flip on either door, exit and re-entry rearm, reset and clones preserve state',()=>{
+  for(const touch of [false,true]){
+    const g=new T.GameEngine({isTouchDevice:touch});
+    g.loadLevel(T.ALL_LEVELS.find(l=>l.id==='5-2'));
+    let flips=0;
+    g.emitSfx=name=>{if(name==='glitch')flips++;};
+    for(const [x,expected,count] of [[314,true,1],[854,false,2],[854,true,3],[314,false,4]]){
+      g.player.x=x;g.player.y=480;
+      for(let i=0;i<600;i++){
+        g.step({});
+        assert.equal(g.cameraFlipped,expected);
+        assert.equal(g.gravityDir,1);assert.ok(g.player.alive);
+      }
+      assert.equal(flips,count);
+      const copy=g.cloneState();copy.step({});assert.equal(copy.cameraFlipped,expected);
+      g.player.y=335;g.step({});g.player.y=480;g.step({});
+      assert.equal(flips,count,'jumping above the same door must not rearm it');
+      g.player.x=x+65;g.step({});
+    }
+    g.player.x=314;g.step({});assert.ok(g.cameraFlipped);
+    g.resetLevel();assert.ok(!g.cameraFlipped);
+    g.player.x=314;g.player.y=480;g.step({});assert.ok(g.cameraFlipped);
+  }
+});
+
+check('5-2: both grounded devices and the jumping campaign replay leave the view upright',()=>{
+  for(const [route,touch] of [['grounded',false],['grounded',true],['campaign',false]]){
+    const g=new T.GameEngine({isTouchDevice:touch});
+    g.loadLevel(T.ALL_LEVELS.find(l=>l.id==='5-2'));
+    let prev=false,flips=0;
+    const inputs=JSON.parse(fs.readFileSync(path.join(ROOT,'scripts',route+'-routes.json'),'utf8'));
+    for(const m of T.decodeRLEInputs(inputs['5-2'])){
+      const down=!!(m&4),before=g.cameraFlipped;
+      g.step({left:!!(m&1),right:!!(m&2),jumpHeld:down,jumpPressed:down&&!prev,jumpReleased:!down&&prev});
+      if(g.cameraFlipped!==before)flips++;
+      prev=down;
+      assert.ok(g.player.alive);
+      if(g.cleared)break;
+    }
+    assert.ok(g.cleared&&!g.cameraFlipped);assert.equal(flips,2);
+  }
+});
+
+check('4.0.1: every bilingual authored line maps to recorded audio without system speech',()=>{
+  const lines=[...Object.values(T.CHAPTER_ARCS),...Object.values(T.EVENT_LINES)].flat().map(x=>[x.zh,x.en]);
+  for(let i=0;i<50;i+=10){
+    const lv=T.archiveStage(i);
+    lines.push([lv.hintZh,lv.hintEn]);
+  }
+  for(const m of js.matchAll(/\.sayCustom\('([^']+)',\s*'([^']+)'/g))lines.push([m[1],m[2]]);
+  assert.equal(T.DUB_CLIPS.size,lines.length*2);
+  for(const [zh,en] of lines){
+    const id=T.DUB_CLIPS.get(zh);
+    assert.ok(id,zh);assert.equal(T.DUB_CLIPS.get(en),'en'+id.slice(1),en);
+    for(const line of [zh,en])assert.ok(T.AUDIO_BANK[T.DUB_CLIPS.get(line)]?.length>5000,line);
+  }
+  assert.doesNotMatch(js,/speechSynthesis|SpeechSynthesisUtterance/);
   for(const key of [...T.TRAP_AUDIO.flatMap(k=>[k+1,k+2]),'wind','rain'])assert.ok(T.AUDIO_BANK[key].length>500,key);
   const spoken=[],n=new T.NarratorSystem(T.createDefaultSettings(),{speak:t=>spoken.push(t)});
   for(let chapter=1;chapter<=6;chapter++){
     n.emit('level_enter',{chapter});
-    assert.equal(spoken.at(-1),T.DUB_LINES[chapter-1]);
+    assert.ok(T.CHAPTER_ARCS[chapter].some(x=>x.zh===spoken.at(-1)));
   }
   n.settings.narratorOn=false;n.sayCustom('不應發音','muted');assert.equal(spoken.length,6);
 });

@@ -439,7 +439,7 @@ class TrustNothingApp {
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
             <div class="tn-menu-brand">
-              <div class="tn-badge">V4.0.0 • 50 + 50 STAGES • 6 BOSSES • ∞</div>
+              <div class="tn-badge">V4.0.1 • 50 + 50 STAGES • 6 BOSSES • ∞</div>
               <h1 id="menu-title" class="tn-title"></h1>
               <div id="menu-subtitle" class="tn-subtitle"></div>
               <p id="menu-tagline" class="tn-tagline"></p>
@@ -1775,7 +1775,7 @@ class TrustNothingApp {
           </div>
           <div class="tn-set-group">
             <label><input type="checkbox" id="set-voice" ${s.voiceOn?'checked':''}> ${zh?'旁白配音':'Voice acting'}</label>
-            <button class="tn-btn tn-btn-sm" id="voice-test">${zh?'試聽旁白':'Test local voice'}</button>
+            <button class="tn-btn tn-btn-sm" id="voice-test">${zh?'試聽旁白':'Preview narration'}</button>
           </div>
         </div>
         <div class="tn-set-row">
@@ -1858,8 +1858,7 @@ class TrustNothingApp {
       this.sound.unlock();
       if(!s.narratorOn||!s.voiceOn||!this.sound._vol('voice'))
         return this.showToast(zh?'請開啟旁白、配音與音量':'Enable narration, voice and volume first.');
-      if(!zh&&!this.sound.localVoice())return this.showToast('Install a local English voice for speech. Captions remain available.');
-      this.sound.speak(zh?DUB_LINES[7]:'It never touched you. Who pressed jump?');
+      this.sound.speak(DUB_PAIRS[7][zh?0:1]);
     });
     bind('#set-chatter',e=>{s.chatter=e.target.checked;this.narrator.pending=null;this.save.save();});
     bind('#set-scares',e=>{s.scares=e.target.checked;this.save.save();});
@@ -2540,7 +2539,7 @@ class TrustNothingApp {
     const gained=this.playMode==='playtest'?[]:ACHIEVEMENTS.filter(a=>this.save.data.achievements.includes(a.id)&&!this.achAtStart?.has(a.id));
     this.root.querySelector('#clear-feats').textContent=gained.length?(zh?'新成就：':'Unlocked: ')+gained.map(a=>zh?a.nameZh:a.nameEn).join(' · '):'';
     const talk=this.save.data.settings.narratorOn&&this.save.data.settings.chatter;
-    this.root.querySelector('#clear-comment').textContent=talk?this.narrator.line(this.sessionDeaths>=5?'comeback_finish':this.sessionDeaths?'finish':'clean_finish'):'';
+    this.root.querySelector('#clear-comment').textContent=talk?this.narrator.currentText:'';
     this.root.querySelector('#overlay-clear').classList.remove('hidden');
   }
 

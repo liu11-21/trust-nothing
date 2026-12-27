@@ -39,6 +39,8 @@ export const MODULE_ORDER = [
 export function assembleJS() {
   const chunks = ["(function() {", "'use strict';", ""];
   const bank = path.join(ROOT, 'src/audio/bank');
+  const dialogue = JSON.parse(fs.readFileSync(path.join(ROOT,'src/audio/dialogue.json'),'utf8'));
+  chunks.push('const DUB_PAIRS = '+JSON.stringify(dialogue)+';');
   const clips = fs.readdirSync(bank).filter(n=>n.endsWith('.mp3')).sort()
     .map(n=>[n.slice(0,-4),fs.readFileSync(path.join(bank,n),'base64')]);
   chunks.push('const AUDIO_BANK = '+JSON.stringify(Object.fromEntries(clips))+';');

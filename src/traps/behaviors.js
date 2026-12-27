@@ -1600,13 +1600,17 @@ function updateTraps(engine, dt, rawInput = {}) {
       }
 
       case 'camera_rotate': {
-        if (rectsOverlap(pBox, t) && t.timer <= 0) {
+        // A prism is a doorway, not a pulse oscillator. Each instance rearms
+        // only when the player's hitbox leaves it, never on a timeout.
+        const inside=rectsOverlap(pBox,t);
+        if (inside && !t.prismInside) {
           engine.cameraFlipped = !engine.cameraFlipped;
-          t.timer = 0.8;
           engine.emitSfx('glitch');
           fireChain(t, engine);
         }
-        if (t.timer > 0) t.timer -= dt;
+        // Jumping above the lintel in 5-2 is still the same passage.
+        const inColumn=pBox.x<t.x+t.w && pBox.x+pBox.w>t.x;
+        t.prismInside=inside || !!(p.sideExit && t.prismInside && inColumn);
         break;
       }
 

@@ -284,10 +284,7 @@ class NarratorSystem {
     if (!pool || !pool.length) return null;
     const fresh = pool.filter((x) => !this.usedIds.has(x.id));
     const list = fresh.length ? fresh : pool.length>1?pool.filter(x=>x.id!==this.lastLine):pool;
-    const voiced=this.settings.lang!=='en' && this.settings.voiceOn && this.sound?.speak
-      ? fresh.filter(x=>DUB_LINES.includes(x.zh)) : [];
-    const choices=voiced.length ? voiced : list;
-    const chosen = choices[Math.floor(Math.random() * choices.length)];
+    const chosen = list[Math.floor(Math.random() * list.length)];
     this.lastLine=chosen.id;
     this.usedIds.add(chosen.id);
     if (this.usedIds.size > 64) this.usedIds.clear();
@@ -426,7 +423,9 @@ class NarratorSystem {
     } else if (eventType === 'trap_outsmarted') {
       if (this.outsmartCount % 2 === 1) item = this._pick(EVENT_LINES.trap_outsmarted);
     } else if (eventType === 'true_exit') {
-      item = ctx.isFinal ? EVENT_LINES.final_ending[0] : this._pick(EVENT_LINES.true_exit);
+      const finish=ctx.deaths>=5?'comeback_finish':ctx.deaths?'finish':'clean_finish';
+      item = ctx.isFinal ? EVENT_LINES.final_ending[0] : this._pick(
+        this.settings.chatter ? [...EVENT_LINES[finish],...EVENT_LINES.true_exit] : EVENT_LINES.true_exit);
     } else if (EVENT_LINES[eventType]) {
       item = this._pick(EVENT_LINES[eventType]);
     }
