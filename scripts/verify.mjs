@@ -58,13 +58,14 @@ const js = assembleJS();
 const testJs = js.replace(
   /\}\)\(\);$/,
   `globalThis.__TN_TEST__ = {
-    TRANSLATIONS, ACHIEVEMENTS, SaveManager, createDefaultSettings, validateAndMigrateSave,
+    TRANSLATIONS, ACHIEVEMENTS, SaveManager, createDefaultSave, createDefaultSettings, validateAndMigrateSave,
     encodeRLEInputs, decodeRLEInputs, encodeShareCode, decodeShareCode,
     NarratorSystem, EVENT_LINES, TRAP_REGISTRY, TRAP_MAP,
     MultiplayerClient, MP_COLORS, normalizeServerHttpUrl, toWebSocketBaseUrl, generateRoomCode,
     Viewport2D, InputManager, GameEngine, GameRenderer, PIPO_FRAMES, PIPO_SPANS, FIXED_DT, TILE_SIZE, ALL_LEVELS,
     buildArena, makeLevel, quickSolvabilityCheck, validateLevel, updateTraps,
     riftRegion, riftHit, editorStarter, LevelEditor,
+    kilnStage, KILN_STOPS,
     dailyRun, stageGoals, sanitizeTrials, FrameBudget, PAR_FRAMES, resolvePlatformState, applyPlatformAttributes, TrustNothingApp, bossStage, verifyAuthorRun, archiveStage, archivesOpen
   };
 })();`
@@ -86,7 +87,7 @@ console.log('Running Trust Nothing V3 verification suite...\n');
 // 1. HTML build & syntax integrity
 check('Single-file HTML contains script & zero unclosed inline </script>', () => {
   const html = fs.readFileSync(path.join(ROOT, 'v2_trust_nothing.html'), 'utf8');
-  assert.ok(html.includes('<title>別相信任何東西 V3.8.1 | Trust Nothing</title>'), 'Title should be V3.8.1');
+  assert.ok(html.includes('<title>別相信任何東西 V3.10.0 | Trust Nothing</title>'), 'Title should be V3.10.0');
   assert.equal((html.match(/<\/script>/gi) || []).length, 1, 'Exactly one closing script tag');
 });
 
@@ -2311,6 +2312,52 @@ check('Dual-platform architecture: resolvePlatformState, applyPlatformAttributes
   assert.ok(css.includes('[data-touch-active="true"]'), 'styles.css must use unified data-touch-active rules');
   assert.ok(!css.includes('margin:-50px'), 'Negative margin modes-scope hack must be removed');
   assert.ok(!/,\s*@media/.test(css), 'styles.css must not contain stray comma before @media');
+});
+
+check('Kiln: 40 full single-jump runs through moving masonry, gravity and the escaping door',()=>{
+  const edges=[1380,1500,1620,1740,1940,2780,3570,3690,3810,4360,4730];
+  for(const touch of [false,true])for(const hold of [11,13,17,22])for(const lead of [45,55,65,75,85]){
+    const g=new T.GameEngine({isTouchDevice:touch});
+    g.loadLevel(T.kilnStage());
+    let last=-100,j=0,flips=0;
+    for(let f=0;f<2200&&!g.cleared;f++){
+      const p=g.player,x=p.x+10,k=g.kiln;
+      const wait=(x>=445&&x<530&&k.flip<1.3)||(x>=734&&x<815&&k.press<1.55)||
+        (x>=2910&&x<3030&&k.ceiling<1.4)||(x>=3452&&x<3540&&k.blade<1.56);
+      if(!wait&&p.onGround&&x>=edges[j]-([0,1,2,3,6,7,8].includes(j)?30:lead)){
+        last=f;j++;
+      }
+      const prev=g.gravityDir;
+      g.step({right:!wait,autoSprint:touch,jumpHeld:f-last<hold,jumpPressed:f===last,jumpReleased:f-last===hold});
+      if(g.gravityDir!==prev)flips++;
+      assert.ok(g.player.alive&&g.player.airJumpsLeft===1,[touch,hold,lead,x].join('/'));
+    }
+    assert.ok(g.cleared&&g.exitPos.x===5040);
+    assert.equal(j,11);assert.equal(flips,2);assert.equal(g.kiln.stop,4);
+  }
+});
+
+check('Kiln: bait catches blind sprint, four local respawns, clean campaign handoff',()=>{
+  const g=new T.GameEngine();
+  g.loadLevel(T.kilnStage());
+  for(let i=0;i<130&&g.player.alive;i++)g.step({right:true});
+  assert.ok(!g.player.alive);
+  g.resetLevel();
+  for(let i=1;i<T.KILN_STOPS.length;i++){
+    const [x,y]=T.KILN_STOPS[i];
+    Object.assign(g.player,{x:x-10,y:y-26});
+    g.step({});
+    assert.equal(g.kiln.stop,i);
+    g.killPlayer('spike');
+    for(let f=0;f<60;f++)g.step({});
+    assert.ok(g.player.alive && Math.abs(g.player.x+10-x)<1);
+    assert.equal(g.gravityDir,1);
+  }
+  g.loadLevel(T.ALL_LEVELS[0]);assert.equal(g.kiln,null);
+  assert.equal(T.sanitizeTrials({kiln:32.5}).kiln,32.5);
+  assert.equal(T.sanitizeTrials({kiln:-1}).kiln,undefined);
+  const data=T.createDefaultSave();data.settings.brickStyle=true;
+  assert.ok(T.validateAndMigrateSave(data).settings.brickStyle);
 });
 
 // Diagnostic, not a difficulty metric. Passive zones need not set triggered.

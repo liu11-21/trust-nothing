@@ -141,6 +141,7 @@ class GameEngine {
   cloneState() {
     const copy = new GameEngine({ lang: this.lang, extraMode: this.extraMode });
     copy.level = this.level;
+    if(this.kiln)copy.kiln={...this.kiln};
     if(this.level?.rift){
       copy.level={...this.level,rift:{...this.level.rift}};
       copy.scanners=this.scanners.map(s=>({...s}));
@@ -210,6 +211,7 @@ class GameEngine {
   }
 
   getEffectiveZoom() {
+    if(this.level?.[KILN])return Math.min(this.viewW/750,this.viewH/405)*Math.min(1.15,this.cameraZoom/1.55);
     return this.viewH > this.viewW ? Math.min(this.cameraZoom, 1.35) : this.cameraZoom;
   }
 
@@ -252,10 +254,19 @@ class GameEngine {
         : this.player.y - visH * 0.55;
       cy = Math.max(0, Math.min(maxCamY, focusY));
     }
+    if(this.level[KILN]){
+      // Anchor the corridor, not every jump. Pan vertically only at room changes.
+      const x=this.player.x;
+      const blend=(a,b)=>Math.min(1,Math.max(0,(x-a)/(b-a)));
+      const center=328-112*blend(1250,1800)+161*blend(2110,2270)-46*blend(3480,3970);
+      cy=center-visH*.5;
+      cx=Math.max(0,Math.min(levelW-visW,x+10-visW*.435));
+    }
     return { cx, cy, effZoom };
   }
 
   loadLevel(levelData, extraMode = false, ghostInputs = []) {
+    this.kiln=null;
     if(levelData?.rift&&!levelData[RIFT_NATIVE])levelData={...levelData,rift:null};
     this.level = levelData;
     this.extraMode = extraMode;
@@ -305,6 +316,7 @@ class GameEngine {
     this.player.x = lv.spawn.x;
     if(lv.rift)resetRift(this);
     this.player.y = lv.spawn.y;
+    if(lv[KILN])resetKiln(this);
     this.exitPos = {
       x: lv.exit.x,
       y: lv.exit.y,
@@ -739,6 +751,7 @@ class GameEngine {
     this.elapsed += dt;
     stepEcho(this);
     if(this.level.rift)stepRift(this,dt);
+    if(this.kiln)stepKiln(this,dt);
     if (this.boss) tickBoss(this);
     if (!this.player.alive) return;
     if (this.player.emotionTimer > 0) {

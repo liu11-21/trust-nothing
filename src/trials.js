@@ -25,6 +25,7 @@ function dailyRun(date = new Date()) {
 
 function sanitizeTrials(raw) {
   const out = { daily: {}, echo: {}, deaths: {}, bosses: {}, archives: {} };
+  if(Number.isFinite(raw?.kiln)&&raw.kiln>0)out.kiln=raw.kiln;
   const anchor=raw?.endless;
   out.endless=Number.isSafeInteger(anchor)&&anchor>=0?anchor:0;
   const archiveIds=Array.from({length:50},(_,i)=>'X'+(Math.floor(i/10)+1)+'-'+(i%10+1));
