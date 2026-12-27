@@ -37,7 +37,7 @@ const EVENT_LINES = {
   death_spike: [
     { id: 'ds1', zh: '噗哧！那根尖刺出現的時機簡直是藝術品。', en: 'Pfft! The timing on that spike was pure art.' },
     { id: 'ds2', zh: '痛嗎？記住這個位置，下次我可能會換個地方藏喔。', en: 'Ouch! Memorize that spot—next time I might move it.' },
-    { id: 'ds3', zh: '你的反應速度比這根刺慢了整整 0.2 秒。', en: 'Your reflexes were a full 0.2 seconds behind that spike.' },
+    { id: 'ds3', zh: '你跟地刺同時抵達。它先簽到了。', en: 'A photo finish. The spike checked in first.' },
     { id: 'ds4', zh: '剛才地板好像特別熱情地親了你的腳底一下。', en: 'That floor sure gave your boots an enthusiastic kiss.' },
     { id: 'ds5', zh: '統計顯示：大多數玩家在這裡會喊出同一個字。', en: 'Statistically, most players say the exact same word here.' }
   ],
@@ -165,6 +165,72 @@ const PRANK_HUD_LABELS = {
   ]
 };
 
+// Hand-authored reactions, chosen from actual local run events. No network calls.
+const REACTIONS={
+  boo_jump:[
+    ['它沒碰你，你先跳了。這筆算誰的？','It never touched you. Who pressed jump?'],
+    ['剛才那是道具。你的起跳倒是真的。','Fake monster. Very real jump.'],
+    ['我只請它露個臉，你怎麼飛起來了？','I asked for a cameo. You took flight.']],
+  boo_run:[
+    ['你連看都沒回頭看。它有點受傷。','You kept running. Its feelings are hurt.'],
+    ['跑得這麼直，剛剛那隻算白演了。','Our actor got no reaction at all.'],
+    ['你走你的，牠嚇牠的。合作愉快。','You run, it screams. Great teamwork.']],
+  boo_calm:[
+    ['連跳都不跳一下？我得跟道具組談談。','Not even a hop? I need a word with props.'],
+    ['你在等它謝幕嗎？','Waiting for the curtain call?'],
+    ['這隻不咬人。別替下一隻下結論。','This one is harmless. No promises about the next.']],
+  domino:[
+    ['聽見第二聲了嗎？第一個開關只是負責叫醒它。','Hear that second click? The first was just a wake-up call.'],
+    ['一個按鈕，一串後果。','One button. Quite a few consequences.'],
+    ['有人按了門鈴，整棟樓都醒了。','Someone rang the bell. The whole building woke up.']],
+  same_spot:[
+    ['又是這一格。先換個起跳點試試。','Same spot. Try changing where you take off.'],
+    ['我們又見面了。這次先讓機關走一步？','Back here again. Let the trap move first?'],
+    ['這塊地我都會背了。換個節奏吧。','I know this tile by heart. Try another rhythm.']],
+  same_pit:[
+    ['又掉進同一個洞。試試從更遠處起跑。','Same pit. Try a longer run-up.'],
+    ['這個坑見過你了。先看對岸的落腳處。','This pit knows you. Check the far edge first.']],
+  past_spot:[
+    ['過了！上次我們就是在這裡打住的。','Past it! This is where we stopped last time.'],
+    ['剛剛那一格，上次還很囂張。','That tile was a lot cockier last time.'],
+    ['這次換你騙過它了。','You got the better of it this time.']],
+  close_exit:[
+    ['門就在旁邊。我剛剛連賀詞都準備好了。','Right by the door. I had a speech ready.'],
+    ['差一點就能讓我閉嘴了。','So close to shutting me up.']],
+  last_jump:[
+    ['你剛剛在空中又蹬了一腳。別再找第三下。','That was your midair jump. There is no third.'],
+    ['第二跳交出去了，接下來找塊地。','Second jump spent. Find a landing.']],
+  gravity_turn:[
+    ['先找腳下。對，現在是上面。','Look under your feet. Yes, up there.'],
+    ['天花板今天代班當地板。','The ceiling is filling in for the floor.']],
+  scout:[
+    ['你在等它先動？這倒是個好主意。','Waiting for it to move first? Smart.'],
+    ['你盯著開關，開關也在盯著你。','You are watching the switch. It is watching you.']],
+  turn_back:[
+    ['折返了？剛剛走過的路還算數嗎？','Backtracking? Is the old route still safe?'],
+    ['等等，你是不是發現我漏講了什麼？','Wait, did you spot something I left out?']],
+  save_mark:[
+    ['這裡是真的。我偶爾也會講實話。','This save is real. I do tell the truth sometimes.'],
+    ['這一段不用重走了。下一段另當別論。','No need to repeat that stretch. The next one, though…']],
+  clean_finish:[
+    ['零死亡。連我的笑話都沒機會用。','No deaths. I wasted a perfectly good joke.'],
+    ['你沒死，我得把剛才的劇本重寫了。','You survived. Time to rewrite the script.']],
+  comeback_finish:[
+    ['門開了。這次不用從頭再來。','Door open. No more restarts.'],
+    ['我一直在數你重來幾次。你只需要成功一次。','I counted every retry. You only needed one win.']],
+  finish:[
+    ['好，這扇門是真的。下一扇我沒檢查。','This door is real. I have not checked the next.'],
+    ['路牌說不行，你偏偏就過了。','The signs said no. You went anyway.']],
+  kiln_enter:[
+    ['你在看尖刺吧？我比較在意那些磚。','Watching the spikes? I am watching the bricks.'],
+    ['這裡連牆都有自己的行程表。','Even the walls here have a schedule.']],
+  quiet_run:[
+    ['這麼久沒出事，反而有點可疑。','It has been quiet. Suspiciously quiet.'],
+    ['別問我哪裡安全。上次我也猜錯。','Do not ask me what is safe. I guessed wrong too.']]
+};
+for(const [key,lines] of Object.entries(REACTIONS))
+  EVENT_LINES[key]=lines.map(([zh,en],i)=>({id:key+'_'+i,zh,en}));
+
 class NarratorSystem {
   constructor(settings, sound, persistentMemory = null) {
     this.settings = settings;
@@ -174,6 +240,9 @@ class NarratorSystem {
     this.timer = 0;
     this.cooldown = 0;
     this.outsmartCount = 0;
+    this.lastLine='';
+    this.pending=null;
+    this.lastFall=null;
     this.onOutsmartMilestone = null;
     // Persistent reference straight to SaveManager.data.narratorMemory when provided
     this.memory = persistentMemory || {
@@ -189,6 +258,7 @@ class NarratorSystem {
   }
 
   resetSession() {
+    this.pending=this.lastFall=null;
     this.usedIds.clear();
     this.outsmartCount = 0;
     this.currentText = '';
@@ -197,15 +267,21 @@ class NarratorSystem {
   }
 
   update(dt) {
+    if(!this.settings.narratorOn){this.pending=null;this.timer=0;return;}
     if (this.timer > 0) this.timer = Math.max(0, this.timer - dt);
     if (this.cooldown > 0) this.cooldown = Math.max(0, this.cooldown - dt);
+    if(this.pending && (this.pending.ttl-=dt)<=0)this.pending=null;
+    if(this.pending && this.cooldown<=0){
+      const event=this.pending.event;this.pending=null;this.react(event);
+    }
   }
 
   _pick(pool) {
     if (!pool || !pool.length) return null;
     const fresh = pool.filter((x) => !this.usedIds.has(x.id));
-    const list = fresh.length ? fresh : pool;
+    const list = fresh.length ? fresh : pool.length>1?pool.filter(x=>x.id!==this.lastLine):pool;
     const chosen = list[Math.floor(Math.random() * list.length)];
+    this.lastLine=chosen.id;
     this.usedIds.add(chosen.id);
     if (this.usedIds.size > 64) this.usedIds.clear();
     return chosen;
@@ -215,7 +291,7 @@ class NarratorSystem {
     if (!this.settings.narratorOn) return;
     this.currentText = this.settings.lang === 'en' ? en : zh;
     this.timer = dur;
-    this.cooldown = 1.4;
+    this.cooldown = this.settings.chatter===false?4:2.05;
     if (this.sound) this.sound.play('narrator');
   }
 
@@ -226,8 +302,68 @@ class NarratorSystem {
     return lang === 'en' ? item.en : item.zh;
   }
 
+  line(key){
+    const line=this._pick(EVENT_LINES[key]);
+    return this.settings.lang==='en'?line.en:line.zh;
+  }
+
+  react(event){
+    if(!this.settings.narratorOn||this.settings.chatter===false)return;
+    if(this.cooldown>0){
+      if(!this.pending||event.startsWith('boo_')||event==='past_spot')this.pending={event,ttl:2.3};
+      return;
+    }
+    const item=this._pick(EVENT_LINES[event]);
+    if(item)this.sayCustom(item.zh,item.en,2.4);
+  }
+
+  observe(g,dt){
+    if(!this.settings.narratorOn||this.settings.chatter===false||g._isGhost)return;
+    const p=g.player,f=this.lastFall;
+    if(g.elapsed<.04){this.prevDir=0;this.prevGrav=1;this.turnAt=-10;this.scouted=false;this.nextAside=10;}
+    if(f&&!f.passed&&f.id===g.level.id && Math.abs(f.x-g.level.spawn.x)>45 &&
+       (p.x-f.x)*Math.sign(f.x-g.level.spawn.x)>34){
+      f.passed=true;this.react('past_spot');
+    }
+    if(this.prevGrav!==g.gravityDir){this.prevGrav=g.gravityDir;this.react('gravity_turn');}
+    if(Math.abs(p.vx)>115){
+      const dir=Math.sign(p.vx);
+      if(this.prevDir&&dir!==this.prevDir&&g.elapsed-this.turnAt>6){this.turnAt=g.elapsed;this.react('turn_back');}
+      this.prevDir=dir;
+    }
+    if(!this.scouted && p.onGround && p.idleTimer>1.2 && g.elapsed>2 &&
+       (g.traps.some(t=>t.active&&t.triggered&&Math.abs(t.x-p.x)<180)||g.scanners?.some(s=>s.phase&&Math.abs(s.x-p.x)<200))){
+      this.scouted=true;this.react('scout');
+    }
+    if(g.elapsed>this.nextAside && this.cooldown<=0 && this.timer<=0){
+      this.nextAside=g.elapsed+14;this.react('quiet_run');
+    }
+  }
+
   emit(eventType, ctx = {}) {
     if (!this.settings.narratorOn) return;
+    if(eventType==='level_enter'){
+      this.pending=null;this.lastFall=null;this.cooldown=0;this.timer=0;
+      if(ctx.levelId==='K')eventType='kiln_enter';
+    }
+    if(eventType==='true_exit')this.memory.levelsClearedSession++;
+    if(eventType==='trap_outsmarted'){
+      this.outsmartCount++;
+      if(this.outsmartCount===10)this.onOutsmartMilestone?.();
+    }
+    if(['death_at_spot','repeated_death','death_fake_star'].includes(eventType)){
+      this.memory.totalSessionDeaths++;
+      this.pending=null;
+      const prev=this.lastFall;
+      const same=prev && prev.id===ctx.levelId && Math.hypot(prev.x-ctx.x,prev.y-ctx.y)<52;
+      this.lastFall={x:ctx.x,y:ctx.y,id:ctx.levelId,passed:false};
+      if(this.settings.chatter!==false&&(same||ctx.nearExit)){
+        this.cooldown=0;
+        this.react(same?(ctx.cause==='pit'?'same_pit':'same_spot'):'close_exit');
+        return;
+      }
+    }
+    if(REACTIONS[eventType]&&eventType!=='kiln_enter'){this.react(eventType);return;}
     const highPriority =
       eventType === 'true_exit' ||
       eventType === 'secret_found' ||
@@ -275,18 +411,13 @@ class NarratorSystem {
         ? this._pick(EVENT_LINES.extra_enter)
         : this._pick(CHAPTER_ARCS[ctx.chapter || 1] || CHAPTER_ARCS[1]);
     } else if (eventType === 'death_at_spot') {
-      this.memory.totalSessionDeaths = (this.memory.totalSessionDeaths || 0) + 1;
       const key = `death_${ctx.cause}`;
       item = this._pick(EVENT_LINES[key] || EVENT_LINES.death_generic);
     } else if (eventType === 'repeated_death') {
-      this.memory.totalSessionDeaths = (this.memory.totalSessionDeaths || 0) + 1;
       item = this._pick(EVENT_LINES.repeated_death);
     } else if (eventType === 'trap_outsmarted') {
-      this.outsmartCount += 1;
-      if (this.outsmartCount >= 10 && this.onOutsmartMilestone) this.onOutsmartMilestone();
       if (this.outsmartCount % 2 === 1) item = this._pick(EVENT_LINES.trap_outsmarted);
     } else if (eventType === 'true_exit') {
-      this.memory.levelsClearedSession = (this.memory.levelsClearedSession || 0) + 1;
       item = ctx.isFinal ? EVENT_LINES.final_ending[0] : this._pick(EVENT_LINES.true_exit);
     } else if (EVENT_LINES[eventType]) {
       item = this._pick(EVENT_LINES[eventType]);
@@ -295,7 +426,7 @@ class NarratorSystem {
     if (item) {
       this.currentText = this.settings.lang === 'en' ? item.en : item.zh;
       this.timer = eventType === 'true_exit' && ctx.isFinal ? 5.0 : 3.2;
-      this.cooldown = 1.8;
+      this.cooldown = this.settings.chatter===false?4:1.9;
       if (this.sound) this.sound.play('narrator');
     }
   }

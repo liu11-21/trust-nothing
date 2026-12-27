@@ -1250,6 +1250,11 @@
     .tn-modal-wide { max-width: 580px; }
     .tn-modal h2, .tn-modal h3 { margin-bottom: 10px; font-size: 1.3rem; }
     .tn-modal-sub { font-size: 0.98rem; color: #cbd5e1; margin-bottom: 14px; line-height: 1.52; white-space: pre-line; }
+    #clear-chapter{color:#ffb477;font-size:14px;font-weight:800;letter-spacing:.055em;margin-bottom:6px}
+    #clear-stage{font-size:1.12rem;color:#e0f2fe;font-weight:800;margin-bottom:8px;overflow-wrap:anywhere}
+    #clear-feats:not(:empty){font-size:14px;color:#fcd34d;line-height:1.5;margin:6px 0}
+    #clear-comment:not(:empty){font-size:14px;line-height:1.5;color:#a5f3fc;border-top:1px solid #334155;padding-top:6px}
+    .tn-insp-grid label[hidden]{display:none}
     .tn-modal-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
     .tn-modal-row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
     .tn-textarea { width: 100%; background: #0b0f19; color: #e2e8f0; border: 1px solid var(--border); border-radius: 8px; padding: 8px; font-family: monospace; font-size: 0.92rem; user-select: text; -webkit-user-select: text; }

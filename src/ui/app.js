@@ -44,6 +44,8 @@ class TrustNothingApp {
       const progress=this.save.data.trials;
       const practice=progress.endless>anchor;
       progress.endless=Math.max(progress.endless||0,anchor);
+      this.save.checkFeats();
+      this.engine.emitNarrator('save_mark');
       const saved=this.save.save();
       this.engine.showBanner((anchor%2?'':(zh?lv.nameZh:lv.nameEn)+' · ')+
         (practice?(zh?'練習信標':'Practice'):saved?(zh?'已存檔':'Saved'):(zh?'僅本次有效':'Session only'))+' #'+anchor,1.45);
@@ -437,7 +439,7 @@ class TrustNothingApp {
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
             <div class="tn-menu-brand">
-              <div class="tn-badge">V3.10.0 • 50 + 50 STAGES • 6 BOSSES • ∞</div>
+              <div class="tn-badge">V3.11.0 • 50 + 50 STAGES • 6 BOSSES • ∞</div>
               <h1 id="menu-title" class="tn-title"></h1>
               <div id="menu-subtitle" class="tn-subtitle"></div>
               <p id="menu-tagline" class="tn-tagline"></p>
@@ -620,9 +622,13 @@ class TrustNothingApp {
               <div class="tn-modal tn-modal-split">
                 <div class="tn-modal-info">
                   <div class="tn-modal-grabber" aria-hidden="true"></div>
+                  <div id="clear-chapter"></div>
                   <h2 id="clear-title"></h2>
+                  <div id="clear-stage"></div>
                   <p id="clear-stats" class="tn-modal-sub"></p>
                   <p id="run-result" class="tn-modal-sub"></p>
+                  <div id="clear-feats"></div>
+                  <div id="clear-comment"></div>
                 </div>
                 <div class="tn-modal-actions">
                   <button id="btn-next-level" class="tn-btn tn-btn-primary"></button>
@@ -966,7 +972,7 @@ class TrustNothingApp {
       const pal=CHAPTER_PALETTES[lv.chapter] || CHAPTER_PALETTES[1];
       g.fillStyle='#0c1221';g.fillRect(0,0,c.width,c.height);
       g.fillStyle=pal.accent;g.fillRect(0,0,1200,12);
-      g.font='bold 30px monospace';g.fillText('TRUST NOTHING  /  '+this.playMode.toUpperCase(),60,80);
+      g.font='bold 30px sans-serif';g.fillText('TRUST NOTHING  /  '+this._chapterLabel(lv),60,80,1080);
       g.fillStyle='#fff';g.font='bold 56px sans-serif';
       g.fillText(lv.id+'   '+(this.lang()==='en'?lv.nameEn:lv.nameZh),60,172,1080);
       g.fillStyle=pal.accent;g.font='bold 92px monospace';
@@ -1713,7 +1719,10 @@ class TrustNothingApp {
     const displayCard = `
       <section class="tn-set-card">
         <div class="tn-set-card-title">🎨 ${this.t('setDisplaySec')}</div>
-        <div class="tn-set-row"><label for="set-bricks"><input type="checkbox" id="set-bricks" ${s.brickStyle?'checked':''} /> ${this.lang()==='zh-TW'?'其他關卡也使用磚窟像素畫風':'Use kiln pixel art in other stages'}</label></div>
+        <div class="tn-set-row">
+          <label for="set-bricks"><input type="checkbox" id="set-bricks" ${s.brickStyle?'checked':''} /> ${zh?'磚瓦像素畫風（關閉可恢復章節美術）':'Brick theme (off for chapter art)'}</label>
+          <label for="set-scares"><input type="checkbox" id="set-scares" ${s.scares?'checked':''} /> ${zh?'無傷驚嚇與音效':'Harmless scares and stings'}</label>
+        </div>
         <div class="tn-set-grid-2">
           <div class="tn-set-group">
             <label for="set-lang">${this.t('language')}</label>
@@ -1759,6 +1768,7 @@ class TrustNothingApp {
         <div class="tn-set-row">
           <label for="set-mute"><input id="set-mute" type="checkbox" ${s.muted ? 'checked' : ''} /> ${this.t('mute')}</label>
           <label for="set-narrator"><input id="set-narrator" type="checkbox" ${s.narratorOn !== false ? 'checked' : ''} /> ${this.t('narratorOn')}</label>
+          <label for="set-chatter"><input id="set-chatter" type="checkbox" ${s.chatter?'checked':''} /> ${zh?'旁白多話模式：依操作即時吐槽':'More commentary: react to my play'}</label>
           <label for="set-shake"><input id="set-shake" type="checkbox" ${s.screenShake ? 'checked' : ''} /> ${this.t('screenShake')}</label>
           <label for="set-motion"><input id="set-motion" type="checkbox" ${s.reduceMotion ? 'checked' : ''} /> ${this.t('reduceMotion')}</label>
           <label for="set-flash"><input id="set-flash" type="checkbox" ${s.antiFlash ? 'checked' : ''} /> ${this.t('antiFlash')}</label>
@@ -1824,6 +1834,8 @@ class TrustNothingApp {
     bindRange('#set-sfxvol', '#lbl-sfxvol', (v) => `${Math.round(v * 100)}%`, (v, saveNow) => { s.sfxVol = v; if (saveNow) this.save.save(); });
     bind('#set-mute', (e) => { s.muted = e.target.checked; this.save.save(); });
     bind('#set-narrator', (e) => { s.narratorOn = e.target.checked; this.save.save(); });
+    bind('#set-chatter',e=>{s.chatter=e.target.checked;this.narrator.pending=null;this.save.save();});
+    bind('#set-scares',e=>{s.scares=e.target.checked;this.save.save();});
     bind('#set-shake', (e) => { s.screenShake = e.target.checked; this.save.save(); });
     bind('#set-motion', (e) => { s.reduceMotion = e.target.checked; this.save.save(); this._refreshTexts(); });
     bind('#set-bricks',e=>{s.brickStyle=e.target.checked;this.save.save();this._refreshTexts();});
@@ -1946,6 +1958,16 @@ class TrustNothingApp {
     const chainOpts = ['', ...this.editor.level.traps.filter((t) => t.id !== obj.id).map((t) => t.id)]
       .map((id) => `<option value="${id}" ${obj.chainTo === id ? 'selected' : ''}>${id || '(none)'}</option>`).join('');
     const extras = [];
+    if(obj.type==='scare_pop'){
+      const zh=this.lang()==='zh-TW';
+      extras.push(`<label>${zh?'驚嚇造型':'Scare'}<select data-prop="variant">${(zh?['鬼臉','蝙蝠群','假尖牙']:['Mask','Bats','Jaws']).map((n,i)=>'<option value="'+i+'" '+((p.variant||0)===i?'selected':'')+'>'+n+'</option>').join('')}</select></label>`);
+    }
+    if(obj.type==='trick_relay')extras.push(`<label>${this.lang()==='zh-TW'?'接力秒數':'Fuse (s)'}<input type="number" min=".25" max="4" step=".05" data-prop="fuse" value="${p.fuse??.55}"></label>`);
+    if(obj.type==='trick_relay'){
+      const options=['',...this.editor.level.traps.filter(t=>t.id!==obj.id).map(t=>t.id)];
+      extras.push(`<label>${this.lang()==='zh-TW'?'倒數時按跳改連':'On jump'}<select data-prop="jumpTo">${options.map(id=>`<option value="${id}" ${p.jumpTo===id?'selected':''}>${id||'(none)'}</option>`).join('')}</select></label>`);
+    }
+    if(['scare_pop','trick_relay'].includes(obj.type))extras.push(`<label class="tn-insp-check"><input type="checkbox" data-prop="linkOnly" ${p.linkOnly?'checked':''}>${this.lang()==='zh-TW'?'僅連動啟動':'Chain only'}</label>`);
     if(['offscreen_missile','falling_spike','jump_triggered_spike'].includes(obj.type)){
       const key=obj.type==='jump_triggered_spike'?'retract':'reload';
       extras.push(`<label>${this.lang()==='zh-TW'?'再觸發秒數（0 關）':'Rearm s (0 off)'}<input type="number" min="0" step="0.1" data-prop="${key}" value="${p[key]||0}"></label>`);
@@ -2027,6 +2049,7 @@ class TrustNothingApp {
       </div>
     `;
     insp.querySelectorAll('[data-prop]').forEach((inp) => {
+      if(obj.type==='scare_pop'&&['chainTo','moveX','moveY','speed'].includes(inp.dataset.prop))inp.parentNode.hidden=true;
       const labels={w:'寬度',h:'高度',range:'範圍',speed:'速度',delay:'延遲（秒）',moveX:'水平位移',moveY:'垂直位移',chainTo:'連鎖目標'};
       if(this.lang()==='zh-TW'&&labels[inp.dataset.prop])inp.parentNode.firstChild.textContent=labels[inp.dataset.prop];
       inp.addEventListener('change', () => {
@@ -2072,7 +2095,7 @@ class TrustNothingApp {
   _renderEditorUI() {
     const zh=this.lang()==='zh-TW',q=id=>this.root.querySelector('#ed-'+id);
     q('start').textContent=zh?'範本':'Templates';
-    q('find').placeholder=zh?'搜尋全部 80 種機關':'Search all 80 traps';
+    q('find').placeholder=zh?'搜尋全部 '+TRAP_REGISTRY.length+' 種機關':'Search all '+TRAP_REGISTRY.length+' traps';
     q('tabs').innerHTML=(zh?['地圖工具','機關庫']:['Build','Traps']).map((name,i)=>
       '<button class="tn-cat-btn '+(!!i===!!this.edCatalog?'active':'')+'">'+name+'</button>').join('');
     q('tabs').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{this.edCatalog=!!i;this._renderEditorUI();});
@@ -2211,6 +2234,7 @@ class TrustNothingApp {
     if (this.zeroDeathTimer) { clearTimeout(this.zeroDeathTimer); this.zeroDeathTimer = null; }
     this.currentLevelIdx = idx;
     this.playMode = mode;
+    this.achAtStart=new Set(this.save.data.achievements);
     this.engine.echoMode = mode === 'echo';
     this.engine.bossMode = mode === 'boss';
     this.lastTrail = [];
@@ -2368,6 +2392,19 @@ class TrustNothingApp {
     }
   }
 
+  _chapterLabel(lv){
+    const zh=this.lang()==='zh-TW';
+    if(this.playMode==='kiln')return zh?'特別篇 · 磚窟':'Special · Kiln';
+    if(this.playMode==='playtest')return zh?'自訂 · 試玩':'Custom · Test';
+    if(this.playMode==='archive'){
+      const pack=Math.floor(this.currentLevelIdx/10);
+      return (zh?'外傳第 '+(pack+1)+' 章':'Archive '+(pack+1))+' · '+ARCHIVES[pack]?.[zh?0:1];
+    }
+    const ch=this.t('chaptersList').find(c=>c.id===lv.chapter);
+    const mode=({boss:zh?'守關戰':'Warden',daily:zh?'每日':'Daily',echo:zh?'回聲':'Echo'})[this.playMode];
+    return (mode?mode+' · ':'')+(ch?.name||'');
+  }
+
   _onLevelClear(levelElapsed, ghostFrames = []) {
     const lv = this.engine.level;
     const noHint = !this.levelHintUsed;
@@ -2375,6 +2412,8 @@ class TrustNothingApp {
     const stats = this.save.data.trials;
     const zh = this.lang() === 'zh-TW';
     const result = this.root.querySelector('#run-result');
+    this.root.querySelector('#clear-chapter').textContent=this._chapterLabel(lv);
+    this.root.querySelector('#clear-stage').textContent=(this.playMode==='playtest'?'':lv.id+' · ')+(zh?lv.nameZh:lv.nameEn);
     const prev = this.playMode === 'echo' ? stats.echo[lv.id] : this.save.data.clearedLevels[lv.id]?.bestTime;
     result.textContent = this.playMode === 'playtest' ? '' : 'S+ ' + stageGoals(lv.id).plus + 's · S ' + stageGoals(lv.id).s + 's' +
       (prev ? ' · PB ' + prev.toFixed(2) + 's (' + (levelElapsed>prev?'+':'') + (levelElapsed-prev).toFixed(2) + 's)' : '');
@@ -2465,6 +2504,15 @@ class TrustNothingApp {
       this.root.querySelector('#btn-next-level').textContent=this.t('mainMenu');
       this.root.querySelector('#clear-stats').textContent=levelElapsed.toFixed(2)+'s · '+this.t('deaths')+' '+this.sessionDeaths;
     }
+    if(this.playMode!=='playtest'){
+      this.save.checkFeats({mode:this.playMode,story:ALL_LEVELS.includes(lv)&&!['daily','echo'].includes(this.playMode),
+        jumped:this.engine.jumped,airUsed:this.engine.airUsed,deaths:this.sessionDeaths,
+        scared:this.engine.scareCount>0,links:this.engine.chainCount});
+    }
+    const gained=this.playMode==='playtest'?[]:ACHIEVEMENTS.filter(a=>this.save.data.achievements.includes(a.id)&&!this.achAtStart?.has(a.id));
+    this.root.querySelector('#clear-feats').textContent=gained.length?(zh?'新成就：':'Unlocked: ')+gained.map(a=>zh?a.nameZh:a.nameEn).join(' · '):'';
+    const talk=this.save.data.settings.narratorOn&&this.save.data.settings.chatter;
+    this.root.querySelector('#clear-comment').textContent=talk?this.narrator.line(this.sessionDeaths>=5?'comeback_finish':this.sessionDeaths?'finish':'clean_finish'):'';
     this.root.querySelector('#overlay-clear').classList.remove('hidden');
   }
 

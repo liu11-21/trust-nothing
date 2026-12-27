@@ -35,6 +35,12 @@ function jumpWire(x, floor, w, inverted=false) {
 function pulseGate(x, floor) {
   return {id:'pulse'+x,type:'laser_beam',x,y:floor-300,w:30,h:300,props:{trip:165}};
 }
+function scareAt(id,x,y,variant=0,linkOnly=false){
+  return {id,type:'scare_pop',x,y,w:42,h:42,props:{variant,linkOnly,range:86}};
+}
+function relayAt(id,x,y,chainTo,fuse=.55,linkOnly=false){
+  return {id,type:'trick_relay',x,y,w:60,h:24,chainTo,props:{fuse,linkOnly}};
+}
 function makeLevel(cfg) {
   const w = cfg.width || 32;
   const h = cfg.height || 18;

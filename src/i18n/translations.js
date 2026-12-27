@@ -2,7 +2,7 @@
 const TRANSLATIONS = {
   'zh-TW': {
     title: '別相信任何東西',
-    subtitle: 'TRUST NOTHING · V3.10.0',
+    subtitle: 'TRUST NOTHING · V3.11.0',
     tagline: '每一塊地板都在說謊，連旁白也在等你犯錯',
     play: '開始遊戲',
     continue: '繼續遊戲',
@@ -295,7 +295,7 @@ const TRANSLATIONS = {
   },
   en: {
     title: 'Trust Nothing',
-    subtitle: '別相信任何東西 · V3.10.0',
+    subtitle: '別相信任何東西 · V3.11.0',
     tagline: 'Every floor lies — and the narrator is rooting against you.',
     play: 'Play Game',
     continue: 'Continue',
@@ -612,3 +612,23 @@ const ACHIEVEMENTS = [
   { id: 'full_speedrun', nameZh: '全線速通王', nameEn: 'Speedrun Finisher', descZh: '於速通模式完成全部 50 關', descEn: 'Finish all 50 levels in Speedrun Mode', icon: '⏱️' },
   { id: 'extra_clear', nameZh: '崩壞主宰', nameEn: 'Glitch Sovereign', descZh: '於額外挑戰模式通關至少 10 關', descEn: 'Clear 10+ stages in Extra Glitch Mirror mode', icon: '👾' }
 ];
+for(const [id,icon,nameZh,nameEn,descZh,descEn] of [
+  ['kiln_win','K','磚家出走','Kiln Escape','通過磚窟機關道','Escape the Crooked Kiln'],
+  ['kiln_clean','K+','無須重燒','First Firing','磚窟零死亡通關','Clear the Kiln without dying'],
+  ['rift_first','∞','青色座標','First Beacon','觸碰首個無盡信標','Reach the first Rift beacon'],
+  ['rift_loop','∞Ⅰ','四季之外','Beyond Seasons','穿越無盡裂旅八個世界','Cross eight Rift worlds'],
+  ['rift_triple','∞Ⅲ','輪迴常客','Third Orbit','穿越無盡裂旅二十四個世界','Cross 24 Rift worlds'],
+  ['archive_first','X','拆封','Unsealed','首次通過外傳','Clear an archive stage'],
+  ['archive_ten','X10','失落的十頁','Ten Lost Pages','通過十個不同外傳關卡','Clear ten distinct archive stages'],
+  ['archive_full','X50','典藏完整','Full Collection','通過全部五十個外傳關卡','Clear all 50 archive stages'],
+  ['boss_first','VI','叩關','Gatecrasher','打敗第一位守關者','Defeat any warden'],
+  ['boss_full','♜','換我守門','My Watch','擊敗六位不同守關者','Defeat all six wardens'],
+  ['daily_set','Ⅲ','今日事今日畢','Day Trip','完成一次每日三關','Complete a daily triple'],
+  ['echo_win','◎','跑贏昨天','Ahead of Time','通過一關回聲追獵','Clear an echo stage'],
+  ['rank_plus','S+','比旁白還快','Beat the Punchline','主線獲得 S+','Earn S+ in the campaign'],
+  ['no_air','↑','腳踏實地','Grounded','主線有起跳且沒用空中補跳通關','Jump but never double-jump in a campaign clear'],
+  ['comeback','↺','今天非過不可','Not Leaving','同一主線關卡死五次以上後通關','Clear a campaign stage after five deaths in the same run'],
+  ['boo_clean','!','心臟夠大','Unflinching','遇到無傷驚嚇並零死亡過關','Survive a scare and finish without dying'],
+  ['chain_win','↗','骨牌終結者','Last Domino','在通關那條命中觸發至少兩段連動','Clear after two chain links in the winning life'],
+  ['no_hint_all','?','不需要說明書','No Manual','主線五十關皆曾不用提示通關','Clear all 50 campaign stages without hints']
+])ACHIEVEMENTS.push({id,icon,nameZh,nameEn,descZh,descEn});

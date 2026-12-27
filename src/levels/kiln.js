@@ -15,7 +15,7 @@ function kilnStage(){
   const lv=makeLevel({id:'K',chapter:3,index:1,nameZh:'磚窟機關道',nameEn:'The Crooked Kiln',
     hintZh:'裂縫會翻面，先引它出手。矮通道用走的。藍箭頭會把你送上天花板，紅鈕是存檔點。門跑掉了就追！',
     hintEn:'Bait the cracked bricks. Walk under low teeth. Blue arrows flip gravity, red switches save. Chase the runaway door!',
-    width:w,height:h,tiles,traps:[],spawn:{x:280,y:424},exit:{x:4330,y:402,w:38,h:48}});
+    width:w,height:h,tiles,traps:[scareAt('hatch',2175,252,1),scareAt('bite',4125,356,2)],spawn:{x:280,y:424},exit:{x:4330,y:402,w:38,h:48}});
   lv[KILN]=true;
   return lv;
 }
@@ -79,7 +79,7 @@ function stepKiln(g,dt){
     kilnQuip(g,dir<0?'地板在上面！':'還是下面好。',dir<0?'Floor upstairs!':'Back down.');
   }
   if(k.stop+1<KILN_STOPS.length && x>=KILN_STOPS[k.stop+1][0]){
-    k.stop++;g.emitSfx('secret');kilnQuip(g,'記住這裡。','Saved here.');
+    k.stop++;g.emitSfx('secret');g.emitNarrator('save_mark');kilnQuip(g,'記住這裡。','Saved here.');
   }
   for(const [key,start] of [['flip',405],['press',685],['ceiling',2875],['blade',3450]]){
     if(!k[key]&&x>=start&&x<start+80){g.emitSfx('crumble');k[key]=dt;}
