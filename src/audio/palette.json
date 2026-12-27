@@ -1,0 +1,117 @@
+{
+  "schema": "sound-effects/1",
+  "title": "Trust Nothing | Brickworks",
+  "notes": "Dry clicks cue the fuse, steel warns of spikes. Soft gusts, filtered rain and distant chip pulses under the narrator.",
+  "variants": 2,
+  "level": {
+    "target_lufs": -20,
+    "ceiling_dbtp": -2
+  },
+  "style": {
+    "tilt_db": -1
+  },
+  "sounds": [
+    {
+      "id": "spike",
+      "recipe": "impact.metal_hit",
+      "category": "impact",
+      "params": {
+        "base_hz": 670,
+        "hit_td": 21,
+        "ring": 0.31,
+        "ring_db": -19
+      }
+    },
+    {
+      "id": "switch",
+      "recipe": "impact.wood_knock",
+      "category": "impact",
+      "params": {
+        "base_hz": 372,
+        "length": 0.14,
+        "hardness": 0.85
+      }
+    },
+    {
+      "id": "laser",
+      "recipe": "scifi.zap",
+      "category": "scifi",
+      "params": {
+        "start_hz": 1410,
+        "end_hz": 176,
+        "length": 0.19,
+        "brightness": 0.18
+      }
+    },
+    {
+      "id": "crumble",
+      "recipe": "retro.explosion",
+      "category": "retro",
+      "params": {
+        "length": 0.42,
+        "start_index": 5,
+        "end_index": 14
+      }
+    },
+    {
+      "id": "boo",
+      "recipe": "impact.swing",
+      "category": "impact",
+      "params": {
+        "peak_hz": 695,
+        "length": 0.29,
+        "tone": 4
+      }
+    },
+    {
+      "id": "gravity",
+      "recipe": "scifi.charge",
+      "category": "scifi",
+      "params": {
+        "start_hz": 88,
+        "end_hz": 710,
+        "length": 0.4
+      }
+    },
+    {
+      "id": "relay",
+      "recipe": "scifi.console_beep",
+      "category": "scifi",
+      "params": {
+        "base_hz": 712,
+        "beep_length": 0.047,
+        "beeps": 2
+      }
+    },
+    {
+      "id": "wind",
+      "recipe": "ambience.breeze",
+      "category": "ambience",
+      "params": {
+        "band_hz": 320,
+        "turbulence": 0.19
+      },
+      "loop": {
+        "seconds": 8
+      },
+      "variants": 1,
+      "channels": 2,
+      "trim_db": -6
+    },
+    {
+      "id": "rain",
+      "recipe": "ambience.rain_light",
+      "category": "ambience",
+      "params": {
+        "rate": 780,
+        "drop_mm": 2.6
+      },
+      "loop": {
+        "seconds": 8
+      },
+      "variants": 1,
+      "channels": 2,
+      "trim_db": -6
+    }
+  ]
+}

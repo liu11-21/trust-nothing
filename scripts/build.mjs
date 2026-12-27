@@ -38,6 +38,10 @@ export const MODULE_ORDER = [
 
 export function assembleJS() {
   const chunks = ["(function() {", "'use strict';", ""];
+  const bank = path.join(ROOT, 'src/audio/bank');
+  const clips = fs.readdirSync(bank).filter(n=>n.endsWith('.mp3')).sort()
+    .map(n=>[n.slice(0,-4),fs.readFileSync(path.join(bank,n),'base64')]);
+  chunks.push('const AUDIO_BANK = '+JSON.stringify(Object.fromEntries(clips))+';');
   for (const rel of MODULE_ORDER) {
     const content = fs.readFileSync(path.join(ROOT, rel), 'utf8').trimEnd();
     chunks.push(`// === MODULE: ${rel} ===`);

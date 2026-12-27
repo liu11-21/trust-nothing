@@ -99,8 +99,35 @@ const CHAPTER_THEMES = {
   }
 };
 
+const DUB_LINES = [
+  "歡迎來到樂園！別緊張，這只是輕鬆的基礎教學關卡。",
+  "森林裡有些牆壁只是幻覺，但也有些地板只是空氣。祝你好運！",
+  "齒輪不會撒謊，但放在齒輪旁邊的我會。",
+  "溫馨提醒：天花板現在是地板，但尖刺還是尖刺。",
+  "既然地形困不住你，我只好直接動手改你的操作按鍵和視角了！",
+  "住手！你已經闖進核心控制室了！為什麼你還在往前走？！",
+  "你在看尖刺吧？我比較在意那些磚。",
+  "它沒碰你，你先跳了。這筆算誰的？",
+  "又是這一格。先換個起跳點試試。",
+  "這次換你騙過它了。",
+  "一個按鈕，一串後果。",
+  "切……算你過關。下一張地圖絕對讓你懷疑人生。",
+  "又掉進同一個洞。試試從更遠處起跑。",
+  "這裡連牆都有自己的行程表。",
+  "噗哧！那根尖刺出現的時機簡直是藝術品。",
+  "地心引力永遠是你最誠實的朋友！",
+  "系統紀錄：一次充滿戲劇張力的失誤。",
+  "你該不會愛上這個重生音效了吧？",
+  "太快了吧？！我連台詞都還沒唸完你就過關了！",
+  "咚！命中紅心，砲台今天加班加得很開心。"
+];
+const TRAP_AUDIO = ['spike','switch','crumble','laser','boo','gravity','relay'];
 class SoundEngine {
   constructor(settings) {
+    this.buffers=new Map();
+    this.voiceId=0;
+    this.variants={};
+    this.sceneId=0;
     this.settings = settings;
     this.ctx = null;
     this.musicBus = null;
@@ -135,12 +162,14 @@ class SoundEngine {
         this.ctx.resume().catch(() => {});
       }
       this.unlocked = true;
+      if(this.currentChapter&&!this.bed&&!this.bedRequested)this._ambience();
     } catch {
       this.ctx = null;
     }
   }
 
   suspend() {
+    this.stopVoice();
     try {
       if (this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => {});
     } catch { /* ignore */ }
@@ -183,10 +212,94 @@ class SoundEngine {
     this.cutoutUntil = Date.now() + ms;
   }
 
+  _buffer(id) {
+    if(!this.ctx || !AUDIO_BANK[id])return Promise.resolve(null);
+    if(!this.buffers.has(id)){
+      const decoded = new Promise((resolve,reject)=>{
+        const bytes=Uint8Array.from(atob(AUDIO_BANK[id]),c=>c.charCodeAt(0));
+        this.ctx.decodeAudioData(bytes.buffer,resolve,reject);
+      }).catch(()=>null);
+      this.buffers.set(id,decoded);
+    }
+    return this.buffers.get(id);
+  }
+
+  _sample(buffer,volume,loop=false,rate=1){
+    const src=this.ctx.createBufferSource(),gain=this.ctx.createGain();
+    src.buffer=buffer;src.loop=loop;src.playbackRate.value=rate;
+    gain.gain.value=volume;
+    src.connect(gain);gain.connect(this.ctx.destination);src.start();
+    return {src,gain};
+  }
+
+  mix(){
+    if(!this.ctx)return;
+    const duck=this.talking ? .38 : 1;
+    const now=this.ctx.currentTime;
+    this.musicBus?.gain.setTargetAtTime(this.settings.muted?0:duck,now,.045);
+    this.bed?.gain.gain.setTargetAtTime(this._vol('ambience')*duck*.34,now,.18);
+    this.voice?.gain.gain.setTargetAtTime(this._vol('voice'),now,.025);
+  }
+
+  stopVoice(){
+    this.voiceId++;
+    clearTimeout(this.voiceTimeout);
+    try{this.voice?.src.stop();}catch{}
+    if(this.utterance)window.speechSynthesis?.cancel();
+    this.voice=this.utterance=null;
+    this.talking=false;
+    this.mix();
+  }
+
+  localVoice(){
+    if(typeof window==='undefined'||!window.SpeechSynthesisUtterance)return null;
+    const lang=this.settings.lang==='en'?'en-US':'zh-TW';
+    const voices=window.speechSynthesis?.getVoices().filter(v=>v.localService)||[];
+    return voices.find(v=>v.lang.replace('_','-')===lang) ||
+      voices.find(v=>v.lang.startsWith(lang.slice(0,2)));
+  }
+
+  async speak(text){
+    this.stopVoice();
+    const id=this.voiceId,s=this.settings;
+    if(!text||!this.ctx||!s.narratorOn||!s.voiceOn||!this._vol('voice'))return;
+    const end=()=>{if(id===this.voiceId)this.stopVoice();};
+    try{
+      const i=DUB_LINES.indexOf(text);
+      const buf=i<0?null:await this._buffer('v'+i);
+      if(id!==this.voiceId||!this._vol('voice'))return;
+      if(buf){
+        this.voice=this._sample(buf,this._vol('voice'));
+        this.voice.src.onended=end;
+      }else{
+        const voice=this.localVoice();
+        if(!voice){this.play('narrator');return;}
+        const u=this.utterance=new window.SpeechSynthesisUtterance(text);
+        u.lang=voice.lang;u.voice=voice;u.volume=this._vol('voice');
+        u.onend=u.onerror=()=>{if(id===this.voiceId){this.utterance=null;end();}};
+        window.speechSynthesis.speak(u);
+      }
+      this.talking=true;this.mix();
+      this.voiceTimeout=setTimeout(end,Math.max(12000,text.length*320));
+    }catch{end();}
+  }
+
+  async _ambience(){
+    this.bedRequested=true;
+    const token=++this.sceneId;
+    const [clip,rate]=this.scene==='kiln'?['wind',.46]:
+      this.scene==='endless'?['rain',.82]:
+      [null,['wind',1.12],['rain',1],['wind',.64],['wind',1.48],['rain',.62],['wind',.39]][this.currentChapter]||['wind',1];
+    const buffer=await this._buffer(clip);
+    if(!buffer||token!==this.sceneId)return;
+    this.bed=this._sample(buffer,0,true,rate);
+    this.mix();
+  }
+
   _vol(type) {
     if (this.settings.muted) return 0;
     const m = this.settings.masterVol ?? 0.75;
-    const sub = type === 'music' ? (this.settings.musicVol ?? 0.55) : (this.settings.sfxVol ?? 0.85);
+    const sub = this.settings[type+'Vol'] ?? (type==='music' ? .55 : .85);
     return Math.max(0, Math.min(1, m * sub));
   }
 
@@ -247,10 +360,12 @@ class SoundEngine {
   }
 
   // Web Audio lookahead scheduler: rock-solid timing with live tempo & zone pitch modulation
-  startMusic(chapter) {
-    if (this.currentChapter === chapter && this.bgmTimer) return;
+  startMusic(chapter,scene='story') {
+    if (this.currentChapter === chapter && this.scene===scene && this.bgmTimer) return;
     this.stopMusic();
+    this.scene=scene;
     this.currentChapter = chapter;
+    if(this.ctx)this._ambience();
     const theme = CHAPTER_THEMES[chapter] || CHAPTER_THEMES[1];
     this.stepIdx = 0;
     this.nextNoteTime = this.ctx ? this.ctx.currentTime + 0.06 : 0;
@@ -277,6 +392,17 @@ class SoundEngine {
               (this.dynState.timeScale < 0.85 ? 0.88 : this.dynState.timeScale > 1.08 ? 1.04 : 1.0);
 
             const dest = this.musicBus || this.ctx.destination;
+            // Two bars of counter-rhythm, with a different pulse for each room.
+            const beat=this.stepIdx%16;
+            const pattern=this.scene==='kiln'?0x9191:this.scene==='endless'?0x4a49:
+              [0,0x1111,0x4121,0x5555,0x1911,0x4921,0x5955][chapter];
+            if(pattern & (1<<beat)){
+              this._toneAt(this.nextNoteTime,132,.14,'sine',v*.105,49,dest);
+              if(chapter===3||this.scene==='kiln')this._toneAt(this.nextNoteTime,980,.043,'triangle',v*.048,570,dest);
+            }
+            if(this.stepIdx%32===28 && NOTE_FREQ[theme.bass[idx]]){
+              this._toneAt(this.nextNoteTime,NOTE_FREQ[theme.bass[idx]]*1.5,stepSec*3,'sine',v*.05,null,dest);
+            }
             const mNote = theme.melody[idx];
             const hNote = theme.harmony[idx];
             const bNote = theme.bass[idx];
@@ -304,6 +430,9 @@ class SoundEngine {
   }
 
   stopMusic() {
+    this.sceneId++;
+    this.bedRequested=false;
+    this.bed?.src.stop();this.bed=null;
     if (this.bgmTimer) {
       clearInterval(this.bgmTimer);
       this.bgmTimer = null;
@@ -320,6 +449,14 @@ class SoundEngine {
     const minGap = sfxName === 'step' ? 90 : 45;
     if (nowMs - (this.lastSfxTime[sfxName] || 0) < minGap) return;
     this.lastSfxTime[sfxName] = nowMs;
+    if(TRAP_AUDIO.includes(sfxName)){
+      const n=this.variants[sfxName]=this.variants[sfxName]===1?2:1;
+      const scene=this.sceneId;
+      this._buffer(sfxName+n).then(buf=>{
+        if(buf&&scene===this.sceneId&&Date.now()-nowMs<180)
+          this._sample(buf,this._vol('sfx')*(sfxName==='boo' ? .25 : .48));
+      });
+    }
 
     switch (sfxName) {
       case 'jump':
@@ -359,6 +496,9 @@ class SoundEngine {
         break;
       case 'angry':
         this._tone(185, 0.16, 'sawtooth', v * 0.18, 92);
+        break;
+      case 'relay':
+        this._tone(330,.09,'triangle',v*.17,660);
         break;
       case 'switch':
         this._tone(440, 0.055, 'square', v * 0.13, 680);

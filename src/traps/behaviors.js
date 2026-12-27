@@ -114,7 +114,7 @@ function triggerTrap(trap, engine) {
       }
     }else if(trap.type==='trick_relay'){
       trap.timer=Math.max(.25,Math.min(4,Number(trap.props.fuse)||.55));
-      engine.emitSfx('switch');
+      engine.emitSfx('relay');
     }else if (trap.type === 'chain_spike' || trap.type === 'hidden_spike' || trap.type === 'jump_triggered_spike') {
       trap.visible = true;
       trap.lethal = true;

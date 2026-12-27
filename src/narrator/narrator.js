@@ -268,6 +268,10 @@ class NarratorSystem {
 
   update(dt) {
     if(!this.settings.narratorOn){this.pending=null;this.timer=0;return;}
+    if(this.sound?.talking){
+      this.timer=Math.max(this.timer,.15);
+      this.cooldown=Math.max(this.cooldown,.15);
+    }
     if (this.timer > 0) this.timer = Math.max(0, this.timer - dt);
     if (this.cooldown > 0) this.cooldown = Math.max(0, this.cooldown - dt);
     if(this.pending && (this.pending.ttl-=dt)<=0)this.pending=null;
@@ -280,7 +284,10 @@ class NarratorSystem {
     if (!pool || !pool.length) return null;
     const fresh = pool.filter((x) => !this.usedIds.has(x.id));
     const list = fresh.length ? fresh : pool.length>1?pool.filter(x=>x.id!==this.lastLine):pool;
-    const chosen = list[Math.floor(Math.random() * list.length)];
+    const voiced=this.settings.lang!=='en' && this.settings.voiceOn && this.sound?.speak
+      ? fresh.filter(x=>DUB_LINES.includes(x.zh)) : [];
+    const choices=voiced.length ? voiced : list;
+    const chosen = choices[Math.floor(Math.random() * choices.length)];
     this.lastLine=chosen.id;
     this.usedIds.add(chosen.id);
     if (this.usedIds.size > 64) this.usedIds.clear();
@@ -292,7 +299,7 @@ class NarratorSystem {
     this.currentText = this.settings.lang === 'en' ? en : zh;
     this.timer = dur;
     this.cooldown = this.settings.chatter===false?4:2.05;
-    if (this.sound) this.sound.play('narrator');
+    this.sound?.speak?.(this.currentText);
   }
 
   getPrankHudLabel(kind, lang) {
@@ -366,6 +373,7 @@ class NarratorSystem {
     if(REACTIONS[eventType]&&eventType!=='kiln_enter'){this.react(eventType);return;}
     const highPriority =
       eventType === 'true_exit' ||
+      eventType === 'fast_clear' ||
       eventType === 'secret_found' ||
       eventType === 'final_ending' ||
       eventType === 'death_fake_star';
@@ -427,7 +435,7 @@ class NarratorSystem {
       this.currentText = this.settings.lang === 'en' ? item.en : item.zh;
       this.timer = eventType === 'true_exit' && ctx.isFinal ? 5.0 : 3.2;
       this.cooldown = this.settings.chatter===false?4:1.9;
-      if (this.sound) this.sound.play('narrator');
+      this.sound?.speak?.(this.currentText);
     }
   }
 }
