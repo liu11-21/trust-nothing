@@ -1,6 +1,11 @@
 // Baseline input lengths from scripts/campaign-routes.json, not speedrun records.
 const PAR_FRAMES = {"1-1":437,"1-2":285,"1-3":279,"1-4":306,"1-5":389,"1-6":325,"1-7":257,"1-8":680,"2-1":384,"2-2":257,"2-3":218,"2-4":365,"2-5":367,"2-6":576,"2-7":313,"2-8":384,"3-1":310,"3-2":465,"3-3":382,"3-4":294,"3-5":301,"3-6":329,"3-7":377,"3-8":313,"4-1":443,"4-2":365,"4-3":380,"4-4":488,"4-5":256,"4-6":346,"4-7":319,"4-8":728,"5-1":390,"5-2":456,"5-3":736,"5-4":253,"5-5":405,"5-6":464,"5-7":289,"5-8":454,"6-1":278,"6-2":272,"6-3":273,"6-4":618,"6-5":478,"6-6":377,"6-7":310,"6-8":477,"6-9":414,"6-10":475};
 function stageGoals(id) {
+  if(/^M[1-3]-[1-4]$/.test(id)){
+    const score=MID_ROUTES[(Number(id[1])-1)*4+Number(id[3])-1][2];
+    const plus=Math.ceil(score.length*1.65+(score.match(/[PWR]/g)||[]).length*1.5+2);
+    return {plus,s:plus+10,a:plus*2};
+  }
   const seconds = (PAR_FRAMES[id] || 480) / 60;
   const s = Math.ceil(seconds * 1.45 + 2);
   return { plus: Math.ceil(seconds * 1.12 + 1), s, a: Math.ceil(s * 2.25) };
@@ -25,6 +30,12 @@ function dailyRun(date = new Date()) {
 
 function sanitizeTrials(raw) {
   const out = { daily: {}, echo: {}, deaths: {}, bosses: {}, archives: {} };
+  out.midway={};
+  const midIds=MID_ROUTES.map((_,i)=>midId(i));
+  for(const id of midIds){
+    const time=raw?.midway?.[id];
+    if(Number.isFinite(time)&&time>0)out.midway[id]=time;
+  }
   if(Number.isFinite(raw?.kiln)&&raw.kiln>0)out.kiln=raw.kiln;
   const anchor=raw?.endless;
   out.endless=Number.isSafeInteger(anchor)&&anchor>=0?anchor:0;
@@ -41,7 +52,7 @@ function sanitizeTrials(raw) {
   for (const day of Object.keys(times).filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k)).sort().slice(-30)) {
     if (Number.isFinite(times[day]) && times[day] > 0) out.daily[day] = times[day];
   }
-  for (const id of [...Object.keys(PAR_FRAMES),...archiveIds,...Array.from({length:6},(_,i)=>'B'+(i+1))]) {
+  for (const id of [...Object.keys(PAR_FRAMES),...archiveIds,...midIds,...Array.from({length:6},(_,i)=>'B'+(i+1))]) {
     const t = raw?.echo?.[id];
     if (Number.isFinite(t) && t > 0) out.echo[id] = t;
     const points = raw?.deaths?.[id];

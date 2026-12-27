@@ -167,7 +167,9 @@ const PRANK_HUD_LABELS = {
 
 // Hand-authored reactions, chosen from actual local run events. No network calls.
 const REACTIONS={
+  mid_enter:[DUB_PAIRS[157],DUB_PAIRS[158]],
   boo_jump:[
+    DUB_PAIRS[153],
     ['它沒碰你，你先跳了。這筆算誰的？','It never touched you. Who pressed jump?'],
     ['剛才那是道具。你的起跳倒是真的。','Fake monster. Very real jump.'],
     ['我只請它露個臉，你怎麼飛起來了？','I asked for a cameo. You took flight.']],
@@ -180,14 +182,17 @@ const REACTIONS={
     ['你在等它謝幕嗎？','Waiting for the curtain call?'],
     ['這隻不咬人。別替下一隻下結論。','This one is harmless. No promises about the next.']],
   domino:[
+    DUB_PAIRS[154],DUB_PAIRS[160],
     ['聽見第二聲了嗎？第一個開關只是負責叫醒它。','Hear that second click? The first was just a wake-up call.'],
     ['一個按鈕，一串後果。','One button. Quite a few consequences.'],
     ['有人按了門鈴，整棟樓都醒了。','Someone rang the bell. The whole building woke up.']],
   same_spot:[
+    DUB_PAIRS[151],
     ['又是這一格。先換個起跳點試試。','Same spot. Try changing where you take off.'],
     ['我們又見面了。這次先讓機關走一步？','Back here again. Let the trap move first?'],
     ['這塊地我都會背了。換個節奏吧。','I know this tile by heart. Try another rhythm.']],
   same_pit:[
+    DUB_PAIRS[152],
     ['又掉進同一個洞。試試從更遠處起跑。','Same pit. Try a longer run-up.'],
     ['這個坑見過你了。先看對岸的落腳處。','This pit knows you. Check the far edge first.']],
   past_spot:[
@@ -204,6 +209,7 @@ const REACTIONS={
     ['先找腳下。對，現在是上面。','Look under your feet. Yes, up there.'],
     ['天花板今天代班當地板。','The ceiling is filling in for the floor.']],
   scout:[
+    DUB_PAIRS[155],
     ['你在等它先動？這倒是個好主意。','Waiting for it to move first? Smart.'],
     ['你盯著開關，開關也在盯著你。','You are watching the switch. It is watching you.']],
   turn_back:[
@@ -213,6 +219,7 @@ const REACTIONS={
     ['這裡是真的。我偶爾也會講實話。','This save is real. I do tell the truth sometimes.'],
     ['這一段不用重走了。下一段另當別論。','No need to repeat that stretch. The next one, though…']],
   clean_finish:[
+    DUB_PAIRS[156],
     ['零死亡。連我的笑話都沒機會用。','No deaths. I wasted a perfectly good joke.'],
     ['你沒死，我得把剛才的劇本重寫了。','You survived. Time to rewrite the script.']],
   comeback_finish:[
@@ -230,6 +237,10 @@ const REACTIONS={
 };
 for(const [key,lines] of Object.entries(REACTIONS))
   EVENT_LINES[key]=lines.map(([zh,en],i)=>({id:key+'_'+i,zh,en}));
+for(const [k,i] of [['death_pit',149],['death_spike',150],['death_trap_exit',159]]){
+  const [zh,en]=DUB_PAIRS[i];
+  EVENT_LINES[k].push({zh,en,id:'snicker'+i});
+}
 
 class NarratorSystem {
   constructor(settings, sound, persistentMemory = null) {
@@ -284,7 +295,11 @@ class NarratorSystem {
     if (!pool || !pool.length) return null;
     const fresh = pool.filter((x) => !this.usedIds.has(x.id));
     const list = fresh.length ? fresh : pool.length>1?pool.filter(x=>x.id!==this.lastLine):pool;
-    const chosen = list[Math.floor(Math.random() * list.length)];
+    // A little mischief, not a laugh track on every retry.
+    const jokes=fresh.filter(l=>this.settings.chatter&&DUB_PAIRS.slice(149).some(pair=>pair[0]===l.zh));
+    const poolToUse=jokes.length&&!this.lastJoke?jokes:list;
+    const chosen = poolToUse[Math.floor(Math.random() * poolToUse.length)];
+    this.lastJoke=jokes.includes(chosen);
     this.lastLine=chosen.id;
     this.usedIds.add(chosen.id);
     if (this.usedIds.size > 64) this.usedIds.clear();
@@ -336,7 +351,7 @@ class NarratorSystem {
       this.prevDir=dir;
     }
     if(!this.scouted && p.onGround && p.idleTimer>1.2 && g.elapsed>2 &&
-       (g.traps.some(t=>t.active&&t.triggered&&Math.abs(t.x-p.x)<180)||g.scanners?.some(s=>s.phase&&Math.abs(s.x-p.x)<200))){
+       (g.traps.some(t=>t.active&&t.triggered&&Math.abs(t.x-p.x)<180)||g.mid?.rooms.some(r=>r.stage&&Math.abs(r.x-p.x)<120)||g.scanners?.some(s=>s.phase&&Math.abs(s.x-p.x)<200))){
       this.scouted=true;this.react('scout');
     }
     if(g.elapsed>this.nextAside && this.cooldown<=0 && this.timer<=0){
@@ -349,6 +364,7 @@ class NarratorSystem {
     if(eventType==='level_enter'){
       this.pending=null;this.lastFall=null;this.cooldown=0;this.timer=0;
       if(ctx.levelId==='K')eventType='kiln_enter';
+      if(/^M[1-3]-[1-4]$/.test(ctx.levelId)&&this.settings.chatter)eventType='mid_enter';
     }
     if(eventType==='true_exit')this.memory.levelsClearedSession++;
     if(eventType==='trap_outsmarted'){

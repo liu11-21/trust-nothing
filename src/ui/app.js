@@ -74,7 +74,7 @@ class TrustNothingApp {
         const idx = ALL_LEVELS.findIndex((l) => l.id === lvId);
         if (idx >= 0) {
           this.showToast(`🧭 ${byName} → ${lvId}`);
-          this.startLevel(idx, ['playtest','boss','daily','echo','archive','endless','kiln'].includes(this.playMode) ? 'normal' : this.playMode);
+          this.startLevel(idx, ['playtest','boss','daily','echo','archive','endless','kiln','midway'].includes(this.playMode) ? 'normal' : this.playMode);
         }
       },
       onRaceStart: (msg) => {
@@ -439,7 +439,7 @@ class TrustNothingApp {
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
             <div class="tn-menu-brand">
-              <div class="tn-badge">V4.0.1 • 50 + 50 STAGES • 6 BOSSES • ∞</div>
+              <div class="tn-badge">V4.1.0 • 50 + 12 + 50 STAGES • 6 BOSSES • ∞</div>
               <h1 id="menu-title" class="tn-title"></h1>
               <div id="menu-subtitle" class="tn-subtitle"></div>
               <p id="menu-tagline" class="tn-tagline"></p>
@@ -1005,6 +1005,11 @@ class TrustNothingApp {
       }
       if(this.playMode==='kiln'){this.sound.stopMusic();this.showScreen('menu');return;}
       const nextIdx = this.currentLevelIdx + 1;
+      if(this.playMode==='midway'){
+        if(nextIdx<MID_ROUTES.length)this.startLevel(nextIdx,'midway');
+        else {this.sound.stopMusic();this.showScreen('modes');}
+        return;
+      }
       if (this.playMode === 'archive') {
         if (nextIdx<50 && (nextIdx!==40 || archivesOpen(this.save.data.trials.archives))) {
           this.startLevel(nextIdx,'archive');
@@ -1570,7 +1575,13 @@ class TrustNothingApp {
     const open = archivesOpen(archives);
     const solo = this.mp.isConnected();
     const checkpoint=this.save.data.trials.endless||0;
+    const mid=this.save.data.trials.midway;
+    const nextMid=MID_ROUTES.findIndex((_,i)=>!mid[midId(i)]);
     const modes = [
+      {id:'midway',title:zh?'中程篇 · 幕後磚廊':'Midway · Behind the Bricks',icon:'M',locked:solo,
+        desc:solo?(zh?'請先離開聯機房間':'Leave the room first'):
+          (zh?'三章長廊。靠近看穿磚柱，聽第二聲再動。每關中途可復活。':'Three acts. Approach pillars to see through. Listen for the second click. Midpoint saves.')+
+          ' '+Object.keys(mid).length+'/'+MID_ROUTES.length},
       {id:'endless',title:zh?'無盡裂旅':'Endless Rift',icon:'∞',locked:solo,
         desc:solo?(zh?'請先離開聯機房間':'Leave the room first'):
         (zh?'八個世界，十一種機關。看地上黃線，站在線外觀察。裂橋要跑過，青色信標自動存檔。':'Eight worlds, eleven hazards. Watch from outside the amber marks. Run over cracks. Teal beacons save.')},
@@ -1601,6 +1612,11 @@ class TrustNothingApp {
           <div class="tn-mode-icon">${m.icon}</div>
           <h3>${m.title}</h3>
           <p>${m.desc}</p>
+          ${m.id==='midway'?'<select class="tn-select" id="mid-pick" aria-label="Midway">'+
+            MID_BOOK.map((book,k)=>'<optgroup label="'+book[zh?0:1]+'">'+MID_ROUTES.slice(4*k,4*k+4).map((route,j)=>{
+              const i=k*4+j,id=midId(i);
+              return '<option value="'+i+'" '+(i===nextMid?'selected':'')+'>'+id+' '+route[zh?0:1]+(mid[id]?' · '+mid[id].toFixed(2)+'s':'')+'</option>';
+            }).join('')+'</optgroup>').join('')+'</select>':''}
           ${m.id==='endless'&&checkpoint?'<select class="tn-select" id="rift-pick" aria-label="Checkpoint"><option value="'+checkpoint+'">'+(zh?'繼續':'Resume')+' #'+checkpoint+' · '+RIFT_WORLDS[Math.floor(checkpoint/2)%8][zh?0:1]+'</option><option value="0">'+(zh?'從頭練習（保留最遠紀錄）':'Practice from start (keep best)')+'</option></select>':''}
           ${m.id==='archive'?'<select class="tn-select" id="archive-pick" aria-label="Archives">'+
             ARCHIVES.map((pack,p)=>'<optgroup label="'+pack[zh?0:1]+'">'+pack[5].map((_,n)=>{
@@ -1620,6 +1636,9 @@ class TrustNothingApp {
         }
         this.speedrunTotal = 0;
         this.splits = [];
+        if(m==='midway'){
+          this.startLevel(Number(grid.querySelector('#mid-pick').value),m);return;
+        }
         if(m==='endless'){
           if(!this.mp.isConnected())this.startLevel(Number(grid.querySelector('#rift-pick')?.value||0),m);
           return;
@@ -2256,6 +2275,7 @@ class TrustNothingApp {
   }
 
   startLevel(idx, mode = 'normal') {
+    if(mode==='midway'&&(this.mp.isConnected()||!Number.isInteger(idx)||!MID_ROUTES[idx]))return;
     this.input.clearAll();
     if (this.zeroDeathTimer) { clearTimeout(this.zeroDeathTimer); this.zeroDeathTimer = null; }
     this.currentLevelIdx = idx;
@@ -2269,7 +2289,7 @@ class TrustNothingApp {
     this.levelHintUsed = false;
     this.paused = false;
     this.modalPaused = false;
-    const lv = mode==='kiln'?kilnStage():mode==='endless'?riftRegion(idx):mode === 'boss' ? bossStage(idx) : mode === 'archive' ? archiveStage(idx) : ALL_LEVELS[idx];
+    const lv = mode==='midway'?midStage(idx):mode==='kiln'?kilnStage():mode==='endless'?riftRegion(idx):mode === 'boss' ? bossStage(idx) : mode === 'archive' ? archiveStage(idx) : ALL_LEVELS[idx];
     this.engine.lang = this.lang();
     this.engine.cameraZoom = this.save.data.settings.cameraZoom ?? 1.55;
     let ghostInputs = !this.engine.echoMode && !this.engine.bossMode && mode !== 'extra' && this.save.data.settings.ghostReplay !== false
@@ -2422,6 +2442,10 @@ class TrustNothingApp {
   _chapterLabel(lv){
     const zh=this.lang()==='zh-TW';
     if(this.playMode==='kiln')return zh?'特別篇 · 磚窟':'Special · Kiln';
+    if(this.playMode==='midway'){
+      const book=Math.floor(this.currentLevelIdx/4);
+      return (zh?'中程篇 第 '+(book+1)+' 章':'Midway Act '+(book+1))+' · '+MID_BOOK[book][zh?0:1];
+    }
     if(this.playMode==='playtest')return zh?'自訂 · 試玩':'Custom · Test';
     if(this.playMode==='archive'){
       const pack=Math.floor(this.currentLevelIdx/10);
@@ -2450,6 +2474,10 @@ class TrustNothingApp {
         this.editor.level.authorRun=run;
         result.textContent=zh?'已驗證通關，分享碼會附上這次路線。':'Verified clear. Sharing will include this route.';
       }
+    } else if(this.playMode==='midway'){
+      stats.midway[lv.id]=Math.min(stats.midway[lv.id]||Infinity,levelElapsed);
+      result.textContent=Object.keys(stats.midway).length+'/'+MID_ROUTES.length+' · PB '+stats.midway[lv.id].toFixed(2)+'s · S '+stageGoals(lv.id).s+'s';
+      this.save.save();
     } else if(this.playMode==='kiln'){
       stats.kiln=Math.min(stats.kiln||Infinity,levelElapsed);
       result.textContent=(zh?'磚窟機關道 · 最佳 ':'The Crooked Kiln · Best ')+stats.kiln.toFixed(2)+'s';
@@ -2492,7 +2520,7 @@ class TrustNothingApp {
       this.mp.sendClear(lv.id, levelElapsed, this.sessionDeaths);
       this._updateMpInGameBar();
     }
-    if (!['playtest','daily','echo','boss','archive','kiln'].includes(this.playMode)) {
+    if (!['playtest','daily','echo','boss','archive','kiln','midway'].includes(this.playMode)) {
       if (this.sessionDeaths === 0 && ghostFrames.length > 0 && this.playMode !== 'extra' && !this.mp.isConnected()) {
         const rle = encodeRLEInputs(ghostFrames);
         if (rle) this.save.recordGhostReplay(lv.id, rle, levelElapsed);
@@ -2506,7 +2534,7 @@ class TrustNothingApp {
         this.save.recordFullSpeedrun(this.speedrunTotal);
       }
     }
-    const isFinal = !['playtest','daily','echo','boss','archive','kiln'].includes(this.playMode) && this.currentLevelIdx === ALL_LEVELS.length - 1;
+    const isFinal = !['playtest','daily','echo','boss','archive','kiln','midway'].includes(this.playMode) && this.currentLevelIdx === ALL_LEVELS.length - 1;
     this.root.querySelector('#clear-title').textContent = isFinal ? this.t('allClearTitle') : this.t('levelClear');
     const extraInfo = isFinal && this.playMode === 'speedrun' ? `  •  ⚡ ${this.speedrunTotal.toFixed(2)}s` : '';
     const hintNote = noHint ? `  •  🧠 ${this.t('noHintBonus')}` : `  ${this.t('hintUsedNote')}`;
@@ -2516,6 +2544,7 @@ class TrustNothingApp {
     this.root.querySelector('#btn-next-level').textContent =
       this.playMode === 'playtest' ? this.t('stopTest') : isFinal ? this.t('mainMenu') : this.t('nextLevel');
     if (this.playMode === 'daily' && this.daily.index === 2) this.root.querySelector('#btn-next-level').textContent = this.t('modes');
+    if(this.playMode==='midway'&&this.currentLevelIdx===MID_ROUTES.length-1)this.root.querySelector('#btn-next-level').textContent=this.t('modes');
     if (this.playMode === 'archive') {
       this.root.querySelector('#clear-stats').textContent=lv.id+' · '+levelElapsed.toFixed(2)+'s · '+this.t('deaths')+' '+this.sessionDeaths;
       if (this.currentLevelIdx===49 || (this.currentLevelIdx===39 && !archivesOpen(stats.archives))) {
@@ -2584,7 +2613,7 @@ class TrustNothingApp {
     }
     if (this._hudEls.mode) {
       const showMode = this.playMode !== 'normal';
-      const modeTxt = this.engine.kiln?'SAVE '+this.engine.kiln.stop+'/4':lv.rift?'#'+(lv.rift.n*2+Number(lv.rift.checked))+(lv.rift.mirror?' ←':' →'):showMode ? this.playMode.toUpperCase() : '';
+      const modeTxt = this.engine.mid?(this.engine.mid.saved?'SAVE 1/1':'SAVE 0/1'):this.engine.kiln?'SAVE '+this.engine.kiln.stop+'/4':lv.rift?'#'+(lv.rift.n*2+Number(lv.rift.checked))+(lv.rift.mirror?' ←':' →'):showMode ? this.playMode.toUpperCase() : '';
       if (c.showMode !== showMode) {
         this._hudEls.mode.classList.toggle('hidden', !showMode);
         c.showMode = showMode;
