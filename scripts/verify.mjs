@@ -88,7 +88,7 @@ console.log('Running Trust Nothing V4 verification suite...\n');
 // 1. HTML build & syntax integrity
 check('Single-file HTML contains script & zero unclosed inline </script>', () => {
   const html = fs.readFileSync(path.join(ROOT, 'v2_trust_nothing.html'), 'utf8');
-  assert.ok(html.includes('<title>別相信任何東西 V4.1.0 | Trust Nothing</title>'), 'Title should be V4.1.0');
+  assert.ok(html.includes('<title>別相信任何東西 V4.1.1 | Trust Nothing</title>'), 'Title should be V4.1.1');
   assert.equal((html.match(/<\/script>/gi) || []).length, 1, 'Exactly one closing script tag');
 });
 

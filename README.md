@@ -1,18 +1,18 @@
-# 別相信任何東西 | Trust Nothing (V4.1.0)
+# 別相信任何東西 | Trust Nothing (V4.1.1)
 
-**[直接玩中程篇：幕後磚廊](https://liu11-21.github.io/trust-nothing/?play=midway&v=4.1.0)**　主選單 → 挑戰模式 → 中程篇。獨立單人篇章，不需要先通過主線。下拉選單可以直選 12 關，預設選取第一個未通關的關卡。
+**[直接玩中程篇：幕後磚廊](https://liu11-21.github.io/trust-nothing/?play=midway&v=4.1.1)**　主選單 →「中程篇 · 12 關」，或「章節選擇」→「中程篇」。三章共 12 關可直接選玩，不需先通過主線。挑戰模式獨立，不包含中程篇。
 
 | 章節 | 關卡 | 觀察重點 |
 |---|---|---|
-| [磚縫之間](https://liu11-21.github.io/trust-nothing/?play=midway&stage=M1-1&v=4.1.0) | M1-1 至 M1-4 | 漏光的磚縫、藏在屋頂的壓牆，以及會把訊號送到下一區的落腳點。 |
-| [盲區劇場](https://liu11-21.github.io/trust-nothing/?play=midway&stage=M2-1&v=4.1.0) | M2-1 至 M2-4 | 靠近前景柱會逐漸看穿它。回程鋸和冒牌出口考驗停步時機。 |
-| [機關謝幕](https://liu11-21.github.io/trust-nothing/?play=midway&stage=M3-1&v=4.1.0) | M3-1 至 M3-4 | 連續遮擋、背刺、雙重壓牆與跳躍分岔。落地也可能是下一段的起點。 |
+| [磚縫之間](https://liu11-21.github.io/trust-nothing/?play=midway&stage=M1-1&v=4.1.1) | M1-1 至 M1-4 | 漏光的磚縫、藏在屋頂的壓牆，以及會把訊號送到下一區的落腳點。 |
+| [盲區劇場](https://liu11-21.github.io/trust-nothing/?play=midway&stage=M2-1&v=4.1.1) | M2-1 至 M2-4 | 靠近前景柱會逐漸看穿它。回程鋸和冒牌出口考驗停步時機。 |
+| [機關謝幕](https://liu11-21.github.io/trust-nothing/?play=midway&stage=M3-1&v=4.1.1) | M3-1 至 M3-4 | 連續遮擋、背刺、雙重壓牆與跳躍分岔。落地也可能是下一段的起點。 |
 
 每關的 SAVE 燈變綠後，死亡或按 R 會從中點復活，計時不重設。離開重選從頭開始。最佳時間與死亡位置另存，不改主線解鎖和幽靈。開啟「減少動態效果」可降低前景遮擋；保留字幕、關閉「旁白配音」可靜音旁白。
 
 **聲音更新**：點一下遊戲解鎖音訊。到「遊戲設定 → 試聽旁白」可聽目前語言的配音；總音量、音樂、環境聲、音效與旁白可分開調整。想只讀字幕，保留「旁白」但取消「旁白配音」。中英文旁白均內建，不使用裝置朗讀。
 
-[直接玩磚窟機關道](https://liu11-21.github.io/trust-nothing/?play=kiln&v=4.1.0) · [回到主選單](https://liu11-21.github.io/trust-nothing/?v=4.1.0) · [無盡裂旅與編輯器指南](docs/rift-guide.md) · [版本歷程](#版本歷程changelog)
+[直接玩磚窟機關道](https://liu11-21.github.io/trust-nothing/?play=kiln&v=4.1.1) · [回到主選單](https://liu11-21.github.io/trust-nothing/?v=4.1.1) · [無盡裂旅與編輯器指南](docs/rift-guide.md) · [版本歷程](#版本歷程changelog)
 
 **磚窟機關道**：主選單可直接進入的獨立單人關卡。杏色通道、深紅磚牆、銀色尖刺和戴礦燈的 Pipo。先觀察磚縫，別急著相信出口。四個紅色 SAVE 鈕經過後變綠，死亡或按 R 回到該處；離開重進從頭開始，最佳通關時間另存，不改主線紀錄。
 
@@ -242,6 +242,10 @@ trust-nothing/
 ---
 
 ## 版本歷程（Changelog）
+
+### V4.1.1（2026-12-27）
+
+- 主選單新增「中程篇 · 12 關」，章節頁同步加入三章選關與最佳時間。最後一關結算可返回中程篇選關，不再跳到挑戰模式。保留既有成績與直達網址。
 
 ### V4.1.0（2026-12-27）
 
