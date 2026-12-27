@@ -66,7 +66,7 @@ const testJs = js.replace(
     Viewport2D, InputManager, GameEngine, GameRenderer, PIPO_FRAMES, PIPO_SPANS, FIXED_DT, TILE_SIZE, ALL_LEVELS,
     buildArena, makeLevel, quickSolvabilityCheck, validateLevel, updateTraps,
     riftRegion, riftHit, editorStarter, LevelEditor,
-    kilnStage, KILN_STOPS,
+    kilnStage, KILN_STOPS, midStage, MID_ROUTES, MIDWAY, midShapes,
     dailyRun, stageGoals, sanitizeTrials, FrameBudget, PAR_FRAMES, resolvePlatformState, applyPlatformAttributes, TrustNothingApp, bossStage, verifyAuthorRun, archiveStage, archivesOpen
   };
 })();`
@@ -88,7 +88,7 @@ console.log('Running Trust Nothing V4 verification suite...\n');
 // 1. HTML build & syntax integrity
 check('Single-file HTML contains script & zero unclosed inline </script>', () => {
   const html = fs.readFileSync(path.join(ROOT, 'v2_trust_nothing.html'), 'utf8');
-  assert.ok(html.includes('<title>別相信任何東西 V4.0.1 | Trust Nothing</title>'), 'Title should be V4.0.1');
+  assert.ok(html.includes('<title>別相信任何東西 V4.1.0 | Trust Nothing</title>'), 'Title should be V4.1.0');
   assert.equal((html.match(/<\/script>/gi) || []).length, 1, 'Exactly one closing script tag');
 });
 
@@ -1581,15 +1581,17 @@ check('Trial results never unlock campaign levels or overwrite campaign ghosts',
   app.save.data.unlockedLevel=1;
   const before=JSON.stringify(app.save.data.clearedLevels);
   app.daily=T.dailyRun();
-  for(const m of ['daily','echo','boss','archive']){
+  for(const m of ['daily','echo','boss','archive','midway']){
     app.playMode=m;
-    app.currentLevelIdx=49;
-    app.engine.level=m==='boss'?T.bossStage(5):m==='archive'?T.archiveStage(49):T.ALL_LEVELS[49];
+    app.currentLevelIdx=m==='midway'?11:49;
+    app.engine.level=m==='midway'?T.midStage(11):m==='boss'?T.bossStage(5):m==='archive'?T.archiveStage(49):T.ALL_LEVELS[49];
     app._onLevelClear(8, [128]);
     assert.equal(app.save.data.unlockedLevel,1);
     assert.equal(JSON.stringify(app.save.data.clearedLevels),before);
     assert.equal(app.save.data.bestReplays['6-10'],undefined);
   }
+  assert.equal(T.sanitizeTrials(app.save.data.trials).midway['M3-4'],8);
+  assert.equal(app.save.data.bestReplays['M3-4'],undefined);
 });
 
 check('Archive: 50 distinct layouts clear on recorded inputs, last pack needs four seals',()=>{
@@ -2521,6 +2523,70 @@ check('4.0 voice and ambience settings migrate independently; mute cancels pendi
   s.muted=true;
   for(const k of ['music','sfx','voice','ambience'])assert.equal(a._vol(k),0);
   const token=a.voiceId;a.stopVoice();assert.ok(a.voiceId>token&&!a.talking);
+});
+
+// The runner only uses movement and ground jumps. No teleporting over hazards.
+function midRun(i,touch,spam=0,checkpoint=false){
+  const g=new T.GameEngine({isTouchDevice:touch}),lv=T.midStage(i);
+  g.loadLevel(lv);
+  let prev=false,jumps=0,hold=0,reset=false;
+  const done=new Set();
+  for(let f=0;f<3600&&g.player.alive&&!g.cleared;f++){
+    if(checkpoint&&g.mid.saved&&!reset){g.resetLevel();reset=true;hold=0;prev=false;}
+    const p=g.player,room=g.mid.rooms.find(r=>p.x+10>=r.x&&p.x+10<r.x+360);
+    let right=true,pressed=false;
+    if(spam){
+      pressed=spam>1&&f%spam===0;
+    }else if(room){
+      const d=p.x+10-room.x,k=room.kind;
+      if(d>33&&(room.signal||('PWR'.includes(k)&&room.time<2.08)))right=false;
+      const jumpAt={F:111,I:55,U:83,N:130,K:101,S:103,D:127,E:130}[k];
+      if(p.onGround&&d>=jumpAt&&!done.has(room.n)){
+        pressed=true;done.add(room.n);
+      }
+    }
+    if(!spam&&g.mid.rooms.some(r=>r.signal&&p.x+10>=r.x-54&&p.x<r.x))right=false;
+    if(pressed){hold=spam?15:25;jumps++;}
+    const down=hold-->0,air=p.airJumpsLeft;
+    g.step({right,autoSprint:touch,jumpPressed:pressed,jumpHeld:down,jumpReleased:!down&&prev});
+    if(!spam)assert.ok(p.airJumpsLeft>=air,'unexpected air jump '+lv.id);
+    prev=down;
+  }
+  return {id:lv.id,clear:g.cleared,save:g.mid.saved,jumps,links:g.chainCount,time:Math.round(g.levelElapsed*10)/10,
+    x:Math.round(g.player.x),cause:g.player.deathCause};
+}
+check('Midway: all routes finish on grounded jumps, including touch sprint and checkpoint retry',()=>{
+  for(let i=0;i<T.MID_ROUTES.length;i++){
+    for(const touch of [false,true]){
+      const a=midRun(i,touch),b=midRun(i,touch,0,true);
+      if(process.argv.includes('--mid'))console.log(a.id,touch,a.clear,a.x,a.cause,a.time,b.clear);
+      assert.ok(a.clear&&a.save&&b.clear&&a.links>=4,JSON.stringify({a,b}));
+    }
+  }
+});
+
+check('Midway: 12 extended courses resist 240 fixed rush patterns',()=>{
+  const longest=Math.max(...T.ALL_LEVELS.map(l=>l.width));
+  assert.equal(new Set(T.MID_ROUTES.map(r=>r[2])).size,12);
+  for(let i=0;i<12;i++){
+    assert.ok(T.midStage(i).width>longest);
+    for(const touch of [false,true])for(const n of [1,16,20,24,28,32,36,40,44,48])
+      assert.ok(!midRun(i,touch,n).clear,'rush '+i+' '+n);
+  }
+});
+check('Midway: landing closes a real circuit, checkpoint resets hazards, campaign handoff is clean',()=>{
+  const g=new T.GameEngine(),lv=T.midStage(0);
+  g.loadLevel(lv);
+  const [sender,receiver]=g.mid.rooms;
+  g.player.x=sender.x+260;g.player.y=sender.y-26;g.player.onGround=true;
+  g.step({});assert.ok(sender.sent&&receiver.signal>0);
+  for(let n=0;n<34;n++)g.step({});
+  assert.ok(T.midShapes(receiver).some(b=>b.x===receiver.x+88&&b.h>30));
+  const cp=g.mid.save;g.player.x=cp.x;g.player.y=cp.y-26;g.step({});
+  assert.ok(g.mid.saved);
+  g.killPlayer('pit');g.resetLevel();
+  assert.equal(g.player.x,cp.x-10);assert.ok(g.mid.rooms.every(r=>!r.signal&&!r.time));
+  g.loadLevel(T.ALL_LEVELS[0]);assert.equal(g.mid,null);
 });
 
 // Diagnostic, not a difficulty metric. Passive zones need not set triggered.

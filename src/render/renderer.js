@@ -265,9 +265,9 @@ class GameRenderer {
     }
 
     // 1. Rich Chapter-Specific Parallax Architecture
-    const brick=!!engine.kiln||!!this.settings.brickStyle;
+    const brick=!!engine.kiln||!!engine.mid||!!this.settings.brickStyle;
     if(brick){
-      ctx.fillStyle='#f7d3a2';ctx.fillRect(-16,-16,vw+32,vh+32);
+      ctx.fillStyle=engine.mid?['#f7d3a2','#c5dfd4','#f2b598'][engine.mid.pack]:'#f7d3a2';ctx.fillRect(-16,-16,vw+32,vh+32);
       this.masonry ||= kilnPattern(ctx);
     }else this._drawParallax(ctx, lv.chapter, pal, engine.cameraX, quality, vw, vh, topY);
     if(lv.rift)drawRiftSky(ctx,lv.rift,reduceMotion?0:this.time,vw,vh);
@@ -313,6 +313,7 @@ class GameRenderer {
     // Traps (all 80 types!)
     this._drawTraps(ctx, engine, pal, antiFlash, visWorldW);
     if(lv.rift)drawRift(ctx,engine);
+    if(engine.mid)drawMid(ctx,engine,this.masonry,visWorldW,reduceMotion);
     if (engine.eye) drawEye(ctx, engine, reduceMotion || antiFlash);
     if (engine.boss) drawWarden(ctx, engine, reduceMotion || antiFlash);
 
