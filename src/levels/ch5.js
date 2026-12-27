@@ -42,8 +42,8 @@ function buildChapter5() {
       spawn: { x: 64, y: 15 * 30 },
       exit: { x: 33 * 30, y: 15 * 30 + 12 },
       traps: [
-        { id: 'cr1', type: 'camera_rotate', x: 10 * 30, y: 14 * 30, w: 60, h: 90 },
-        { id: 'cr2', type: 'camera_rotate', x: 28 * 30, y: 14 * 30, w: 60, h: 90 },
+        { id: 'cr1', type: 'camera_rotate', x: 10 * 30, y: 14 * 30, w: 60, h: 90, props:{sideExit:true} },
+        { id: 'cr2', type: 'camera_rotate', x: 28 * 30, y: 14 * 30, w: 60, h: 90, props:{sideExit:true} },
         { id: 'bw_52', type: 'bumper_wall', x: 21 * 30, y: 13 * 30, w: 30, h: 60, props: { bounceVx: 300, bounceVy: -240 } },
         { id: 'hs_52', type: 'hidden_spike', x: 23 * 30, y: 14 * 30, w: 30, h: 30, props: { range: 48 } }
       ]

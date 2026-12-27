@@ -1133,7 +1133,7 @@ class GameEngine {
       if (!this._isGhost) this.onHaptic?.('clear');
       this.spawnParticles(this.exitPos.x + 18, this.exitPos.y + 24, '#69f0ae', 24);
       if (this.levelElapsed < 7) this.emitNarrator('fast_clear');
-      else this.emitNarrator('true_exit', { isFinal: this.level.id === '6-10' });
+      else this.emitNarrator('true_exit', { isFinal: this.level.id === '6-10',deaths:this.levelDeathCount });
       if (this.onClear) this.onClear(this.levelElapsed, this.ghostFrames.slice());
     }
 
