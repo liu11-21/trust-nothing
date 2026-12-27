@@ -4,6 +4,7 @@ function boot() {
   const app = new TrustNothingApp();
   app.mount(root);
   window.__TRUST_NOTHING__ = app;
+  if(new URLSearchParams(location.search).get('play')==='kiln'&&!location.hash&&!app.mp.isConnected())app.startLevel(0,'kiln');
   if (
     typeof navigator !== 'undefined' &&
     'serviceWorker' in navigator &&

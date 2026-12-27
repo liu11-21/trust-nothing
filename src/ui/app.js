@@ -72,7 +72,7 @@ class TrustNothingApp {
         const idx = ALL_LEVELS.findIndex((l) => l.id === lvId);
         if (idx >= 0) {
           this.showToast(`🧭 ${byName} → ${lvId}`);
-          this.startLevel(idx, ['playtest','boss','daily','echo','archive','endless'].includes(this.playMode) ? 'normal' : this.playMode);
+          this.startLevel(idx, ['playtest','boss','daily','echo','archive','endless','kiln'].includes(this.playMode) ? 'normal' : this.playMode);
         }
       },
       onRaceStart: (msg) => {
@@ -437,7 +437,7 @@ class TrustNothingApp {
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
             <div class="tn-menu-brand">
-              <div class="tn-badge">V3.9.0 • 50 + 50 STAGES • 6 BOSSES • ∞</div>
+              <div class="tn-badge">V3.10.0 • 50 + 50 STAGES • 6 BOSSES • ∞</div>
               <h1 id="menu-title" class="tn-title"></h1>
               <div id="menu-subtitle" class="tn-subtitle"></div>
               <p id="menu-tagline" class="tn-tagline"></p>
@@ -447,6 +447,7 @@ class TrustNothingApp {
             <div class="tn-menu-actions">
               <div class="tn-menu-grid">
                 <button id="btn-continue" class="tn-btn tn-btn-primary"></button>
+                <button id="btn-kiln" class="tn-btn"></button>
                 <button id="btn-chapters" class="tn-btn"></button>
                 <button id="btn-modes" class="tn-btn"></button>
                 <button id="btn-editor" class="tn-btn"></button>
@@ -878,10 +879,16 @@ class TrustNothingApp {
     });
 
     // Gameplay HUD
+    $('#btn-kiln').addEventListener('click',()=>{
+      if(this.mp.isConnected()){this.showToast(this.lang()==='zh-TW'?'請先離開聯機房間':'Leave the room first');return;}
+      this.sound.unlock();this.sound.play('ui');
+      if(document.body.classList.contains('is-touch')&&this.save.data.settings.enforceLandscape!==false)this._enterFullscreenAndLandscape();
+      this.startLevel(0,'kiln');
+    });
     $('#btn-pause').addEventListener('click', () => this.togglePause());
     $('#btn-zoom').addEventListener('click', () => {
       const presets = this.gameViewport?.isPortrait ? [1.15, 1.35, 1.0] : [1.55, 1.85, 1.0];
-      const cur = this.engine.getEffectiveZoom();
+      const cur = this.engine.kiln?this.engine.cameraZoom:this.engine.getEffectiveZoom();
       const idx = presets.findIndex((z) => Math.abs(z - cur) < 0.09);
       const next = presets[(idx + 1) % presets.length];
       this.save.data.settings.cameraZoom = next;
@@ -990,6 +997,7 @@ class TrustNothingApp {
         this.showScreen('editor');
         return;
       }
+      if(this.playMode==='kiln'){this.sound.stopMusic();this.showScreen('menu');return;}
       const nextIdx = this.currentLevelIdx + 1;
       if (this.playMode === 'archive') {
         if (nextIdx<50 && (nextIdx!==40 || archivesOpen(this.save.data.trials.archives))) {
@@ -1314,6 +1322,7 @@ class TrustNothingApp {
     $('#menu-subtitle').textContent = this.t('subtitle');
     $('#menu-tagline').textContent = this.t('tagline');
     $('#btn-continue').textContent = hasProgress ? `${this.t('continue')} (${this.save.data.unlockedLevel}/50)` : this.t('play');
+    $('#btn-kiln').textContent=this.lang()==='zh-TW'?'磚窟機關道  ›':'The Crooked Kiln  ›';
     $('#btn-chapters').textContent = this.t('chapters');
     $('#btn-modes').textContent = this.t('modes');
     $('#btn-editor').textContent = this.t('editor');
@@ -1704,6 +1713,7 @@ class TrustNothingApp {
     const displayCard = `
       <section class="tn-set-card">
         <div class="tn-set-card-title">🎨 ${this.t('setDisplaySec')}</div>
+        <div class="tn-set-row"><label for="set-bricks"><input type="checkbox" id="set-bricks" ${s.brickStyle?'checked':''} /> ${this.lang()==='zh-TW'?'其他關卡也使用磚窟像素畫風':'Use kiln pixel art in other stages'}</label></div>
         <div class="tn-set-grid-2">
           <div class="tn-set-group">
             <label for="set-lang">${this.t('language')}</label>
@@ -1816,6 +1826,7 @@ class TrustNothingApp {
     bind('#set-narrator', (e) => { s.narratorOn = e.target.checked; this.save.save(); });
     bind('#set-shake', (e) => { s.screenShake = e.target.checked; this.save.save(); });
     bind('#set-motion', (e) => { s.reduceMotion = e.target.checked; this.save.save(); this._refreshTexts(); });
+    bind('#set-bricks',e=>{s.brickStyle=e.target.checked;this.save.save();this._refreshTexts();});
     bind('#set-flash', (e) => { s.antiFlash = e.target.checked; this.save.save(); });
     bind('#set-dock', (e) => { s.showTouchDock = e.target.checked; this.save.save(); this._refreshTexts(); syncViewportLater(); });
     bind('#set-dmarkers', (e) => { s.deathMarkers = e.target.checked; this.save.save(); });
@@ -2208,7 +2219,7 @@ class TrustNothingApp {
     this.levelHintUsed = false;
     this.paused = false;
     this.modalPaused = false;
-    const lv = mode==='endless'?riftRegion(idx):mode === 'boss' ? bossStage(idx) : mode === 'archive' ? archiveStage(idx) : ALL_LEVELS[idx];
+    const lv = mode==='kiln'?kilnStage():mode==='endless'?riftRegion(idx):mode === 'boss' ? bossStage(idx) : mode === 'archive' ? archiveStage(idx) : ALL_LEVELS[idx];
     this.engine.lang = this.lang();
     this.engine.cameraZoom = this.save.data.settings.cameraZoom ?? 1.55;
     let ghostInputs = !this.engine.echoMode && !this.engine.bossMode && mode !== 'extra' && this.save.data.settings.ghostReplay !== false
@@ -2310,7 +2321,7 @@ class TrustNothingApp {
 
   _onPlayerDeath(cause) {
     this.sessionDeaths += 1;
-    if(this.playMode==='endless'){
+    if(this.playMode==='endless'||this.playMode==='kiln'){
       this.save.recordDeath(cause);
       this.lastCause=cause;
       this.lastTrail=this.trail.slice(-180);
@@ -2373,6 +2384,10 @@ class TrustNothingApp {
         this.editor.level.authorRun=run;
         result.textContent=zh?'已驗證通關，分享碼會附上這次路線。':'Verified clear. Sharing will include this route.';
       }
+    } else if(this.playMode==='kiln'){
+      stats.kiln=Math.min(stats.kiln||Infinity,levelElapsed);
+      result.textContent=(zh?'磚窟機關道 · 最佳 ':'The Crooked Kiln · Best ')+stats.kiln.toFixed(2)+'s';
+      this.save.save();
     } else if (this.playMode === 'daily') {
       const d = this.daily;
       d.times[d.index] = levelElapsed;
@@ -2411,7 +2426,7 @@ class TrustNothingApp {
       this.mp.sendClear(lv.id, levelElapsed, this.sessionDeaths);
       this._updateMpInGameBar();
     }
-    if (!['playtest','daily','echo','boss','archive'].includes(this.playMode)) {
+    if (!['playtest','daily','echo','boss','archive','kiln'].includes(this.playMode)) {
       if (this.sessionDeaths === 0 && ghostFrames.length > 0 && this.playMode !== 'extra' && !this.mp.isConnected()) {
         const rle = encodeRLEInputs(ghostFrames);
         if (rle) this.save.recordGhostReplay(lv.id, rle, levelElapsed);
@@ -2425,7 +2440,7 @@ class TrustNothingApp {
         this.save.recordFullSpeedrun(this.speedrunTotal);
       }
     }
-    const isFinal = !['playtest','daily','echo','boss','archive'].includes(this.playMode) && this.currentLevelIdx === ALL_LEVELS.length - 1;
+    const isFinal = !['playtest','daily','echo','boss','archive','kiln'].includes(this.playMode) && this.currentLevelIdx === ALL_LEVELS.length - 1;
     this.root.querySelector('#clear-title').textContent = isFinal ? this.t('allClearTitle') : this.t('levelClear');
     const extraInfo = isFinal && this.playMode === 'speedrun' ? `  •  ⚡ ${this.speedrunTotal.toFixed(2)}s` : '';
     const hintNote = noHint ? `  •  🧠 ${this.t('noHintBonus')}` : `  ${this.t('hintUsedNote')}`;
@@ -2446,6 +2461,10 @@ class TrustNothingApp {
       if (this.currentLevelIdx === 5) this.root.querySelector('#btn-next-level').textContent = this.t('modes');
     }
     if (this.playMode === 'echo' && this.currentLevelIdx === ALL_LEVELS.length-1) this.root.querySelector('#btn-next-level').textContent = this.t('mainMenu');
+    if(this.playMode==='kiln'){
+      this.root.querySelector('#btn-next-level').textContent=this.t('mainMenu');
+      this.root.querySelector('#clear-stats').textContent=levelElapsed.toFixed(2)+'s · '+this.t('deaths')+' '+this.sessionDeaths;
+    }
     this.root.querySelector('#overlay-clear').classList.remove('hidden');
   }
 
@@ -2490,7 +2509,7 @@ class TrustNothingApp {
     }
     if (this._hudEls.mode) {
       const showMode = this.playMode !== 'normal';
-      const modeTxt = lv.rift?'#'+(lv.rift.n*2+Number(lv.rift.checked))+(lv.rift.mirror?' ←':' →'):showMode ? this.playMode.toUpperCase() : '';
+      const modeTxt = this.engine.kiln?'SAVE '+this.engine.kiln.stop+'/4':lv.rift?'#'+(lv.rift.n*2+Number(lv.rift.checked))+(lv.rift.mirror?' ←':' →'):showMode ? this.playMode.toUpperCase() : '';
       if (c.showMode !== showMode) {
         this._hudEls.mode.classList.toggle('hidden', !showMode);
         c.showMode = showMode;

@@ -265,11 +265,15 @@ class GameRenderer {
     }
 
     // 1. Rich Chapter-Specific Parallax Architecture
-    this._drawParallax(ctx, lv.chapter, pal, engine.cameraX, quality, vw, vh, topY);
+    const brick=!!engine.kiln||!!this.settings.brickStyle;
+    if(brick){
+      ctx.fillStyle='#f7d3a2';ctx.fillRect(-16,-16,vw+32,vh+32);
+      this.masonry ||= kilnPattern(ctx);
+    }else this._drawParallax(ctx, lv.chapter, pal, engine.cameraX, quality, vw, vh, topY);
     if(lv.rift)drawRiftSky(ctx,lv.rift,reduceMotion?0:this.time,vw,vh);
 
     // 2. Ambient particles
-    if (quality !== 'low') {
+    if (!brick && quality !== 'low') {
       this._drawAmbient(ctx, pal, dt, quality === 'high' ? 38 : 16, vw, vh);
     }
 
@@ -299,9 +303,11 @@ class GameRenderer {
     // 4-Neighbor Auto-Tiled Chapter Tilemap + Environmental Props
     const visWorldW = vw / zoom;
     this._buildVisualSolidGrid(lv, engine);
-    this._drawTiles(ctx, lv, pal, engine.cameraX, visWorldW, quality, engine);
+    if(brick)kilnWalls(ctx,lv,engine,visWorldW,vh/zoom,this.masonry);
+    else this._drawTiles(ctx, lv, pal, engine.cameraX, visWorldW, quality, engine);
 
     // Real Exit Portal
+    if(engine.kiln)kilnScene(ctx,engine,this.masonry,reduceMotion);
     this._drawExit(ctx, engine.exitPos, engine.exitLocked, pal);
 
     // Traps (all 80 types!)
@@ -533,7 +539,8 @@ class GameRenderer {
               ? (Math.floor(engine.player.animTimer * 10) % 2 === 0 ? 'run1' : 'run2')
               : engine.player.animState;
       const spin = engine.player.doubleJumpTimer > 0 ? (1 - engine.player.doubleJumpTimer / 0.2) * Math.PI * 2 * engine.player.facing : 0;
-      this._drawPipo(
+      if(brick)kilnRunner(ctx,engine);
+      else this._drawPipo(
         ctx, hb.x - 2, hb.y - 2, engine.player.facing, engine.gravityDir,
         frame, engine.playerScale, engine.player.squashX, engine.player.squashY, spin, this.settings.skin || false
       );
@@ -691,7 +698,7 @@ class GameRenderer {
       ctx.restore();
     }
 
-    const hasNarrator = !!(engine.narrator && engine.narrator.timer > 0 && engine.narrator.currentText);
+    const hasNarrator = !engine.kiln && !!(engine.narrator && engine.narrator.timer > 0 && engine.narrator.currentText);
     const hasPeers = !!(engine.remotePeers && engine.remotePeers.length);
     const narrH = isTouchHud ? 34 : 32;
     const progressBarY = hasNarrator ? topY + narrH + 4 : topY + 2;
@@ -1507,7 +1514,12 @@ class GameRenderer {
         const down = r < totalRows - 1 || this._isVisualSolidAt(lv, tx, ty + 1, engine);
         const left = c > 0 || this._isVisualSolidAt(lv, tx - 1, ty, engine);
         const right = c < cols - 1 || this._isVisualSolidAt(lv, tx + 1, ty, engine);
-        this._drawSingleTile(ctx, px, py, tx, ty, ch, pal, quality, up, down, left, right);
+        if(this.settings.brickStyle && this.masonry){
+          ctx.fillStyle=this.masonry;
+          ctx.fillRect(px,py,TILE_SIZE,TILE_SIZE);
+          if(!up)kilnCap(ctx,px,py);
+          if(!down){ctx.fillStyle='#281719';ctx.fillRect(px,py+27,30,3);}
+        }else this._drawSingleTile(ctx, px, py, tx, ty, ch, pal, quality, up, down, left, right);
         if (showCracks && r === 0) {
           ctx.strokeStyle = 'rgba(15, 23, 42, 0.78)';
           ctx.lineWidth = 1.5;

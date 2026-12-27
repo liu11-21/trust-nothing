@@ -26,6 +26,8 @@ export const MODULE_ORDER = [
   'src/levels/index.js',
   'src/levels/archives.js',
   'src/levels/endless.js',
+  'src/levels/kiln.js',
+  'src/render/kiln.js',
   'src/render/viewport2d.js',
   'src/render/renderer.js',
   'src/editor/editor.js',
