@@ -33,6 +33,7 @@ function createDefaultSettings() {
     reduceMotion: false,
     clearWeather: false,
     antiFlash: false,
+    arcadeStyle: true,
     brickStyle: true,
     brickDefaultV2: true,
     scares: true,
@@ -206,6 +207,7 @@ function validateAndMigrateSave(raw) {
     reduceMotion: !!sRaw.reduceMotion,
     clearWeather: !!sRaw.clearWeather,
     antiFlash: !!sRaw.antiFlash,
+    arcadeStyle: sRaw.arcadeStyle !== false,
     // Before 3.11, false was written even when the theme had never been selected.
     brickStyle: !sRaw.brickDefaultV2 || sRaw.brickStyle!==false,
     brickDefaultV2: true,

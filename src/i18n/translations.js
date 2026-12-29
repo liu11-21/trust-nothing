@@ -2,7 +2,7 @@
 const TRANSLATIONS = {
   'zh-TW': {
     title: '別相信任何東西',
-    subtitle: 'TRUST NOTHING · V4.5.1',
+    subtitle: 'TRUST NOTHING · V4.5.2',
     tagline: '每一塊地板都在說謊，連旁白也在等你犯錯',
     play: '開始遊戲',
     continue: '繼續遊戲',
@@ -60,6 +60,7 @@ const TRANSLATIONS = {
     screenShake: '畫面震動',
     reduceMotion: '減少動態效果',
     antiFlash: '防閃爍視覺安全',
+    arcadeStyle: '復古街機（像素裝飾、淡掃描線與短音效）',
     showTouchDock: '顯示觸控操作列',
     deathMarkers: '顯示死亡殘影標記',
     ghostReplay: '顯示最佳紀錄幽靈',
@@ -303,7 +304,7 @@ const TRANSLATIONS = {
   },
   en: {
     title: 'Trust Nothing',
-    subtitle: '別相信任何東西 · V4.5.1',
+    subtitle: '別相信任何東西 · V4.5.2',
     tagline: 'Every floor lies — and the narrator is rooting against you.',
     play: 'Play Game',
     continue: 'Continue',
@@ -361,6 +362,7 @@ const TRANSLATIONS = {
     screenShake: 'Screen Shake',
     reduceMotion: 'Reduce Motion',
     antiFlash: 'Anti-Flash Safety',
+    arcadeStyle: 'Retro arcade (pixel art, soft scanlines and jingles)',
     showTouchDock: 'Show Touch Dock',
     deathMarkers: 'Death Echo Markers',
     ghostReplay: 'Best Ghost Replay',
