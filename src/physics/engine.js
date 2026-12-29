@@ -272,9 +272,15 @@ class GameEngine {
       cy = Math.max(0, Math.min(maxCamY, focusY));
     }
     if(this.mid){
-      const floor=this.mid.rooms.reduce((y,r)=>y+(r.kind==='U'?-60:r.kind==='N'?60:0)*
-        Math.max(0,Math.min(1,(this.player.x-r.x-30)/240)),480);
+      const floor=this.mid.rooms.reduce((y,r)=>y+r.rise*
+        Math.max(0,Math.min(1,(this.player.x-r.x-(r.kind==='A'?100:30))/240)),480);
       cy=floor-112-visH*.5;
+      // Frame both paths over the canal, including at maximum touch zoom.
+      // Use the bridge position, not Pipo's jump height, to avoid bobbing.
+      for(const r of this.mid.rooms)if(r.kind==='Y'){
+        const d=this.player.x+10-r.x;
+        cy+=48*Math.max(0,Math.min(1,d/145,(780-d)/145));
+      }
       cx=Math.max(0,Math.min(levelW-visW,this.player.x+10-visW*.38));
     }
     if(this.level[KILN]){
@@ -585,7 +591,11 @@ class GameEngine {
     }
     const box = { x, y, w, h };
     for (const t of this.traps) {
-      if (t.active && t.solid && t.id !== ignoreTrapId && rectsOverlap(box, t)) return true;
+      if (t.active && t.solid && t.id !== ignoreTrapId && rectsOverlap(box, t)) {
+        // A fractional floor snap must not turn a flush carriage into a wall.
+        if(this.mid&&t.props.passageDeck&&y+h<=t.y+.05)continue;
+        return true;
+      }
     }
     return false;
   }

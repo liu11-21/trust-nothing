@@ -3,13 +3,13 @@ const PAR_FRAMES = {"1-1":437,"1-2":285,"1-3":279,"1-4":306,"1-5":389,"1-6":325,
 function stageGoals(id) {
   if(id==='2.5D-1')return {plus:45,s:65,a:115};
   if(/^L[1-3]-[1-2]$/.test(id)){
-    const route=LONG_ROUTES[(+id[1]-1)*2+Number(id[3])-1][2];
-    const plus=Math.ceil(route.length*1.75+(route.match(/[PWRBC]/g)||[]).length*1.65);
+    // Variable corridors, lifts, shutters and train waits no longer scale
+    // with character count. Both ground-only device runs must fit the par.
+    const plus=[55,74,88,102,100,108][(+id[1]-1)*2+Number(id[3])-1];
     return {plus,s:plus+18,a:plus*2};
   }
   if(/^M[1-3]-[1-4]$/.test(id)){
-    const score=MID_ROUTES[(Number(id[1])-1)*4+Number(id[3])-1][2];
-    const plus=Math.ceil(score.length*1.65+(score.match(/[PWR]/g)||[]).length*1.5+2);
+    const plus=[31,30,30,36,34,33,34,35,43,43,50,60][(Number(id[1])-1)*4+Number(id[3])-1];
     return {plus,s:plus+10,a:plus*2};
   }
   const seconds = (PAR_FRAMES[id] || 480) / 60;

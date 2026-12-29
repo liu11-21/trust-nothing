@@ -1439,7 +1439,7 @@ class GameRenderer {
 
   _buildVisualSolidGrid(lv, engine) {
     if (!lv) return;
-    // Authored passages have immutable tiles and only non-solid scares.
+    // Passage decks have separate artwork; the masonry is immutable.
     if(engine?.mid && this._staticPassage===lv)return;
     this._staticPassage=engine?.mid?lv:null;
     const w = lv.width;
@@ -1727,6 +1727,7 @@ class GameRenderer {
     const cullLeft = engine.cameraX - 180;
     const cullRight = engine.cameraX + visWorldW + 180;
     for (const t of engine.traps) {
+      if(engine.mid&&t.props.passageDeck)continue;
       if (!t.active) continue;
       if (!t.visible && t.type !== 'invisible_platform') continue;
       if (
@@ -1743,7 +1744,7 @@ class GameRenderer {
 
       switch (t.type) {
         case 'scare_pop': {
-          if(t.phase!==1||this.settings.scares===false)break;
+          if(t.phase!==1||this.settings.scares===false||t.props.effect==='s')break;
           const calm=this.settings.reduceMotion||antiFlash;
           const age=1-t.timer/.74,variant=t.props.variant||0,p=engine.player;
           ctx.save();
@@ -1753,7 +1754,17 @@ class GameRenderer {
           ctx.scale(size,size);
           const rect=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h);};
           const ink='#271933',white='#fff4da',red='#ff4757';
-          if(variant===1){
+          if(t.props.effect==='e'){
+            rect(-34,-15,68,32,ink);
+            for(const eye of [-17,17]){
+              rect(eye-12,-5,24,11,white);
+              rect(eye-4+Math.sign(p.x-t.x)*5,-5,8,11,red);
+            }
+          }else if(t.props.effect==='d'){
+            rect(-9,-13,20,17,ink);rect(-7,4,16,12,ink);
+            rect(-14,-8,8,5,ink);rect(-8,15,6,6,ink);rect(6,13,6,6,ink);
+            rect(-6,-6,4,4,white);rect(3,-6,4,4,white);
+          }else if(variant===1){
             for(let i=-1;i<=1;i++){
               ctx.save();ctx.translate(i*(calm?23:12+age*55),calm?0:-age*44+12*i*i);
               const lift=calm?0:Math.sin(age*24+i)*6;

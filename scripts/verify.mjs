@@ -94,7 +94,7 @@ console.log('Running Trust Nothing V4 verification suite...\n');
 check('Single-file HTML contains script, zero unclosed </script> & lean bundle (< 2 MB)', () => {
   const html = fs.readFileSync(path.join(ROOT, 'v2_trust_nothing.html'), 'utf8');
   const idxHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.ok(html.includes('<title>別相信任何東西 V4.6.0 | Trust Nothing</title>'), 'Title should be V4.6.0');
+  assert.ok(html.includes('<title>別相信任何東西 V4.7.0 | Trust Nothing</title>'), 'Title should be V4.7.0');
   assert.equal((html.match(/<\/script>/gi) || []).length, 1, 'Exactly one closing script tag');
   assert.ok(Buffer.byteLength(html, 'utf8') < 2_000_000, `v2_trust_nothing.html too large: ${Buffer.byteLength(html, 'utf8')}`);
   assert.ok(Buffer.byteLength(idxHtml, 'utf8') < 2_000_000, `index.html too large: ${Buffer.byteLength(idxHtml, 'utf8')}`);
@@ -2823,41 +2823,109 @@ check('4.0 voice and ambience settings migrate independently; mute cancels pendi
 });
 
 // The runner only uses movement and ground jumps. No teleporting over hazards.
-function midRun(i,touch,spam=0,checkpoint=false,long=false){
+function midRun(i,touch,spam=0,checkpoint=false,long=false,legacy=false){
   const g=new T.GameEngine({isTouchDevice:touch}),lv=long?T.longStage(i):T.midStage(i);
   g.loadLevel(lv);
   let prev=false,jumps=0,hold=0,reset=false;
   const done=new Set();
-  for(let f=0;f<(long?10800:3600)&&g.player.alive&&!g.cleared;f++){
+  for(let f=0;f<(long?10800:5400)&&g.player.alive&&!g.cleared;f++){
     if(checkpoint&&g.mid.stop>Number(reset)){reset=g.mid.stop;g.resetLevel();hold=0;prev=false;}
-    const p=g.player,room=g.mid.rooms.find(r=>p.x+10>=r.x&&p.x+10<r.x+360);
-    let right=true,pressed=false;
+    const p=g.player,room=g.mid.rooms.find(r=>p.x+10>=r.x&&p.x+10<r.end);
+    let right=true,pressed=false,left=false;
     if(spam){
       pressed=spam>1&&f%spam===0;
-    }else if(room){
+    }else if(legacy&&room){
+      // Replay the pre-4.7 controller, even giving it the new room boundaries.
       const d=p.x+10-room.x,k=room.kind;
       if(d>33&&(room.signal||('PWRBC'.includes(k)&&room.time<2.08)))right=false;
-      const jumpAt={F:111,I:55,U:83,N:130,K:101,S:103,D:127,E:130,H:108}[k];
+      const at={F:111,I:55,U:83,N:130,K:101,S:103,D:127,E:130,H:108}[k];
+      if(p.onGround&&d>=at&&!done.has(room.n)){pressed=true;done.add(room.n);}
+    }else if(room){
+      const d=p.x+10-room.x,k=room.kind;
+      const wait=room.canopy||(room.echo?room.echo+1.36:
+        {P:1.89,W:2.09,R:1.96,B:2.18,C:2.29,Q:room.late?2.74:2,G:2.47}[k]);
+      if(d>room.trip+4&&room.time<wait)right=false;
+      if(k==='X'&&d>49&&!g.traps[room.deck].solid)right=false;
+      if(k==='A'&&d>145&&g.traps[room.deck].y>room.y-120)right=false;
+      if(k==='<'&&room.armed&&!room.opened){left=true;right=false;}
+      const jumpAt={F:111,V:111,I:55,L:56,U:83,N:130,K:101,S:103,D:136,E:130,H:108,Y:552}[k];
+      if(k==='L'&&p.onGround&&d>246&&d<270)pressed=true;
       if(p.onGround&&d>=jumpAt&&!done.has(room.n)){
         pressed=true;done.add(room.n);
       }
     }
-    if(!spam&&g.mid.rooms.some(r=>r.signal&&p.x+10>=r.x-54&&p.x<r.x))right=false;
+    if(!spam&&g.mid.rooms.some(r=>r.signal&&p.x+10>=r.x-54&&p.x<r.x+(legacy?0:27)))right=false;
     if(pressed){hold=spam?15:25;jumps++;}
     const down=hold-->0,air=p.airJumpsLeft;
-    g.step({right,autoSprint:touch,jumpPressed:pressed,jumpHeld:down,jumpReleased:!down&&prev});
-    if(!spam)assert.ok(p.airJumpsLeft>=air,'unexpected air jump '+lv.id);
+    g.step({right,left,autoSprint:touch,jumpPressed:pressed,jumpHeld:down,jumpReleased:!down&&prev});
+    if(!spam&&!legacy)assert.ok(p.airJumpsLeft>=air,'unexpected air jump '+lv.id);
     prev=down;
   }
   return {id:lv.id,clear:g.cleared,save:g.mid.saved,resets:Number(reset),stops:g.mid.stop,jumps,links:g.chainCount,time:Math.round(g.levelElapsed*10)/10,
     x:Math.round(g.player.x),cause:g.player.deathCause};
 }
+check('Offbeat: stable authored layouts, independent cues, varied widths and six exclusive set pieces',()=>{
+  const effects=new Set(),anchors=new Set(),signatures=['V','Y','Q','A','X','Z'];
+  for(const long of [false,true])for(const [i,route] of (long?T.LONG_ROUTES:T.MID_ROUTES).entries()){
+    const build=()=>long?T.longStage(i):T.midStage(i);
+    const lv=build(),plan=lv[T.MIDWAY],rooms=plan.rooms;
+    assert.deepEqual(plan,build()[T.MIDWAY]);
+    assert.ok(new Set(rooms.map(r=>r.end-r.start)).size>=4,lv.id);
+    assert.equal(rooms.filter(r=>r.cue).length,route[3].split(' ').length,lv.id);
+    if(long)assert.deepEqual(signatures.filter(k=>rooms.some(r=>r.kind===k)),[signatures[i]]);
+    for(const r of rooms){
+      if(r.cue){
+        effects.add(r.cue);anchors.add(r.kind);
+        assert.equal(lv.traps[r.prop].type,'scare_pop');
+        assert.equal(lv.traps[r.prop].props.linkOnly,true);
+      }
+      if(r.sends)assert.notEqual(route[2][r.n+1],'|');
+      for(const cp of plan.stops)assert.ok(cp.x<r.start||cp.x>=r.end);
+    }
+  }
+  assert.equal(effects.size,8);assert.ok(anchors.size>12);
+});
+check('Offbeat: lower bridge stays clear of the bottom HUD at maximum touch zoom',()=>{
+  const g=new T.GameEngine({isTouchDevice:true});g.loadLevel(T.longStage(1));
+  g.cameraZoom=2;g.setViewport(844,390);
+  for(const r of g.mid.rooms.filter(r=>r.kind==='Y')){
+    g.player.x=r.x+280;g.player.y=r.y+60-26;
+    const {cy,effZoom}=g._computeDesiredCamera();
+    assert.ok((r.y+60-cy)*effZoom<g.viewH-46);
+  }
+});
+check('Offbeat: the old 2.08s wait and jump table no longer clears any of the 36 device/course pairs',()=>{
+  for(const long of [false,true])for(let i=0;i<(long?6:12);i++)for(const touch of [false,true]){
+    const old=midRun(i,touch,0,false,long,true);
+    assert.ok(!old.clear,old.id+' touch='+touch);
+  }
+});
+check('Offbeat: hesitation and turn cues are harmless, optional and independent of the danger state',()=>{
+  const lv=T.midStage(1);
+  const run=(enabled,turn)=>{
+    const g=new T.GameEngine();g.loadLevel(lv);
+    g.narrator={settings:{scares:enabled},update(){},emit(){}};
+    const r=g.mid.rooms.find(r=>r.cue==='h');
+    g.player.x=r.x+24;g.player.y=r.y-26;g.player.onGround=true;
+    const path=[];
+    for(let j=0;j<21;j++){
+      g.step({left:turn&&j===0});
+      path.push([g.player.x,g.player.y,r.time,r.signal,g.player.alive]);
+      if(j===1)assert.equal(g.scareCount,Number(enabled&&turn));
+    }
+    assert.equal(g.scareCount,Number(enabled));
+    const t=g.traps[r.prop];assert.ok(!t.lethal&&!t.solid&&!t.chainTo);
+    return path;
+  };
+  for(const turn of [false,true])assert.deepEqual(run(true,turn),run(false,turn));
+});
 check('Midway: all routes finish on grounded jumps, including touch sprint and checkpoint retry',()=>{
   for(let i=0;i<T.MID_ROUTES.length;i++){
     for(const touch of [false,true]){
       const a=midRun(i,touch),b=midRun(i,touch,0,true);
       if(process.argv.includes('--mid'))console.log(a.id,touch,a.clear,a.x,a.cause,a.time,b.clear);
       assert.ok(a.clear&&a.save&&b.clear&&a.links>=4,JSON.stringify({a,b}));
+      assert.ok(a.time<=T.stageGoals(a.id).plus,a.id);
     }
   }
 });
@@ -2897,6 +2965,7 @@ check('Expedition: six courses, both devices, two safe respawns, independent rec
       const a=midRun(i,touch,0,false,true),b=midRun(i,touch,0,true,true);
       if(process.argv.includes('--mid'))console.log(a,b);
       assert.ok(a.clear&&a.stops===2&&b.clear&&b.resets===2,JSON.stringify({a,b}));
+      assert.ok(a.time<=T.stageGoals(a.id).plus,a.id);
       for(const rhythm of [1,16,24,30,36,42])assert.ok(!midRun(i,touch,rhythm,false,true).clear);
     }
     app.playMode='longhaul';app.currentLevelIdx=i;app.engine.level=lv;app._onLevelClear(95);
@@ -2994,7 +3063,7 @@ check('V4.1.2: SoundEngine bus/limiter graph, on-demand voice fetch retry, chapt
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8'));
   assert.ok(manifest.description.includes('82'), 'manifest description should mention 82 traps');
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  assert.ok(sw.includes("trust-nothing-v4-6-0"), 'sw.js should bump cache to trust-nothing-v4-6-0');
+  assert.ok(sw.includes("trust-nothing-v4-7-0"), 'sw.js should bump cache to trust-nothing-v4-7-0');
   assert.ok(sw.includes('.mp3'), 'sw.js should cache .mp3 audio bank clips');
 });
 
