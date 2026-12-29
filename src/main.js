@@ -7,7 +7,7 @@ function boot() {
   if(new URLSearchParams(location.search).get('play')==='kiln'&&!location.hash&&!app.mp.isConnected())app.startLevel(0,'kiln');
   const params=new URLSearchParams(location.search);
   const mode=params.get('play'),long=mode==='longhaul';
-  if(mode==='3d'&&!location.hash&&!app.mp.isConnected())app.startLevel(0,'skyway');
+  if((mode==='3d'||mode==='2.5d')&&!location.hash&&!app.mp.isConnected())app.startLevel(0,'skyway');
   if((long||mode==='midway')&&!location.hash&&!app.mp.isConnected()){
     const i=(long?LONG_ROUTES:MID_ROUTES).findIndex((_,idx)=>(long?longId(idx):midId(idx))===params.get('stage'));
     app.startLevel(Math.max(0,i),mode);

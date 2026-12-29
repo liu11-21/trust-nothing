@@ -452,7 +452,7 @@ class TrustNothingApp {
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
             <div class="tn-menu-brand">
-              <div class="tn-badge">V4.4.0 • 118 STAGES + 3D • 6 BOSSES • ∞</div>
+              <div class="tn-badge">V4.4.1 • 118 STAGES + 2.5D • 6 BOSSES • ∞</div>
               <h1 id="menu-title" class="tn-title"></h1>
               <div id="menu-subtitle" class="tn-subtitle"></div>
               <p id="menu-tagline" class="tn-tagline"></p>
@@ -1029,7 +1029,7 @@ class TrustNothingApp {
       g.fillStyle=pal.tileMain;g.fillRect(0,555,1200,75);
       g.fillStyle=pal.tileTop;g.fillRect(0,555,1200,12);
       g.fillStyle='rgba(248,250,252,0.88)';g.font='bold 20px monospace';
-      g.fillText('TRUST NOTHING V4.4.0  ·  liu11-21.github.io/trust-nothing',60,602,1080);
+      g.fillText('TRUST NOTHING V4.4.1  ·  liu11-21.github.io/trust-nothing',60,602,1080);
       this.renderer._drawPipo(g,904,252,1,1,'run1',9,1,1,0,this.save.data.settings.skin||false);
       const link=document.createElement('a');
       link.download='trust-nothing-'+this.playMode+'-'+this.currentLevelIdx+'.png';
@@ -1259,7 +1259,6 @@ class TrustNothingApp {
   }
 
   showScreen(name) {
-    this.input.skyMode=name==='play'&&this.playMode==='skyway';
     if(name==='menu'||name==='chapters'||name==='modes')this.allowPortraitRun=false;
     if(name!=='play'||(this.screen==='settings'&&this.paused))this.sound.stopVoice();
     this.screen = name;
@@ -1393,8 +1392,8 @@ class TrustNothingApp {
     const longCleared=Object.keys(this.save.data.trials.longhaul||{}).length;
     $('#btn-longhaul').textContent=(this.lang()==='zh-TW'?'長程篇':'Long haul')+' · '+(longCleared?longCleared+'/6':this.lang()==='zh-TW'?'6 關':'6');
     const kilnPb = this.save.data.trials.kiln || 0;
-    const skyPb=this.save.data.trials.skyway;
-    $('#btn-skyway').textContent=(this.lang()==='zh-TW'?'3D · 雲頂騙局':'3D · Skyward Bluff')+(skyPb?' · '+skyPb.toFixed(1)+'s':'  ›');
+    const skyPb=this.save.data.trials.skyBend;
+    $('#btn-skyway').textContent=(this.lang()==='zh-TW'?'2.5D · 雲頂騙局':'2.5D · Skyward Bluff')+(skyPb?' · '+skyPb.toFixed(1)+'s':'  ›');
     $('#btn-kiln').textContent = (this.lang() === 'zh-TW' ? '磚窟機關道' : 'Crooked Kiln') + (kilnPb > 0 ? ` · ${kilnPb.toFixed(1)}s` : '  ›');
     $('#btn-midway').textContent = (this.lang() === 'zh-TW' ? '中程篇' : 'Midway') + ` · ${midCleared > 0 ? midCleared + '/12' : (this.lang() === 'zh-TW' ? '12 關' : '12')}`;
     $('#btn-chapters').textContent = this.t('chapters');
@@ -1449,7 +1448,6 @@ class TrustNothingApp {
         .replace('{jump}', fmtKey(kb.jump))
         .replace('{restart}', fmtKey(kb.restart))
         .replace('{pause}', fmtKey(kb.pause));
-      if(this.input.skyMode)kh.textContent=this.lang()==='zh-TW'?'WASD / 方向鍵 · 空白鍵跳 · R 重試':'WASD / Arrows · Space jump · R retry';
     }
     const togBtn = $('#btn-toggle-dock');
     if (togBtn) {
@@ -1507,8 +1505,8 @@ class TrustNothingApp {
     }
 
     const gameRoot = $('#game-root');
-    const mode = !this.input.skyMode&&this.save.data.settings.touchControlMode === 'dpad' ? 'dpad' : 'joystick';
-    for(const id of ['#btn-touch-style','#btn-zoom'])$(id)?.classList.toggle('hidden',this.input.skyMode);
+    const mode = this.save.data.settings.touchControlMode === 'dpad' ? 'dpad' : 'joystick';
+    $('#btn-zoom')?.classList.toggle('hidden',this.playMode==='skyway');
     const layout = this.save.data.settings.touchLayout === 'floating' ? 'floating' : 'docked';
     const tsBtn = $('#btn-touch-style');
     if (tsBtn) tsBtn.textContent = mode === 'joystick' ? this.t('switchToDpad') : this.t('switchToJoystick');
@@ -1518,7 +1516,6 @@ class TrustNothingApp {
     if (swBtn) swBtn.textContent = this.t('switchSwapSides');
     document.body?.classList?.toggle('reduce-motion', !!this.save.data.settings.reduceMotion);
     if (gameRoot) {
-      gameRoot.classList.toggle('sky-mode',!!this.input.skyMode);
       const rawScale = this.save.data.settings.touchSize ?? 1.0;
       gameRoot.style.setProperty('--tc-scale', String(rawScale));
       gameRoot.style.setProperty('--tc-dock-scale', String(Math.max(0.85, Math.min(1.22, rawScale))));
@@ -2580,7 +2577,7 @@ class TrustNothingApp {
 
   _chapterLabel(lv){
     const zh=this.lang()==='zh-TW';
-    if(this.playMode==='skyway')return zh?'獨立關卡 · 3D':'Standalone · 3D';
+    if(this.playMode==='skyway')return zh?'獨立關卡 · 2.5D':'Standalone · 2.5D';
     if(this.playMode==='kiln')return zh?'特別篇 · 磚窟':'Special · Kiln';
     if(this.playMode==='longhaul'){
       const book=Math.floor(this.currentLevelIdx/2);
@@ -2627,8 +2624,8 @@ class TrustNothingApp {
       result.textContent=Object.keys(stats.midway).length+'/'+MID_ROUTES.length+' · PB '+stats.midway[lv.id].toFixed(2)+'s · S '+stageGoals(lv.id).s+'s';
       this.save.save();
     } else if(this.playMode==='skyway'){
-      stats.skyway=Math.min(stats.skyway||Infinity,levelElapsed);
-      result.textContent=(zh?'個人最佳 ':'Personal best ')+stats.skyway.toFixed(2)+'s · S '+stageGoals(lv.id).s+'s';
+      stats.skyBend=Math.min(stats.skyBend||Infinity,levelElapsed);
+      result.textContent=(zh?'個人最佳 ':'Personal best ')+stats.skyBend.toFixed(2)+'s · S '+stageGoals(lv.id).s+'s';
       this.save.save();
     } else if(this.playMode==='kiln'){
       stats.kiln=Math.min(stats.kiln||Infinity,levelElapsed);

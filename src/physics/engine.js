@@ -383,10 +383,6 @@ class GameEngine {
   }
 
   emitNarrator(event, ctx) {
-    if(this.sky){
-      this.narrator?.emit(event,{...ctx,levelId:this.level.id,x:this.player.z*30,y:this.player.x*30,nearExit:this.player.z>114});
-      return;
-    }
     if(this.narrator)this.narrator.emit(event,{...ctx,x:this.player.x,y:this.player.y,
       time:this.elapsed,levelId:this.level?.id,gravity:this.gravityDir,
       nearExit:Math.hypot(this.player.x-this.exitPos.x,this.player.y-this.exitPos.y)<90});
@@ -740,9 +736,8 @@ class GameEngine {
       return;
     }
 
-    if(this.sky){this.elapsed+=dt;skyTick(this,rawInput,dt);return;}
     // Record compact bitmask input for deterministic ghost replay
-    if (!this._isGhost && this.ghostFrames.length < MAX_GHOST_FRAMES) {
+    if (!this.sky && !this._isGhost && this.ghostFrames.length < MAX_GHOST_FRAMES) {
       // Bit 7 marks v2 frames. Keep explicit edges for short taps between ticks.
       const mask = 128 | (rawInput.left ? 1 : 0) | (rawInput.right ? 2 : 0) |
         (rawInput.jumpHeld ? 4 : 0) | (this.isTouchDevice ? 8 : 0) |
@@ -1059,6 +1054,10 @@ class GameEngine {
     }
 
     const hbFinal = this.getPlayerHitbox();
+    if(this.sky){
+      skyTick(this,dt,hbFinal);
+      if(!p.alive)return;
+    }
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const pr = this.projectiles[i];
       if (pr.telegraphTimer > 0) {
