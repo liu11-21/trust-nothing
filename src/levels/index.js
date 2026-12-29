@@ -55,6 +55,7 @@ const TRIP_STRIPS={
   '6-7':[900,420,90], '6-9':[855,450,60]
 };
 for(const lv of ALL_LEVELS){
+  lv[FRONTS]=storyFront(lv);
   const add=(...items)=>lv.traps.push(...items);
   if(TRIP_STRIPS[lv.id]){
     const [x,y,w]=TRIP_STRIPS[lv.id];

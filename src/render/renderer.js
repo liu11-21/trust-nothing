@@ -533,6 +533,7 @@ class GameRenderer {
       ctx.globalAlpha = 1;
     }
 
+    if(engine.front)drawFront(ctx,engine,visWorldW,vh/zoom,quality,reduceMotion||antiFlash||this.settings.clearWeather);
     // Protagonist "Pipo V3" OR Comedic Death Animation
     if (engine.player.alive) {
       const hb = engine.getPlayerHitbox();
@@ -680,6 +681,7 @@ class GameRenderer {
     ctx.globalAlpha = 1;
 
     ctx.restore(); // End world space
+    if(engine.front)drawForecast(ctx,engine,vw,vh,this.viewport?.scale);
     if(lv.rift){
       const r=lv.rift,px=engine.player.x+10,u=r.mirror?lv.width*30-px:px;
       const done=Math.max(0,Math.min(1,(u-60)/(2850-60)));

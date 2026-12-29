@@ -68,6 +68,7 @@ const testJs = js.replace(
     buildArena, makeLevel, quickSolvabilityCheck, validateLevel, updateTraps,
     riftRegion, riftHit, editorStarter, LevelEditor,
     kilnStage, KILN_STOPS, midStage, MID_ROUTES, MIDWAY, midShapes,longStage,LONG_ROUTES,
+    FRONTS, SKY_TYPES, tickFront, exposedGround,
     dailyRun, stageGoals, sanitizeTrials, FrameBudget, PAR_FRAMES, resolvePlatformState, applyPlatformAttributes, TrustNothingApp, bossStage, verifyAuthorRun, archiveStage, archivesOpen
   };
 })();`
@@ -90,7 +91,7 @@ console.log('Running Trust Nothing V4 verification suite...\n');
 check('Single-file HTML contains script, zero unclosed </script> & lean bundle (< 2 MB)', () => {
   const html = fs.readFileSync(path.join(ROOT, 'v2_trust_nothing.html'), 'utf8');
   const idxHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.ok(html.includes('<title>別相信任何東西 V4.2.0 | Trust Nothing</title>'), 'Title should be V4.2.0');
+  assert.ok(html.includes('<title>別相信任何東西 V4.3.0 | Trust Nothing</title>'), 'Title should be V4.3.0');
   assert.equal((html.match(/<\/script>/gi) || []).length, 1, 'Exactly one closing script tag');
   assert.ok(Buffer.byteLength(html, 'utf8') < 2_000_000, `v2_trust_nothing.html too large: ${Buffer.byteLength(html, 'utf8')}`);
   assert.ok(Buffer.byteLength(idxHtml, 'utf8') < 2_000_000, `index.html too large: ${Buffer.byteLength(idxHtml, 'utf8')}`);
@@ -2711,8 +2712,58 @@ check('V4.1.2: SoundEngine bus/limiter graph, on-demand voice fetch retry, chapt
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8'));
   assert.ok(manifest.description.includes('82'), 'manifest description should mention 82 traps');
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  assert.ok(sw.includes("trust-nothing-v4-2-0"), 'sw.js should bump cache to trust-nothing-v4-2-0');
+  assert.ok(sw.includes("trust-nothing-v4-3-0"), 'sw.js should bump cache to trust-nothing-v4-3-0');
   assert.ok(sw.includes('.mp3'), 'sw.js should cache .mp3 audio bank clips');
+});
+
+check('Weather: 68 courses, safe checkpoint bays, every expedition encounters all six conditions',()=>{
+  const sections=[T.ALL_LEVELS,T.MID_ROUTES.map((_,i)=>T.midStage(i)),T.LONG_ROUTES.map((_,i)=>T.longStage(i))];
+  for(const [group,levels] of sections.entries())for(const lv of levels){
+    const fronts=lv[T.FRONTS];
+    assert.equal(fronts.length,[1,2,6][group]);
+    assert.equal(new Set(fronts.map(z=>z.kind)).size,fronts.length);
+    for(const [idx,z] of fronts.entries()){
+      assert.ok(T.SKY_TYPES[z.kind]&&z.until-z.from>180,lv.id);
+      assert.ok(!idx||fronts[idx-1].until<z.from);
+      const g=new T.GameEngine();g.loadLevel(lv);
+      assert.ok(!g.front);
+      g.player.x=(z.from+z.until)/2-10;
+      T.tickFront(g,.3);assert.equal(g.front.phase,'warn');assert.equal(g.front.strength,0);
+      T.tickFront(g,1);assert.equal(g.front.phase,'active');assert.ok(g.front.strength>0);
+      const clone=g.cloneState();T.tickFront(clone,3);
+      assert.equal(clone.front.phase,'lull');assert.equal(g.front.phase,'active');
+      T.tickFront(clone,2.7);assert.equal(clone.front.phase,'active');
+      for(const cp of lv[T.MIDWAY]?.stops||[]){
+        g.player.x=cp.x-10;T.tickFront(g,.1);assert.equal(g.front,null);
+      }
+      g.resetLevel();assert.equal(g.front,null);
+    }
+  }
+  const save=T.createDefaultSave();save.settings.clearWeather=true;
+  assert.ok(T.validateAndMigrateSave(save).settings.clearWeather);
+});
+
+check('Weather: measurable headwind, slip, slow turns and starts; no idle shove, aerial force or cliff penalty',()=>{
+  const run=(kind,vx,input,setup=()=>{})=>{
+    const g=new T.GameEngine();
+    const zone={kind,from:50,until:830,force:1};
+    g.loadLevel({...T.ALL_LEVELS[0],tiles:T.buildArena(36,18,15),spawn:{x:380,y:424},traps:[],[T.FRONTS]:[zone]});
+    g.player.onGround=true;g.player.vx=vx;
+    T.tickFront(g,1.3);setup(g);g.step(input);
+    return [g.player.x,g.player.y,g.player.vx,g.player.vy];
+  };
+  assert.ok(run('wind',235,{right:true})[2]<190);
+  assert.ok(run('rain',185,{})[2]>run('fog',185,{})[2]);
+  assert.ok(run('frost',185,{left:true})[2]>run('rain',185,{left:true})[2]);
+  assert.ok(run('dust',0,{right:true})[2]<run('fog',0,{right:true})[2]);
+  for(const kind of Object.keys(T.SKY_TYPES)){
+    assert.equal(run(kind,0,{})[0],380);
+    const jump={jumpPressed:true,jumpHeld:true,right:true};
+    assert.deepEqual(run(kind,235,jump),run('fog',235,jump));
+    for(const setup of [g=>{g.player.y=351;g.player.onGround=false;},g=>{g.level.tiles[15][14]=0;}]){
+      for(const input of [{right:true},{},{left:true}])assert.deepEqual(run(kind,235,input,setup),run('fog',235,input,setup));
+    }
+  }
 });
 
 // Diagnostic, not a difficulty metric. Passive zones need not set triggered.

@@ -93,6 +93,7 @@ class GameEngine {
     this.jumpScale = 1.0;
     this.playerScale = 1.0;
     this.cameraFlipped = false;
+    this.front=null;
     this.cameraX = 0;
     this.cameraY = 0;
     this.shakeTimer = 0;
@@ -182,6 +183,7 @@ class GameEngine {
     copy.jumpScale = this.jumpScale;
     copy.playerScale = this.playerScale;
     copy.cameraFlipped = this.cameraFlipped;
+    copy.front=this.front?{...this.front}:null;
     copy.cameraX = this.cameraX;
     copy.cameraY = this.cameraY;
     copy.hitstopTimer = this.hitstopTimer;
@@ -331,6 +333,7 @@ class GameEngine {
     const lv = this.level;
     if (!lv) return;
     if (this.sound) {
+      this.sound.weatherMix?.(null,0);
       this.sound.setTension(false);
       this.sound.setDynamicState({ timeScale: this.extraMode ? 1.12 : 1.0, gravityDir: 1, reversed: false });
     }
@@ -777,6 +780,7 @@ class GameEngine {
     if(this.level.rift)stepRift(this,dt);
     if(this.kiln)stepKiln(this,dt);
     if(this.mid)stepMid(this,dt,rawInput);
+    if(this.level[FRONTS])tickFront(this,dt);
     if (this.boss) tickBoss(this);
     if (!this.player.alive) return;
     this.narrator?.observe?.(this,dt);
@@ -870,11 +874,19 @@ class GameEngine {
 
     const autoSprint = !!(this.isTouchDevice && rawInput.autoSprint && this.frameFrictionMode !== 'mud');
     const moveDir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-    const maxSpeed = this.frameFrictionMode === 'mud' ? 125 : (autoSprint ? 245 : 235);
+    const exposure=exposedGround(this,input),sky=this.front?.kind;
+    let maxSpeed = this.frameFrictionMode === 'mud' ? 125 : (autoSprint ? 245 : 235);
+    if(exposure&&sky==='wind'&&moveDir>0)maxSpeed*=1-.24*exposure;
     const baseAccel = this.frameFrictionMode === 'ice' ? 480 : p.onGround ? 2450 : 1650;
     const isReversingOnTouch = this.isTouchDevice && moveDir !== 0 && p.vx !== 0 && Math.sign(p.vx) !== moveDir && this.frameFrictionMode !== 'ice';
-    const accel = baseAccel * (autoSprint ? 1.3 : 1.0) * (isReversingOnTouch ? 1.35 : 1.0);
-    const friction = this.frameFrictionMode === 'ice' ? 120 : p.onGround ? 1650 : 280;
+    let accel = baseAccel * (autoSprint ? 1.3 : 1.0) * (isReversingOnTouch ? 1.35 : 1.0);
+    let friction = this.frameFrictionMode === 'ice' ? 120 : p.onGround ? 1650 : 280;
+    if(exposure){
+      const turning=moveDir*p.vx<0;
+      if(sky==='rain'){friction*=1-.49*exposure;if(turning)accel*=1-.29*exposure;}
+      if(sky==='frost'){friction*=1-.58*exposure;if(turning)accel*=1-.6*exposure;}
+      if(sky==='dust'&&Math.abs(p.vx)<175)accel*=1-.54*exposure;
+    }
 
     if (moveDir !== 0) {
       p.facing = moveDir;
@@ -1137,6 +1149,7 @@ class GameEngine {
       }
       this.cleared = true;
       if (this.sound) {
+        this.sound.weatherMix?.(null,0);
         this.sound.setTension(false);
         this.sound.setDynamicState({ timeScale: 1.0, gravityDir: 1, reversed: false });
       }
