@@ -69,6 +69,7 @@ const testJs = js.replace(
     riftRegion, riftHit, editorStarter, LevelEditor,
     kilnStage, KILN_STOPS, midStage, MID_ROUTES, MIDWAY, midShapes,longStage,LONG_ROUTES,
     FRONTS, SKY_TYPES, tickFront, exposedGround, skyStage, SKY_BENDS, skyRail, skyHazards,
+    skySight, drawSkyway,
     SKY_BELL, SKY_SAVES, skyBellGate, skyFloor,
     dailyRun, stageGoals, sanitizeTrials, FrameBudget, PAR_FRAMES, resolvePlatformState, applyPlatformAttributes, TrustNothingApp, bossStage, verifyAuthorRun, archiveStage, archivesOpen
   };
@@ -92,7 +93,7 @@ console.log('Running Trust Nothing V4 verification suite...\n');
 check('Single-file HTML contains script, zero unclosed </script> & lean bundle (< 2 MB)', () => {
   const html = fs.readFileSync(path.join(ROOT, 'v2_trust_nothing.html'), 'utf8');
   const idxHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.ok(html.includes('<title>別相信任何東西 V4.5.0 | Trust Nothing</title>'), 'Title should be V4.5.0');
+  assert.ok(html.includes('<title>別相信任何東西 V4.5.1 | Trust Nothing</title>'), 'Title should be V4.5.1');
   assert.equal((html.match(/<\/script>/gi) || []).length, 1, 'Exactly one closing script tag');
   assert.ok(Buffer.byteLength(html, 'utf8') < 2_000_000, `v2_trust_nothing.html too large: ${Buffer.byteLength(html, 'utf8')}`);
   assert.ok(Buffer.byteLength(idxHtml, 'utf8') < 2_000_000, `index.html too large: ${Buffer.byteLength(idxHtml, 'utf8')}`);
@@ -2351,6 +2352,57 @@ check('Skyway: five continuous quarter turns keep flat controls and retrace on r
   assert.ok(g.airUsed);assert.equal(g.ghostFrames.length,0);
 });
 
+check('Skyway sightlines: five corners in both directions hide remote faces, never the local deck',()=>{
+  for(const bend of T.SKY_BENDS)for(const dir of [-1,1]){
+    let shown=false;
+    for(let step=-180;step<=180;step+=3){
+      const at=bend+dir*step,view=T.skySight(at),target=bend+dir*210;
+      assert.equal(view.layer(at),'front');
+      assert.ok(view.visible(at)&&view.visible(at+dir*75));
+      assert.ok(view.facing(bend,41)>0);
+      if(step<=-90){
+        assert.equal(view.visible(target),false);
+        assert.notEqual(view.layer(target),'front');
+      }
+      if(step>=0)assert.ok(view.visible(target));
+      if(shown)assert.ok(view.visible(target),'no flickering at the reveal');
+      shown=view.visible(target);
+    }
+  }
+  assert.equal(T.skySight(270).layer(750),'hidden');
+  assert.equal(T.skySight(450).layer(750),'front');
+  assert.equal(T.skySight(5990).layer(6420),'rear');
+  assert.ok(T.skySight(3100).visible(3285),'spikes visible at their warning line');
+  assert.ok(T.skySight(6315).visible(6510),'cover visible when the bridge cracks');
+});
+
+check('Skyway render: tower occludes far road, EXIT is attached to its face, Pipo stays on top',()=>{
+  const g=new T.GameEngine();g.loadLevel(T.skyStage());
+  function sample(at,quality,w,h){
+    const calls=[];
+    const ctx=new Proxy({
+      createLinearGradient:()=>({addColorStop(){}}),
+      fillText:t=>calls.push(t),fill(){calls.push(this.fillStyle);},
+      fillRect(){calls.push(this.fillStyle);},
+      transform(...v){assert.ok(v.every(Number.isFinite));}
+    },{get:(obj,key)=>obj[key]??(()=>{})});
+    g.player.x=at-10;g.player.y=T.skyFloor(at)-26;
+    const before=JSON.stringify([g.player,g.sky,g.exitPos]);
+    T.drawSkyway(ctx,g,w,h,{},quality);
+    assert.equal(JSON.stringify([g.player,g.sky,g.exitPos]),before);
+    return calls;
+  }
+  for(const [quality,w,h] of [['low',580,346],['high',1280,720]]){
+    assert.ok(!sample(4370,quality,w,h).includes('EXIT'));
+    assert.ok(sample(4470,quality,w,h).includes('EXIT'));
+    const paint=sample(6120,quality,w,h);
+    const tower=paint.indexOf('05'),dial=paint.indexOf('#ffedb0');
+    assert.ok(paint.indexOf('#edac68')>=0&&paint.indexOf('#edac68')<tower);
+    assert.ok(tower<dial&&dial<paint.lastIndexOf('#ef9c3d'));
+    assert.ok(paint.lastIndexOf('#ef9c3d')<paint.lastIndexOf('#185486'));
+  }
+});
+
 // No teleport, camera manipulation or trap overrides. Miss one gap after
 // each beacon in the retry run and finish with the same sequence of inputs.
 function bendRun(touch,lead=35,retry=false,blind=false,temptation=''){
@@ -2861,7 +2913,7 @@ check('V4.1.2: SoundEngine bus/limiter graph, on-demand voice fetch retry, chapt
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8'));
   assert.ok(manifest.description.includes('82'), 'manifest description should mention 82 traps');
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  assert.ok(sw.includes("trust-nothing-v4-5-0"), 'sw.js should bump cache to trust-nothing-v4-5-0');
+  assert.ok(sw.includes("trust-nothing-v4-5-1"), 'sw.js should bump cache to trust-nothing-v4-5-1');
   assert.ok(sw.includes('.mp3'), 'sw.js should cache .mp3 audio bank clips');
 });
 
