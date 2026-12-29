@@ -69,6 +69,7 @@ const testJs = js.replace(
     riftRegion, riftHit, editorStarter, LevelEditor,
     kilnStage, KILN_STOPS, midStage, MID_ROUTES, MIDWAY, midShapes,longStage,LONG_ROUTES,
     FRONTS, SKY_TYPES, tickFront, exposedGround, skyStage, SKY_BENDS, skyRail, skyHazards,
+    SKY_BELL, SKY_SAVES, skyBellGate, skyFloor,
     dailyRun, stageGoals, sanitizeTrials, FrameBudget, PAR_FRAMES, resolvePlatformState, applyPlatformAttributes, TrustNothingApp, bossStage, verifyAuthorRun, archiveStage, archivesOpen
   };
 })();`
@@ -91,7 +92,7 @@ console.log('Running Trust Nothing V4 verification suite...\n');
 check('Single-file HTML contains script, zero unclosed </script> & lean bundle (< 2 MB)', () => {
   const html = fs.readFileSync(path.join(ROOT, 'v2_trust_nothing.html'), 'utf8');
   const idxHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.ok(html.includes('<title>別相信任何東西 V4.4.1 | Trust Nothing</title>'), 'Title should be V4.4.1');
+  assert.ok(html.includes('<title>別相信任何東西 V4.5.0 | Trust Nothing</title>'), 'Title should be V4.5.0');
   assert.equal((html.match(/<\/script>/gi) || []).length, 1, 'Exactly one closing script tag');
   assert.ok(Buffer.byteLength(html, 'utf8') < 2_000_000, `v2_trust_nothing.html too large: ${Buffer.byteLength(html, 'utf8')}`);
   assert.ok(Buffer.byteLength(idxHtml, 'utf8') < 2_000_000, `index.html too large: ${Buffer.byteLength(idxHtml, 'utf8')}`);
@@ -2323,9 +2324,9 @@ check('Dual-platform architecture: resolvePlatformState, applyPlatformAttributes
   assert.ok(!/,\s*@media/.test(css), 'styles.css must not contain stray comma before @media');
 });
 
-check('Skyway: four continuous quarter turns keep flat controls and retrace on reversal',()=>{
+check('Skyway: five continuous quarter turns keep flat controls and retrace on reversal',()=>{
   let prev=T.skyRail(0);
-  for(let x=1;x<5700;x++){
+  for(let x=1;x<8880;x++){
     const q=T.skyRail(x);
     assert.ok(Math.abs(Math.hypot(q.x-prev.x,q.z-prev.z)-1)<.00001);
     assert.ok(q.yaw>=prev.yaw&&q.yaw-prev.yaw<.009);
@@ -2334,7 +2335,7 @@ check('Skyway: four continuous quarter turns keep flat controls and retrace on r
   for(const [i,x] of T.SKY_BENDS.entries()){
     assert.ok(Math.abs(T.skyRail(x).yaw-(i+.5)*Math.PI/2)<1e-8);
   }
-  assert.ok(Math.abs(prev.yaw-2*Math.PI)<1e-8);
+  assert.ok(Math.abs(prev.yaw-2.5*Math.PI)<1e-8);
   const input=new T.InputManager(T.createDefaultSettings()),g=new T.GameEngine();
   g.loadLevel(T.skyStage(),false,[132]);
   const press=(code)=>input._handleKeyDown({code,preventDefault(){}});
@@ -2352,52 +2353,102 @@ check('Skyway: four continuous quarter turns keep flat controls and retrace on r
 
 // No teleport, camera manipulation or trap overrides. Miss one gap after
 // each beacon in the retry run and finish with the same sequence of inputs.
-function bendRun(touch,lead=35,retry=false,blind=false){
+function bendRun(touch,lead=35,retry=false,blind=false,temptation=''){
   const g=new T.GameEngine({isTouchDevice:touch}),input=new T.InputManager(T.createDefaultSettings());
   g.loadLevel(T.skyStage());
   const missed=new Set(),respawns=[],turns=new Set();
-  let warned=false,hold=0;
-  for(let i=0;i<2800&&!g.cleared;i++){
+  let warned=false,hold=0,passedDoor=false,covered=false;
+  for(let i=0;i<3600&&!g.cleared;i++){
     const p=g.player,x=p.x+10,s=g.sky;
     if(!p.alive){
-      if(!retry||p.deathCause!=='pit'||respawns.length>=2)
+      if(!retry||p.deathCause!=='pit'||respawns.length>=3)
         return {x,cause:p.deathCause,stop:s.stop,warned,time:g.levelElapsed};
       input.clearAll();g.step({});
       if(g.player.alive){respawns.push(g.player.x+10);hold=0;}
       continue;
     }
     for(const turn of T.SKY_BENDS)if(Math.abs(x-turn)<4)turns.add(turn);
+    if(x>8430&&x<8500&&g.exitLocked)passedDoor=true;
+    if(s.events.bridge>0&&x<6400)covered=true;
     const skip=retry&&s.stop>0&&!missed.has(s.stop);
     if(skip&&!p.onGround)missed.add(s.stop);
     const jumps=[660-lead,1290-lead,2100-lead,2670-lead,3450-lead,4140-lead,4920-lead];
+    jumps.push(5820-lead,7110-lead,7790,8160-lead);
+    if(temptation!=='bridge')jumps.push(6510-lead);
+    if(temptation==='arrow')jumps.push(6760);
+    if(temptation==='sham')jumps.push(7660);
     if(!blind)jumps.push(840,1040,3210,5080,5290);
     if(!skip&&(p.onGround||p.coyoteTimer>0)&&jumps.some(t=>x>=t&&x<t+6))hold=29;
-    const wait=(x>2350&&x<2430&&s.events.press<1.38)||(x>3860&&x<3960&&s.events.echo<1.38);
+    const wait=(x>2350&&x<2430&&s.events.press<1.38)||(x>3860&&x<3960&&s.events.echo<1.38)||
+      (temptation!=='gate'&&x>7330&&x<7440&&s.events.bell<1.65);
+    const back=!!s.events.reverse&&temptation!=='decoy';
     if(touch){
-      input.setTouch('right',!wait);input.setTouch('jump',hold>0);input.touchAutoSprint=true;
+      input.setTouch('left',back);input.setTouch('right',!back&&!wait);input.setTouch('jump',hold>0);input.touchAutoSprint=true;
     }else{
       input.keysDown.clear();
-      if(!wait)input.keysDown.add('KeyD');
+      if(!wait)input.keysDown.add(back?'KeyA':'KeyD');
       if(hold>0)input.keysDown.add('Space');
     }
     hold--;g.step(input.sample());
     if(T.skyHazards(s)[0].warn)warned=true;
   }
   return {clear:g.cleared,time:g.levelElapsed,respawns,turns:turns.size,stop:g.sky.stop,
-    paint:g.sky.events.paint>0,gate:g.exitPos.x,x:g.player.x,ghosts:g.ghostFrames.length};
+    paint:g.sky.events.paint>0,passedDoor,covered,encore:!!g.sky.events.encore,
+    reverse:!!g.sky.events.reverse,x:g.player.x,ghosts:g.ghostFrames.length};
 }
-check('Skyway: keyboard and touch traverse four bends, two beacons, decoy, gates and retreating exit',()=>{
+check('Skyway: keyboard and touch traverse five bends, three beacons, decoys, gates and return exit',()=>{
   for(const touch of [false,true]){
     for(const lead of [26,36,46]){
       const run=bendRun(touch,lead);
-      assert.ok(run.clear&&run.stop===2&&run.gate===5658&&run.turns===4&&run.paint&&!run.ghosts,JSON.stringify(run));
+      assert.ok(run.clear&&run.stop===3&&run.turns===5&&run.paint&&!run.ghosts,JSON.stringify(run));
+      assert.ok(run.passedDoor&&run.covered&&run.encore&&run.reverse&&run.x<8430);
     }
     const retry=bendRun(touch,35,true);
     assert.ok(retry.clear,JSON.stringify(retry));
-    assert.deepEqual(retry.respawns,[1860,3690]);
+    assert.deepEqual(retry.respawns,[1860,3690,5610]);
     const bait=bendRun(touch,35,false,true);
     assert.ok(bait.cause==='spike'&&bait.warned,JSON.stringify(bait));
   }
+});
+
+check('Bell Tower: the painted bridge, arrow, first opening and decoy exit cannot be trusted',()=>{
+  assert.equal(T.skyFloor(T.SKY_BELL.bridge+15),null);
+  assert.equal(T.skyBellGate(.58).rise,0);
+  assert.ok(T.skyBellGate(.58).warn&&T.skyBellGate(.97).rise===1&&!T.skyBellGate(1.6).warn);
+  for(const [choice,cause,min,max] of [['bridge','pit',6510,6740],['arrow','crush',6800,6910],
+      ['gate','crush',7440,7530],['sham','spike',7830,7920]]){
+    const run=bendRun(false,35,false,false,choice);
+    assert.ok(run.cause===cause&&run.x>=min&&run.x<=max,JSON.stringify({choice,run}));
+  }
+  const wrong=bendRun(false,35,false,false,'decoy');
+  assert.ok(!wrong.clear&&wrong.x>8660&&wrong.reverse);
+});
+
+check('Bell Tower: retreat rearms both strokes, standing still does not, restart clears the exit latch',()=>{
+  const g=new T.GameEngine();
+  g.loadLevel(T.skyStage());
+  // Isolate the sensor on its straight deck; the end-to-end runs above use only player inputs.
+  g.sky.stop=3;g.resetLevel();
+  assert.equal(g.player.x+10,T.SKY_SAVES[3]);assert.ok(g.exitLocked);
+  Object.assign(g.player,{x:7240,y:334});
+  const cross=()=>{
+    for(let i=0;i<16;i++)g.step({right:true});
+    for(let i=0;i<42;i++)g.step({});
+    assert.ok(g.sky.events.encore&&g.sky.events.bell<1.1);
+  };
+  cross();
+  for(let i=0;i<34;i++)g.step({left:true});
+  assert.ok(!g.sky.events.bell&&!g.sky.events.encore);
+  for(let i=0;i<40;i++)g.step({right:true});
+  for(let i=0;i<45;i++)g.step({});
+  assert.ok(g.sky.events.encore);
+  const count=g.chainCount;
+  for(let i=0;i<300;i++)g.step({});
+  assert.equal(g.chainCount,count);assert.equal(T.skyBellGate(g.sky.events.bell).rise,0);
+  g.player.x=T.SKY_BELL.switchAt;g.player.y=304;g.step({});
+  assert.ok(!g.exitLocked&&g.sky.events.reverse);
+  g.resetLevel();assert.ok(g.exitLocked&&!g.sky.events.reverse);
+  assert.equal(g.player.x+10,T.SKY_SAVES[3]);
 });
 
 check('Skyway: independent records, preserved legacy PB, fresh start and solo guard',()=>{
@@ -2408,10 +2459,12 @@ check('Skyway: independent records, preserved legacy PB, fresh start and solo gu
   const app=new T.TrustNothingApp(),menu={};
   app.root={querySelector:id=>id==='#btn-clear-menu'?menu:{classList:{remove(){},add(){}}}};
   const base=JSON.stringify(app.save.data.clearedLevels);
-  app.save.data.trials.skyway=18;
+  app.save.data.trials.skyway=18;app.save.data.trials.skyBend=25;
   app.playMode='skyway';app.engine.level=T.skyStage();app._onLevelClear(29);app._onLevelClear(40);
   assert.equal(menu.hidden,true);
-  assert.equal(T.sanitizeTrials(app.save.data.trials).skyBend,29);
+  assert.equal(T.sanitizeTrials(app.save.data.trials).skyBend,25);
+  assert.equal(T.sanitizeTrials(app.save.data.trials).skyBell,29);
+  assert.equal(T.sanitizeTrials({skyBell:-3}).skyBell,undefined);
   assert.equal(T.sanitizeTrials(app.save.data.trials).skyway,18);
   assert.equal(T.sanitizeTrials({skyBend:-3}).skyBend,undefined);
   assert.equal(JSON.stringify(app.save.data.clearedLevels),base);
@@ -2808,7 +2861,7 @@ check('V4.1.2: SoundEngine bus/limiter graph, on-demand voice fetch retry, chapt
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8'));
   assert.ok(manifest.description.includes('82'), 'manifest description should mention 82 traps');
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  assert.ok(sw.includes("trust-nothing-v4-4-1"), 'sw.js should bump cache to trust-nothing-v4-4-1');
+  assert.ok(sw.includes("trust-nothing-v4-5-0"), 'sw.js should bump cache to trust-nothing-v4-5-0');
   assert.ok(sw.includes('.mp3'), 'sw.js should cache .mp3 audio bank clips');
 });
 

@@ -353,7 +353,7 @@ class GameEngine {
     };
     this.traps = (lv.traps || []).map((t) => initTrapState(t));
     this.triggers = (lv.triggers || []).map((tr) => ({ ...tr, fired: false }));
-    this.exitLocked = this.traps.some(
+    this.exitLocked = !!this.sky || this.traps.some(
       (t) => t.type === 'true_key' || t.type === 'flee_item' || t.props?.unlockExit
     );
     const cam = this._computeDesiredCamera(false);

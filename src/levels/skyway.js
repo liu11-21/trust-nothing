@@ -1,21 +1,24 @@
 // Simulation is the campaign's flat tilemap. Only the view wraps its horizontal
 // coordinate (distance along the walkway) around the sides of the sky district.
 const SKYWAY=Symbol('skyway');
-const SKY_BENDS=[360,1620,3060,4470];
-const SKY_SAVES=[90,1860,3690];
+const SKY_BENDS=[360,1620,3060,4470,6210];
+const SKY_SAVES=[90,1860,3690,5610];
 const SKY_DECKS=[[0,22,13],[24,43,12],[46,70,13],[72,89,12],
-  [92,115,11],[117,138,12],[141,164,13],[166,191,12]];
+  [92,115,11],[117,138,12],[141,164,13],[166,194,12],
+  [196,217,11],[220,237,11],[239,272,12],[274,296,11]];
+const SKY_BELL={breakAt:6315,bridge:6510,bait:6855,gate:7490,sham:7760,
+  door:8390,switchAt:8540,decoy:8660};
 function skyFloor(x){
   const deck=SKY_DECKS.find(([a,b])=>x>=30*a&&x<30*b);
   return deck?deck[2]*30:null;
 }
 function skyStage(){
-  const tiles=createGrid(191,20);
+  const width=SKY_DECKS[SKY_DECKS.length-1][1],tiles=createGrid(width,20);
   for(const [a,b,y] of SKY_DECKS)fillRect(tiles,a,y,b-a,20-y,1);
   const lv=makeLevel({id:'2.5D-1',chapter:1,index:1,nameZh:'雲頂騙局',nameEn:'Skyward Bluff',
-    width:191,height:20,tiles,spawn:{x:80,y:364},exit:{x:5580,y:298,w:40,h:62},
-    hintZh:'沿磚道左右跑，彎道不用換鍵。紅燈亮時先看機關：地刺能跳，吊閘要等。畫在牆上的門不一定能開。',
-    hintEn:'Keep moving sideways around the bends. Jump the spikes, wait for the hanging gates. A painted door may not open.'});
+    width,height:20,tiles,spawn:{x:80,y:364},exit:{x:SKY_BELL.door-20,y:268,w:40,h:62},
+    hintZh:'左右跑就能過彎。地刺能跳，吊閘要等。暮鐘塔裡，虛線尖刺只是投影；聽完兩聲鐘，最後別忘了回頭。',
+    hintEn:'Run sideways around bends. Jump spikes and wait for gates. In the bell tower, dotted teeth are projections. Listen for two chimes, then look back.'});
   lv[SKYWAY]=true;return lv;
 }
 function resetSky(g){
@@ -29,8 +32,17 @@ const SKY_CIRCUITS=[
   ['press',2290,[[2460,58,0,true]]],
   ['blind',3100,[[3285,48,0]]],
   ['echo',3800,[[3980,52,0,true]]],
-  ['last',5010,[[5160,54,0],[5370,48,.85]]]
+  ['last',5010,[[5160,54,0],[5370,48,.85]]],
+  ['bell',7270,[]],
+  ['shadow',7630,[[7875,54,.43]]]
 ];
+// Two separate strokes. The first apparent opening is a feint; the
+// lower lamp stays red until the second stroke has fully withdrawn.
+function skyBellGate(age=0){
+  const stroke=(a,b)=>Math.max(0,Math.min(1,(age-a)/.13,(b-age)/.13));
+  return {rise:Math.max(stroke(.23,.56),stroke(.76,1.57)),
+    warn:age>0&&age<1.57,second:age>=.61};
+}
 function skyHazards(s){
   const out=[];
   for(const [id,,parts] of SKY_CIRCUITS){
@@ -43,6 +55,11 @@ function skyHazards(s){
         warn:age>0&&age<.38,live:gate||h>2});
     }
   }
+  const bell=skyBellGate(s.events.bell);
+  out.push({x:SKY_BELL.gate-30,w:60,y:38+164*bell.rise,h:158,gate:true,
+    floor:360,warn:bell.warn,live:true,bell});
+  // The clock's bronze clapper is real. The dashed teeth below it are not.
+  out.push({x:SKY_BELL.bait-39,y:185,w:78,h:101,floor:330,clapper:true,live:true});
   return out;
 }
 function skyTick(g,dt,box){
@@ -51,11 +68,18 @@ function skyTick(g,dt,box){
   for(const key in e)e[key]+=dt;
   for(let i=1;i<SKY_SAVES.length;i++){
     if(i>s.stop&&p.onGround&&x>=SKY_SAVES[i]){
-      s.stop=i;g.emitSfx('secret');tell('復活燈塔 '+i+' / 2','Beacon '+i+' / 2');
+      s.stop=i;g.emitSfx('secret');
+      const count=i+' / '+(SKY_SAVES.length-1);
+      if(i===3)tell('暮鐘塔 · 復活燈塔 '+count,'Dusk Belfry · Beacon '+count);
+      else tell('復活燈塔 '+count,'Beacon '+count);
     }
   }
   for(const [id,at] of SKY_CIRCUITS){
-    if(e[id]>4&&x<at-36)delete e[id];
+    // The belfry sensors rearm on retreat, never on an idle timer.
+    if(e[id]&&x<at-36&&(id==='bell'||id==='shadow'||e[id]>4)){
+      delete e[id];
+      if(id==='bell')delete e.encore;
+    }
     if(!e[id]&&x>=at&&x<at+90){
       e[id]=dt;g.emitSfx('relay');g.chainCount++;
     }
@@ -65,10 +89,22 @@ function skyTick(g,dt,box){
     e.paint=dt;g.emitSfx('fake_clear');g.emitNarrator('boo_jump');
     tell('門呢？','Where did the door go?');
   }
-  if(!e.exit&&x>=5480){e.exit=dt;g.emitSfx('spring');}
-  if(e.exit)g.exitPos.x=5580+78*Math.min(1,e.exit/.34);
+  if(!e.fold&&x>=5480&&s.stop<3){e.fold=dt;g.emitSfx('spring');}
+  if(!e.bridge&&x>=SKY_BELL.breakAt){
+    e.bridge=dt;g.emitSfx('crumble');g.chainCount++;
+  }
+  if(x<SKY_BELL.breakAt-45)delete e.bridge;
+  if(!e.encore&&skyBellGate(e.bell).second){
+    e.encore=dt;g.emitSfx('switch');g.chainCount++;
+  }
+  // Walking past the real door is mandatory. The turn-back cue persists
+  // even when the player misses the sound or overshoots the false exit.
+  if(!e.reverse&&x>=SKY_BELL.switchAt){
+    e.reverse=dt;g.emitSfx('fake_clear');tell('剛才，背後有扇門開了。','A door opened behind you.');
+  }
+  g.exitLocked=!e.reverse;
   const hurt={x:box.x+3,y:box.y+3,w:box.w-6,h:box.h-6};
   for(const b of skyHazards(s)){
-    if(b.live&&rectsOverlap(hurt,b)){g.killPlayer(b.gate?'crush':'spike');return;}
+    if(b.live&&rectsOverlap(hurt,b)){g.killPlayer(b.gate||b.clapper?'crush':'spike');return;}
   }
 }

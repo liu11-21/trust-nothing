@@ -1,7 +1,7 @@
 // Baseline input lengths from scripts/campaign-routes.json, not speedrun records.
 const PAR_FRAMES = {"1-1":437,"1-2":285,"1-3":279,"1-4":306,"1-5":389,"1-6":325,"1-7":257,"1-8":680,"2-1":384,"2-2":257,"2-3":218,"2-4":365,"2-5":367,"2-6":576,"2-7":313,"2-8":384,"3-1":310,"3-2":465,"3-3":382,"3-4":294,"3-5":301,"3-6":329,"3-7":377,"3-8":313,"4-1":443,"4-2":365,"4-3":380,"4-4":488,"4-5":256,"4-6":346,"4-7":319,"4-8":728,"5-1":390,"5-2":456,"5-3":736,"5-4":253,"5-5":405,"5-6":464,"5-7":289,"5-8":454,"6-1":278,"6-2":272,"6-3":273,"6-4":618,"6-5":478,"6-6":377,"6-7":310,"6-8":477,"6-9":414,"6-10":475};
 function stageGoals(id) {
-  if(id==='2.5D-1')return {plus:31,s:48,a:90};
+  if(id==='2.5D-1')return {plus:45,s:65,a:115};
   if(/^L[1-3]-[1-2]$/.test(id)){
     const route=LONG_ROUTES[(+id[1]-1)*2+Number(id[3])-1][2];
     const plus=Math.ceil(route.length*1.75+(route.match(/[PWRBC]/g)||[]).length*1.65);
@@ -40,6 +40,7 @@ function sanitizeTrials(raw) {
   out.longhaul={};
   if(Number.isFinite(raw?.skyway)&&raw.skyway>0)out.skyway=raw.skyway;
   if(Number.isFinite(raw?.skyBend)&&raw.skyBend>0)out.skyBend=raw.skyBend;
+  if(Number.isFinite(raw?.skyBell)&&raw.skyBell>0)out.skyBell=raw.skyBell;
   const longIds=LONG_ROUTES.map((_,i)=>longId(i));
   for(const id of longIds){
     const time=raw?.longhaul?.[id];
