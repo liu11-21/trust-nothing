@@ -5,6 +5,7 @@ class TrustNothingApp {
     this.lastTrail = [];
     this.tournamentOrder = ['1-2','2-5','3-7'];
     this.directorStage = '1-1';
+    this.achFilter = 'all';
     this.save = new SaveManager();
     this.sound = new SoundEngine(this.save.data.settings);
     this.narrator = new NarratorSystem(this.save.data.settings, this.sound, this.save.data.narratorMemory);
@@ -439,7 +440,7 @@ class TrustNothingApp {
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
             <div class="tn-menu-brand">
-              <div class="tn-badge">V4.1.1 • 50 + 12 + 50 STAGES • 6 BOSSES • ∞</div>
+              <div class="tn-badge">V4.1.2 • 50 + 12 + 50 STAGES • 6 BOSSES • ∞</div>
               <h1 id="menu-title" class="tn-title"></h1>
               <div id="menu-subtitle" class="tn-subtitle"></div>
               <p id="menu-tagline" class="tn-tagline"></p>
@@ -497,6 +498,7 @@ class TrustNothingApp {
             <div></div>
           </div>
           <div id="ach-summary" class="tn-stats-bar"></div>
+          <div id="ach-bar" class="tn-ach-bar"></div>
           <div id="ach-grid" class="tn-ach-grid"></div>
         </section>
 
@@ -612,6 +614,7 @@ class TrustNothingApp {
                 <div class="tn-modal-actions">
                   <button id="btn-resume" class="tn-btn tn-btn-primary"></button>
                   <button id="btn-pause-restart" class="tn-btn"></button>
+                  <button id="btn-pause-from-start" class="tn-btn tn-btn-warn hidden"></button>
                   <button id="btn-pause-settings" class="tn-btn"></button>
                   <button id="btn-pause-menu" class="tn-btn"></button>
                 </div>
@@ -962,6 +965,10 @@ class TrustNothingApp {
       this.togglePause(false);
       this.engine.resetLevel();
     });
+    $('#btn-pause-from-start').addEventListener('click', () => {
+      this.togglePause(false);
+      this.startLevel(this.currentLevelIdx, this.playMode);
+    });
     $('#btn-pause-settings').addEventListener('click', () => {
       this._returnFromSettings = 'play';
       this.showScreen('settings');
@@ -982,9 +989,14 @@ class TrustNothingApp {
       const pal=CHAPTER_PALETTES[lv.chapter] || CHAPTER_PALETTES[1];
       g.fillStyle='#0c1221';g.fillRect(0,0,c.width,c.height);
       g.fillStyle=pal.accent;g.fillRect(0,0,1200,12);
-      g.font='bold 30px sans-serif';g.fillText('TRUST NOTHING  /  '+this._chapterLabel(lv),60,80,1080);
+      g.strokeStyle='rgba(56,189,248,0.28)';g.lineWidth=2;g.strokeRect(24,28,1152,506);
+      const bracket=(x,y,dx,dy,col)=>{g.strokeStyle=col;g.lineWidth=4;g.beginPath();g.moveTo(x+dx*28,y);g.lineTo(x,y);g.lineTo(x,y+dy*28);g.stroke();};
+      bracket(20,24,1,1,'#38bdf8');bracket(1180,24,-1,1,'#fbbf24');
+      bracket(20,538,1,-1,'#fbbf24');bracket(1180,538,-1,-1,'#38bdf8');
+      g.fillStyle='#e2e8f0';
+      g.font='bold 30px sans-serif';g.fillText('TRUST NOTHING  /  '+this._chapterLabel(lv),60,84,1080);
       g.fillStyle='#fff';g.font='bold 56px sans-serif';
-      g.fillText(lv.id+'   '+(this.lang()==='en'?lv.nameEn:lv.nameZh),60,172,1080);
+      g.fillText(lv.id+'   '+(this.lang()==='en'?lv.nameEn:lv.nameZh),60,174,1080);
       g.fillStyle=pal.accent;g.font='bold 92px monospace';
       g.fillText(this.engine.levelElapsed.toFixed(2)+' s',60,302);
       g.fillStyle='#e2e8f0';g.font='bold 34px sans-serif';
@@ -992,6 +1004,8 @@ class TrustNothingApp {
       g.fillText(this.root.querySelector('#run-result').textContent,64,455,1060);
       g.fillStyle=pal.tileMain;g.fillRect(0,555,1200,75);
       g.fillStyle=pal.tileTop;g.fillRect(0,555,1200,12);
+      g.fillStyle='rgba(248,250,252,0.88)';g.font='bold 20px monospace';
+      g.fillText('TRUST NOTHING V4.1.2  ·  liu11-21.github.io/trust-nothing',60,602,1080);
       this.renderer._drawPipo(g,904,252,1,1,'run1',9,1,1,0,this.save.data.settings.skin||false);
       const link=document.createElement('a');
       link.download='trust-nothing-'+this.playMode+'-'+this.currentLevelIdx+'.png';
@@ -1344,8 +1358,10 @@ class TrustNothingApp {
     $('#menu-subtitle').textContent = this.t('subtitle');
     $('#menu-tagline').textContent = this.t('tagline');
     $('#btn-continue').textContent = hasProgress ? `${this.t('continue')} (${this.save.data.unlockedLevel}/50)` : this.t('play');
-    $('#btn-kiln').textContent=this.lang()==='zh-TW'?'磚窟機關道  ›':'The Crooked Kiln  ›';
-    $('#btn-midway').textContent=this.lang()==='zh-TW'?'中程篇 · 12 關':'Midway · 12 stages';
+    const midCleared = Object.keys(this.save.data.trials.midway || {}).length;
+    const kilnPb = this.save.data.trials.kiln || 0;
+    $('#btn-kiln').textContent = (this.lang() === 'zh-TW' ? '磚窟機關道' : 'Crooked Kiln') + (kilnPb > 0 ? ` · ${kilnPb.toFixed(1)}s` : '  ›');
+    $('#btn-midway').textContent = (this.lang() === 'zh-TW' ? '中程篇' : 'Midway') + ` · ${midCleared > 0 ? midCleared + '/12' : (this.lang() === 'zh-TW' ? '12 關' : '12')}`;
     $('#btn-chapters').textContent = this.t('chapters');
     $('#btn-modes').textContent = this.t('modes');
     $('#btn-editor').textContent = this.t('editor');
@@ -1413,6 +1429,8 @@ class TrustNothingApp {
     $('#pause-title').textContent = this.t('paused');
     $('#btn-resume').textContent = this.t('resume');
     $('#btn-pause-restart').textContent = this.t('restart');
+    const pfs = $('#btn-pause-from-start');
+    if (pfs) pfs.textContent = this.t('pauseFromStart');
     $('#btn-pause-settings').textContent = this.t('settings');
     $('#btn-pause-menu').textContent = this.t('mainMenu');
     $('#btn-next-level').textContent = this.t('nextLevel');
@@ -1529,6 +1547,8 @@ class TrustNothingApp {
 
     gridEl.classList.toggle('tn-mid-grid',mid);
     this.root.querySelector('#screen-chapters').scrollTop=0;
+    const activeTab = tabsEl.querySelector('.tn-tab.active');
+    if (activeTab && activeTab.scrollIntoView) activeTab.scrollIntoView({ behavior: 'auto', inline: 'center', block: 'nearest' });
     if(mid){
       tabsEl.scrollLeft=0;
       const times=this.save.data.trials.midway,locked=this.mp.isConnected();
@@ -1537,10 +1557,10 @@ class TrustNothingApp {
       gridEl.innerHTML=MID_BOOK.map((book,k)=>
         `<h3 class="tn-mid-title">${zh?'第 '+(k+1)+' 章':'Act '+(k+1)} · ${book[zh?0:1]}</h3>`+
         MID_ROUTES.slice(4*k,4*k+4).map((route,j)=>{
-          const i=k*4+j,id=midId(i),best=times[id];
+          const i=k*4+j,id=midId(i),best=times[id],sGoal=stageGoals(id).s;
           return `<button class="tn-level-card ${best?'cleared':''}" data-mid="${i}" ${locked?'disabled':''}>
-            <div class="tn-lv-id">${id}</div><div class="tn-lv-name">${route[zh?0:1]}</div>
-            <div class="tn-lv-meta">${best?'PB '+best.toFixed(2)+'s':'S '+stageGoals(id).s+'s'}</div></button>`;
+            <div class="tn-lv-id">${id}${best?' ✓':''}</div><div class="tn-lv-name">${route[zh?0:1]}</div>
+            <div class="tn-lv-meta">${best?'PB '+best.toFixed(2)+'s · S '+sGoal+'s':'S '+sGoal+'s'}</div></button>`;
         }).join('')).join('');
       gridEl.querySelectorAll('[data-mid]').forEach(btn=>btn.addEventListener('click',()=>{
         this.sound.unlock();this.sound.play('ui');
@@ -1689,15 +1709,41 @@ class TrustNothingApp {
 
   _renderAchievements() {
     const sum = this.root.querySelector('#ach-summary');
+    const bar = this.root.querySelector('#ach-bar');
     const grid = this.root.querySelector('#ach-grid');
     const d = this.save.data;
+    const total = ACHIEVEMENTS.length;
+    const unlockedCount = ACHIEVEMENTS.filter(a => d.achievements.includes(a.id)).length;
+    const pct = total ? Math.round((unlockedCount / total) * 100) : 0;
     sum.innerHTML = `
-      <span>🏆 ${d.achievements.length}/${ACHIEVEMENTS.length}</span>
+      <span>🏆 ${unlockedCount}/${total} (${pct}%)</span>
       <span>💀 ${this.t('totalDeaths')}: ${d.totalDeaths}</span>
       <span>⏱ ${this.t('totalTime')}: ${Math.floor(d.totalPlayTime)}s</span>
       ${d.bestFullRunTime ? `<span>⚡ ${this.t('bestFullRun')}: ${d.bestFullRunTime}s</span>` : ''}
     `;
-    grid.innerHTML = ACHIEVEMENTS.map((a) => {
+    if (bar) {
+      bar.innerHTML = `
+        <div class="tn-ach-progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
+        <div class="tn-ach-filters">
+          <button type="button" class="tn-btn tn-btn-xs ${this.achFilter === 'all' ? 'active' : ''}" data-ach-filter="all">${this.t('achAll')} (${total})</button>
+          <button type="button" class="tn-btn tn-btn-xs ${this.achFilter === 'unlocked' ? 'active' : ''}" data-ach-filter="unlocked">${this.t('achUnlockedTab')} (${unlockedCount})</button>
+          <button type="button" class="tn-btn tn-btn-xs ${this.achFilter === 'locked' ? 'active' : ''}" data-ach-filter="locked">${this.t('achLockedTab')} (${total - unlockedCount})</button>
+        </div>
+      `;
+      bar.querySelectorAll('[data-ach-filter]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          this.achFilter = btn.dataset.achFilter;
+          this._renderAchievements();
+        });
+      });
+    }
+    const items = ACHIEVEMENTS.filter(a => {
+      const has = d.achievements.includes(a.id);
+      if (this.achFilter === 'unlocked') return has;
+      if (this.achFilter === 'locked') return !has;
+      return true;
+    });
+    grid.innerHTML = items.map((a) => {
       const unlocked = d.achievements.includes(a.id);
       const name = this.lang() === 'zh-TW' ? a.nameZh : a.nameEn;
       const desc = this.lang() === 'zh-TW' ? a.descZh : a.descEn;
@@ -1816,7 +1862,10 @@ class TrustNothingApp {
           </div>
           <div class="tn-set-group">
             <label><input type="checkbox" id="set-voice" ${s.voiceOn?'checked':''}> ${zh?'旁白配音':'Voice acting'}</label>
-            <button class="tn-btn tn-btn-sm" id="voice-test">${zh?'試聽旁白':'Preview narration'}</button>
+            <div class="tn-voice-actions">
+              <button type="button" class="tn-btn tn-btn-sm" id="voice-test">${zh?'試聽旁白':'Preview narration'}</button>
+              <button type="button" class="tn-btn tn-btn-sm" id="voice-preload">${this.t('voicePreload')}</button>
+            </div>
           </div>
         </div>
         <div class="tn-set-row">
@@ -1883,15 +1932,14 @@ class TrustNothingApp {
     });
 
     bind('#set-lang', (e) => { this.sound.stopVoice();s.lang = e.target.value; this.engine.lang = s.lang; this.save.save(); this._refreshTexts(); this._renderSettings(); });
-    bindRange('#set-mvol', '#lbl-mvol', (v) => `${Math.round(v * 100)}%`, (v, saveNow) => { s.masterVol = v; if (saveNow) this.save.save(); });
-    bindRange('#set-bgmvol', '#lbl-bgmvol', (v) => `${Math.round(v * 100)}%`, (v, saveNow) => { s.musicVol = v; if (saveNow) this.save.save(); });
-    bindRange('#set-sfxvol', '#lbl-sfxvol', (v) => `${Math.round(v * 100)}%`, (v, saveNow) => { s.sfxVol = v; if (saveNow) this.save.save(); });
+    bindRange('#set-mvol', '#lbl-mvol', (v) => `${Math.round(v * 100)}%`, (v, saveNow) => { s.masterVol = v; this.sound.mix(); if (saveNow) this.save.save(); });
+    bindRange('#set-bgmvol', '#lbl-bgmvol', (v) => `${Math.round(v * 100)}%`, (v, saveNow) => { s.musicVol = v; this.sound.mix(); if (saveNow) this.save.save(); });
+    bindRange('#set-sfxvol', '#lbl-sfxvol', (v) => `${Math.round(v * 100)}%`, (v, saveNow) => { s.sfxVol = v; this.sound.mix(); if (saveNow) this.save.save(); });
     for(const [key,prop] of [['amb','ambienceVol'],['voicevol','voiceVol']]){
       bindRange('#set-'+key,'#lbl-'+key,v=>Math.round(v*100)+'%',(v,save)=>{
         s[prop]=v; this.sound.mix(); if(save)this.save.save();
       });
     }
-    body.querySelector('#set-mvol').addEventListener('input',()=>this.sound.mix());
     for(const [key,prop] of [['mute','muted'],['narrator','narratorOn'],['voice','voiceOn']]){
       bind('#set-'+key,e=>{s[prop]=e.target.checked;this.sound.stopVoice();this.save.save();});
     }
@@ -1900,6 +1948,16 @@ class TrustNothingApp {
       if(!s.narratorOn||!s.voiceOn||!this.sound._vol('voice'))
         return this.showToast(zh?'請開啟旁白、配音與音量':'Enable narration, voice and volume first.');
       this.sound.speak(DUB_PAIRS[7][zh?0:1]);
+    });
+    body.querySelector('#voice-preload')?.addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      if (btn.disabled) return;
+      btn.disabled = true;
+      const res = await this.sound.preloadVoices(s.lang, (done, total) => {
+        btn.textContent = this.t('voicePreloading').replace('{done}', done).replace('{total}', total);
+      });
+      btn.textContent = this.t('voicePreloadDone').replace('{ok}', res.ok).replace('{total}', res.total);
+      btn.disabled = false;
     });
     bind('#set-chatter',e=>{s.chatter=e.target.checked;this.narrator.pending=null;this.save.save();});
     bind('#set-scares',e=>{s.scares=e.target.checked;this.save.save();});
@@ -2394,6 +2452,11 @@ class TrustNothingApp {
     this.root.querySelector('#overlay-pause').classList.toggle('hidden', !this.paused);
     if (this.paused) {
       const lv = this.engine.level;
+      const hasCheckpoint = (this.playMode === 'midway' && !!this.engine.mid?.saved) || (this.playMode === 'kiln' && (this.engine.kiln?.stop || 0) > 0);
+      const pfs = this.root.querySelector('#btn-pause-from-start');
+      const pr = this.root.querySelector('#btn-pause-restart');
+      if (pfs) pfs.classList.toggle('hidden', !hasCheckpoint);
+      if (pr) pr.textContent = this.t(hasCheckpoint ? 'pauseAtSave' : 'restart');
       const panel = this.root.querySelector('#run-analysis');
       const points = this.save.data.trials.deaths[lv.id] || [];
       panel.hidden = !points.length || this.playMode === 'playtest';
@@ -2415,6 +2478,13 @@ class TrustNothingApp {
   _onPlayerDeath(cause) {
     this.sessionDeaths += 1;
     if(this.playMode==='endless'||this.playMode==='kiln'){
+      if (this.playMode === 'kiln' && this.engine.level) {
+        const id = this.engine.level.id;
+        const history = this.save.data.trials.deaths[id] ||= [];
+        const p = this.engine.player;
+        history.push([Math.max(0, Math.round(p.x + 10)), Math.max(0, Math.round(p.y + 12))]);
+        if (history.length > 64) history.shift();
+      }
       this.save.recordDeath(cause);
       this.lastCause=cause;
       this.lastTrail=this.trail.slice(-180);

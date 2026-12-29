@@ -61,7 +61,8 @@ const testJs = js.replace(
     TRANSLATIONS, ACHIEVEMENTS, SaveManager, createDefaultSave, createDefaultSettings, validateAndMigrateSave,
     encodeRLEInputs, decodeRLEInputs, encodeShareCode, decodeShareCode,
     NarratorSystem, EVENT_LINES, TRAP_REGISTRY, TRAP_MAP,
-    SoundEngine, AUDIO_BANK, DUB_PAIRS, DUB_CLIPS, TRAP_AUDIO, CHAPTER_ARCS,
+    SoundEngine, AUDIO_BANK, AUDIO_BASE, AUDIO_VOICE_IDS, DUB_PAIRS, DUB_CLIPS, TRAP_AUDIO, CHAPTER_ARCS,
+    CHAPTER_BRICK_THEMES, kilnPattern,
     MultiplayerClient, MP_COLORS, normalizeServerHttpUrl, toWebSocketBaseUrl, generateRoomCode,
     Viewport2D, InputManager, GameEngine, GameRenderer, PIPO_FRAMES, PIPO_SPANS, FIXED_DT, TILE_SIZE, ALL_LEVELS,
     buildArena, makeLevel, quickSolvabilityCheck, validateLevel, updateTraps,
@@ -86,10 +87,13 @@ function check(name, fn) {
 console.log('Running Trust Nothing V4 verification suite...\n');
 
 // 1. HTML build & syntax integrity
-check('Single-file HTML contains script & zero unclosed inline </script>', () => {
+check('Single-file HTML contains script, zero unclosed </script> & lean bundle (< 2 MB)', () => {
   const html = fs.readFileSync(path.join(ROOT, 'v2_trust_nothing.html'), 'utf8');
-  assert.ok(html.includes('<title>別相信任何東西 V4.1.1 | Trust Nothing</title>'), 'Title should be V4.1.1');
+  const idxHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert.ok(html.includes('<title>別相信任何東西 V4.1.2 | Trust Nothing</title>'), 'Title should be V4.1.2');
   assert.equal((html.match(/<\/script>/gi) || []).length, 1, 'Exactly one closing script tag');
+  assert.ok(Buffer.byteLength(html, 'utf8') < 2_000_000, `v2_trust_nothing.html too large: ${Buffer.byteLength(html, 'utf8')}`);
+  assert.ok(Buffer.byteLength(idxHtml, 'utf8') < 2_000_000, `index.html too large: ${Buffer.byteLength(idxHtml, 'utf8')}`);
 });
 
 // 2. Campaign data & trap coverage
@@ -129,12 +133,12 @@ check('All 50 levels have valid chainTo references', () => {
   }
 });
 
-check('Translations cover key zh-TW & en parity & 40 achievements', () => {
+check('Translations cover key zh-TW & en parity & 42 achievements', () => {
   const zhKeys = Object.keys(T.TRANSLATIONS['zh-TW']).sort();
   const enKeys = Object.keys(T.TRANSLATIONS.en).sort();
   assert.deepEqual(zhKeys, enKeys, 'zh-TW and en translation keys must match');
-  assert.equal(T.ACHIEVEMENTS.length, 40);
-  assert.equal(new Set(T.ACHIEVEMENTS.map(a=>a.id)).size,40);
+  assert.equal(T.ACHIEVEMENTS.length, 42);
+  assert.equal(new Set(T.ACHIEVEMENTS.map(a=>a.id)).size,42);
 });
 
 // 3. Physics bug-fix verification
@@ -2500,8 +2504,14 @@ check('4.0.1: every bilingual authored line maps to recorded audio without syste
   for(const [zh,en] of lines){
     const id=T.DUB_CLIPS.get(zh);
     assert.ok(id,zh);assert.equal(T.DUB_CLIPS.get(en),'en'+id.slice(1),en);
-    for(const line of [zh,en])assert.ok(T.AUDIO_BANK[T.DUB_CLIPS.get(line)]?.length>5000,line);
+    for(const line of [zh,en]){
+      const clipId = T.DUB_CLIPS.get(line);
+      const mp3Path = path.join(ROOT, 'src/audio/bank', clipId + '.mp3');
+      assert.ok(fs.existsSync(mp3Path) && fs.statSync(mp3Path).size > 3500, line);
+    }
   }
+  assert.equal(T.AUDIO_VOICE_IDS.zh.length, 161, 'Expected 161 zh voice IDs');
+  assert.equal(T.AUDIO_VOICE_IDS.en.length, 161, 'Expected 161 en voice IDs');
   assert.doesNotMatch(js,/speechSynthesis|SpeechSynthesisUtterance/);
   for(const key of [...T.TRAP_AUDIO.flatMap(k=>[k+1,k+2]),'wind','rain'])assert.ok(T.AUDIO_BANK[key].length>500,key);
   const spoken=[],n=new T.NarratorSystem(T.createDefaultSettings(),{speak:t=>spoken.push(t)});
@@ -2587,6 +2597,79 @@ check('Midway: landing closes a real circuit, checkpoint resets hazards, campaig
   g.killPlayer('pit');g.resetLevel();
   assert.equal(g.player.x,cp.x-10);assert.ok(g.mid.rooms.every(r=>!r.signal&&!r.time));
   g.loadLevel(T.ALL_LEVELS[0]);assert.equal(g.mid,null);
+});
+
+check('V4.1.2: SoundEngine bus/limiter graph, on-demand voice fetch retry, chapter brick themes, Midway feats & SW', () => {
+  // 1. Sub-mix bus & limiter graph + live mix()
+  const makeGain = () => ({ gain: { value: 1, last: null, setTargetAtTime(v) { this.last = v; } }, connections: [], connect(n) { this.connections.push(n); } });
+  const prevAC = sandbox.window.AudioContext;
+  const prevFetch = sandbox.fetch;
+  const destNode = { name: 'dest' };
+  const fakeLimiter = { threshold: { value: 0 }, knee: { value: 0 }, ratio: { value: 0 }, attack: { value: 0 }, release: { value: 0 }, connections: [], connect(n) { this.connections.push(n); } };
+  sandbox.window.AudioContext = function MockAC() {
+    this.state = 'running';
+    this.currentTime = 0;
+    this.destination = destNode;
+    this.createGain = makeGain;
+    this.createDynamicsCompressor = () => fakeLimiter;
+    this.createBiquadFilter = () => ({ type: 'lowpass', frequency: { value: 18000, setTargetAtTime() {} }, Q: { value: 0.7, setTargetAtTime() {} }, connections: [], connect(n) { this.connections.push(n); } });
+    this.decodeAudioData = (ab, ok) => ok({ duration: 1 });
+    this.resume = () => Promise.resolve();
+  };
+  let fetchedUrls = [];
+  sandbox.fetch = (url) => {
+    fetchedUrls.push(url);
+    return Promise.reject(new Error('offline'));
+  };
+  try {
+    const s = T.createDefaultSettings();
+    Object.assign(s, { masterVol: 0.6, musicVol: 0.4, sfxVol: 0.7, voiceVol: 0.9, ambienceVol: 0.5, muted: false });
+    const se = new T.SoundEngine(s);
+    se.unlock();
+    assert.ok(se.masterGain && se.limiter && se.sfxBus && se.voiceBus && se.ambienceBus && se.musicBus);
+    assert.ok(se.masterGain.connections.includes(fakeLimiter) && fakeLimiter.connections.includes(destNode));
+    assert.ok(Math.abs(se.masterGain.gain.last - 0.6) < 0.001);
+    assert.ok(Math.abs(se.musicBus.gain.last - 0.4) < 0.001);
+    assert.ok(Math.abs(se.sfxBus.gain.last - 0.7) < 0.001);
+    assert.ok(Math.abs(se.voiceBus.gain.last - 0.9) < 0.001);
+    assert.ok(Math.abs(se._vol('voice') - 0.54) < 0.001);
+    se.settings.muted = true;
+    se.mix();
+    assert.equal(se.masterGain.gain.last, 0);
+    // On-demand fetch should try AUDIO_BASE + id + '.mp3' and evict on failure
+    assert.equal(T.AUDIO_BASE, './src/audio/bank/');
+    se._buffer('v7');
+    assert.ok(fetchedUrls[0] === './src/audio/bank/v7.mp3', `Unexpected fetch URL: ${fetchedUrls[0]}`);
+  } finally {
+    sandbox.window.AudioContext = prevAC;
+    sandbox.fetch = prevFetch;
+  }
+
+  // 2. Chapter brick themes distinct across chapters 1..6
+  const faceSig = new Set();
+  for (let ch = 1; ch <= 6; ch++) {
+    const th = T.CHAPTER_BRICK_THEMES[ch];
+    assert.ok(th && th.faces.length === 4 && th.bgTop && th.bgBot && th.sil, `Missing theme for ch${ch}`);
+    faceSig.add(th.faces[0]);
+  }
+  assert.equal(faceSig.size, 6, 'All 6 chapters should have distinct brick colors');
+
+  // 3. Midway achievements unlock properly
+  const sm = new T.SaveManager();
+  sm.data.trials.midway = { 'M1-1': 12.3 };
+  sm.checkFeats();
+  assert.ok(sm.data.achievements.includes('midway_first'), 'midway_first should unlock on 1 clear');
+  assert.ok(!sm.data.achievements.includes('midway_all'), 'midway_all should not unlock on 1 clear');
+  for (let i = 0; i < 12; i++) sm.data.trials.midway[`M${Math.floor(i / 4) + 1}-${(i % 4) + 1}`] = 10;
+  sm.checkFeats();
+  assert.ok(sm.data.achievements.includes('midway_all'), 'midway_all should unlock on 12 clears');
+
+  // 4. Manifest & Service Worker metadata
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8'));
+  assert.ok(manifest.description.includes('82'), 'manifest description should mention 82 traps');
+  const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+  assert.ok(sw.includes("trust-nothing-v4-1-2"), 'sw.js should bump cache to trust-nothing-v4-1-2');
+  assert.ok(sw.includes('.mp3'), 'sw.js should cache .mp3 audio bank clips');
 });
 
 // Diagnostic, not a difficulty metric. Passive zones need not set triggered.

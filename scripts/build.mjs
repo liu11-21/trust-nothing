@@ -38,12 +38,20 @@ export const MODULE_ORDER = [
   'src/main.js'
 ];
 
-export function assembleJS() {
+const VOICE_CLIP_RE = /^(v|en)\d+\.mp3$/;
+
+export function assembleJS({ inlineVoices = false } = {}) {
   const chunks = ["(function() {", "'use strict';", ""];
   const bank = path.join(ROOT, 'src/audio/bank');
   const dialogue = JSON.parse(fs.readFileSync(path.join(ROOT,'src/audio/dialogue.json'),'utf8'));
+  const mp3Files = fs.readdirSync(bank).filter(n=>n.endsWith('.mp3')).sort();
+  const zhVoiceIds = mp3Files.filter(n=>/^v\d+\.mp3$/.test(n)).map(n=>n.slice(0,-4));
+  const enVoiceIds = mp3Files.filter(n=>/^en\d+\.mp3$/.test(n)).map(n=>n.slice(0,-4));
   chunks.push('const DUB_PAIRS = '+JSON.stringify(dialogue)+';');
-  const clips = fs.readdirSync(bank).filter(n=>n.endsWith('.mp3')).sort()
+  chunks.push("const AUDIO_BASE = './src/audio/bank/';");
+  chunks.push('const AUDIO_VOICE_IDS = '+JSON.stringify({ zh: zhVoiceIds, en: enVoiceIds })+';');
+  const clips = mp3Files
+    .filter(n=>inlineVoices || !VOICE_CLIP_RE.test(n))
     .map(n=>[n.slice(0,-4),fs.readFileSync(path.join(bank,n),'base64')]);
   chunks.push('const AUDIO_BANK = '+JSON.stringify(Object.fromEntries(clips))+';');
   for (const rel of MODULE_ORDER) {
@@ -56,10 +64,10 @@ export function assembleJS() {
   return chunks.join('\n');
 }
 
-export function buildSingleFile() {
+export function buildSingleFile({ inlineVoices = false, outFile = null } = {}) {
   const template = fs.readFileSync(path.join(ROOT, 'template.html'), 'utf8');
   const css = fs.readFileSync(path.join(ROOT, 'src/styles.css'), 'utf8').trimEnd();
-  const js = assembleJS();
+  const js = assembleJS({ inlineVoices });
 
   // Guard against accidental closing script tag inside JS
   if (/<\/script>/i.test(js)) {
@@ -70,6 +78,14 @@ export function buildSingleFile() {
     .replace('/* __INLINE_CSS__ */', css)
     .replace('/* __INLINE_JS__ */', js);
 
+  if (outFile) {
+    const absOut = path.resolve(ROOT, outFile);
+    fs.mkdirSync(path.dirname(absOut), { recursive: true });
+    fs.writeFileSync(absOut, outHtml, 'utf8');
+    console.log(`Built ${path.relative(ROOT, absOut)} (${outHtml.length.toLocaleString()} bytes, ${outHtml.split('\n').length} lines)`);
+    return;
+  }
+
   const outPath = path.join(ROOT, 'v2_trust_nothing.html');
   fs.writeFileSync(outPath, outHtml, 'utf8');
   const indexPath = path.join(ROOT, 'index.html');
@@ -78,5 +94,9 @@ export function buildSingleFile() {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  buildSingleFile();
+  if (process.argv.includes('--standalone')) {
+    buildSingleFile({ inlineVoices: true, outFile: 'dist/trust-nothing-standalone.html' });
+  } else {
+    buildSingleFile();
+  }
 }

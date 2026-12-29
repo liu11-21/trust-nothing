@@ -206,22 +206,32 @@
     }
     .tn-subtitle { font-size: 0.92rem; letter-spacing: 0.2em; color: var(--muted); font-weight: 800; }
     .tn-tagline { color: #cbd5e1; font-size: 1rem; margin: 4px 0 2px; }
-    .tn-menu-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .tn-menu-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+    .tn-menu-grid .tn-btn { grid-column: span 2; }
+    .tn-menu-grid #btn-achievements,
+    .tn-menu-grid #btn-settings { grid-column: span 3; }
+    .tn-menu-grid #btn-multiplayer { grid-column: 1 / -1; }
     .tn-menu-grid #btn-kiln {
-      grid-column:1/-1; color:#fff3d4; font-weight:900; letter-spacing:.09em;
-      border:2px solid #eaa16e; text-shadow:0 2px #321817;
-      background:linear-gradient(90deg,#481e19aa,#59251ee6,#481e19aa),
-        repeating-linear-gradient(#a65333 0 13px,#351712 13px 16px);
-      box-shadow:inset 0 -4px #471d1a;
+      color: #fff3d4;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      border: 2px solid #eaa16e;
+      text-shadow: 0 2px #321817;
+      background: linear-gradient(90deg, #481e19aa, #59251ee6, #481e19aa),
+        repeating-linear-gradient(#a65333 0 13px, #351712 13px 16px);
+      box-shadow: inset 0 1px 0 rgba(255, 224, 178, 0.28), 0 3px 0 #471d1a;
     }
-    #btn-kiln:hover{filter:brightness(1.18)}
+    .tn-menu-grid #btn-kiln:hover:not(:disabled) { filter: brightness(1.14); }
+    .tn-menu-grid #btn-kiln:active:not(:disabled) { transform: translateY(2px); box-shadow: inset 0 1px 0 rgba(255, 224, 178, 0.2), 0 1px 0 #471d1a; }
     .tn-menu-grid #btn-midway {
-      color:#29180a; font-weight:900; border:2px solid #ffe1a0;
-      background:linear-gradient(#ffdc83,#f7a83e);box-shadow:inset 0 -4px #c47928;
+      color: #29180a;
+      font-weight: 900;
+      border: 2px solid #ffe1a0;
+      background: linear-gradient(#ffdc83, #f7a83e);
+      box-shadow: inset 0 1px 0 rgba(255, 251, 235, 0.55), 0 3px 0 #9f5a16;
     }
-    .tn-menu-grid #btn-midway:hover{filter:brightness(1.1)}
-    body[data-platform="mobile"][data-orientation="portrait"] .tn-menu-grid #btn-kiln{grid-column:auto}
-    body[data-platform="desktop"] .tn-menu-grid #btn-kiln{grid-column:auto}
+    .tn-menu-grid #btn-midway:hover:not(:disabled) { filter: brightness(1.08); }
+    .tn-menu-grid #btn-midway:active:not(:disabled) { transform: translateY(2px); box-shadow: inset 0 1px 0 rgba(255, 251, 235, 0.4), 0 1px 0 #9f5a16; }
     .tn-menu-util-row { display: flex; gap: 10px; }
     .tn-menu-util-row > .tn-btn { flex: 1; }
     .tn-stats-bar {
@@ -239,21 +249,42 @@
     .tn-btn-mp { grid-column: 1 / -1; background: linear-gradient(135deg, rgba(16,185,129,0.22), rgba(56,189,248,0.22)); border-color: #2dd4bf; }
     .tn-btn-mp:hover:not(:disabled) { background: linear-gradient(135deg, rgba(16,185,129,0.38), rgba(56,189,248,0.35)); border-color: #5eead4; }
 
-    /* Mobile Menu — Portrait: Native App Stack with Oversized Hero PLAY */
+    /* Mobile Menu — Portrait: Symmetric 6-Column App Grid with Oversized Hero PLAY */
     body[data-platform="mobile"][data-orientation="portrait"] .tn-hero-card {
-      padding: 20px 16px;
+      padding: 18px 14px;
       border-radius: 20px;
       gap: 12px;
       background: rgba(11, 15, 25, 0.9);
     }
     body[data-platform="mobile"] .tn-menu-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 9px;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 8px;
+    }
+    body[data-platform="mobile"][data-orientation="portrait"] .tn-menu-grid #btn-continue,
+    body[data-platform="mobile"][data-orientation="portrait"] .tn-menu-grid #btn-multiplayer {
+      grid-column: 1 / -1;
+    }
+    body[data-platform="mobile"][data-orientation="portrait"] .tn-menu-grid #btn-midway,
+    body[data-platform="mobile"][data-orientation="portrait"] .tn-menu-grid #btn-kiln,
+    body[data-platform="mobile"][data-orientation="portrait"] .tn-menu-grid #btn-chapters,
+    body[data-platform="mobile"][data-orientation="portrait"] .tn-menu-grid #btn-modes {
+      grid-column: span 3;
+      min-block-size: 46px;
+      padding: 8px 8px;
+      font-size: 0.92rem;
+    }
+    body[data-platform="mobile"][data-orientation="portrait"] .tn-menu-grid #btn-editor,
+    body[data-platform="mobile"][data-orientation="portrait"] .tn-menu-grid #btn-achievements,
+    body[data-platform="mobile"][data-orientation="portrait"] .tn-menu-grid #btn-settings {
+      grid-column: span 2;
+      min-block-size: 44px;
+      padding: 6px 4px;
+      font-size: 0.82rem;
     }
     body[data-platform="mobile"] #btn-continue {
       grid-column: 1 / -1;
-      min-block-size: 58px;
-      font-size: 1.18rem;
+      min-block-size: 56px;
+      font-size: 1.16rem;
       border-radius: 14px;
       box-shadow: 0 10px 26px rgba(2, 132, 199, 0.36);
     }
@@ -277,66 +308,80 @@
     }
     body[data-platform="mobile"] .tn-stats-bar b { font-size: 0.94rem; }
 
-    /* Mobile Menu — Landscape: Asymmetric 2-Column Handheld Console Launcher (Zero Scroll!) */
+    /* Mobile Menu — Landscape: Asymmetric 2-Column Handheld Console Launcher (Zero Scroll on 667×375!) */
     body[data-platform="mobile"][data-orientation="landscape"] .tn-menu-screen {
       justify-content: center;
-      padding-top: max(8px, var(--safe-top));
-      padding-bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 6px);
+      padding-top: max(6px, var(--safe-top));
+      padding-bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 4px);
     }
     body[data-platform="mobile"][data-orientation="landscape"] .tn-hero-card {
       max-width: 1020px;
       display: grid;
-      grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.15fr);
+      grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.18fr);
       align-items: center;
-      gap: 16px 20px;
-      padding: 14px 18px;
+      gap: 10px 14px;
+      padding: 10px 14px;
       text-align: left;
       border-radius: 18px;
     }
     body[data-platform="mobile"][data-orientation="landscape"] .tn-menu-brand {
       align-items: flex-start;
-      gap: 4px;
+      gap: 3px;
     }
     body[data-platform="mobile"][data-orientation="landscape"] .tn-badge {
-      padding: 3px 10px;
-      font-size: 0.7rem;
-      margin-bottom: 2px;
+      padding: 2px 7px;
+      gap: 5px;
+      font-size: clamp(0.52rem, 0.98vw, 0.66rem);
+      letter-spacing: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 1px;
     }
     body[data-platform="mobile"][data-orientation="landscape"] .tn-title {
-      font-size: clamp(1.55rem, 1.1rem + 2.2vw, 2.3rem);
+      font-size: clamp(1.42rem, 1.05rem + 2vw, 2.2rem);
     }
-    body[data-platform="mobile"][data-orientation="landscape"] .tn-subtitle { font-size: 0.78rem; letter-spacing: 0.14em; }
-    body[data-platform="mobile"][data-orientation="landscape"] .tn-tagline { font-size: 0.88rem; margin: 2px 0 6px; color: #cbd5e1; }
-    body[data-platform="mobile"][data-orientation="landscape"] .tn-stats-bar { width: 100%; margin-top: 2px; }
+    body[data-platform="mobile"][data-orientation="landscape"] .tn-subtitle { font-size: 0.74rem; letter-spacing: 0.14em; }
+    body[data-platform="mobile"][data-orientation="landscape"] .tn-tagline { font-size: 0.82rem; margin: 1px 0 4px; color: #cbd5e1; }
+    body[data-platform="mobile"][data-orientation="landscape"] .tn-stats-bar { width: 100%; margin-top: 2px; gap: 5px; }
+    body[data-platform="mobile"][data-orientation="landscape"] .tn-stats-bar span { padding: 5px 4px; font-size: clamp(0.66rem, 1.1vw, 0.76rem); white-space: nowrap; }
     body[data-platform="mobile"][data-orientation="landscape"] .tn-help-line { display: none; }
+    body[data-platform="mobile"][data-orientation="landscape"] .tn-menu-actions { gap: 6px; }
     body[data-platform="mobile"][data-orientation="landscape"] .tn-menu-grid {
       grid-template-columns: repeat(6, minmax(0, 1fr));
-      gap: 7px;
+      gap: 6px;
     }
     body[data-platform="mobile"][data-orientation="landscape"] .tn-menu-grid .tn-btn {
       grid-column: span 2;
-      min-block-size: 46px;
-      padding: 8px 10px;
-      font-size: 0.92rem;
+      min-block-size: 40px;
+      padding: 5px 4px;
+      font-size: clamp(0.72rem, 1.15vw, 0.84rem);
+      white-space: nowrap;
     }
-    body[data-platform="mobile"][data-orientation="landscape"] #btn-achievements,
-    body[data-platform="mobile"][data-orientation="landscape"] #btn-settings {
-      grid-column: span 3;
+    body[data-platform="mobile"][data-orientation="landscape"] .tn-menu-grid #btn-continue {
+      grid-column: 1 / -1;
+      min-block-size: 46px;
+      font-size: 1.02rem;
     }
     body[data-platform="mobile"][data-orientation="landscape"] .tn-menu-grid #btn-midway,
-    body[data-platform="mobile"][data-orientation="landscape"] .tn-menu-grid #btn-kiln {grid-column:span 3;}
-    body[data-platform="mobile"][data-orientation="landscape"] #btn-continue,
-    body[data-platform="mobile"][data-orientation="landscape"] #btn-multiplayer {
-      grid-column: 1 / -1;
+    body[data-platform="mobile"][data-orientation="landscape"] .tn-menu-grid #btn-kiln {
+      grid-column: span 3;
+      min-block-size: 42px;
+      font-size: 0.86rem;
     }
-    body[data-platform="mobile"][data-orientation="landscape"] #btn-continue {
-      min-block-size: 52px;
-      font-size: 1.08rem;
+    body[data-platform="mobile"][data-orientation="landscape"] .tn-menu-grid #btn-achievements,
+    body[data-platform="mobile"][data-orientation="landscape"] .tn-menu-grid #btn-settings,
+    body[data-platform="mobile"][data-orientation="landscape"] .tn-menu-grid #btn-multiplayer {
+      grid-column: span 2;
+      min-block-size: 40px;
+      font-size: clamp(0.7rem, 1.1vw, 0.82rem);
+      white-space: nowrap;
     }
     body[data-platform="mobile"][data-orientation="landscape"] .tn-menu-util-row .tn-btn {
-      min-block-size: 40px;
-      padding: 6px 10px;
-      font-size: 0.86rem;
+      min-block-size: 38px;
+      padding: 4px 6px;
+      font-size: clamp(0.72rem, 1.1vw, 0.82rem);
+      white-space: nowrap;
     }
 
     /* =====================================================================
@@ -371,7 +416,7 @@
     #ch-tabs [data-ch="0"]{color:#ffcd72;border-color:#fbbf24}
     #ch-tabs [data-ch="0"].active{color:#271b0a;background:#ffcd72}
     #ch-levels-grid.tn-mid-grid{grid-template-columns:repeat(4,minmax(0,1fr));padding-bottom:18px}
-    .tn-mid-title{grid-column:1/-1;font-size:1rem;color:#ffcd72;margin:4px 0 0}
+    .tn-mid-title{grid-column:1/-1;font-size:0.98rem;color:#ffcd72;margin:8px 0 2px;padding-bottom:4px;border-bottom:1px solid rgba(251,191,36,0.28);letter-spacing:0.04em}
     @media(max-width:580px){#ch-levels-grid.tn-mid-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
     body[data-platform="mobile"] .tn-tabs {
       flex-wrap: nowrap;
@@ -488,12 +533,18 @@
     .tn-rank-B { background: rgba(148,163,184,0.2); color: #cbd5e1; border: 1px solid #64748b; }
 
     /* Achievements */
+    .tn-ach-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 10px; }
+    .tn-ach-progress { flex: 1 1 180px; height: 10px; background: rgba(15,23,42,0.85); border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
+    .tn-ach-progress > i { display: block; height: 100%; background: linear-gradient(90deg, #38bdf8, #fbbf24); border-radius: 999px; transition: width 0.25s ease; }
+    .tn-ach-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+    .tn-ach-filters .tn-btn.active { background: rgba(56,189,248,0.22); border-color: #38bdf8; color: #e0f2fe; }
     .tn-ach-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(248px, 1fr)); gap: 10px; margin-top: 12px; }
     .tn-ach-card { display: flex; gap: 12px; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 13px; opacity: 0.56; }
     .tn-ach-card.unlocked { opacity: 1; border-color: var(--warn); background: rgba(245,158,11,0.1); }
     .tn-ach-icon { font-size: 26px; flex-shrink: 0; }
     .tn-ach-name { font-weight: 700; font-size: 0.98rem; }
     .tn-ach-desc { font-size: 0.86rem; color: var(--muted); }
+    .tn-voice-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
     body[data-platform="mobile"][data-orientation="landscape"] .tn-ach-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 8px;
@@ -1268,6 +1319,7 @@
     #clear-comment:not(:empty){font-size:14px;line-height:1.5;color:#a5f3fc;border-top:1px solid #334155;padding-top:6px}
     .tn-insp-grid label[hidden]{display:none}
     .tn-modal-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .tn-modal-actions #btn-pause-from-start { grid-column: 1 / -1; }
     .tn-modal-row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
     .tn-textarea { width: 100%; background: #0b0f19; color: #e2e8f0; border: 1px solid var(--border); border-radius: 8px; padding: 8px; font-family: monospace; font-size: 0.92rem; user-select: text; -webkit-user-select: text; }
     .tn-list-box { display: flex; flex-direction: column; gap: 6px; max-height: 240px; overflow-y: auto; }
@@ -1591,7 +1643,16 @@
       .tn-swatch { width: 44px; height: 44px; padding: 6px; background-clip: content-box; }
     }
     @media (max-width: 720px) {
-      .tn-menu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      body:not([data-orientation="landscape"]) .tn-menu-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+      body:not([data-orientation="landscape"]) .tn-menu-grid #btn-continue,
+      body:not([data-orientation="landscape"]) .tn-menu-grid #btn-multiplayer { grid-column: 1 / -1; }
+      body:not([data-orientation="landscape"]) .tn-menu-grid #btn-midway,
+      body:not([data-orientation="landscape"]) .tn-menu-grid #btn-kiln,
+      body:not([data-orientation="landscape"]) .tn-menu-grid #btn-chapters,
+      body:not([data-orientation="landscape"]) .tn-menu-grid #btn-modes { grid-column: span 3; }
+      body:not([data-orientation="landscape"]) .tn-menu-grid #btn-editor,
+      body:not([data-orientation="landscape"]) .tn-menu-grid #btn-achievements,
+      body:not([data-orientation="landscape"]) .tn-menu-grid #btn-settings { grid-column: span 2; }
       .tn-mp-grid { grid-template-columns: minmax(0, 1fr); }
       .tn-modal-actions { grid-template-columns: 1fr; }
       .tn-set-grid-2 { grid-template-columns: minmax(0, 1fr); }

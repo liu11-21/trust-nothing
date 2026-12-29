@@ -433,8 +433,10 @@ class SaveManager {
   checkFeats(run={}){
     const d=this.data,t=d.trials;
     const a=Object.keys(t.archives).length,b=Object.keys(t.bosses).length;
+    const m=Object.keys(t.midway||{}).length;
     const rules={
       kiln_win:t.kiln>0,kiln_clean:run.mode==='kiln'&&run.deaths===0,
+      midway_first:m>0,midway_all:m>=12,
       rift_first:t.endless>=1,rift_loop:t.endless>=16,rift_triple:t.endless>=48,
       archive_first:a>0,archive_ten:a>=10,archive_full:a>=50,
       boss_first:b>0,boss_full:b>=6,daily_set:Object.keys(t.daily).length>0,

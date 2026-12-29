@@ -2,7 +2,7 @@
 const TRANSLATIONS = {
   'zh-TW': {
     title: '別相信任何東西',
-    subtitle: 'TRUST NOTHING · V4.1.1',
+    subtitle: 'TRUST NOTHING · V4.1.2',
     tagline: '每一塊地板都在說謊，連旁白也在等你犯錯',
     play: '開始遊戲',
     continue: '繼續遊戲',
@@ -284,6 +284,14 @@ const TRANSLATIONS = {
     mpTabSetup: '房間設定',
     mpTabSocial: '玩家與聊天',
     touchMenuHint: '橫向雙翼操控｜點「⋯」切換搖桿與版面',
+    pauseFromStart: '從關首重開',
+    pauseAtSave: '回存檔點',
+    achAll: '全部',
+    achUnlockedTab: '已解鎖',
+    achLockedTab: '未解鎖',
+    voicePreload: '預先快取語音',
+    voicePreloading: '下載中 {done}/{total}',
+    voicePreloadDone: '已快取 {ok}/{total}',
     chaptersList: [
       { id: 1, name: '第一章：虛假的樂園', desc: '建立安全感，再用第一道謊言擊碎它', color: '#84cc16' },
       { id: 2, name: '第二章：詭異森林', desc: '地形欺騙、追蹤荊棘與視覺盲點', color: '#2dd4bf' },
@@ -295,7 +303,7 @@ const TRANSLATIONS = {
   },
   en: {
     title: 'Trust Nothing',
-    subtitle: '別相信任何東西 · V4.1.1',
+    subtitle: '別相信任何東西 · V4.1.2',
     tagline: 'Every floor lies — and the narrator is rooting against you.',
     play: 'Play Game',
     continue: 'Continue',
@@ -577,6 +585,14 @@ const TRANSLATIONS = {
     mpTabSetup: 'Room Setup',
     mpTabSocial: 'Players & Chat',
     touchMenuHint: 'Side-wing touch controls | Tap ⋯ for layout',
+    pauseFromStart: 'Restart stage',
+    pauseAtSave: 'Back to save',
+    achAll: 'All',
+    achUnlockedTab: 'Unlocked',
+    achLockedTab: 'Locked',
+    voicePreload: 'Cache voices offline',
+    voicePreloading: 'Caching {done}/{total}',
+    voicePreloadDone: 'Cached {ok}/{total}',
     chaptersList: [
       { id: 1, name: 'Ch.1: False Paradise', desc: 'Build trust, then shatter it', color: '#84cc16' },
       { id: 2, name: 'Ch.2: Eerie Forest', desc: 'Terrain lies, homing thorns & blind spots', color: '#2dd4bf' },
@@ -615,6 +631,8 @@ const ACHIEVEMENTS = [
 for(const [id,icon,nameZh,nameEn,descZh,descEn] of [
   ['kiln_win','K','磚家出走','Kiln Escape','通過磚窟機關道','Escape the Crooked Kiln'],
   ['kiln_clean','K+','無須重燒','First Firing','磚窟零死亡通關','Clear the Kiln without dying'],
+  ['midway_first','M','幕後初探','Behind Bricks','通過任一關中程篇','Clear any Midway stage'],
+  ['midway_all','M12','全廊制霸','Full Corridor','通過全部十二關中程篇','Clear all 12 Midway stages'],
   ['rift_first','∞','青色座標','First Beacon','觸碰首個無盡信標','Reach the first Rift beacon'],
   ['rift_loop','∞Ⅰ','四季之外','Beyond Seasons','穿越無盡裂旅八個世界','Cross eight Rift worlds'],
   ['rift_triple','∞Ⅲ','輪迴常客','Third Orbit','穿越無盡裂旅二十四個世界','Cross 24 Rift worlds'],

@@ -110,6 +110,11 @@ class SoundEngine {
     this.sceneId=0;
     this.settings = settings;
     this.ctx = null;
+    this.masterGain = null;
+    this.limiter = null;
+    this.sfxBus = null;
+    this.voiceBus = null;
+    this.ambienceBus = null;
     this.musicBus = null;
     this.musicFilter = null;
     this.bgmTimer = null;
@@ -130,13 +135,34 @@ class SoundEngine {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return;
         this.ctx = new AC();
+        this.masterGain = this.ctx.createGain();
+        this.masterGain.gain.value = 1.0;
+        if (typeof this.ctx.createDynamicsCompressor === 'function') {
+          this.limiter = this.ctx.createDynamicsCompressor();
+          this.limiter.threshold.value = -6;
+          this.limiter.knee.value = 12;
+          this.limiter.ratio.value = 8;
+          this.limiter.attack.value = 0.003;
+          this.limiter.release.value = 0.12;
+          this.masterGain.connect(this.limiter);
+          this.limiter.connect(this.ctx.destination);
+        } else {
+          this.masterGain.connect(this.ctx.destination);
+        }
+        this.sfxBus = this.ctx.createGain();
+        this.voiceBus = this.ctx.createGain();
+        this.ambienceBus = this.ctx.createGain();
+        this.sfxBus.connect(this.masterGain);
+        this.voiceBus.connect(this.masterGain);
+        this.ambienceBus.connect(this.masterGain);
         this.musicFilter = this.ctx.createBiquadFilter();
         this.musicFilter.type = 'lowpass';
         this.musicFilter.frequency.value = 18000;
         this.musicBus = this.ctx.createGain();
         this.musicBus.gain.value = 1.0;
         this.musicBus.connect(this.musicFilter);
-        this.musicFilter.connect(this.ctx.destination);
+        this.musicFilter.connect(this.masterGain);
+        this.mix();
       }
       if (this.ctx.state === 'suspended') {
         this.ctx.resume().catch(() => {});
@@ -193,38 +219,81 @@ class SoundEngine {
   }
 
   _buffer(id) {
-    if(!this.ctx || !AUDIO_BANK[id])return Promise.resolve(null);
-    // Keep at most six decoded lines. The compressed bank stays offline.
-    if(/^(v|en)\d+$/.test(id)){
-      this.voiceCache=this.voiceCache.filter(k=>k!==id);
+    if (!this.ctx) return Promise.resolve(null);
+    const hasInline = typeof AUDIO_BANK !== 'undefined' && !!AUDIO_BANK[id];
+    const canFetch = typeof fetch === 'function' && (typeof location === 'undefined' || location.protocol !== 'file:');
+    if (!hasInline && !canFetch) return Promise.resolve(null);
+    // Keep at most eight decoded voice lines in memory.
+    if (/^(v|en)\d+$/.test(id)) {
+      this.voiceCache = this.voiceCache.filter(k => k !== id);
       this.voiceCache.push(id);
-      if(this.voiceCache.length>6)this.buffers.delete(this.voiceCache.shift());
+      if (this.voiceCache.length > 8) this.buffers.delete(this.voiceCache.shift());
     }
-    if(!this.buffers.has(id)){
-      const decoded = new Promise((resolve,reject)=>{
-        const bytes=Uint8Array.from(atob(AUDIO_BANK[id]),c=>c.charCodeAt(0));
-        this.ctx.decodeAudioData(bytes.buffer,resolve,reject);
-      }).catch(()=>null);
-      this.buffers.set(id,decoded);
+    if (!this.buffers.has(id)) {
+      const base = typeof AUDIO_BASE === 'string' ? AUDIO_BASE : './src/audio/bank/';
+      const decoded = (hasInline
+        ? Promise.resolve(Uint8Array.from(atob(AUDIO_BANK[id]), c => c.charCodeAt(0)).buffer)
+        : fetch(base + id + '.mp3').then(res => {
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return res.arrayBuffer();
+          })
+      ).then(ab => new Promise((resolve, reject) => {
+        this.ctx.decodeAudioData(ab, resolve, reject);
+      })).catch(() => {
+        this.buffers.delete(id);
+        return null;
+      });
+      this.buffers.set(id, decoded);
     }
     return this.buffers.get(id);
   }
 
-  _sample(buffer,volume,loop=false,rate=1){
-    const src=this.ctx.createBufferSource(),gain=this.ctx.createGain();
-    src.buffer=buffer;src.loop=loop;src.playbackRate.value=rate;
-    gain.gain.value=volume;
-    src.connect(gain);gain.connect(this.ctx.destination);src.start();
-    return {src,gain};
+  async preloadVoices(lang, onProgress) {
+    const key = lang === 'en' ? 'en' : 'zh';
+    const ids = (typeof AUDIO_VOICE_IDS !== 'undefined' && AUDIO_VOICE_IDS[key]) || [];
+    const total = ids.length;
+    if (!total || typeof fetch !== 'function' || (typeof location !== 'undefined' && location.protocol === 'file:')) {
+      return { ok: 0, total };
+    }
+    const base = typeof AUDIO_BASE === 'string' ? AUDIO_BASE : './src/audio/bank/';
+    let ok = 0;
+    let done = 0;
+    const batchSize = 8;
+    for (let i = 0; i < total; i += batchSize) {
+      const slice = ids.slice(i, i + batchSize);
+      await Promise.all(slice.map(async id => {
+        try {
+          const res = await fetch(base + id + '.mp3');
+          if (res.ok) {
+            await res.arrayBuffer();
+            ok++;
+          }
+        } catch { /* ignore individual clip error */ }
+        done++;
+      }));
+      if (onProgress) onProgress(done, total);
+    }
+    return { ok, total };
   }
 
-  mix(){
-    if(!this.ctx)return;
-    const duck=this.talking ? .38 : 1;
-    const now=this.ctx.currentTime;
-    this.musicBus?.gain.setTargetAtTime(this.settings.muted?0:duck,now,.045);
-    this.bed?.gain.gain.setTargetAtTime(this._vol('ambience')*duck*.34,now,.18);
-    this.voice?.gain.gain.setTargetAtTime(this._vol('voice'),now,.025);
+  _sample(buffer, volume, loop = false, rate = 1, dest = null) {
+    const src = this.ctx.createBufferSource(), gain = this.ctx.createGain();
+    src.buffer = buffer; src.loop = loop; src.playbackRate.value = rate;
+    gain.gain.value = volume;
+    src.connect(gain); gain.connect(dest || this.sfxBus || this.ctx.destination); src.start();
+    return { src, gain };
+  }
+
+  mix() {
+    if (!this.ctx) return;
+    const duck = this.talking ? 0.38 : 1;
+    const now = this.ctx.currentTime;
+    const master = this.settings.muted ? 0 : Math.max(0, Math.min(1, this.settings.masterVol ?? 0.75));
+    this.masterGain?.gain.setTargetAtTime(master, now, 0.025);
+    this.musicBus?.gain.setTargetAtTime(this._subVol('music') * duck, now, 0.045);
+    this.ambienceBus?.gain.setTargetAtTime(this._subVol('ambience') * duck * 0.34, now, 0.18);
+    this.sfxBus?.gain.setTargetAtTime(this._subVol('sfx'), now, 0.025);
+    this.voiceBus?.gain.setTargetAtTime(this._subVol('voice'), now, 0.025);
   }
 
   stopVoice(){
@@ -247,7 +316,7 @@ class SoundEngine {
       const buf=await this._buffer(clip);
       if(id!==this.voiceId||!this._vol('voice'))return;
       if(!buf)return;
-      this.voice=this._sample(buf,this._vol('voice'));
+      this.voice=this._sample(buf,1,false,1,this.voiceBus||this.ctx.destination);
       this.voice.src.onended=end;
       this.talking=true;this.mix();
       this.voiceTimeout=setTimeout(end,(buf.duration+2)*1000);
@@ -262,8 +331,13 @@ class SoundEngine {
       [null,['wind',1.12],['rain',1],['wind',.64],['wind',1.48],['rain',.62],['wind',.39]][this.currentChapter]||['wind',1];
     const buffer=await this._buffer(clip);
     if(!buffer||token!==this.sceneId)return;
-    this.bed=this._sample(buffer,0,true,rate);
+    this.bed=this._sample(buffer,1,true,rate,this.ambienceBus||this.ctx.destination);
     this.mix();
+  }
+
+  _subVol(type) {
+    const sub = this.settings[type+'Vol'] ?? (type==='music' ? .55 : .85);
+    return Math.max(0, Math.min(1, sub));
   }
 
   _vol(type) {
@@ -288,7 +362,7 @@ class SoundEngine {
       g.gain.linearRampToValueAtTime(gainAmt, start + 0.008);
       g.gain.exponentialRampToValueAtTime(0.0008, start + dur);
       osc.connect(g);
-      g.connect(dest || this.ctx.destination);
+      g.connect(dest || this.sfxBus || this.ctx.destination);
       osc.start(start);
       osc.stop(start + dur + 0.025);
       osc.onended = () => {
@@ -299,7 +373,7 @@ class SoundEngine {
 
   _tone(freq, dur, wave = 'square', gainAmt = 0.12, slideTo = null, delay = 0) {
     if (!this.ctx) return;
-    this._toneAt(this.ctx.currentTime + delay, freq, dur, wave, gainAmt, slideTo, this.ctx.destination);
+    this._toneAt(this.ctx.currentTime + delay, freq, dur, wave, gainAmt, slideTo, this.sfxBus || this.ctx.destination);
   }
 
   _noiseAt(when, dur, gainAmt = 0.1, dest = null) {
@@ -316,7 +390,7 @@ class SoundEngine {
       g.gain.setValueAtTime(gainAmt, start);
       g.gain.exponentialRampToValueAtTime(0.001, start + dur);
       src.connect(g);
-      g.connect(dest || this.ctx.destination);
+      g.connect(dest || this.sfxBus || this.ctx.destination);
       src.start(start);
       src.onended = () => {
         try { src.disconnect(); g.disconnect(); } catch {}
@@ -326,7 +400,7 @@ class SoundEngine {
 
   _noise(dur, gainAmt = 0.1, delay = 0) {
     if (!this.ctx) return;
-    this._noiseAt(this.ctx.currentTime + delay, dur, gainAmt, this.ctx.destination);
+    this._noiseAt(this.ctx.currentTime + delay, dur, gainAmt, this.sfxBus || this.ctx.destination);
   }
 
   // Web Audio lookahead scheduler: rock-solid timing with live tempo & zone pitch modulation
@@ -352,8 +426,7 @@ class SoundEngine {
         const stepSec = (60 / (theme.bpm * tempoMult)) / 2;
 
         if (Date.now() >= this.cutoutUntil) {
-          const v = this._vol('music');
-          if (v > 0.001) {
+          if (this._vol('music') > 0.001) {
             const len = theme.melody.length;
             const rawIdx = this.stepIdx % len;
             const idx = this.dynState.reversed ? (len - 1 - rawIdx) : rawIdx;
@@ -367,11 +440,11 @@ class SoundEngine {
             const pattern=this.scene==='kiln'?0x9191:this.scene==='endless'?0x4a49:
               [0,0x1111,0x4121,0x5555,0x1911,0x4921,0x5955][chapter];
             if(pattern & (1<<beat)){
-              this._toneAt(this.nextNoteTime,132,.14,'sine',v*.105,49,dest);
-              if(chapter===3||this.scene==='kiln')this._toneAt(this.nextNoteTime,980,.043,'triangle',v*.048,570,dest);
+              this._toneAt(this.nextNoteTime,132,.14,'sine',0.105,49,dest);
+              if(chapter===3||this.scene==='kiln')this._toneAt(this.nextNoteTime,980,.043,'triangle',0.048,570,dest);
             }
             if(this.stepIdx%32===28 && NOTE_FREQ[theme.bass[idx]]){
-              this._toneAt(this.nextNoteTime,NOTE_FREQ[theme.bass[idx]]*1.5,stepSec*3,'sine',v*.05,null,dest);
+              this._toneAt(this.nextNoteTime,NOTE_FREQ[theme.bass[idx]]*1.5,stepSec*3,'sine',0.05,null,dest);
             }
             const mNote = theme.melody[idx];
             const hNote = theme.harmony[idx];
@@ -379,18 +452,18 @@ class SoundEngine {
 
             if (mNote && NOTE_FREQ[mNote]) {
               const mFreq = NOTE_FREQ[mNote] * pitchMult * (this.dynState.gravityDir < 0 ? 1.122 : 1.0);
-              this._toneAt(this.nextNoteTime, mFreq, stepSec * 0.86, theme.wave, v * 0.075, null, dest);
+              this._toneAt(this.nextNoteTime, mFreq, stepSec * 0.86, theme.wave, 0.075, null, dest);
             }
             if (hNote && NOTE_FREQ[hNote]) {
               const hFreq = NOTE_FREQ[hNote] * pitchMult;
-              this._toneAt(this.nextNoteTime, hFreq, stepSec * 0.96, theme.harmWave, v * 0.045, null, dest);
+              this._toneAt(this.nextNoteTime, hFreq, stepSec * 0.96, theme.harmWave, 0.045, null, dest);
             }
             if (bNote && NOTE_FREQ[bNote]) {
               const bFreq = NOTE_FREQ[bNote] * pitchMult;
-              this._toneAt(this.nextNoteTime, bFreq, stepSec * 0.98, theme.bassWave, v * 0.09, null, dest);
+              this._toneAt(this.nextNoteTime, bFreq, stepSec * 0.98, theme.bassWave, 0.09, null, dest);
             }
-            if (rawIdx % 4 === 2) this._noiseAt(this.nextNoteTime, 0.03, v * 0.035, dest);
-            else if (this.tensionMode && rawIdx % 2 === 1) this._noiseAt(this.nextNoteTime, 0.02, v * 0.028, dest);
+            if (rawIdx % 4 === 2) this._noiseAt(this.nextNoteTime, 0.03, 0.035, dest);
+            else if (this.tensionMode && rawIdx % 2 === 1) this._noiseAt(this.nextNoteTime, 0.02, 0.028, dest);
           }
         }
         this.nextNoteTime += stepSec;
@@ -413,8 +486,8 @@ class SoundEngine {
   }
 
   play(sfxName) {
-    const v = this._vol('sfx');
-    if (!this.ctx || this.ctx.state !== 'running' || v <= 0.001) return;
+    if (!this.ctx || this.ctx.state !== 'running' || this._vol('sfx') <= 0.001) return;
+    const v = 1;
     const nowMs = Date.now();
     const minGap = sfxName === 'step' ? 90 : 45;
     if (nowMs - (this.lastSfxTime[sfxName] || 0) < minGap) return;
@@ -424,7 +497,7 @@ class SoundEngine {
       const scene=this.sceneId;
       this._buffer(sfxName+n).then(buf=>{
         if(buf&&scene===this.sceneId&&Date.now()-nowMs<180)
-          this._sample(buf,this._vol('sfx')*(sfxName==='boo' ? .25 : .48));
+          this._sample(buf,sfxName==='boo' ? .25 : .48,false,1,this.sfxBus||this.ctx.destination);
       });
     }
 

@@ -207,6 +207,9 @@ class GameRenderer {
     this._visGridW = 0;
     this._visGridH = 0;
     this._skyGradCache = null;
+    this.masonryByChapter = {};
+    this._activeMasonry = null;
+    this._activeBrickTheme = null;
     this._initAmbient();
   }
 
@@ -266,15 +269,28 @@ class GameRenderer {
 
     // 1. Rich Chapter-Specific Parallax Architecture
     const brick=!!engine.kiln||!!engine.mid||!!this.settings.brickStyle;
-    if(brick){
+    const isChapterBrick=brick&&!engine.kiln&&!engine.mid;
+    let activeMasonry=null;
+    let activeTheme=null;
+    if(isChapterBrick){
+      const ch=Math.max(1,Math.min(6,lv.chapter||1));
+      activeTheme=CHAPTER_BRICK_THEMES[ch]||CHAPTER_BRICK_THEMES[1];
+      drawChapterBrickBackdrop(ctx,ch,activeTheme,engine.cameraX,vw,vh);
+      if(!this.masonryByChapter[ch])this.masonryByChapter[ch]=kilnPattern(ctx,activeTheme);
+      activeMasonry=this.masonryByChapter[ch];
+    }else if(brick){
       ctx.fillStyle=engine.mid?['#f7d3a2','#c5dfd4','#f2b598'][engine.mid.pack]:'#f7d3a2';ctx.fillRect(-16,-16,vw+32,vh+32);
       this.masonry ||= kilnPattern(ctx);
+      activeMasonry=this.masonry;
     }else this._drawParallax(ctx, lv.chapter, pal, engine.cameraX, quality, vw, vh, topY);
+    this._activeMasonry=activeMasonry;
+    this._activeBrickTheme=activeTheme;
     if(lv.rift)drawRiftSky(ctx,lv.rift,reduceMotion?0:this.time,vw,vh);
 
     // 2. Ambient particles
-    if (!brick && quality !== 'low') {
-      this._drawAmbient(ctx, pal, dt, quality === 'high' ? 38 : 16, vw, vh);
+    if (quality !== 'low') {
+      const count = isChapterBrick ? (quality === 'high' ? 18 : 10) : (!brick ? (quality === 'high' ? 38 : 16) : 0);
+      if (count > 0) this._drawAmbient(ctx, pal, dt, count, vw, vh);
     }
 
     // 3. World space with dynamic 2D camera focus zoom
@@ -303,7 +319,7 @@ class GameRenderer {
     // 4-Neighbor Auto-Tiled Chapter Tilemap + Environmental Props
     const visWorldW = vw / zoom;
     this._buildVisualSolidGrid(lv, engine);
-    if(brick)kilnWalls(ctx,lv,engine,visWorldW,vh/zoom,this.masonry);
+    if(brick)kilnWalls(ctx,lv,engine,visWorldW,vh/zoom,activeMasonry,activeTheme);
     else this._drawTiles(ctx, lv, pal, engine.cameraX, visWorldW, quality, engine);
 
     // Real Exit Portal
@@ -1515,11 +1531,13 @@ class GameRenderer {
         const down = r < totalRows - 1 || this._isVisualSolidAt(lv, tx, ty + 1, engine);
         const left = c > 0 || this._isVisualSolidAt(lv, tx - 1, ty, engine);
         const right = c < cols - 1 || this._isVisualSolidAt(lv, tx + 1, ty, engine);
-        if(this.settings.brickStyle && this.masonry){
-          ctx.fillStyle=this.masonry;
+        if((this.settings.brickStyle || engine.kiln || engine.mid) && (this._activeMasonry || this.masonry)){
+          const m = this._activeMasonry || this.masonry;
+          const th = this._activeBrickTheme;
+          ctx.fillStyle=m;
           ctx.fillRect(px,py,TILE_SIZE,TILE_SIZE);
-          if(!up)kilnCap(ctx,px,py);
-          if(!down){ctx.fillStyle='#281719';ctx.fillRect(px,py+27,30,3);}
+          if(!up)kilnCap(ctx,px,py,th);
+          if(!down){ctx.fillStyle=th?th.ink:'#281719';ctx.fillRect(px,py+27,30,3);}
         }else this._drawSingleTile(ctx, px, py, tx, ty, ch, pal, quality, up, down, left, right);
         if (showCracks && r === 0) {
           ctx.strokeStyle = 'rgba(15, 23, 42, 0.78)';

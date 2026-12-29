@@ -1,5 +1,5 @@
-// Trust Nothing V4.1.1 Service Worker
-const CACHE_NAME = 'trust-nothing-v4-1-1';
+// Trust Nothing V4.1.2 Service Worker
+const CACHE_NAME = 'trust-nothing-v4-1-2';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -38,8 +38,9 @@ self.addEventListener('fetch', (event) => {
   }
   if (url.origin !== self.location.origin) return;
 
-  const isIcon = /\.(png|svg|ico)$/i.test(url.pathname);
-  if (isIcon) {
+  // Cache-First for immutable icons and audio bank MP3 clips
+  const isCacheFirst = /\.(png|svg|ico)$/i.test(url.pathname) || /\/src\/audio\/bank\/[^/]+\.mp3$/i.test(url.pathname);
+  if (isCacheFirst) {
     event.respondWith(
       caches.match(req).then((cached) => {
         if (cached) return cached;
@@ -55,15 +56,24 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first for navigation, HTML, and manifest so updates roll out promptly
+  // Network-First with 2.5s timeout fallback to cache for HTML/navigation/manifest
+  const networkPromise = fetch(req).then((res) => {
+    if (res && res.ok) {
+      const copy = res.clone();
+      caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
+    }
+    return res;
+  });
+  networkPromise.catch(() => {});
+
   event.respondWith(
-    fetch(req)
+    Promise.race([
+      networkPromise,
+      new Promise((resolve) => setTimeout(() => resolve(null), 2500))
+    ])
       .then((res) => {
-        if (res && res.ok) {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
-        }
-        return res;
+        if (res) return res;
+        return caches.match(req).then((cached) => cached || (req.mode === 'navigate' ? caches.match('./index.html') : networkPromise));
       })
       .catch(() =>
         caches.match(req).then((cached) => cached || (req.mode === 'navigate' ? caches.match('./index.html') : undefined))
