@@ -543,6 +543,24 @@ class SoundEngine {
     const minGap = sfxName === 'step' ? 90 : 45;
     if (nowMs - (this.lastSfxTime[sfxName] || 0) < minGap) return;
     this.lastSfxTime[sfxName] = nowMs;
+    if(this.settings.arcadeStyle&&(sfxName==='secret'||sfxName==='clear'||sfxName==='fake_clear')){
+      // Replace the normal cue, don't stack it. Keep the decoy's opening
+      // identical to the real finish so the audio never gives it away.
+      const save=sfxName==='secret';
+      const notes=save?[659,988,1319]:[523,784,659,988,1046,1568];
+      const beat=save ? .063 : .073;
+      notes.forEach((f,i)=>{
+        const last=i===notes.length-1;
+        this._tone(f,last ? .15 : .066,'square',.078,null,i*beat);
+        if(i%2===0)this._tone(f/2,beat*1.8,'triangle',.092,null,i*beat);
+      });
+      if(sfxName==='fake_clear'){
+        this.cutMusicBrief(1600);
+        this._tone(740,.28,'sawtooth',.18,190,.78);
+        this._noise(.12,.16,.78);
+      }
+      return;
+    }
     if(TRAP_AUDIO.includes(sfxName)){
       const n=this.variants[sfxName]=this.variants[sfxName]===1?2:1;
       const scene=this.sceneId;

@@ -148,7 +148,7 @@ for (const [k, grid] of Object.entries(PIPO_FRAMES)) {
   }
   PIPO_SPANS[k] = spans;
 }
-function renderMenuBackground(canvas, t) {
+function renderMenuBackground(canvas, t, arcade=false) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   const w = canvas.width;
@@ -157,8 +157,9 @@ function renderMenuBackground(canvas, t) {
 
   const grad = ctx.createLinearGradient(0, 0, 0, h);
   grad.addColorStop(0, '#090d1a');
-  grad.addColorStop(0.6, '#131d36');
-  grad.addColorStop(1, '#1e1b4b');
+  grad.addColorStop(0.6, arcade?'#252056':'#131d36');
+  if(arcade)grad.addColorStop(.84,'#9f4766');
+  grad.addColorStop(1, arcade?'#e77c54':'#1e1b4b');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, w, h);
 
@@ -172,7 +173,25 @@ function renderMenuBackground(canvas, t) {
     ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
   }
 
-  ctx.fillStyle = 'rgba(30, 41, 59, 0.72)';
+  if(arcade){
+    // Stepped sunset and two strips of rooftops, all in the menu's pixel grid.
+    for(let y=-34;y<=34;y+=2){
+      if(y>0&&y%6===0)continue;
+      const half=Math.floor(Math.sqrt(34*34-y*y)/2)*2;
+      ctx.fillStyle=y<-6?'#ffda79':y<14?'#ff955c':'#fd5578';
+      ctx.fillRect(72-half,Math.floor(h*.54)+y,2*half,2);
+    }
+    for(let row=0;row<2;row++)for(let i=0;i<31;i++){
+      const x=(i*34-Math.floor(t*(row?6:3))%1054+1054)%1054-34;
+      const y=h-64-(i*53%87)-(1-row)*34;
+      ctx.fillStyle=row?'#272652':'#4b376e';
+      ctx.fillRect(x,y,31,h-y);ctx.fillRect(x+6,y-7,20,8);
+      if(i%3===0){ctx.fillRect(x+10,y-28,2,22);ctx.fillStyle='#ff697d';ctx.fillRect(x+9,y-30,4,4);}
+      ctx.fillStyle=i%2?'#64c6cf':'#f8b561';
+      for(let j=0;j<9;j++)if((i+j)%4!==0)ctx.fillRect(x+5+(j%3)*8,y+6+Math.floor(j/3)*11,4,5);
+    }
+  }
+  ctx.fillStyle = arcade?'#111831':'rgba(30, 41, 59, 0.72)';
   for (let i = 0; i < 8; i++) {
     const bx = ((i * 165 - t * 18) % (w + 180) + (w + 180)) % (w + 180) - 90;
     const bh = 70 + (i % 3) * 35;

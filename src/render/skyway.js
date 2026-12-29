@@ -198,6 +198,11 @@ function drawSkyway(c,g,W,H,settings,quality){
       wall(a,b,top,400,53,'#60384a','#52324a');
       wall(a,b,top+3,157,52,tint,'#572f42');
       wall(a,b,top+25,6,51,'#ffbd59');
+      if(settings.arcadeStyle){
+        wall(a,b,top+32,10,51,ink);
+        wall(a,a+9,top+32,5,50,cream);
+        wall(a+9,b,top+37,5,50,cream);
+      }
       wall(a,b,top+108,7,50,'#542f45');
       wall(a,b,top+115,4,49,'#ef9260');
       wall(a,b,top-9,15,45,ink);

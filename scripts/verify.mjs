@@ -69,7 +69,7 @@ const testJs = js.replace(
     riftRegion, riftHit, editorStarter, LevelEditor,
     kilnStage, KILN_STOPS, midStage, MID_ROUTES, MIDWAY, midShapes,longStage,LONG_ROUTES,
     FRONTS, SKY_TYPES, tickFront, exposedGround, skyStage, SKY_BENDS, skyRail, skyHazards,
-    skySight, drawSkyway,
+    skySight, drawSkyway, ARCADE_DECALS, drawArcadeDecals,
     SKY_BELL, SKY_SAVES, skyBellGate, skyFloor,
     dailyRun, stageGoals, sanitizeTrials, FrameBudget, PAR_FRAMES, resolvePlatformState, applyPlatformAttributes, TrustNothingApp, bossStage, verifyAuthorRun, archiveStage, archivesOpen
   };
@@ -93,7 +93,7 @@ console.log('Running Trust Nothing V4 verification suite...\n');
 check('Single-file HTML contains script, zero unclosed </script> & lean bundle (< 2 MB)', () => {
   const html = fs.readFileSync(path.join(ROOT, 'v2_trust_nothing.html'), 'utf8');
   const idxHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.ok(html.includes('<title>別相信任何東西 V4.5.1 | Trust Nothing</title>'), 'Title should be V4.5.1');
+  assert.ok(html.includes('<title>別相信任何東西 V4.5.2 | Trust Nothing</title>'), 'Title should be V4.5.2');
   assert.equal((html.match(/<\/script>/gi) || []).length, 1, 'Exactly one closing script tag');
   assert.ok(Buffer.byteLength(html, 'utf8') < 2_000_000, `v2_trust_nothing.html too large: ${Buffer.byteLength(html, 'utf8')}`);
   assert.ok(Buffer.byteLength(idxHtml, 'utf8') < 2_000_000, `index.html too large: ${Buffer.byteLength(idxHtml, 'utf8')}`);
@@ -2570,6 +2570,48 @@ check('Kiln: bait catches blind sprint, four local respawns, clean campaign hand
   assert.ok(T.validateAndMigrateSave(data).settings.brickStyle);
 });
 
+check('Arcade: legacy saves opt in, display and safety settings remain independent, art fits at native scale',()=>{
+  const data=T.createDefaultSave();
+  assert.equal(data.settings.arcadeStyle,true);
+  delete data.settings.arcadeStyle;
+  assert.equal(T.validateAndMigrateSave(data).settings.arcadeStyle,true);
+  data.settings.arcadeStyle=false;data.settings.antiFlash=true;
+  const after=T.validateAndMigrateSave(JSON.parse(JSON.stringify(data))).settings;
+  assert.ok(!after.arcadeStyle&&after.antiFlash&&after.brickStyle);
+  const stamps={};
+  T.drawArcadeDecals({querySelector(id){
+    const [w,h]=id==='#arcade-clear'?[99,10]:[18,18];
+    stamps[id]=0;
+    return {getContext:()=>({fillRect(x,y,b,d){
+      assert.ok(x>=0&&y>=0&&x+b<=w&&y+d<=h,id);
+      stamps[id]++;
+    }})};
+  }});
+  assert.equal(Object.keys(stamps).length,3);
+  assert.ok(Object.values(stamps).every(n=>n>80));
+  for(const rows of Object.values(T.ARCADE_DECALS))
+    assert.ok(rows.length===18&&rows.every(row=>row.length===18));
+});
+
+check('Arcade: jingles replace the original cues, preserve the fake exit and respect mute',()=>{
+  function notes(id,settings={}){
+    const audio=new T.SoundEngine({...T.createDefaultSettings(),...settings});
+    const result=[];
+    audio.ctx={state:'running'};audio._tone=(...args)=>result.push(args);audio._noise=()=>{};
+    audio.play(id);return result;
+  }
+  const real=notes('clear'),fake=notes('fake_clear');
+  assert.equal(real.length,9);
+  assert.deepEqual(fake.slice(0,real.length),real);
+  assert.equal(fake.length,real.length+1);
+  assert.equal(notes('secret').length,5);
+  assert.equal(notes('secret',{arcadeStyle:false}).length,3);
+  assert.equal(notes('clear',{arcadeStyle:false}).length,4);
+  assert.deepEqual(notes('clear',{muted:true}),[]);
+  assert.deepEqual(notes('secret',{sfxVol:0}),[]);
+  assert.deepEqual(notes('relay'),notes('relay',{arcadeStyle:false}));
+});
+
 check('3.11 defaults: opt out of brick art once, keep it across reload and import',()=>{
   const d=T.createDefaultSave();
   assert.ok(d.settings.brickStyle&&d.settings.chatter&&d.settings.scares);
@@ -2913,7 +2955,7 @@ check('V4.1.2: SoundEngine bus/limiter graph, on-demand voice fetch retry, chapt
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8'));
   assert.ok(manifest.description.includes('82'), 'manifest description should mention 82 traps');
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  assert.ok(sw.includes("trust-nothing-v4-5-1"), 'sw.js should bump cache to trust-nothing-v4-5-1');
+  assert.ok(sw.includes("trust-nothing-v4-5-2"), 'sw.js should bump cache to trust-nothing-v4-5-2');
   assert.ok(sw.includes('.mp3'), 'sw.js should cache .mp3 audio bank clips');
 });
 

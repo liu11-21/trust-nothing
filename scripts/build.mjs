@@ -35,6 +35,7 @@ export const MODULE_ORDER = [
   'src/render/midway.js',
   'src/render/fronts.js',
   'src/render/viewport2d.js',
+  'src/render/arcade.js',
   'src/render/renderer.js',
   'src/editor/editor.js',
   'src/ui/platform.js',

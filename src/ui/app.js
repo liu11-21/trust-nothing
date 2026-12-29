@@ -452,8 +452,12 @@ class TrustNothingApp {
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
             <div class="tn-menu-brand">
-              <div class="tn-badge">V4.5.1 • 118 STAGES + 2.5D • 6 BOSSES • ∞</div>
-              <h1 id="menu-title" class="tn-title"></h1>
+              <div class="tn-badge">V4.5.2 • 118 STAGES + 2.5D • 6 BOSSES • ∞</div>
+              <div class="tn-logo-row">
+                <canvas id="arcade-miner" class="tn-arcade-art" width="18" height="18" aria-hidden="true"></canvas>
+                <h1 id="menu-title" class="tn-title"></h1>
+                <canvas id="arcade-mimic" class="tn-arcade-art" width="18" height="18" aria-hidden="true"></canvas>
+              </div>
               <div id="menu-subtitle" class="tn-subtitle"></div>
               <p id="menu-tagline" class="tn-tagline"></p>
               <div id="menu-stats-bar" class="tn-stats-bar"></div>
@@ -640,6 +644,7 @@ class TrustNothingApp {
               <div class="tn-modal tn-modal-split">
                 <div class="tn-modal-info">
                   <div class="tn-modal-grabber" aria-hidden="true"></div>
+                  <canvas id="arcade-clear" class="tn-arcade-art" width="99" height="10" aria-hidden="true"></canvas>
                   <div id="clear-chapter"></div>
                   <h2 id="clear-title"></h2>
                   <div id="clear-stage"></div>
@@ -755,6 +760,7 @@ class TrustNothingApp {
     `;
 
     this.menuBgCanvas = this.root.querySelector('#menu-bg-canvas');
+    drawArcadeDecals(this.root);
     this.gameCanvas = this.root.querySelector('#game-canvas');
     this.gameViewport = new Viewport2D(this.gameCanvas, {
       designWidth: VIEW_W,
@@ -1029,7 +1035,7 @@ class TrustNothingApp {
       g.fillStyle=pal.tileMain;g.fillRect(0,555,1200,75);
       g.fillStyle=pal.tileTop;g.fillRect(0,555,1200,12);
       g.fillStyle='rgba(248,250,252,0.88)';g.font='bold 20px monospace';
-      g.fillText('TRUST NOTHING V4.5.1  ·  liu11-21.github.io/trust-nothing',60,602,1080);
+      g.fillText('TRUST NOTHING V4.5.2  ·  liu11-21.github.io/trust-nothing',60,602,1080);
       this.renderer._drawPipo(g,904,252,1,1,'run1',9,1,1,0,this.save.data.settings.skin||false);
       const link=document.createElement('a');
       link.download='trust-nothing-'+this.playMode+'-'+this.currentLevelIdx+'.png';
@@ -1383,6 +1389,10 @@ class TrustNothingApp {
 
   _refreshTexts() {
     const $ = (s) => this.root.querySelector(s);
+    const {arcadeStyle,antiFlash,reduceMotion}=this.save.data.settings;
+    this.root.classList.toggle('tn-arcade',!!arcadeStyle);
+    this.root.classList.toggle('tn-scanlines',!!arcadeStyle&&!antiFlash);
+    if(this.menuBgCanvas&&reduceMotion)renderMenuBackground(this.menuBgCanvas,0,arcadeStyle);
     const hasProgress = Object.keys(this.save.data.clearedLevels).length > 0;
     $('#menu-title').textContent = this.t('title');
     $('#menu-subtitle').textContent = this.t('subtitle');
@@ -1850,6 +1860,7 @@ class TrustNothingApp {
         <div class="tn-set-card-title">🎨 ${this.t('setDisplaySec')}</div>
         <div class="tn-set-row">
           <label for="set-bricks"><input type="checkbox" id="set-bricks" ${s.brickStyle?'checked':''} /> ${zh?'磚瓦像素畫風（關閉可恢復章節美術）':'Brick theme (off for chapter art)'}</label>
+          <label for="set-arcade"><input type="checkbox" id="set-arcade" ${s.arcadeStyle?'checked':''} /> ${this.t('arcadeStyle')}</label>
           <label for="set-scares"><input type="checkbox" id="set-scares" ${s.scares?'checked':''} /> ${zh?'無傷驚嚇與音效':'Harmless scares and stings'}</label>
         </div>
         <div class="tn-set-grid-2">
@@ -2007,7 +2018,8 @@ class TrustNothingApp {
     bind('#set-motion', (e) => { s.reduceMotion = e.target.checked; this.save.save(); this._refreshTexts(); });
     bind('#set-clear-weather',e=>{s.clearWeather=e.target.checked;this.save.save();});
     bind('#set-bricks',e=>{s.brickStyle=e.target.checked;this.save.save();this._refreshTexts();});
-    bind('#set-flash', (e) => { s.antiFlash = e.target.checked; this.save.save(); });
+    bind('#set-arcade',e=>{s.arcadeStyle=e.target.checked;this.save.save();this._refreshTexts();});
+    bind('#set-flash', (e) => { s.antiFlash = e.target.checked; this.save.save();this._refreshTexts(); });
     bind('#set-dock', (e) => { s.showTouchDock = e.target.checked; this.save.save(); this._refreshTexts(); syncViewportLater(); });
     bind('#set-dmarkers', (e) => { s.deathMarkers = e.target.checked; this.save.save(); });
     bind('#set-ghost', (e) => { s.ghostReplay = e.target.checked; this.save.save(); });
@@ -2817,7 +2829,7 @@ class TrustNothingApp {
 
       if (this.screen === 'menu' && this.menuBgCanvas && !this.save.data.settings.reduceMotion) {
         this.menuAnimTime += dt;
-        renderMenuBackground(this.menuBgCanvas, this.menuAnimTime);
+        renderMenuBackground(this.menuBgCanvas,this.menuAnimTime,this.save.data.settings.arcadeStyle);
       } else if (this.screen === 'play' && !this.paused && !this.modalPaused && !this._portraitBlocked) {
         this.save.data.totalPlayTime += Math.min(0.25, rawDt);
         this.accumulator += dt;
