@@ -17,7 +17,7 @@ function skyRail(distance){
   return {x:x+(distance-start)*Math.cos(yaw),z:z+(distance-start)*Math.sin(yaw),yaw};
 }
 
-function skyBackdrop(c,W,H,shift,time,face){
+function skyBackdrop(c,W,H,shift,time,face,dusk){
   const unit=H/360;
   c.save();c.scale(unit,unit);
   const width=W/unit,sky=c.createLinearGradient(0,0,0,360);
@@ -34,6 +34,21 @@ function skyBackdrop(c,W,H,shift,time,face){
     const start=Math.floor(speed/step);
     for(let n=start-2;n<=start+width/step+2;n++)fn(n*step-speed,n);
   }
+  if(dusk>0){
+    c.save();c.globalAlpha=dusk;
+    const twilight=c.createLinearGradient(0,0,0,338);
+    twilight.addColorStop(0,'#162554');twilight.addColorStop(.49,'#694783');
+    twilight.addColorStop(.8,'#fc8976');twilight.addColorStop(1,'#f7b270');
+    rect(0,0,width,360,twilight);
+    repeat(31,shift*.06,(x,n)=>{
+      const y=12+Math.sin(19*n)**2*130;
+      rect(x,y,1.8,1.8,'#fff2cd');
+      if(n%4===0){rect(x-3,y,8,1,'#ffd88e');rect(x,y-3,1,8,'#ffefbc');}
+    });
+    disk(sun,85,46,'#ffd1aa21');disk(sun,85,34,'#ffdfa535');
+    disk(sun,85,24,'#ffe7b6');disk(sun+7,79,20,'#44366d');
+    c.restore();
+  }
   function cloud(x,y,k){
     c.save();c.translate(x,y);c.scale(k,k);
     rect(-56,-3,126,7,'#fff2d5');rect(-39,-11,90,9,'#fff2d5');
@@ -42,9 +57,12 @@ function skyBackdrop(c,W,H,shift,time,face){
   }
   repeat(158,shift*.12-time*2,(x,n)=>cloud(x,77+Math.sin(n*13)*41,.45+.36*Math.cos(n*3)**2));
   // Distant rooflines and flying ferries pan as the camera rounds each tower.
+  const blend=(day,night)=>'rgb('+day.map((v,i)=>Math.round(v+(night[i]-v)*dusk)).join(',')+')';
+  const blocks=[blend([129,163,179],[88,71,118]),blend([104,125,157],[50,54,94])];
+  const shades=[blend([108,145,169],[68,54,104]),blend([80,99,134],[34,38,67])];
   for(let row=0;row<2;row++)repeat(37+row*15,shift*(.20+.23*row),(x,n)=>{
     const w=34+row*15,y=174+row*64+Math.sin(n*31.9)*37+Math.sin(n*4)*13;
-    const color=row?'#687d9d':'#81a3b3',shadow=row?'#506386':'#6c91a9';
+    const color=blocks[row],shadow=shades[row];
     rect(x,y,w,360-y,color);rect(x+w*.72,y,w*.28,360-y,shadow);
     rect(x-2,y-5,w+4,6,shadow);rect(x+w*.18,y-13,w*.64,9,color);
     if(n%3===0){
@@ -80,7 +98,8 @@ function drawSkyway(c,g,W,H,settings,quality){
     const u=Math.max(0,Math.min(1,(at-a*30+120)/140));
     floor+=(y*30-floor)*u*u*(3-2*u);
   }
-  skyBackdrop(c,W,H,(settings.reduceMotion?0:angle*250)+at*.34,time,angle);
+  const dusk=Math.max(0,Math.min(1,(at-5460)/540));
+  skyBackdrop(c,W,H,(settings.reduceMotion?0:angle*250)+at*.34,time,angle,dusk);
   const path=new Map();
   function pt(d,y,offset=0){
     let r=path.get(d);
@@ -101,7 +120,7 @@ function drawSkyway(c,g,W,H,settings,quality){
   const wall=(a,b,y,h,z,col,edge)=>polygon(col,[pt(a,y,z),pt(b,y,z),pt(b,y+h,z),pt(a,y+h,z)],edge);
   const roof=(a,b,y,l,r,col,edge)=>polygon(col,[pt(a,y,l),pt(b,y,l),pt(b,y,r),pt(a,y,r)],edge);
   const ink='#402840',brass='#ffba49',cream='#fff0ae';
-  const colors=['#ce5d38','#127e86','#674c9b','#af3b54'];
+  const colors=['#ce5d38','#127e86','#674c9b','#af3b54','#244485'];
   // The curved wall, windows and cap use the very same normals as the track.
   for(const [i,bend] of SKY_BENDS.entries()){
     if(Math.abs(at-bend)>far)continue;
@@ -130,6 +149,18 @@ function drawSkyway(c,g,W,H,settings,quality){
     c.fillStyle=ink;c.fillRect(-25,-23,50,44);c.fillStyle=brass;c.fillRect(-23,-21,46,40);
     c.fillStyle=ink;c.fillRect(-21,-19,42,36);
     c.fillStyle=cream;c.font='bold 22px monospace';c.textAlign='center';c.fillText('0'+(i+1),0,6);
+    if(i===4){
+      c.translate(0,59);
+      const disc=(r,col)=>{c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.fillStyle=col;c.fill();};
+      disc(36,ink);disc(33,brass);disc(30,'#16284d');disc(25,'#ffedb0');
+      for(let j=0;j<12;j++){
+        c.rotate(Math.PI/6);c.fillStyle=ink;c.fillRect(-1.2,-24,2.4,j%3?3:6);
+      }
+      for(const [a,length] of [[Math.PI*5/6,13],[time*1.25,21]]){
+        c.save();c.rotate(a);c.fillStyle='#29315c';c.fillRect(-1.6,-length,3.2,length+2);c.restore();
+      }
+      disc(3,'#bb4229');
+    }
     c.restore();
   }
   // Sort the short sections rather than the two endpoints of an entire bend.
@@ -173,6 +204,20 @@ function drawSkyway(c,g,W,H,settings,quality){
       wall(a+10,a+19,y+20,8,-23,ink);wall(a+12,a+17,y+21,4,-24,'#ea9554');
     }
   }
+  // Painted over the void, never part of the collision map. The cover
+  // drops in three pieces well before a full-speed runner reaches the lip.
+  if(Math.abs(at-SKY_BELL.bridge)<far&&!(s.events.bridge>.66)){
+    for(let j=0;j<3;j++){
+      const a=SKY_BELL.bridge+j*30;
+      const fall=Math.max(0,(s.events.bridge||0)-j*.045);
+      const y=330+Math.min(390,fall*fall*1600);
+      wall(a,a+30,y,42,-20,'#994137',ink);
+      wall(a,a+30,y,8,-21,'#f7994d',ink);
+      roof(a,a+30,y,-21,21,'#edac68','#784344');
+      roof(a,a+30,y,-21,-17,cream);
+      polygon(ink,[pt(a+13,y,-17),pt(a+18,y,3),pt(a+10,y,1),pt(a+15,y,17),pt(a+8,y,-3),pt(a+14,y,-1)]);
+    }
+  }
   function lamp(d,y,active){
     const z=13;
     wall(d-3,d+3,y-72,72,z,ink);
@@ -183,10 +228,12 @@ function drawSkyway(c,g,W,H,settings,quality){
     roof(d-15,d+15,y,-17,16,active?'#45eace':'#ffd453');
   }
   for(let i=1;i<SKY_SAVES.length;i++){
-    const d=SKY_SAVES[i];if(Math.abs(d-at)<far)lamp(d,skyFloor(d),s.stop>=i);
+    const d=SKY_SAVES[i];
+    if(i===3&&s.stop<3&&!(s.events.fold>.28))continue;
+    if(Math.abs(d-at)<far)lamp(d,skyFloor(d),s.stop>=i);
   }
   // False door rides the backdrop, while the real one stands on the path.
-  function door(d,y,fake){
+  function door(d,y,fake,label='EXIT'){
     if(Math.abs(d-at)>far)return;
     const z=fake?19:5;
     wall(d-26,d+26,y-78,78,z,ink);
@@ -194,13 +241,57 @@ function drawSkyway(c,g,W,H,settings,quality){
     wall(d-19,d+19,y-71,71,z-2,'#27304d');
     wall(d+10,d+15,y-29,5,z-3,cream);
     const [x,t,k]=pt(d,y-52,z-4);
-    c.font='bold '+Math.floor(13*k)+'px monospace';c.textAlign='center';c.fillStyle=cream;c.fillText('EXIT',x,t);
+    c.font='bold '+Math.floor(13*k)+'px monospace';c.textAlign='center';c.fillStyle=cream;c.fillText(label,x,t);
   }
   if(!s.events.paint||s.events.paint<.65)door(4650,390-(s.events.paint||0)**2*1300,true);
-  door(g.exitPos.x+20,360,false);
+  if(s.stop<3&&!(s.events.fold>.28))door(5610,360-(s.events.fold||0)**2*1600,false);
+  const bell=SKY_BELL;
+  if(!s.events.reverse){
+    if(Math.abs(at-bell.door)<far){
+      wall(bell.door-26,bell.door+26,252,78,15,ink);
+      for(let j=0;j<6;j++)wall(bell.door-23,bell.door+23,255+12*j,10,14,'#555372');
+      wall(bell.door-11,bell.door+11,264,4,13,'#52cebe');
+    }
+    door(bell.decoy,330,true);
+  }else{
+    door(bell.door,330,false);
+    door(bell.decoy,330,true,'?');
+    for(let x=bell.door+60;x<8840;x+=70){
+      if(Math.abs(at-x)>far)continue;
+      polygon('#66ffe1',[pt(x+12,303),pt(x-9,303),pt(x-9,296),pt(x-22,308),
+        pt(x-9,320),pt(x-9,313),pt(x+12,313)],ink);
+    }
+  }
+  // Dashed cyan outlines deliberately lack the solid red bases of real teeth.
+  for(const d of [bell.bait,bell.sham]){
+    if(Math.abs(at-d)>far)continue;
+    const y=skyFloor(d);
+    c.save();c.setLineDash([4*scale,3*scale]);c.lineWidth=1.5*scale;c.strokeStyle='#84fff6';
+    for(let j=-2;j<=2;j++){
+      const x=d+12*j;
+      c.beginPath();
+      for(const q of [pt(x-6,y),pt(x,y-21),pt(x+6,y)])c.lineTo(q[0],q[1]);
+      c.stroke();
+    }
+    c.restore();
+    const x=d-94;
+    wall(x-2,x+2,y-47,47,15,ink);wall(x-16,x+16,y-64,32,14,brass,ink);
+    polygon(ink,[[-10,0],[0,-11],[10,0],[4,0],[4,10],[-4,10],[-4,0]].map(([u,v])=>pt(x+u,y-48+v,13)));
+  }
   for(const h of skyHazards(s)){
     const a=h.x,b=a+h.w,y=h.floor;
     if(Math.abs(a-at)>far)continue;
+    if(h.clapper){
+      const mid=(a+b)/2,base=h.y+h.h;
+      wall(mid-3,mid+3,h.y-260,280,8,ink);
+      wall(mid-10,mid+10,h.y,15,7,brass,ink);
+      polygon('#c37528',[pt(a+8,h.y+27),pt(mid-10,h.y+12),pt(mid+10,h.y+12),
+        pt(b-8,h.y+27),pt(b-4,base-14),pt(a+4,base-14)],ink);
+      wall(a+13,a+21,h.y+30,40,-1,cream);
+      wall(a,b,base-16,10,-2,brass,ink);
+      wall(a,b,base-6,6,-2,'#eb4934',ink);
+      continue;
+    }
     roof(a,b,y,-16,16,h.warn?'#ff3c34':'#64333c',ink);
     wall(a,b,y+2,6,-22,h.warn?'#ff463b':'#5f3246');
     if(h.gate){
@@ -209,6 +300,13 @@ function drawSkyway(c,g,W,H,settings,quality){
       wall(a,b,h.y+h.h-26,26,4,'#b73b35',ink);
       for(let j=0;j<4;j++)wall(a+4+j*13,a+10+j*13,h.y+h.h-22,14,3,brass);
       wall(a,b,h.y+h.h-5,5,0,ink);
+      if(h.bell){
+        wall(a-3,b+3,y-142,23,14,ink);
+        for(let j=0;j<2;j++){
+          const lit=j?h.bell.warn:h.bell.warn&&!h.bell.second;
+          wall(a+7+27*j,a+24+27*j,y-137,13,12,lit?'#ff644b':'#4af0bf');
+        }
+      }
     }else{
       const n=Math.round(h.w/12),w=h.w/n;
       for(let j=0;j<n;j++){
