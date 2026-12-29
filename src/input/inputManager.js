@@ -442,6 +442,11 @@ class InputManager {
 
   // V3 FIX: True full override — if user changed an action from its default key, ONLY the custom key triggers it!
   _isActionKey(code, action) {
+    if(this.skyMode){
+      if(action==='left')return code==='ArrowLeft'||code==='KeyA';
+      if(action==='right')return code==='ArrowRight'||code==='KeyD';
+      return code===DEFAULT_KEYBINDS[action]||(action==='pause'&&code==='KeyP');
+    }
     const kb = this.settings.keybinds;
     if (kb[action] === code) return true;
     // If the user explicitly customized this action away from default, do NOT fall back to old defaults!
@@ -475,7 +480,7 @@ class InputManager {
       this._isActionKey(e.code, 'left') ||
       this._isActionKey(e.code, 'right') ||
       this._isActionKey(e.code, 'jump') ||
-      e.code === 'ArrowDown'
+      e.code === 'ArrowDown'||(this.skyMode&&e.code==='ArrowUp')
     ) {
       e.preventDefault();
     }
@@ -511,7 +516,11 @@ class InputManager {
         const ax0 = pad.axes[0] || 0;
         if (ax0 < -0.35 || pad.buttons[14]?.pressed) gpState.left = true;
         if (ax0 > 0.35 || pad.buttons[15]?.pressed) gpState.right = true;
-        if (pad.buttons[0]?.pressed || pad.buttons[1]?.pressed || pad.buttons[12]?.pressed) {
+        if(this.skyMode){
+          gpState.forward ||= pad.axes[1]<-.35||!!pad.buttons[12]?.pressed;
+          gpState.back ||= pad.axes[1]>.35||!!pad.buttons[13]?.pressed;
+        }
+        if (pad.buttons[0]?.pressed || pad.buttons[1]?.pressed || (!this.skyMode&&pad.buttons[12]?.pressed)) {
           gpState.jump = true;
         }
         if (pad.buttons[3]?.pressed || pad.buttons[8]?.pressed) gpState.restart = true;
@@ -550,6 +559,15 @@ class InputManager {
     if (pausePressed && this.onPausePressed) this.onPausePressed();
     if (restartPressed && this.onRestartPressed) this.onRestartPressed();
 
-    return { left, right, jumpHeld, jumpPressed, jumpReleased, restartPressed, pausePressed, autoSprint: this.touchAutoSprint };
+    const input={ left, right, jumpHeld, jumpPressed, jumpReleased, restartPressed, pausePressed, autoSprint: this.touchAutoSprint };
+    if(this.skyMode){
+      const held=(a,b)=>this.keysDown.has(a)||this.keysDown.has(b);
+      const forward=held('KeyW','ArrowUp')||!!gp.forward,back=held('KeyS','ArrowDown')||!!gp.back;
+      const stick=this.touchAxis;
+      const scale=Math.min(1.6,1/Math.max(.01,Math.hypot(stick.x,stick.y)));
+      input.axisX=stick.x*scale||Number(right)-Number(left);
+      input.axisZ=-stick.y*scale||Number(forward)-Number(back);
+    }
+    return input;
   }
 }

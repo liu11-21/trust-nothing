@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>別相信任何東西 V4.3.0 | Trust Nothing</title>
+  <title>別相信任何東西 V4.4.0 | Trust Nothing</title>
   <style>
     :root {
       color-scheme: dark;
@@ -1945,7 +1945,20 @@
       #game-root[data-touch-active="true"][data-touch-layout="docked"][data-orientation="landscape"] #thumb-arc{gap:5px;grid-template-columns:repeat(2,48px)}
       #game-root[data-touch-active="true"][data-touch-layout="docked"][data-orientation="landscape"] #thumb-arc .tc-ctx-row{gap:2px}
     }
-    #screen-menu .tn-menu-grid #btn-continue{grid-column:1/-1}
+    #screen-menu .tn-menu-grid #btn-continue,
+    body #screen-menu .tn-menu-grid button#btn-skyway:not(#btn-continue){grid-column:span 3}
+    #screen-menu #btn-skyway{
+      color:#f1fcff;background:linear-gradient(155deg,#087987,#314b9b);
+      border-color:#6be9ef;box-shadow:inset 0 2px #aaf7ff40,0 3px #122f5a;
+      white-space:normal;line-height:1.2
+    }
+    #screen-menu #btn-skyway:hover{filter:brightness(1.18)}
+    #btn-clear-menu[hidden]{display:none}
+    #game-root.sky-mode #joystick-visual::before,
+    #game-root.sky-mode #joystick-visual::after{
+      content:'▲';position:absolute;inset:4% 0 auto;text-align:center;color:#d1f6ff99;font-size:14px
+    }
+    #game-root.sky-mode #joystick-visual::after{content:'▼';inset:auto 0 4%}
     body[data-orientation="landscape"] #screen-menu{justify-content:flex-start}
     @media(max-height:430px) and (orientation:landscape){
       #screen-menu .tn-menu-grid .tn-btn{min-height:38px;padding:4px;font-size:clamp(.69rem,1.5vw,.9rem);white-space:normal}
@@ -1991,6 +2004,7 @@ const AUDIO_BANK = {"boo1":"SUQzBAAAAAAAIlRTU0UAAAAOAAADTGF2ZjYyLjMuMTAwAAAAAAAA
 // Baseline input lengths from scripts/campaign-routes.json, not speedrun records.
 const PAR_FRAMES = {"1-1":437,"1-2":285,"1-3":279,"1-4":306,"1-5":389,"1-6":325,"1-7":257,"1-8":680,"2-1":384,"2-2":257,"2-3":218,"2-4":365,"2-5":367,"2-6":576,"2-7":313,"2-8":384,"3-1":310,"3-2":465,"3-3":382,"3-4":294,"3-5":301,"3-6":329,"3-7":377,"3-8":313,"4-1":443,"4-2":365,"4-3":380,"4-4":488,"4-5":256,"4-6":346,"4-7":319,"4-8":728,"5-1":390,"5-2":456,"5-3":736,"5-4":253,"5-5":405,"5-6":464,"5-7":289,"5-8":454,"6-1":278,"6-2":272,"6-3":273,"6-4":618,"6-5":478,"6-6":377,"6-7":310,"6-8":477,"6-9":414,"6-10":475};
 function stageGoals(id) {
+  if(id==='3D-1')return {plus:26,s:40,a:85};
   if(/^L[1-3]-[1-2]$/.test(id)){
     const route=LONG_ROUTES[(+id[1]-1)*2+Number(id[3])-1][2];
     const plus=Math.ceil(route.length*1.75+(route.match(/[PWRBC]/g)||[]).length*1.65);
@@ -2027,6 +2041,7 @@ function sanitizeTrials(raw) {
   const out = { daily: {}, echo: {}, deaths: {}, bosses: {}, archives: {} };
   out.midway={};
   out.longhaul={};
+  if(Number.isFinite(raw?.skyway)&&raw.skyway>0)out.skyway=raw.skyway;
   const longIds=LONG_ROUTES.map((_,i)=>longId(i));
   for(const id of longIds){
     const time=raw?.longhaul?.[id];
@@ -2246,7 +2261,7 @@ function drawWarden(ctx,g,reduced) {
 const TRANSLATIONS = {
   'zh-TW': {
     title: '別相信任何東西',
-    subtitle: 'TRUST NOTHING · V4.3.0',
+    subtitle: 'TRUST NOTHING · V4.4.0',
     tagline: '每一塊地板都在說謊，連旁白也在等你犯錯',
     play: '開始遊戲',
     continue: '繼續遊戲',
@@ -2547,7 +2562,7 @@ const TRANSLATIONS = {
   },
   en: {
     title: 'Trust Nothing',
-    subtitle: '別相信任何東西 · V4.3.0',
+    subtitle: '別相信任何東西 · V4.4.0',
     tagline: 'Every floor lies — and the narrator is rooting against you.',
     play: 'Play Game',
     continue: 'Continue',
@@ -3862,6 +3877,11 @@ class InputManager {
 
   // V3 FIX: True full override — if user changed an action from its default key, ONLY the custom key triggers it!
   _isActionKey(code, action) {
+    if(this.skyMode){
+      if(action==='left')return code==='ArrowLeft'||code==='KeyA';
+      if(action==='right')return code==='ArrowRight'||code==='KeyD';
+      return code===DEFAULT_KEYBINDS[action]||(action==='pause'&&code==='KeyP');
+    }
     const kb = this.settings.keybinds;
     if (kb[action] === code) return true;
     // If the user explicitly customized this action away from default, do NOT fall back to old defaults!
@@ -3895,7 +3915,7 @@ class InputManager {
       this._isActionKey(e.code, 'left') ||
       this._isActionKey(e.code, 'right') ||
       this._isActionKey(e.code, 'jump') ||
-      e.code === 'ArrowDown'
+      e.code === 'ArrowDown'||(this.skyMode&&e.code==='ArrowUp')
     ) {
       e.preventDefault();
     }
@@ -3931,7 +3951,11 @@ class InputManager {
         const ax0 = pad.axes[0] || 0;
         if (ax0 < -0.35 || pad.buttons[14]?.pressed) gpState.left = true;
         if (ax0 > 0.35 || pad.buttons[15]?.pressed) gpState.right = true;
-        if (pad.buttons[0]?.pressed || pad.buttons[1]?.pressed || pad.buttons[12]?.pressed) {
+        if(this.skyMode){
+          gpState.forward ||= pad.axes[1]<-.35||!!pad.buttons[12]?.pressed;
+          gpState.back ||= pad.axes[1]>.35||!!pad.buttons[13]?.pressed;
+        }
+        if (pad.buttons[0]?.pressed || pad.buttons[1]?.pressed || (!this.skyMode&&pad.buttons[12]?.pressed)) {
           gpState.jump = true;
         }
         if (pad.buttons[3]?.pressed || pad.buttons[8]?.pressed) gpState.restart = true;
@@ -3970,7 +3994,16 @@ class InputManager {
     if (pausePressed && this.onPausePressed) this.onPausePressed();
     if (restartPressed && this.onRestartPressed) this.onRestartPressed();
 
-    return { left, right, jumpHeld, jumpPressed, jumpReleased, restartPressed, pausePressed, autoSprint: this.touchAutoSprint };
+    const input={ left, right, jumpHeld, jumpPressed, jumpReleased, restartPressed, pausePressed, autoSprint: this.touchAutoSprint };
+    if(this.skyMode){
+      const held=(a,b)=>this.keysDown.has(a)||this.keysDown.has(b);
+      const forward=held('KeyW','ArrowUp')||!!gp.forward,back=held('KeyS','ArrowDown')||!!gp.back;
+      const stick=this.touchAxis;
+      const scale=Math.min(1.6,1/Math.max(.01,Math.hypot(stick.x,stick.y)));
+      input.axisX=stick.x*scale||Number(right)-Number(left);
+      input.axisZ=-stick.y*scale||Number(forward)-Number(back);
+    }
+    return input;
   }
 }
 
@@ -7920,6 +7953,7 @@ class GameEngine {
     copy.jumped=this.jumped;
     copy.scareQuiet=this.scareQuiet;
     if(this.kiln)copy.kiln={...this.kiln};
+    if(this.sky)copy.sky={...this.sky,events:{...this.sky.events}};
     if(this.mid)copy.mid={...this.mid,rooms:this.mid.rooms.map(r=>({...r}))};
     if(this.level?.rift){
       copy.level={...this.level,rift:{...this.level.rift}};
@@ -8053,6 +8087,7 @@ class GameEngine {
   }
 
   loadLevel(levelData, extraMode = false, ghostInputs = []) {
+    this.sky=null;
     this.kiln=null;
     this.mid=null;
     if(levelData?.rift&&!levelData[RIFT_NATIVE])levelData={...levelData,rift:null};
@@ -8062,7 +8097,7 @@ class GameEngine {
     this.lastDeathPos = null;
     this.deathMarkers = [];
     this.levelDeathCount = 0;
-    this.ghostReplayInputs = Array.isArray(ghostInputs) ? ghostInputs : [];
+    this.ghostReplayInputs = !levelData[SKYWAY]&&Array.isArray(ghostInputs) ? ghostInputs : [];
     this.resetLevel();
     this.emitNarrator('level_enter', {
       chapter: levelData?.chapter || 1,
@@ -8107,6 +8142,7 @@ class GameEngine {
     this.player.y = lv.spawn.y;
     if(lv[KILN])resetKiln(this);
     if(lv[MIDWAY])resetMid(this);
+    if(lv[SKYWAY])resetSky(this);
     this.exitPos = {
       x: lv.exit.x,
       y: lv.exit.y,
@@ -8145,6 +8181,10 @@ class GameEngine {
   }
 
   emitNarrator(event, ctx) {
+    if(this.sky){
+      this.narrator?.emit(event,{...ctx,levelId:this.level.id,x:this.player.z*30,y:this.player.x*30,nearExit:this.player.z>114});
+      return;
+    }
     if(this.narrator)this.narrator.emit(event,{...ctx,x:this.player.x,y:this.player.y,
       time:this.elapsed,levelId:this.level?.id,gravity:this.gravityDir,
       nearExit:Math.hypot(this.player.x-this.exitPos.x,this.player.y-this.exitPos.y)<90});
@@ -8498,6 +8538,7 @@ class GameEngine {
       return;
     }
 
+    if(this.sky){this.elapsed+=dt;skyTick(this,rawInput,dt);return;}
     // Record compact bitmask input for deterministic ghost replay
     if (!this._isGhost && this.ghostFrames.length < MAX_GHOST_FRAMES) {
       // Bit 7 marks v2 frames. Keep explicit edges for short taps between ticks.
@@ -11125,6 +11166,338 @@ function stepMid(g,dt,input){
   }
 }
 
+// === MODULE: src/levels/skyway.js ===
+// Right-handed course coordinates: x across, y up, z toward the horizon.
+// The symbol keeps imported editor JSON out of this independent simulation.
+const SKYWAY=Symbol('skyway');
+// centre x, near z, far z, width, top, special
+const SKY_ISLES=[
+  [0,-4,6,8,0,'start'],[0,7.7,14,6,.25,'needle'],
+  [3.4,15.7,22,5.6,.6,'crack'],[3.4,23.7,33,7,.65,'relay'],
+  [1,34.8,43,8,.95,'save'],[-2.1,44.7,51,5.6,1.25,'real'],
+  [4.1,44.7,51,5.2,1.25,'false'],[-4,52.8,61,6,1.3,'sweep'],
+  [-1.6,62.8,71,7,1.45,'mimic'],[1,72.8,81,8,1.1,'save'],
+  [3.3,82.7,91,6,1.5,'fork'],[-1.5,92.7,99,5.2,1.8,'real'],
+  [4.6,92.7,99,5.4,1.8,'false'],[-1.5,100.8,110,7,1.65,'pinch'],
+  [1.8,111.8,121,8,1.95,'exit']
+].map(([x,a,b,w,y,kind],i)=>({x,a,b,w,y,kind,i}));
+const SKY_RESPAWN=[0,4,9];
+function skyStage(){
+  const lv=makeLevel({id:'3D-1',chapter:1,index:1,nameZh:'雲頂騙局',nameEn:'Skyward Bluff',
+    width:40,height:18,tiles:buildArena(40,18,15),spawn:{x:0,y:0},exit:{x:0,y:118,w:2,h:2},
+    hintZh:'朝遠處前進，對準腳下的影子再跳。金色箭頭會騙人，找有青色鉚釘的石台。看見紅燈就換邊，出口也會逃跑。',
+    hintEn:'Move toward the horizon. Aim with your shadow. Gold arrows lie; look for turquoise rivets. Change sides at red lamps. Even the exit moves.'});
+  lv[SKYWAY]=true;return lv;
+}
+function resetSky(g){
+  const stop=g.sky?.stop||0,pad=SKY_ISLES[SKY_RESPAWN[stop]];
+  const z=stop?pad.a+2.2:0;
+  Object.assign(g.player,{x:pad.x,y:pad.y,z,vz:0,onGround:true,airJumpsLeft:0});
+  g.sky={stop,pad:pad.i,cameraX:pad.x,cameraY:pad.y,stride:0,exitX:3.65,
+    events:{},banner:'',bannerTime:0,groundY:pad.y};
+}
+function skyBroken(s,id){
+  const k=SKY_ISLES[id].kind;
+  return k==='false'&&(s.events['pad'+id]||0)>.32;
+}
+function skyAt(s,x,z,radius=0){
+  return SKY_ISLES.find(t=>z>=t.a-radius&&z<=t.b+radius&&Math.abs(x-t.x)<=t.w/2+radius&&!skyBroken(s,t.i));
+}
+// Timed volumes are shared by collision and rendering. Lamps always precede damage.
+function skyHazards(s){
+  const out=[],e=s.events;
+  const teeth=(id,x,z,w,d,delay,hold,h=.83)=>{
+    const t=e[id]||0,age=t-delay;
+    const rise=Math.max(0,Math.min(1,age/.18,(hold+.36-age)/.18));
+    out.push({x,z,w,d,h:rise*h,warn:t>0&&age<0});
+  };
+  teeth('first',0,11.8,2,1.25,.37,1.8);
+  teeth('crack',3.4,18.6,2.4,1.35,.48,1.75);
+  teeth('relay',4.95,27.9,3.7,1.5,.46,1.6);
+  teeth('relay',1.68,30.7,3.4,1.2,1.05,1.65);
+  teeth('mimic',-3.3,67.6,3,1.6,.5,2.2);
+  teeth('fork',3.3,88,2.35,1.35,.42,2.1);
+  teeth('pinch',-3.95,105.4,2.1,2,.37,2.1);
+  teeth('pinch',.95,105.4,2.1,2,.67,2.1);
+  const sweep=e.sweep||0;
+  const u=Math.max(0,Math.min(1,(sweep-.42)/1.8));
+  out.push({x:-6.4+4.8*Math.sin(u*Math.PI),z:57.9,w:1.15,d:1.15,h:.76,blade:true,warn:false});
+  return out;
+}
+function skyTick(g,input,dt){
+  const p=g.player,s=g.sky,zh=g.lang==='zh-TW',e=s.events;
+  const say=(a,b)=>{s.banner=zh?a:b;s.bannerTime=1.65;};
+  s.bannerTime=Math.max(0,s.bannerTime-dt);
+  for(const key in e)e[key]+=dt;
+  const dx=input.axisX??(Number(!!input.right)-Number(!!input.left));
+  const dz=input.axisZ??(Number(!!input.forward)-Number(!!input.back));
+  const len=Math.max(1,Math.hypot(dx,dz)),speed=7.25;
+  const accel=dt*(p.onGround?48:32);
+  p.vx=moveToward(p.vx,dx*speed/len,accel);
+  p.vz=moveToward(p.vz,dz*speed/len,accel);
+  if(p.onGround)p.coyoteTimer=.11;else p.coyoteTimer=Math.max(0,p.coyoteTimer-dt);
+  p.jumpBufferTimer=input.jumpPressed ? .13 : Math.max(0,p.jumpBufferTimer-dt);
+  if(p.coyoteTimer>0&&p.jumpBufferTimer>0){
+    p.vy=8.6;p.onGround=false;p.coyoteTimer=p.jumpBufferTimer=0;
+    g.jumped=true;g.emitSfx('jump');g.onHaptic?.('jump');
+  }
+  const oldY=p.y,grounded=p.onGround;
+  p.x+=p.vx*dt;p.z+=p.vz*dt;
+  p.vy-=22*dt;p.y+=p.vy*dt;p.onGround=false;
+  const pad=skyAt(s,p.x,p.z,.14);
+  if(pad&&p.vy<=0&&oldY>=pad.y-.001&&p.y<=pad.y){
+    p.onGround=true;p.y=pad.y;p.vy=0;s.pad=pad.i;s.groundY=p.y;
+    if(!grounded)g.emitSfx('land');
+    const cp=SKY_RESPAWN.indexOf(pad.i);
+    if(cp>s.stop){
+      s.stop=cp;g.emitSfx('secret');say('復活燈塔 '+cp+' / 2','Beacon '+cp+' / 2');
+    }
+    if(pad.kind==='false'&&!e['pad'+pad.i]){
+      e['pad'+pad.i]=dt;g.emitSfx('crumble');g.emitNarrator('boo_jump');
+      say('這塊磚沒有地基！','No foundation!');
+    }
+    s.stride+=Math.hypot(p.vx,p.vz)*dt;
+  }
+  s.cameraX+=(p.x-s.cameraX)*.1;
+  s.cameraY+=(s.groundY-s.cameraY)*.075;
+  const trip=(id,at)=>{
+    // Retreat past the sensor to rearm the sequence, never loop under a stationary player.
+    if(id!=='exit'&&id!=='mimic'&&p.z<at-1&&e[id]>3){
+      delete e[id];if(id==='relay')delete e.reply;
+    }
+    if(p.z<at||p.z>at+7||e[id])return false;
+    e[id]=dt;g.emitSfx('relay');g.chainCount++;return true;
+  };
+  trip('first',7.25);trip('crack',15);
+  if(trip('relay',23))say('聽見第二聲了嗎？','Wait for the second click.');
+  if(e.relay>=.71&&!e.reply){e.reply=dt;g.emitSfx('switch');}
+  trip('sweep',52);
+  if(trip('mimic',63)){g.emitNarrator('domino');g.emitSfx('fake_clear');}
+  trip('fork',82);trip('pinch',100);
+  if(trip('exit',113.6)){g.emitSfx('spring');say('出口還有腿？','The exit has legs?');}
+  if(e.exit)s.exitX=3.65-3.75*Math.min(1,e.exit/.62);
+  if(p.y< s.groundY-3.8){g.killPlayer('pit');return;}
+  if(pad){
+    for(const b of skyHazards(s)){
+      if(b.h>.1&&p.y<pad.y+b.h-.05&&p.y>=pad.y-.12&&
+        Math.abs(p.z-b.z)<b.d/2+.18&&Math.abs(p.x-b.x)<b.w/2+.18){
+        g.killPlayer('spike');return;
+      }
+    }
+  }
+  if(p.onGround&&s.pad===14&&Math.abs(p.z-118.8)<1.15&&Math.abs(p.x-s.exitX)<1.05){
+    g.cleared=true;g.emitSfx('clear');g.onHaptic?.('clear');
+    g.emitNarrator('true_exit',{deaths:g.levelDeathCount});g.onClear?.(g.levelElapsed,[]);
+  }
+}
+
+// === MODULE: src/render/skyway.js ===
+// Small perspective rasterizer. Islands occupy disjoint depth ranges, so the
+// back-to-front order also works on devices without WebGL or a depth buffer.
+function drawSkyway(c,g,W,H,settings,quality){
+  const s=g.sky,p=g.player,low=quality==='low',time=settings.reduceMotion?0:g.elapsed;
+  const f=Math.min(H*.98,W*1.02),pitch=.29,cs=Math.cos(pitch),sn=Math.sin(pitch);
+  const cx=s.cameraX,cy=s.cameraY+6.7,cz=p.z-8.5,mid=H*.77-f*.40;
+  function project(x,y,z){
+    const dy=cy-y,dz=z-cz,k=f/Math.max(1,cs*dz+sn*dy);
+    return [W*.5+(x-cx)*k,mid+(cs*dy-sn*dz)*k,k];
+  }
+  function flat(color,pts,edge){
+    c.fillStyle=color;c.beginPath();
+    for(let j=0;j<pts.length;j++)c.lineTo(pts[j][0],pts[j][1]);
+    c.closePath();c.fill();
+    if(edge){c.strokeStyle=edge;c.lineWidth=.85;c.stroke();}
+  }
+  function poly(color,pts,edge){flat(color,pts.map(v=>project(...v)),edge);}
+  function top(color,x,a,r,b,y,edge){
+    poly(color,[[x,y,a],[r,y,a],[r,y,b],[x,y,b]],edge);
+  }
+  const stone=['#ffe5ac','#b46c55','#81445a'],iron=['#8694b6','#394a71','#242f50'],
+    gold=['#ffed98','#f6a42f','#a84d27'],aqua=['#ccfff5','#23dac8','#097b8b'],
+    red=['#ffb08c','#eb4646','#912640'];
+  function box(x,y,z,w,h,d,pal,edge){
+    const l=x-w/2,r=x+w/2,a=z-d/2,b=z+d/2,t=y+h;
+    if(b<cz+1)return;
+    if(l>cx||r<cx){
+      const u=l>cx?l:r;
+      poly(pal[2],[[u,y,a],[u,y,b],[u,t,b],[u,t,a]],edge);
+    }
+    if(a>cz)poly(pal[1],[[l,y,a],[r,y,a],[r,t,a],[l,t,a]],edge);
+    top(pal[0],l,a,r,b,t,edge);
+  }
+  const bg=c.createLinearGradient(0,0,0,H);
+  for(const [k,v] of [[0,'#3989df'],[.31,'#94e4ff'],[.5,'#fff5d8'],[.8,'#96c7ed'],[1,'#7794ce']])bg.addColorStop(k,v);
+  c.fillStyle=bg;c.fillRect(0,0,W,H);
+  const horizon=mid-sn/cs*f;
+  function orb(x,y,r,color){
+    c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();
+  }
+  for(const [r,col] of [[.129,'#fffbd52a'],[.095,'#fffbd553'],[.069,'#fff8bf']])
+    orb(.78*W-cx*2,Math.max(H*.13,horizon-.035*H),H*r,col);
+  // Stepped cloud banks and snow-capped ridges behind the floating foundry.
+  for(let n=0;n<2;n++){
+    for(let i=-2;i<Math.ceil(W/H*3)+4;i++){
+      const x=(i*.4+.22*n)*H-cx*(2+3*n),y=horizon+H*(.06+.12*n+.07*Math.sin(7*i+n));
+      const h=H*(.35+.14*n);
+      flat(n?'#6a9fd0':'#99c6e4',[[x-h,y+h],[x,y],[x+h,y+h]]);
+      flat(n?'#557fb2':'#80afd6',[[x,y],[x+h,y+h],[x+h*.22,y+h]]);
+      flat('#e4faff',[[x,y],[x-h*.24,y+h*.24],[x-h*.09,y+h*.19],[x,y+h*.27],[x+h*.04,y+h*.16],[x+h*.2,y+h*.2]]);
+    }
+    for(let i=0;i<15;i++){
+      const x=((i*.617*W+time*(3+2*n)-cx*5+W*2)%(W+H*.7))-H*.35;
+      const y=horizon+H*(.24+n*.4+.16*Math.sin(32*i+n)),u=H*(.019+.015*(1+Math.cos(i*5)));
+      c.fillStyle=n?'#c5e6ff':'#d3f3ff';c.fillRect(x-4*u,y,8*u,1.1*u);
+      c.fillStyle=n?'#e2f5ff':'#fffdf3';
+      c.fillRect(x-4*u,y-u,8*u,u);c.fillRect(x-2*u,y-2*u,4.5*u,u+.5);c.fillRect(x-u,y-2.6*u,2*u,u);
+    }
+  }
+  // Detached towers give parallax without looking like reachable platforms.
+  for(let i=15;i>=-1;i--){
+    const z=i*10+8,side=i%2?1:-1,x=side*(11+Math.abs(i%3)*2);
+    if(z<p.z-3||z>p.z+54)continue;
+    const y=-2+Math.sin(i*7)*2;
+    c.globalAlpha=Math.min(1,1.4-(z-p.z)/59);
+    box(x,y-9,z,3.6,9,3.6,iron);
+    box(x,y-.5,z,4,.5,4,gold);
+    if(i%3===1){
+      const pine=['#93e8a0','#2d9d80','#20606c'];
+      box(x,y,z,4,.46,4,pine);
+      for(const side of [-1,1]){
+        const height=side===1?1.3:.85;
+        box(x+side,y+.46,z, .45,.92,.45,stone);
+        for(let j=0;j<3;j++)box(x+side,y+1.34+j*height,z,2-j*.55,height,2-j*.55,pine);
+      }
+      continue;
+    }
+    box(x,y,z,3,4.8,3,stone);
+    box(x,y+4.8,z,3.6,.42,3.6,red);
+    for(let j=0;j<3;j++)box(x,y+5.22+j*.56,z,2.9-j*.85,.56,2.9-j*.85,red);
+    for(const u of [-.85,.85])box(x+u,y+.65,z-1.51,.44,1,.12,iron);
+    const hub=[x,y+4,z-1.95];
+    for(let j=0;j<4;j++){
+      const th=j*Math.PI/2+time*.46+i,ux=Math.cos(th),uy=Math.sin(th);
+      const vane=(a,b)=>[x+ux*a-uy*b,y+4+uy*a+ux*b,z-1.96];
+      poly('#fff1bf',[hub,vane(1,.65),vane(3.3,.75),vane(3.55,0)],'#83574c');
+      poly('#b96a43',[hub,vane(3.55,0),vane(3.55,-.13),vane(0,-.13)]);
+    }
+    box(x,y+3.68,z-2,.65,.65,.54,gold);
+  }
+  c.globalAlpha=1;
+  function arrow(x,y,z,color){
+    poly(color,[[-1,0],[0,1.24],[1,0],[.4,0],[.4,-.68],[-.4,-.68],[-.4,0]].map(([a,b])=>[x+a,y,z+b]));
+  }
+  function gate(x,y,z,fake){
+    const rim=fake?gold:aqua;
+    box(x,y,z,2.7,3.15,.42,iron);
+    box(x,y,z-.23,2.12,2.85,.1,rim);
+    box(x,y,z-.3,1.8,2.68,.1,iron);
+    for(const u of [-1.35,1.35])box(x+u,y,z,.42,3.5,.72,stone);
+    box(x,y+3.3,z,3.55,.38,.94,rim);
+    const [a,b,k]=project(x,y+1.55,z-.41);
+    c.fillStyle='#fffddd';c.font='900 '+k*.67+'px monospace';c.textAlign='center';c.fillText('EXIT',a,b);
+  }
+  const hazards=skyHazards(s);
+  for(let i=SKY_ISLES.length-1;i>=0;i--){
+    const t=SKY_ISLES[i],{x,a,b,w,kind}=t;
+    if(b<p.z-5||a>p.z+46)continue;
+    const fall=Math.max(0,(s.events['pad'+i]||0)-.32);
+    if(fall>1)continue;
+    const y=t.y-16*fall*fall,l=x-w/2,r=x+w/2,z=(a+b)/2,d=b-a;
+    const near=a<p.z+(low?12:24),save=kind==='save',real=kind==='real';
+    box(x,y-.64,z,w-.35,.26,d-.46,iron);
+    box(x,y-.42,z,w,.25,d,stone);
+    box(x,y-.19,z,w,.19,d,save?aqua:gold);
+    top('#a46253',l+.23,a+.19,r-.23,b-.19,y+.01);
+    const rows=near?Math.round(d):3,cols=near?Math.round(w/1.55):3;
+    const dh=(d-.45)/rows,dw=(w-.52)/cols;
+    for(let j=0;j<rows;j++)for(let k=0;k<cols+j%2;k++){
+      const u=l+.26+(k-.5*(j%2))*dw,v=a+.24+j*dh;
+      const tint=(i+j*7+k*3)%4;
+      top((save?['#97e0d3','#ade6cf','#b6edda','#8cddcc']:['#e8ab77','#f1be85','#f6cc92','#efb680'])[tint],
+        Math.max(l+.26,u)+.024,v,Math.min(r-.26,u+dw)-.024,v+dh-.05,y+.02);
+    }
+    if(near)for(const u of [l+.2,r-.2])for(const v of [a+.25,b-.25])
+      box(u,y+.02,v,.32,.09,.31,real?aqua:iron);
+    if(kind==='start'||kind==='false')arrow(x,y+.04,z+2,kind==='false'?'#fff68b':'#fff5d4');
+    if(near&&kind!=='exit')for(let j=-1;j<=1;j++){
+      const u=x+j*.56;
+      poly('#643955',[[u-.22,y+.04,b-.57],[u,y+.04,b-.26],[u+.22,y+.04,b-.57]]);
+    }
+    if(kind==='false'&&s.events['pad'+i])top('#f64647',l,a,r,b,y+.05);
+    if(save){
+      for(const u of [l+.4,r-.4]){
+        box(u,y,b-2,.48,2.2,.48,iron);
+        box(u,y+2.2,b-2,.75,.78,.75,aqua);
+        box(u,y+3,b-2,.92,.16,.92,gold);
+      }
+      top('#129994',l+.4,z-.23,r-.4,z+.23,y+.03);
+    }
+    if(kind==='mimic'&&!s.events.mimic)gate(x,y,b-2,true);
+    if(kind==='exit')gate(s.exitX,y,118.8,false);
+    for(const h of hazards){
+      if(h.z<a||h.z>b)continue;
+      const left=h.x-h.w/2,right=h.x+h.w/2,v=h.z-h.d/2;
+      if(h.blade){
+        top('#634453',l+.3,h.z-.1,r-.3,h.z+.1,y+.035);
+        box(h.x,y+.04,h.z,h.w,h.h,h.d,red,'#612741');
+        box(h.x,y+.22,h.z,h.w+.05,.26,h.d+.05,gold);
+        continue;
+      }
+      top(h.warn?'#de3347':'#8a5850',left,v,right,v+h.d,y+.04);
+      const count=Math.ceil(h.w/.52),step=h.w/count;
+      for(let j=0;j<count;j++){
+        const u=left+step*j;
+        top(h.warn?'#ffcc5c':'#452e41',u+.05,v+.1,u+step-.05,v+h.d-.1,y+.045);
+        if(h.h>.01){
+          const tip=[u+step/2,y+h.h,h.z],base=[u+step*.68,y+.04,v];
+          poly('#fff6dc',[[u,y+.04,v],base,tip],'#81343f');
+          poly('#f35448',[base,[u+step,y+.04,v],[u+step,y+.04,v+h.d],tip]);
+        }
+      }
+    }
+  }
+  // Landing shadow follows the actual pad below, not the previous floor.
+  const pad=skyAt(s,p.x,p.z,.14);
+  if(pad&&p.y>=pad.y-.05){
+    const [x,y,k]=project(p.x,pad.y+.04,p.z);
+    c.fillStyle='#36245385';c.beginPath();c.ellipse(x,y,k*.54,k*.26,0,0,Math.PI*2);c.fill();
+  }
+  // Pipo, seen from behind. Swing boots and scarf independently of the camera.
+  const {x,z}=p,y=p.y+.04,walk=p.onGround?Math.sin(s.stride*2.6):1;
+  const blue=['#68deff','#1880ce','#18488f'],navy=['#405278','#1c284c','#141538'];
+  const block=(a,b,d,w,h,l,pal)=>box(x+a,y+b,z+d,w,h,l,pal,'#14284e');
+  c.globalAlpha=p.alive?1:.54;
+  for(const side of [-1,1]){
+    block(side*.215,.08+Math.max(0,side*walk*.13),side*walk*.22,.33,.35,.48,navy);
+    block(side*.425,.46,-side*walk*.13,.27,.4,.37,gold);
+  }
+  block(0,.32,0,.74,.64,.56,blue);
+  block(0,.38,-.31,.52,.46,.22,navy);
+  block(0,.54,-.44,.29,.09,.05,aqua);
+  block(0,.86,0,.89,.21,.73,red);
+  block(-.34,.81,-.43,.24,.18,.36,red);
+  block(-.5,.71+walk*.08,-.67,.4,.16,.26,red);
+  block(0,1.06,0,1.02,.57,.85,blue);
+  block(0,1.32,-.43,.76,.2,.06,blue);
+  block(0,1.63,0,.79,.13,.67,blue);
+  block(0,1.12,-.02,1.09,.12,.9,navy);
+  block(0,1.66,0,.19,.15,.7,gold);
+  for(const side of [-1,1])block(side*.51,1.16,0,.17,.31,.38,gold);
+  c.globalAlpha=1;
+  const zh=g.lang==='zh-TW';
+  const intro=p.z<3&&s.stop===0;
+  const help=g.isTouchDevice?(zh?'推搖桿移動 · 按鍵跳躍':'Drag to move · Tap jump'):(zh?'WASD / 方向鍵移動 · 空白鍵跳躍':'WASD / Arrows to move · Space to jump');
+  const msg=!p.alive?(zh?'差了一點。':'Nearly.') : s.bannerTime>0?s.banner:intro?help:
+    (settings.narratorOn&&g.narrator?.timer>0?g.narrator.currentText:'');
+  if(msg){
+    const size=Math.max(17,Math.min(25,W/25,H*.047));
+    c.textAlign='center';c.font='bold '+size+'px sans-serif';
+    const w=Math.min(W*.94,c.measureText(msg).width+36);
+    c.fillStyle='#142b50df';c.fillRect((W-w)/2,16,w,size+18);
+    c.fillStyle='#fff8dc';c.fillText(msg,W/2,23+size,w-20);
+  }
+}
+
 // === MODULE: src/render/kiln.js ===
 // All artwork generated locally. The texture is shared across visible tile runs.
 const CHAPTER_BRICK_THEMES = {
@@ -11949,6 +12322,14 @@ class GameRenderer {
     const vw = this.viewport ? this.viewport.worldWidth : VIEW_W;
     const vh = this.viewport ? this.viewport.worldHeight : VIEW_H;
     const topY = Math.max(10, Math.round(this.safeTopLogical || 0) + 6);
+    if(engine.sky){
+      this.viewport?.beginFrame('#87dafa');
+      ctx.save();
+      drawSkyway(ctx,engine,vw,vh,this.settings,quality);
+      ctx.restore();
+      this.viewport?.endFrame();
+      return;
+    }
 
     if (this.viewport) this.viewport.beginFrame(pal.skyBot);
     ctx.save();
@@ -15287,7 +15668,7 @@ class TrustNothingApp {
         const idx = ALL_LEVELS.findIndex((l) => l.id === lvId);
         if (idx >= 0) {
           this.showToast(`🧭 ${byName} → ${lvId}`);
-          this.startLevel(idx, ['playtest','boss','daily','echo','archive','endless','kiln','midway','longhaul'].includes(this.playMode) ? 'normal' : this.playMode);
+          this.startLevel(idx, ['playtest','boss','daily','echo','archive','endless','kiln','skyway','midway','longhaul'].includes(this.playMode) ? 'normal' : this.playMode);
         }
       },
       onRaceStart: (msg) => {
@@ -15664,7 +16045,7 @@ class TrustNothingApp {
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
             <div class="tn-menu-brand">
-              <div class="tn-badge">V4.3.0 • 118 STAGES • 6 BOSSES • ∞</div>
+              <div class="tn-badge">V4.4.0 • 118 STAGES + 3D • 6 BOSSES • ∞</div>
               <h1 id="menu-title" class="tn-title"></h1>
               <div id="menu-subtitle" class="tn-subtitle"></div>
               <p id="menu-tagline" class="tn-tagline"></p>
@@ -15674,6 +16055,7 @@ class TrustNothingApp {
             <div class="tn-menu-actions">
               <div class="tn-menu-grid">
                 <button id="btn-continue" class="tn-btn tn-btn-primary"></button>
+                <button id="btn-skyway" class="tn-btn"></button>
                 <button id="btn-midway" class="tn-btn"></button>
                 <button id="btn-longhaul" class="tn-btn"></button>
                 <button id="btn-kiln" class="tn-btn"></button>
@@ -16133,11 +16515,11 @@ class TrustNothingApp {
     });
 
     // Gameplay HUD
-    $('#btn-kiln').addEventListener('click',()=>{
+    for(const special of ['kiln','skyway'])$('#btn-'+special).addEventListener('click',()=>{
       if(this.mp.isConnected()){this.showToast(this.lang()==='zh-TW'?'請先離開聯機房間':'Leave the room first');return;}
       this.sound.unlock();this.sound.play('ui');
       if(document.body.classList.contains('is-touch')&&this.save.data.settings.enforceLandscape!==false)this._enterFullscreenAndLandscape();
-      this.startLevel(0,'kiln');
+      this.startLevel(0,special);
     });
     $('#btn-pause').addEventListener('click', () => this.togglePause());
     $('#btn-zoom').addEventListener('click', () => {
@@ -16240,7 +16622,7 @@ class TrustNothingApp {
       g.fillStyle=pal.tileMain;g.fillRect(0,555,1200,75);
       g.fillStyle=pal.tileTop;g.fillRect(0,555,1200,12);
       g.fillStyle='rgba(248,250,252,0.88)';g.font='bold 20px monospace';
-      g.fillText('TRUST NOTHING V4.3.0  ·  liu11-21.github.io/trust-nothing',60,602,1080);
+      g.fillText('TRUST NOTHING V4.4.0  ·  liu11-21.github.io/trust-nothing',60,602,1080);
       this.renderer._drawPipo(g,904,252,1,1,'run1',9,1,1,0,this.save.data.settings.skin||false);
       const link=document.createElement('a');
       link.download='trust-nothing-'+this.playMode+'-'+this.currentLevelIdx+'.png';
@@ -16262,7 +16644,7 @@ class TrustNothingApp {
         this.showScreen('editor');
         return;
       }
-      if(this.playMode==='kiln'){this.sound.stopMusic();this.showScreen('menu');return;}
+      if(this.playMode==='kiln'||this.playMode==='skyway'){this.sound.stopMusic();this.showScreen('menu');return;}
       const nextIdx = this.currentLevelIdx + 1;
       if(this.playMode==='longhaul'){
         if(nextIdx<LONG_ROUTES.length)this.startLevel(nextIdx,'longhaul');
@@ -16470,6 +16852,7 @@ class TrustNothingApp {
   }
 
   showScreen(name) {
+    this.input.skyMode=name==='play'&&this.playMode==='skyway';
     if(name==='menu'||name==='chapters'||name==='modes')this.allowPortraitRun=false;
     if(name!=='play'||(this.screen==='settings'&&this.paused))this.sound.stopVoice();
     this.screen = name;
@@ -16603,6 +16986,8 @@ class TrustNothingApp {
     const longCleared=Object.keys(this.save.data.trials.longhaul||{}).length;
     $('#btn-longhaul').textContent=(this.lang()==='zh-TW'?'長程篇':'Long haul')+' · '+(longCleared?longCleared+'/6':this.lang()==='zh-TW'?'6 關':'6');
     const kilnPb = this.save.data.trials.kiln || 0;
+    const skyPb=this.save.data.trials.skyway;
+    $('#btn-skyway').textContent=(this.lang()==='zh-TW'?'3D · 雲頂騙局':'3D · Skyward Bluff')+(skyPb?' · '+skyPb.toFixed(1)+'s':'  ›');
     $('#btn-kiln').textContent = (this.lang() === 'zh-TW' ? '磚窟機關道' : 'Crooked Kiln') + (kilnPb > 0 ? ` · ${kilnPb.toFixed(1)}s` : '  ›');
     $('#btn-midway').textContent = (this.lang() === 'zh-TW' ? '中程篇' : 'Midway') + ` · ${midCleared > 0 ? midCleared + '/12' : (this.lang() === 'zh-TW' ? '12 關' : '12')}`;
     $('#btn-chapters').textContent = this.t('chapters');
@@ -16657,6 +17042,7 @@ class TrustNothingApp {
         .replace('{jump}', fmtKey(kb.jump))
         .replace('{restart}', fmtKey(kb.restart))
         .replace('{pause}', fmtKey(kb.pause));
+      if(this.input.skyMode)kh.textContent=this.lang()==='zh-TW'?'WASD / 方向鍵 · 空白鍵跳 · R 重試':'WASD / Arrows · Space jump · R retry';
     }
     const togBtn = $('#btn-toggle-dock');
     if (togBtn) {
@@ -16714,7 +17100,8 @@ class TrustNothingApp {
     }
 
     const gameRoot = $('#game-root');
-    const mode = this.save.data.settings.touchControlMode === 'dpad' ? 'dpad' : 'joystick';
+    const mode = !this.input.skyMode&&this.save.data.settings.touchControlMode === 'dpad' ? 'dpad' : 'joystick';
+    for(const id of ['#btn-touch-style','#btn-zoom'])$(id)?.classList.toggle('hidden',this.input.skyMode);
     const layout = this.save.data.settings.touchLayout === 'floating' ? 'floating' : 'docked';
     const tsBtn = $('#btn-touch-style');
     if (tsBtn) tsBtn.textContent = mode === 'joystick' ? this.t('switchToDpad') : this.t('switchToJoystick');
@@ -16724,6 +17111,7 @@ class TrustNothingApp {
     if (swBtn) swBtn.textContent = this.t('switchSwapSides');
     document.body?.classList?.toggle('reduce-motion', !!this.save.data.settings.reduceMotion);
     if (gameRoot) {
+      gameRoot.classList.toggle('sky-mode',!!this.input.skyMode);
       const rawScale = this.save.data.settings.touchSize ?? 1.0;
       gameRoot.style.setProperty('--tc-scale', String(rawScale));
       gameRoot.style.setProperty('--tc-dock-scale', String(Math.max(0.85, Math.min(1.22, rawScale))));
@@ -17606,6 +17994,7 @@ class TrustNothingApp {
   }
 
   startLevel(idx, mode = 'normal') {
+    if(mode==='skyway'&&(idx!==0||this.mp.isConnected()))return;
     if(mode==='longhaul'&&(this.mp.isConnected()||!Number.isInteger(idx)||!LONG_ROUTES[idx]))return;
     if(mode==='midway'&&(this.mp.isConnected()||!Number.isInteger(idx)||!MID_ROUTES[idx]))return;
     this.input.clearAll();
@@ -17621,7 +18010,7 @@ class TrustNothingApp {
     this.levelHintUsed = false;
     this.paused = false;
     this.modalPaused = false;
-    const lv = mode==='longhaul'?longStage(idx):mode==='midway'?midStage(idx):mode==='kiln'?kilnStage():mode==='endless'?riftRegion(idx):mode === 'boss' ? bossStage(idx) : mode === 'archive' ? archiveStage(idx) : ALL_LEVELS[idx];
+    const lv = mode==='skyway'?skyStage():mode==='longhaul'?longStage(idx):mode==='midway'?midStage(idx):mode==='kiln'?kilnStage():mode==='endless'?riftRegion(idx):mode === 'boss' ? bossStage(idx) : mode === 'archive' ? archiveStage(idx) : ALL_LEVELS[idx];
     this.engine.lang = this.lang();
     this.engine.cameraZoom = this.save.data.settings.cameraZoom ?? 1.55;
     let ghostInputs = !this.engine.echoMode && !this.engine.bossMode && mode !== 'extra' && this.save.data.settings.ghostReplay !== false
@@ -17704,7 +18093,7 @@ class TrustNothingApp {
     this.root.querySelector('#overlay-pause').classList.toggle('hidden', !this.paused);
     if (this.paused) {
       const lv = this.engine.level;
-      const hasCheckpoint = !!this.engine.mid?.saved || (this.playMode === 'kiln' && (this.engine.kiln?.stop || 0) > 0);
+      const hasCheckpoint = !!this.engine.sky?.stop||!!this.engine.mid?.saved || (this.playMode === 'kiln' && (this.engine.kiln?.stop || 0) > 0);
       const pfs = this.root.querySelector('#btn-pause-from-start');
       const pr = this.root.querySelector('#btn-pause-restart');
       if (pfs) pfs.classList.toggle('hidden', !hasCheckpoint);
@@ -17729,6 +18118,7 @@ class TrustNothingApp {
 
   _onPlayerDeath(cause) {
     this.sessionDeaths += 1;
+    if(this.playMode==='skyway'){this.save.recordDeath(cause);return;}
     if(this.playMode==='endless'||this.playMode==='kiln'){
       if (this.playMode === 'kiln' && this.engine.level) {
         const id = this.engine.level.id;
@@ -17783,6 +18173,7 @@ class TrustNothingApp {
 
   _chapterLabel(lv){
     const zh=this.lang()==='zh-TW';
+    if(this.playMode==='skyway')return zh?'獨立關卡 · 3D':'Standalone · 3D';
     if(this.playMode==='kiln')return zh?'特別篇 · 磚窟':'Special · Kiln';
     if(this.playMode==='longhaul'){
       const book=Math.floor(this.currentLevelIdx/2);
@@ -17828,6 +18219,10 @@ class TrustNothingApp {
       stats.midway[lv.id]=Math.min(stats.midway[lv.id]||Infinity,levelElapsed);
       result.textContent=Object.keys(stats.midway).length+'/'+MID_ROUTES.length+' · PB '+stats.midway[lv.id].toFixed(2)+'s · S '+stageGoals(lv.id).s+'s';
       this.save.save();
+    } else if(this.playMode==='skyway'){
+      stats.skyway=Math.min(stats.skyway||Infinity,levelElapsed);
+      result.textContent=(zh?'個人最佳 ':'Personal best ')+stats.skyway.toFixed(2)+'s · S '+stageGoals(lv.id).s+'s';
+      this.save.save();
     } else if(this.playMode==='kiln'){
       stats.kiln=Math.min(stats.kiln||Infinity,levelElapsed);
       result.textContent=(zh?'磚窟機關道 · 最佳 ':'The Crooked Kiln · Best ')+stats.kiln.toFixed(2)+'s';
@@ -17870,7 +18265,7 @@ class TrustNothingApp {
       this.mp.sendClear(lv.id, levelElapsed, this.sessionDeaths);
       this._updateMpInGameBar();
     }
-    if (!['playtest','daily','echo','boss','archive','kiln','midway','longhaul'].includes(this.playMode)) {
+    if (!['playtest','daily','echo','boss','archive','kiln','skyway','midway','longhaul'].includes(this.playMode)) {
       if (this.sessionDeaths === 0 && ghostFrames.length > 0 && this.playMode !== 'extra' && !this.mp.isConnected()) {
         const rle = encodeRLEInputs(ghostFrames);
         if (rle) this.save.recordGhostReplay(lv.id, rle, levelElapsed);
@@ -17884,7 +18279,7 @@ class TrustNothingApp {
         this.save.recordFullSpeedrun(this.speedrunTotal);
       }
     }
-    const isFinal = !['playtest','daily','echo','boss','archive','kiln','midway','longhaul'].includes(this.playMode) && this.currentLevelIdx === ALL_LEVELS.length - 1;
+    const isFinal = !['playtest','daily','echo','boss','archive','kiln','skyway','midway','longhaul'].includes(this.playMode) && this.currentLevelIdx === ALL_LEVELS.length - 1;
     this.root.querySelector('#clear-title').textContent = isFinal ? this.t('allClearTitle') : this.t('levelClear');
     const extraInfo = isFinal && this.playMode === 'speedrun' ? `  •  ⚡ ${this.speedrunTotal.toFixed(2)}s` : '';
     const hintNote = noHint ? `  •  🧠 ${this.t('noHintBonus')}` : `  ${this.t('hintUsedNote')}`;
@@ -17907,6 +18302,8 @@ class TrustNothingApp {
       if (this.currentLevelIdx === 5) this.root.querySelector('#btn-next-level').textContent = this.t('modes');
     }
     if (this.playMode === 'echo' && this.currentLevelIdx === ALL_LEVELS.length-1) this.root.querySelector('#btn-next-level').textContent = this.t('mainMenu');
+    this.root.querySelector('#btn-clear-menu').hidden=this.playMode==='skyway';
+    if(this.playMode==='skyway')this.root.querySelector('#btn-next-level').textContent=this.t('mainMenu');
     if(this.playMode==='kiln'){
       this.root.querySelector('#btn-next-level').textContent=this.t('mainMenu');
       this.root.querySelector('#clear-stats').textContent=levelElapsed.toFixed(2)+'s · '+this.t('deaths')+' '+this.sessionDeaths;
@@ -17966,7 +18363,7 @@ class TrustNothingApp {
     if (this._hudEls.mode) {
       const showMode = this.playMode !== 'normal';
       const prefix=narrow?'':'SAVE ';
-      const modeTxt = this.engine.mid?prefix+this.engine.mid.stop+'/'+this.engine.mid.stops.length:this.engine.kiln?prefix+this.engine.kiln.stop+'/4':lv.rift?'#'+(lv.rift.n*2+Number(lv.rift.checked))+(lv.rift.mirror?' ←':' →'):showMode ? this.playMode.toUpperCase() : '';
+      const modeTxt = this.engine.sky?prefix+this.engine.sky.stop+'/2':this.engine.mid?prefix+this.engine.mid.stop+'/'+this.engine.mid.stops.length:this.engine.kiln?prefix+this.engine.kiln.stop+'/4':lv.rift?'#'+(lv.rift.n*2+Number(lv.rift.checked))+(lv.rift.mirror?' ←':' →'):showMode ? this.playMode.toUpperCase() : '';
       if (c.showMode !== showMode) {
         this._hudEls.mode.classList.toggle('hidden', !showMode);
         c.showMode = showMode;
@@ -18024,7 +18421,7 @@ class TrustNothingApp {
           const inp = this.input.sample();
           if (this.paused) { this.accumulator = 0; break; }
           const p = this.engine.player;
-          if (p.alive && !this.engine.cleared) {
+          if (!this.engine.sky&&p.alive && !this.engine.cleared) {
             if (this.trail.length >= 180) this.trail.shift();
             this.trail.push([p.x+10,p.y+12]);
           }
@@ -18851,6 +19248,7 @@ function boot() {
   if(new URLSearchParams(location.search).get('play')==='kiln'&&!location.hash&&!app.mp.isConnected())app.startLevel(0,'kiln');
   const params=new URLSearchParams(location.search);
   const mode=params.get('play'),long=mode==='longhaul';
+  if(mode==='3d'&&!location.hash&&!app.mp.isConnected())app.startLevel(0,'skyway');
   if((long||mode==='midway')&&!location.hash&&!app.mp.isConnected()){
     const i=(long?LONG_ROUTES:MID_ROUTES).findIndex((_,idx)=>(long?longId(idx):midId(idx))===params.get('stage'));
     app.startLevel(Math.max(0,i),mode);

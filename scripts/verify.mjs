@@ -68,7 +68,7 @@ const testJs = js.replace(
     buildArena, makeLevel, quickSolvabilityCheck, validateLevel, updateTraps,
     riftRegion, riftHit, editorStarter, LevelEditor,
     kilnStage, KILN_STOPS, midStage, MID_ROUTES, MIDWAY, midShapes,longStage,LONG_ROUTES,
-    FRONTS, SKY_TYPES, tickFront, exposedGround,
+    FRONTS, SKY_TYPES, tickFront, exposedGround, skyStage, SKY_ISLES, skyHazards,
     dailyRun, stageGoals, sanitizeTrials, FrameBudget, PAR_FRAMES, resolvePlatformState, applyPlatformAttributes, TrustNothingApp, bossStage, verifyAuthorRun, archiveStage, archivesOpen
   };
 })();`
@@ -91,7 +91,7 @@ console.log('Running Trust Nothing V4 verification suite...\n');
 check('Single-file HTML contains script, zero unclosed </script> & lean bundle (< 2 MB)', () => {
   const html = fs.readFileSync(path.join(ROOT, 'v2_trust_nothing.html'), 'utf8');
   const idxHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.ok(html.includes('<title>別相信任何東西 V4.3.0 | Trust Nothing</title>'), 'Title should be V4.3.0');
+  assert.ok(html.includes('<title>別相信任何東西 V4.4.0 | Trust Nothing</title>'), 'Title should be V4.4.0');
   assert.equal((html.match(/<\/script>/gi) || []).length, 1, 'Exactly one closing script tag');
   assert.ok(Buffer.byteLength(html, 'utf8') < 2_000_000, `v2_trust_nothing.html too large: ${Buffer.byteLength(html, 'utf8')}`);
   assert.ok(Buffer.byteLength(idxHtml, 'utf8') < 2_000_000, `index.html too large: ${Buffer.byteLength(idxHtml, 'utf8')}`);
@@ -2323,6 +2323,103 @@ check('Dual-platform architecture: resolvePlatformState, applyPlatformAttributes
   assert.ok(!/,\s*@media/.test(css), 'styles.css must not contain stray comma before @media');
 });
 
+check('Skyway: W and arrows move in depth, independent jump latch, analog stick, D-pad and 2D handoff',()=>{
+  const cfg=T.createDefaultSettings(),input=new T.InputManager(cfg),before=JSON.stringify(cfg);
+  input.skyMode=true;
+  const down=code=>input._handleKeyDown({code,preventDefault(){}});
+  down('KeyW');down('ArrowLeft');
+  const sample=input.sample();
+  assert.equal(sample.axisZ,1);assert.equal(sample.axisX,-1);assert.equal(sample.jumpPressed,false);
+  down('Space');input._handleKeyUp({code:'Space'});
+  assert.ok(input.sample().jumpPressed);assert.ok(!input.sample().jumpPressed);
+  input.clearAll();down('ArrowDown');assert.equal(input.sample().axisZ,-1);
+  input.clearAll();input.touchAxis={x:.3,y:-.4};
+  assert.ok(input.sample().axisZ>input.sample().axisX&&input.sample().axisX>0);
+  input.clearAll();
+  try{
+    sandbox.navigator={getGamepads:()=>[{axes:[0,0],buttons:{12:{pressed:true}}}]};
+    const gp=input.sample();assert.equal(gp.axisZ,1);assert.ok(!gp.jumpPressed);
+  }finally{delete sandbox.navigator;}
+  input.skyMode=false;down('KeyW');assert.ok(input.sample().jumpPressed);
+  assert.equal(JSON.stringify(cfg),before);
+});
+
+// Use only device inputs; no teleporting between islands or changing trap state.
+function skyRun(touch=false,retry=false,bait=false,margin=1.1){
+  const g=new T.GameEngine({isTouchDevice:touch}),im=new T.InputManager(T.createDefaultSettings());
+  im.skyMode=true;g.loadLevel(T.skyStage(),false,[132]);
+  const seen=new Set(),retried=new Set(),respawns=[];
+  let deaths=0;
+  for(let n=0;n<2400&&!g.cleared;n++){
+    const p=g.player,s=g.sky,z=p.z;
+    if(!p.alive){
+      if(!retry)return {z,x:p.x,cause:p.deathCause,pad:s.pad,events:s.events};
+      g.step({},T.FIXED_DT);
+      if(g.player.alive){respawns.push(g.player.z);deaths++;}
+      continue;
+    }
+    if(p.onGround)seen.add(s.pad);
+    const target=z<34?1.7:z<49?(bait?4:-2.2):z<58?-4.9:z<72?-.65:z<89?1.5:z<109?-1.5:0;
+    const wait=z>25.8&&z<28&&s.events.relay<3.2;
+    const steer=Math.abs(target-p.x)<.28?0:Math.sign(target-p.x);
+    const leap=s.pad!==14&&p.onGround&&z>=T.SKY_ISLES[s.pad].b-margin;
+    let dx=steer,dz=wait?0:1,jump=leap;
+    if(retry&&s.stop&&!retried.has(s.stop)){
+      dx=1;dz=0;jump=false;
+      if(!p.onGround)retried.add(s.stop);
+    }
+    if(touch){
+      im.touchAxis={x:dx,y:-dz};im.setTouch('jump',jump);
+    }else{
+      im.keysDown.clear();
+      if(dx)im.keysDown.add(dx>0?'KeyD':'KeyA');
+      if(dz)im.keysDown.add('KeyW');
+      if(jump)im.keysDown.add('Space');
+    }
+    g.step(im.sample(),T.FIXED_DT);
+  }
+  return {clear:g.cleared,seen:[...seen],deaths,respawns,stop:g.sky.stop,gate:g.sky.exitX,
+    ghosts:g.ghostFrames.length,time:g.levelElapsed,z:g.player.z};
+}
+check('Skyway: complete keyboard and touch crossings, both checkpoints, fake route and moving gate',()=>{
+  for(const touch of [false,true]){
+    for(const margin of [.65,1.1,1.5]){
+      const run=skyRun(touch,false,false,margin);
+      // A moving gate can be entered before it reaches its leftmost stop.
+      assert.ok(run.clear&&run.stop===2&&Math.abs(run.gate)<.3&&!run.ghosts,JSON.stringify(run));
+      assert.equal(run.seen.length,13);
+    }
+    const retry=skyRun(touch,true);
+    assert.ok(retry.clear&&retry.deaths===2,JSON.stringify(retry));
+    assert.deepEqual(retry.respawns,[37,75]);
+    const bait=skyRun(touch,false,true);
+    assert.ok(bait.cause==='pit'&&bait.events.pad6,JSON.stringify(bait));
+  }
+});
+
+check('Skyway: warning before damage, blink-free retries, independent save and solo guard',()=>{
+  const g=new T.GameEngine();g.loadLevel(T.skyStage());
+  let warned=false;
+  for(let i=0;i<150&&g.player.alive;i++){
+    g.step({forward:true,jumpPressed:i===45},T.FIXED_DT);
+    if(T.skyHazards(g.sky)[0].warn)warned=true;
+  }
+  assert.ok(warned);assert.equal(g.player.deathCause,'spike');
+  g.resetLevel();assert.equal(g.sky.stop,0);assert.equal(g.player.z,0);
+  assert.equal(T.skyHazards(g.sky)[0].h,0);
+  g.loadLevel(T.ALL_LEVELS[0]);assert.equal(g.sky,null);
+  const app=new T.TrustNothingApp(),menu={};
+  app.root={querySelector:id=>id==='#btn-clear-menu'?menu:{classList:{remove(){},add(){}}}};
+  const base=JSON.stringify(app.save.data.clearedLevels);
+  app.playMode='skyway';app.engine.level=T.skyStage();app._onLevelClear(29);app._onLevelClear(40);
+  assert.equal(menu.hidden,true);
+  assert.equal(T.sanitizeTrials(app.save.data.trials).skyway,29);
+  assert.equal(T.sanitizeTrials({skyway:-3}).skyway,undefined);
+  assert.equal(JSON.stringify(app.save.data.clearedLevels),base);
+  app.mp.isConnected=()=>true;app.playMode='normal';app.startLevel(0,'skyway');
+  assert.equal(app.playMode,'normal');
+});
+
 check('Kiln: 40 full single-jump runs through moving masonry, gravity and the escaping door',()=>{
   const edges=[1380,1500,1620,1740,1940,2780,3570,3690,3810,4360,4730];
   for(const touch of [false,true])for(const hold of [11,13,17,22])for(const lead of [45,55,65,75,85]){
@@ -2712,7 +2809,7 @@ check('V4.1.2: SoundEngine bus/limiter graph, on-demand voice fetch retry, chapt
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8'));
   assert.ok(manifest.description.includes('82'), 'manifest description should mention 82 traps');
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  assert.ok(sw.includes("trust-nothing-v4-3-0"), 'sw.js should bump cache to trust-nothing-v4-3-0');
+  assert.ok(sw.includes("trust-nothing-v4-4-0"), 'sw.js should bump cache to trust-nothing-v4-4-0');
   assert.ok(sw.includes('.mp3'), 'sw.js should cache .mp3 audio bank clips');
 });
 

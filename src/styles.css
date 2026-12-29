@@ -1930,7 +1930,20 @@
       #game-root[data-touch-active="true"][data-touch-layout="docked"][data-orientation="landscape"] #thumb-arc{gap:5px;grid-template-columns:repeat(2,48px)}
       #game-root[data-touch-active="true"][data-touch-layout="docked"][data-orientation="landscape"] #thumb-arc .tc-ctx-row{gap:2px}
     }
-    #screen-menu .tn-menu-grid #btn-continue{grid-column:1/-1}
+    #screen-menu .tn-menu-grid #btn-continue,
+    body #screen-menu .tn-menu-grid button#btn-skyway:not(#btn-continue){grid-column:span 3}
+    #screen-menu #btn-skyway{
+      color:#f1fcff;background:linear-gradient(155deg,#087987,#314b9b);
+      border-color:#6be9ef;box-shadow:inset 0 2px #aaf7ff40,0 3px #122f5a;
+      white-space:normal;line-height:1.2
+    }
+    #screen-menu #btn-skyway:hover{filter:brightness(1.18)}
+    #btn-clear-menu[hidden]{display:none}
+    #game-root.sky-mode #joystick-visual::before,
+    #game-root.sky-mode #joystick-visual::after{
+      content:'▲';position:absolute;inset:4% 0 auto;text-align:center;color:#d1f6ff99;font-size:14px
+    }
+    #game-root.sky-mode #joystick-visual::after{content:'▼';inset:auto 0 4%}
     body[data-orientation="landscape"] #screen-menu{justify-content:flex-start}
     @media(max-height:430px) and (orientation:landscape){
       #screen-menu .tn-menu-grid .tn-btn{min-height:38px;padding:4px;font-size:clamp(.69rem,1.5vw,.9rem);white-space:normal}

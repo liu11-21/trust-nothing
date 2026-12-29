@@ -251,6 +251,14 @@ class GameRenderer {
     const vw = this.viewport ? this.viewport.worldWidth : VIEW_W;
     const vh = this.viewport ? this.viewport.worldHeight : VIEW_H;
     const topY = Math.max(10, Math.round(this.safeTopLogical || 0) + 6);
+    if(engine.sky){
+      this.viewport?.beginFrame('#87dafa');
+      ctx.save();
+      drawSkyway(ctx,engine,vw,vh,this.settings,quality);
+      ctx.restore();
+      this.viewport?.endFrame();
+      return;
+    }
 
     if (this.viewport) this.viewport.beginFrame(pal.skyBot);
     ctx.save();
