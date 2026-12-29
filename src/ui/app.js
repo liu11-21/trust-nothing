@@ -452,7 +452,7 @@ class TrustNothingApp {
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
             <div class="tn-menu-brand">
-              <div class="tn-badge">V4.6.0 • 118 STAGES + 2.5D • 6 BOSSES • ∞</div>
+              <div class="tn-badge">V4.7.0 • 118 STAGES + 2.5D • 6 BOSSES • ∞</div>
               <div class="tn-logo-row">
                 <canvas id="arcade-miner" class="tn-arcade-art" width="18" height="18" aria-hidden="true"></canvas>
                 <h1 id="menu-title" class="tn-title"></h1>
@@ -1045,7 +1045,7 @@ class TrustNothingApp {
       g.fillStyle=pal.tileMain;g.fillRect(0,555,1200,75);
       g.fillStyle=pal.tileTop;g.fillRect(0,555,1200,12);
       g.fillStyle='rgba(248,250,252,0.88)';g.font='bold 20px monospace';
-      g.fillText('TRUST NOTHING V4.6.0  ·  liu11-21.github.io/trust-nothing',60,602,1080);
+      g.fillText('TRUST NOTHING V4.7.0  ·  liu11-21.github.io/trust-nothing',60,602,1080);
       if(cart)g.drawImage(this.root.querySelector('#arcade-miner'),896,205,216,216);
       else this.renderer._drawPipo(g,904,252,1,1,'run1',9,1,1,0,this.save.data.settings.skin||false);
       const link=document.createElement('a');
@@ -1628,6 +1628,7 @@ class TrustNothingApp {
           return `<button class="tn-level-card ${best?'cleared':''}" data-mid="${i}" ${locked?'disabled':''}>
             ${label}
             <div class="tn-lv-id">${id}${best?' ✓':''}</div><div class="tn-lv-name">${route[zh?0:1]}</div>
+            ${long?'<div class="tn-lv-meta">'+route[zh?4:5]+'</div>':''}
             ${forecastLabel(Array.from({length:long?6:2},(_,n)=>passageWeather(k,long,i,n)),zh)}
             <div class="tn-lv-meta">${long?(route[2].length-2)+(zh?' 區 · ':' rooms · '):''}${best?'PB '+best.toFixed(2)+'s · S '+sGoal+'s':'S '+sGoal+'s'}</div></button>`;
         }).join('')).join('');

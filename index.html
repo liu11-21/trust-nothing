@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>別相信任何東西 V4.6.0 | Trust Nothing</title>
+  <title>別相信任何東西 V4.7.0 | Trust Nothing</title>
   <style>
     :root {
       color-scheme: dark;
@@ -2228,13 +2228,13 @@ const PAR_FRAMES = {"1-1":437,"1-2":285,"1-3":279,"1-4":306,"1-5":389,"1-6":325,
 function stageGoals(id) {
   if(id==='2.5D-1')return {plus:45,s:65,a:115};
   if(/^L[1-3]-[1-2]$/.test(id)){
-    const route=LONG_ROUTES[(+id[1]-1)*2+Number(id[3])-1][2];
-    const plus=Math.ceil(route.length*1.75+(route.match(/[PWRBC]/g)||[]).length*1.65);
+    // Variable corridors, lifts, shutters and train waits no longer scale
+    // with character count. Both ground-only device runs must fit the par.
+    const plus=[55,74,88,102,100,108][(+id[1]-1)*2+Number(id[3])-1];
     return {plus,s:plus+18,a:plus*2};
   }
   if(/^M[1-3]-[1-4]$/.test(id)){
-    const score=MID_ROUTES[(Number(id[1])-1)*4+Number(id[3])-1][2];
-    const plus=Math.ceil(score.length*1.65+(score.match(/[PWR]/g)||[]).length*1.5+2);
+    const plus=[31,30,30,36,34,33,34,35,43,43,50,60][(Number(id[1])-1)*4+Number(id[3])-1];
     return {plus,s:plus+10,a:plus*2};
   }
   const seconds = (PAR_FRAMES[id] || 480) / 60;
@@ -2485,7 +2485,7 @@ function drawWarden(ctx,g,reduced) {
 const TRANSLATIONS = {
   'zh-TW': {
     title: '別相信任何東西',
-    subtitle: 'TRUST NOTHING · V4.6.0',
+    subtitle: 'TRUST NOTHING · V4.7.0',
     tagline: '每一塊地板都在說謊，連旁白也在等你犯錯',
     play: '開始遊戲',
     continue: '繼續遊戲',
@@ -2787,7 +2787,7 @@ const TRANSLATIONS = {
   },
   en: {
     title: 'Trust Nothing',
-    subtitle: '別相信任何東西 · V4.6.0',
+    subtitle: '別相信任何東西 · V4.7.0',
     tagline: 'Every floor lies — and the narrator is rooting against you.',
     play: 'Play Game',
     continue: 'Continue',
@@ -8022,10 +8022,10 @@ function passageFronts(lv,stops,pack,long,i){
   for(let j=1;j<edges.length;j++){
     const a=edges[j-1]+90,b=edges[j]-145;
     const count=long?2:1;
+    const cut=a+(b-a)*(.32+.36*passageDice(i,j,61));
     for(let n=0;n<count;n++){
       const kind=passageWeather(pack,long,i,(j-1)*count+n);
-      out.push({kind,from:a+(b-a)*n/count,
-        until:a+(b-a)*(n+1)/count-(n<count-1?125:0),force:long ? 1 : .88});
+      out.push({kind,from:n?cut:a,until:n<count-1?cut-125:b,force:long ? 1 : .88});
     }
   }
   return out;
@@ -8336,9 +8336,15 @@ class GameEngine {
       cy = Math.max(0, Math.min(maxCamY, focusY));
     }
     if(this.mid){
-      const floor=this.mid.rooms.reduce((y,r)=>y+(r.kind==='U'?-60:r.kind==='N'?60:0)*
-        Math.max(0,Math.min(1,(this.player.x-r.x-30)/240)),480);
+      const floor=this.mid.rooms.reduce((y,r)=>y+r.rise*
+        Math.max(0,Math.min(1,(this.player.x-r.x-(r.kind==='A'?100:30))/240)),480);
       cy=floor-112-visH*.5;
+      // Frame both paths over the canal, including at maximum touch zoom.
+      // Use the bridge position, not Pipo's jump height, to avoid bobbing.
+      for(const r of this.mid.rooms)if(r.kind==='Y'){
+        const d=this.player.x+10-r.x;
+        cy+=48*Math.max(0,Math.min(1,d/145,(780-d)/145));
+      }
       cx=Math.max(0,Math.min(levelW-visW,this.player.x+10-visW*.38));
     }
     if(this.level[KILN]){
@@ -8649,7 +8655,11 @@ class GameEngine {
     }
     const box = { x, y, w, h };
     for (const t of this.traps) {
-      if (t.active && t.solid && t.id !== ignoreTrapId && rectsOverlap(box, t)) return true;
+      if (t.active && t.solid && t.id !== ignoreTrapId && rectsOverlap(box, t)) {
+        // A fractional floor snap must not turn a flush carriage into a wall.
+        if(this.mid&&t.props.passageDeck&&y+h<=t.y+.05)continue;
+        return true;
+      }
     }
     return false;
   }
@@ -11242,79 +11252,137 @@ function stepKiln(g,dt){
 }
 
 // === MODULE: src/levels/midway.js ===
-// Each score is a continuous brick corridor. | is a safe landing, not a load.
+// Hand-scored passages. A bar marks a safe bay. A dot is an intentional
+// rest. Each cue is bound to a room index, never to its danger or its art.
+// h: hesitation/turn, j: jump, l: landing, b: behind, s: sound,
+// r: fast run, e: watching eyes, d: detached shadow.
 const MIDWAY=Symbol('midway');
 const MID_BOOK=[['磚縫之間','Hairline Cracks'],['盲區劇場','Blind Theatre'],['機關謝幕','Curtain Call']];
 const MID_ROUTES=[
-  ['磚縫會呼吸','Breathing Bricks','FKPTI|SFNKP'],
-  ['回程車票','Return Ticket','TPUFR|DINKF'],
-  ['屋頂的邀請','Roof Party','KIUTDP|FRNSK'],
-  ['第二聲才算','Second Click','WFDISR|PKFTE'],
-  ['布幕後面','Behind the Drapes','RFUPTD|INWKSF'],
-  ['隧道視差','Tunnel Parallax','ISKTWF|PUFDNR'],
-  ['被偷走的影子','Stolen Shadow','DFRUIST|WNKPEF'],
-  ['門後還有門','Door after Door','UEKFNRP|SDTFWE'],
-  ['倒帶工廠','Rewind Works','WRFDUKT|SNPIWRE'],
-  ['左右為難','Between Teeth','DSIURWPF|KNTSDRE'],
-  ['最後一個破綻','The Last Tell','PFWEUDRS|TIKNFWDE'],
-  ['謝幕也別信','Never Trust the Bow','EDUWRFKST|PNDSRWKFE']
+  ['磚縫會呼吸','Breathing Bricks','FK.MUF|PNTMLF','1b 3e 7h 11l'],
+  ['回程車票','Return Ticket','TRU.F|RNDKHS','0s 1h 4j 7b 10r'],
+  ['屋頂的邀請','Roof Party','IUTM.JF|SNIHU','0l 3r 5d 8b'],
+  ['第二聲才算','Second Click','WOFDS|.IKCNEP','1r 2j 6s 8h 10e'],
+  ['布幕後面','Behind the Drapes','RFUMCTD|IN.KSF','0h 3e 5b 9l 12d'],
+  ['隧道視差','Tunnel Parallax','LSNTF|P.UTMDNR','0j 3s 6e 9r 11b'],
+  ['被偷走的影子','Stolen Shadow','DFRU.OSH|WNMFE','0d 2h 4e 6l 11b'],
+  ['門後還有門','Door after Door','?MK.?N|SFUTE<W','0s 4b 7l 9r 11e'],
+  ['倒帶工廠','Rewind Works','RUFDRK|.NPRLOWE','0h 3l 7d 9b 11r 13e'],
+  ['左右為難','Between Teeth','DSIUR.WPF|KJNDHE','0j 3b 5s 7h 11r 14d'],
+  ['最後一個破綻','The Last Tell','PFM.UDR|STIKOBNWE','0e 2b 4l 8r 11s 14h'],
+  ['謝幕也別信','Never Trust the Bow','EMDUWRF|KST<PNDSRWKFE','1d 4h 6j 10e 12b 15r 18l']
 ];
 const midId=i=>'M'+(1+Math.floor(i/4))+'-'+(1+i%4);
 const LONG_BOOK=[['風塔渡口','Windward Crossing'],['雨幕鐘樓','Bells in the Rain'],['極夜列車','Midnight Express']];
 const LONG_ROUTES=[
-  ['遠岸的信號','The Far Signal','FKBUTHIN|RJCWDSFE|BIFPKHNT'],
-  ['借來的橋','Borrowed Bridge','IUTJCFKNS|DWRHEFPB|KSJUNCBFR'],
-  ['雨落三次','Third Raindrop','BHUIWTFNCK|JRDSEBFHI|CTUFPNWKJE'],
-  ['背面的鐘聲','After the Bell','WUFRCHDNTK|EJIBSKWTRH|FCPUDJENBR'],
-  ['未停靠的月台','Passing Station','JDBRHUIEFNC|SBWCFTKHREP|CUJNBWKDSEH'],
-  ['只剩一站','One Last Stop','EBUKIJWRNFCH|DCFSBUTHWNJR|IHKRCBEJWFDS']
+  ['遠岸的信號','The Far Signal','VUFK.VNT|UKVIMVNFDU|.VKSNFV','0j 3b 4e 9l 11r 15s 20d 22b','浮島與逆向路標','Islands & false arrows'],
+  ['借來的橋','Borrowed Bridge','YMTFYR|DN.YFMSKYUNT|YIMFYRKU','0b 2s 5h 8e 11l 15r 20d 23j','雙層斷橋','Split-level bridges'],
+  ['雨落三次','Third Raindrop','NQIFDQ.SNQU|QTMRQFU|.SQNHFQUTQD','1h 4j 6e 10b 14s 20r 23l 25d','水鏡與逆流','Mirror drains'],
+  ['背面的鐘聲','After the Bell','GATJNGCFN|AJGWN<TNGJNC|GAFNGWJNC','0h 1e 4b 7j 10s 15d 18r 23h 25l','升降鐘樓與齒輪','Clockwork lifts'],
+  ['未停靠的月台','Passing Station','XTHUFXR.MKXN|SBXFTKHX|.UXRNBXTKSDHX','0h 3l 5s 7d 10r 13b 18e 22j 26h 31b','列車進站與車頂','Arriving trains'],
+  ['只剩一站','One Last Stop','EZUKD.RNFZCE|ZFSBUZTHWNR|<DZKRCBEZWFDS','0e 3l 5s 9r 11b 14j 18d 21h 25e 28b 33r','假終點與追鋸','False exits & pursuit']
+];
+const LONG_TIPS=[
+  ['風向標不一定指向落腳處，先看浮島的邊緣。','Trust the island edges, not the arrows.'],
+  ['橋面可能縮回去。走下層水道也能從另一端跳出。','The deck can retract. Follow the canal and jump out at the far end.'],
+  ['水底的光會先亮。等最後一股水柱退下再走。','Watch the reflection. Let the last jet drain before crossing.'],
+  ['站上銅板搭升降梯。別數鐘聲，看齒輪是否真的收回。','Ride the brass lift. Watch the gears, not the bells.'],
+  ['等車窗亮起、車頂與月台齊平再走。','Wait for lit windows and a roof level with the platform.'],
+  ['別停在假終點。遇到橫閘，踩亮開關再退回箭頭。','Run past false exits. Trip the shutter switch and back up to the arrow.']
 ];
 const longId=i=>'L'+(1+Math.floor(i/2))+'-'+(1+i%2);
 const longStage=i=>midStage(i,true);
+// Stable local variation. No wall clock, retry counter or global random state.
+function passageDice(route,n,salt){
+  let v=Math.imul(route+13,15731)^Math.imul(n+31,789221)^Math.imul(salt+7,1376312589);
+  v=Math.imul(v^(v>>>16),0x45d9f3b);
+  return ((v^(v>>>16))>>>0)/4294967296;
+}
 function midStage(i,long=false){
-  const [nameZh,nameEn,score]=(long?LONG_ROUTES:MID_ROUTES)[i],pack=Math.floor(i/(long?2:4));
-  const width=12+12*score.length,height=24,tiles=buildArena(width,height,height-1);
-  const rooms=[],traps=[];
-  let floor=16;
-  const stops=[];
-  for(let n=-1;n<=score.length;n++){
-    const col=6+n*12,kind=score[n]||'-',x=col*30,y=floor*30;
-    const roof=floor-(kind==='T'?5:kind==='I'||kind==='U'?10:7+(i+n+4)%3);
-    for(let j=0;j<12;j++){
-      const c=col+j;if(c<1||c>=width-1)continue;
-      const step=j>=5?(kind==='U'?-2:kind==='N'?2:0):0;
-      fillRect(tiles,c,1,1,roof-1);
-      fillRect(tiles,c,floor+step,1,height-floor-step);
+  const [nameZh,nameEn,score,cues]=(long?LONG_ROUTES:MID_ROUTES)[i],pack=Math.floor(i/(long?2:4));
+  const events=new Map(cues.split(' ').map(s=>[Number(s.slice(0,-1)),s.slice(-1)]));
+  const rooms=[],traps=[],stops=[],sections=[];
+  let floor=16,col=6;
+  for(let n=0;n<score.length;n++){
+    const kind=score[n],dice=s=>passageDice(i+(long?12:0),n,s);
+    const lead=Math.floor(dice(1)*4),wide={Y:25,X:17,A:15,Z:17,L:16,'.':6}[kind];
+    const span=kind==='|'?13:(wide||('UTNIMFV'.includes(kind)?10:12))+lead+Math.floor(dice(2)*5);
+    const start=col*30,x=start+lead*30,y=floor*30,end=start+span*30;
+    const rise=kind==='A'?-4:kind==='U'?-2:kind==='N'?2:0;
+    const open=kind==='V'||kind==='X'||(long&&kind!=='T'&&dice(3)<[.72,.65,.28,.16,.58,.32][i]);
+    const roof=Math.max(1,open?1:floor-(kind==='T'?5:kind==='A'?13:8+Math.floor(dice(4)*4)));
+    const split=col+lead+(kind==='A'?10:5);
+    sections.push({col,span,floor,rise,split,roof,kind});
+    col+=span;
+    if(kind==='|'){stops.push({x:start+180,y});continue;}
+    floor+=rise;
+    const veil=!open&&kind!=='A'&&dice(5)<[.24,.55,.41][pack];
+    const sends=!!score[n+1]&&!'|.YAXZ'.includes(score[n+1])&&
+      ((i===0&&!long&&n===0)||('FIUNBH'.includes(kind)&&dice(6)<.73));
+    const r={kind,x,y,start,end,roof:roof*30,rise:rise*30,veil,n,long,pack,sends,
+      rate:.84+dice(7)*.26,trip:Math.floor(dice(8)*39),mask:Math.floor(dice(9)*3),
+      wire:Math.floor(dice(10)*3),late:dice(11)>.48,open,
+      cover:Math.floor(dice(12)*114)+65,flare:.29+dice(13)*.33};
+    if(!long&&i===0&&n===1){r.wire=0;r.flare=.4;}
+    // A barred saw needs headroom before the jump. A visibly counterweighted
+    // hammer can drop again after the apparent end of its ordinary stroke.
+    if(kind==='H'&&(!long||r.late))r.canopy=1.09+dice(16)*.82;
+    if(('BC'.includes(kind)&&!long)||(kind==='W'&&r.late&&pack===2))
+      r.echo=1.84+dice(17)*.34;
+    if(kind==='<'){
+      r.gate=traps.length;
+      traps.push({id:'gate'+n,type:'invisible_platform',x:x+242,y:r.roof,w:40,h:y-r.roof,props:{solid:true,passageDeck:true}});
     }
-    if(kind==='-')continue;
-    if(kind==='|'){stops.push({x:x+180,y});continue;}
-    if(kind==='U')floor-=2;
-    if(kind==='N')floor+=2;
-    if(kind==='I')fillRect(tiles,col+4,floor-2,4,2);
-    if(kind==='F')carvePit(tiles,col+5,3,floor);
-    if(kind==='N')carvePit(tiles,col+6,2,floor);
-    const veil=(long?(n+i)%4!==0:pack===2||((n+i)%3<=pack));
-    const sends='FI'.includes(kind)||(pack>0&&kind==='U')||(pack===2&&kind==='N')||(long&&'BH'.includes(kind));
-    rooms.push({kind,x,y,roof:roof*30,veil,n,long,pack,sends:sends&&!!score[n+1]&&score[n+1]!=='|'});
-    if('FEI'.includes(kind))traps.push(scareAt('mask'+n,x+65,y-84,(n+i)%3));
+    if(kind==='X'||kind==='A'){
+      r.deck=traps.length;
+      traps.push({id:'ride'+n,type:'invisible_platform',x:x+(kind==='X'?150:90),y,
+        w:kind==='X'?240:210,h:24,props:{solid:kind==='A',passageDeck:true}});
+    }
+    const cue=events.get(n);
+    if(cue){
+      r.cue=cue;r.prop=traps.length;
+      r.mark=Math.min(end-x-42,Math.round(42+dice(14)*('be'.includes(cue)?112:210)));
+      const t=scareAt('mask'+n,x+r.mark,y-84,Math.floor(dice(15)*3),true);
+      t.props.effect=cue;traps.push(t);
+    }
+    rooms.push(r);
   }
+  const width=col+7,height=Math.max(26,...sections.map(s=>s.floor+7)),tiles=buildArena(width,height,height-1);
+  fillRect(tiles,1,16,5,height-16);
+  fillRect(tiles,col,floor,6,height-floor);
+  for(const s of sections){
+    const {col,span,split,roof,rise,floor:f,kind:k}=s;
+    fillRect(tiles,col,1,span,roof-1);
+    for(let c=col;c<col+span;c++){
+      const top=f+(c>=split?rise:0);
+      fillRect(tiles,c,top,1,k==='V'?2:height-top);
+    }
+    const base=split-(k==='A'?10:5);
+    if(k==='I')fillRect(tiles,base+4,f-2,4,2);
+    if(k==='L')fillRect(tiles,base+4,f-1,9,1);
+    if(k==='V')fillRect(tiles,col,height-1,span,1,0);
+    if(k==='F'||k==='V')carvePit(tiles,base+5,3,f);
+    if(k==='N')carvePit(tiles,base+6,2,f);
+    if(k==='X')carvePit(tiles,base+5,8,f);
+    if(k==='Y'){
+      fillRect(tiles,base+4,f,17,2,0);
+      fillRect(tiles,base+7,f,6,1);
+    }
+  }
+  const hints=long?LONG_TIPS[i]:['看磚縫的鉚釘，注意燈號和腳下的接力線。停下來也可能觸發機關。','Check seam rivets and relay lights. Standing still can also trip a trap.'];
   const lv=makeLevel({id:long?longId(i):midId(i),chapter:(long?[1,2,6]:[3,5,6])[pack],index:i%(long?2:4)+1,nameZh,nameEn,
-    hintZh:'聽接力鈕的第二聲。磚縫漏光的地板要跳，壓牆先引出再走。靠近前景可看穿它，綠燈可復活。',
-    hintEn:'Wait for the second click. Jump split seams, bait the presses and move close to see through pillars. Green lamps save.',
-    width,height,tiles,traps,spawn:{x:72,y:454},exit:{x:(width-4)*30,y:floor*30-48,w:36,h:48}});
-  if(long){
-    lv.hintZh='兩座綠燈塔可以復活。雙錘會回敲，掃地鋸要跳，頭頂成排的銅鈴下別跳。落地聽見接力聲，先看下一段。';
-    lv.hintEn='Two beacons save. Wait for both hammers, jump the low blades and walk beneath bells. A relay click warns of teeth ahead.';
-  }
-  lv[MIDWAY]={rooms,save:stops[0],stops,pack,long};
+    hintZh:hints[0],hintEn:hints[1],width,height,tiles,traps,spawn:{x:72,y:454},exit:{x:(width-4)*30,y:floor*30-48,w:36,h:48}});
+  lv[MIDWAY]={rooms,save:stops[0],stops,pack,long,route:i};
   lv[FRONTS]=passageFronts(lv,stops,pack,long,i);
   return lv;
 }
 function resetMid(g){
-  const {rooms,save,pack,stops,long}=g.level[MIDWAY],stop=g.mid?.stop||0;
-  g.mid={saved:stop>0,stop,stops,save,pack,long,rooms:rooms.map(r=>({...r,time:0,stage:0,jumped:false,sent:false,signal:0}))};
-  if(stop){const cp=stops[stop-1];g.player.x=cp.x-10;g.player.y=cp.y-26;}
+  const plan=g.level[MIDWAY],stop=g.mid?.stop||0;
+  g.mid={...plan,saved:stop>0,stop,rooms:plan.rooms.map(r=>({...r,time:0,stage:0,jumped:false,sent:false,signal:0,still:0,seen:false,ride:0}))};
+  if(stop){const cp=plan.stops[stop-1];g.player.x=cp.x-10;g.player.y=cp.y-26;}
 }
+const MID_BEATS={P:[.31,.86],W:[.31,1.02],K:[.32],S:[.32,.58],D:[.42],R:[.34,1.15],
+  B:[.31,.84,1.17],H:[.23],C:[.24,.73,1.37],E:[.46],O:[.47],Q:[.44,1.28],G:[.5,1.45],Z:[.57]};
 // Drawing and damage consume the same moving geometry. Warning marks never collide.
 function midShapes(r){
   const {kind:k,x,y,roof,time:t}=r,shapes=[];
@@ -11354,12 +11422,17 @@ function midShapes(r){
     press(209,.31,.32);press(128,.84,.64);
     teeth(257,y,2,false,36*pulse(1.17,.66));
   }
+  if(r.echo)press(177,r.echo,1.04);
   if(k==='H'){
+    if(r.canopy&&t<r.canopy){
+      const h=51*Math.min(1,(r.canopy-t)/.22);
+      teeth(91,y-113,6,true,h);
+    }
     const slide=Math.min(1,Math.max(0,(t-.23)/.54));
     shapes.push({kind:'blade',x:x+231-65*slide,y:y-33,w:32,h:32});
     teeth(201,y,1,false,27*pulse(.53,.75));
   }
-  if(k==='J'){
+  if(k==='J'||k==='M'){
     // Walking never triggers the upper comb; a jump closes the trap.
     if(r.jumped)teeth(60,y-113,8,true,64);
   }
@@ -11367,15 +11440,77 @@ function midShapes(r){
     press(126,.24,.35);press(236,.73,.44);
     press(164,1.37,.53);
   }
+  if(k==='L'&&r.landed)teeth(300,y-30,2,false,Math.min(30,r.landed*135));
+  if(k==='O'&&r.bait)teeth(r.bait,y,2,false,32*pulse(.47,.68));
+  if(k==='G'&&t>.5&&t<2.44){
+    const swing=Math.sin((t-.5)*Math.PI/1.94);
+    shapes.push({kind:'blade',x:x+166+66*Math.cos((t-.5)*Math.PI*2/1.94),y:y-152+119*swing,w:32,h:32});
+  }
+  if(k==='Q'){
+    const jet=(u,start)=>{
+      const h=112*pulse(start,.34);
+      if(h>1)shapes.push({kind:'jet',x:x+u,y:y-h,w:34,h});
+    };
+    jet(143,.44);jet(231,1.28);
+    if(r.late)jet(165,2.04);
+  }
+  if(k==='Z'&&t>.57&&t<2.78){
+    shapes.push({kind:'blade',x:x+20+(t-.57)*185,y:y-32,w:32,h:32});
+  }
   if(k==='E')teeth(180,y,2,false,36*pulse(.46,1.35));
   if(k==='U'||k==='I')teeth(30,roof,3,true);
   if(k==='N')teeth(238,y+60,1,false,26);
   if(r.signal){
-    const lift=Math.max(0,Math.min(1,(r.signal-.4)/.14,(1.58-r.signal)/.16));
-    teeth(88,y,1,false,38*lift);
-    if(r.long&&r.pack>0)teeth(121,y,1,false,29*Math.max(0,Math.min(1,(r.signal-.82)/.14,(1.58-r.signal)/.16)));
+    const age=r.signal-r.flare;
+    const lift=Math.max(0,Math.min(1,age/.14,(1.18-age)/.16));
+    teeth(88+r.wire*19,y,1,false,38*lift);
+    if(r.wire===1)teeth(151,y,1,false,29*Math.max(0,Math.min(1,(age-.41)/.14,(1.18-age)/.16)));
   }
   return shapes;
+}
+// Cues only drive non-solid props. No cue can feed a signal or change
+// collision, and no player behaviour is sampled outside this visit.
+function passageScare(g,r,d,input){
+  const p=g.player,t=g.traps[r.prop],k=r.cue;
+  if(d< -90||p.x>r.end+90){
+    if(t.phase===2){t.triggered=false;t.phase=0;r.seen=false;}
+    r.air=false;return;
+  }
+  if(d<0||p.x+10>=r.end||r.seen)return;
+  if(!p.onGround)r.air=true;
+  const hit=k==='j'?input.jumpPressed:k==='l'?r.air&&p.onGround:
+    k==='h'?r.still>.21||input.left&&d>24:k==='r'?p.vx>208&&d>r.mark:
+    k==='b'?d>r.mark+113&&p.onGround:d>r.mark;
+  if(!hit)return;
+  r.seen=true;
+  t.x=p.x+(k==='b'||k==='h'?-82:k==='d'?-44:48);
+  t.y=p.y-(k==='e'?98:58);
+  triggerTrap(t,g);
+}
+function stepDeck(g,r,d,dt){
+  const p=g.player,t=g.traps[r.deck];
+  if(r.kind==='X'){
+    // A train comes into the foreground. Never close the gap through a fall.
+    if(!t.solid&&r.time>=(r.late?1.46:.94)&&p.y+p.h<=t.y+1){
+      t.solid=true;g.emitSfx('switch');
+    }
+    if(t.solid&&d< -120){t.solid=false;r.time=0;r.stage=0;}
+    return;
+  }
+  // A lift is a one-way ride, not a jump check. Lower the empty cab as
+  // scenery so it can never crush somebody who stepped or fell off.
+  const riding=p.onGround&&Math.abs(p.y+p.h-t.y)<2&&d>100&&d<310;
+  if(riding){
+    r.ride+=dt;
+    if(r.ride>=.22){
+      const dy=Math.min(t.y-r.y+120,dt*139);
+      if(dy>0){t.y-=dy;p.y-=dy;}
+    }
+  }else if(d<292){
+    r.ride=0;
+    if(d<92||p.y+p.h>t.y+2)t.y=Math.min(r.y,t.y+dt*177);
+  }
+  t.solid=t.y===r.y||p.y+p.h<=t.y+1;
 }
 function stepMid(g,dt,input){
   const m=g.mid,p=g.player,cx=p.x+10;
@@ -11383,38 +11518,55 @@ function stepMid(g,dt,input){
     m.stop++;m.saved=true;g.emitSfx('secret');g.emitNarrator('save_mark');
   }
   for(const [idx,r] of m.rooms.entries()){
-    const d=cx-r.x;
+    const d=cx-r.x,k=r.kind;
     if(r.signal){
       const before=r.signal;r.signal+=dt;
-      if(before<.4&&r.signal>=.4){g.emitSfx('spike');g.chainCount++;}
-      if(r.signal>=1.58)r.signal=0;
+      if(before<r.flare&&r.signal>=r.flare){g.emitSfx('spike');g.chainCount++;}
+      if(r.signal>=r.flare+1.18)r.signal=0;
     }
-    // A landing, not the passage of time, closes the circuit to the next
-    // chamber. Never transmit across a save bay. Backtracking can rearm it.
-    if(r.sends&&!r.sent&&d>=241&&d<360&&p.onGround){
+    if(r.sends&&!r.sent&&cx>=Math.min(r.end-46,r.x+241+r.mask*24)&&cx<r.end&&p.onGround){
       r.sent=true;m.rooms[idx+1].signal=dt;g.chainCount++;g.emitSfx('relay');
     }
-    if(!r.time&&d>=0&&d<350){
-      r.time=dt;r.stage=1;
-      if('PWKSRDEBCH'.includes(r.kind))g.emitSfx('switch');
-      if(r.kind==='F')g.emitSfx('crumble');
-    }else if(r.time)r.time+=dt;
-    if(r.kind==='D'&&r.time>0&&r.time<.38&&input.jumpPressed)r.jumped=true;
-    if(r.kind==='J'&&d>=0&&d<292&&!r.jumped&&(input.jumpPressed||p.y<r.y-42)){
+    const inside=d>=0&&cx<r.end;
+    r.still=inside&&p.onGround&&Math.abs(p.vx)<30?r.still+dt:0;
+    if(r.cue)passageScare(g,r,d,input);
+    if(!r.time&&inside&&d>=r.trip&&(k!=='O'||r.still>.19||input.left)){
+      r.stage=1;r.time=dt;
+      if('PWKSRDEBCHGQO'.includes(k))g.emitSfx('switch');
+      if(k==='F'||k==='Y')g.emitSfx('crumble');
+      if(k==='Z')g.emitSfx('fake_clear');
+      if(k==='O')r.bait=Math.max(32,Math.min(d-24,r.end-r.x-76));
+    }else if(r.time)r.time+=dt*r.rate;
+    if(r.deck!==undefined)stepDeck(g,r,d,dt);
+    if(k==='<'&&inside&&!r.opened){
+      if(d>=156&&!r.armed){r.armed=true;g.emitSfx('switch');}
+      if(r.armed&&d<92){
+        r.opened=true;g.traps[r.gate].solid=false;g.chainCount++;g.emitSfx('relay');
+      }
+    }
+    if(k==='L'&&inside){
+      if(!r.landed&&d>=113&&d<375&&p.onGround){r.landed=dt;g.emitSfx('switch');}
+      else if(r.landed)r.landed+=dt;
+    }
+    if(k==='D'&&r.time>0&&d<(r.late?118:89)&&input.jumpPressed)r.jumped=true;
+    if((k==='J'||k==='M')&&d>=0&&d<292&&!r.jumped&&(input.jumpPressed||p.y<r.y-42)){
       r.jumped=true;g.emitSfx('relay');
     }
-    if(r.time>2.6&&(d< -16||d>380)){
-      r.time=0;r.stage=0;r.jumped=false;r.sent=false;
+    if(r.echo&&r.time>=r.echo&&!r.knock){
+      if(inside)g.emitSfx('relay');
+      g.chainCount++;r.knock=true;
     }
-    if(d< -30||d>385)continue;
-    if('PWKSRDEBCH'.includes(r.kind)&&r.stage===1&&r.time>=.3){
-      r.stage=2;g.chainCount++;g.emitSfx('relay');
+    if(r.time>(r.echo?r.echo+1.36:2.9)&&(d< -24||cx>r.end+32)&&k!=='X'){
+      r.knock=false;r.bait=0;
+      r.time=0;r.stage=0;r.jumped=false;r.sent=false;r.landed=0;
     }
-    if(r.stage===2&&r.time>=.68){
-      r.stage=3;g.chainCount++;g.emitSfx('spike');
+    if(d< -30||cx>r.end+20)continue;
+    const beats=MID_BEATS[k];
+    if(beats&&r.stage&&r.time>=beats[r.stage-1]){
+      r.stage++;g.chainCount++;
+      g.emitSfx(k==='R'||k==='G'?'relay':k==='Q'?'crumble':k==='B'||k==='W'||k==='C'?'switch':'spike');
       if(g.chainCount===2)g.emitNarrator('domino');
     }
-    if(r.kind==='C'&&r.stage===3&&r.time>=1.25){r.stage=4;g.chainCount++;g.emitSfx('relay');}
     for(const b of midShapes(r)){
       const dx=Math.max(0,Math.abs(cx-b.x-b.w/2)-6);
       if(dx>=b.w/2)continue;
@@ -12164,7 +12316,7 @@ function kilnRunner(ctx,g){
 // Distant mountain silhouettes, glass towers and the elevated railway travel
 // at separate rates. No geometry here is part of a playable surface.
 function passageSky(ctx,g,w,h,time,quiet,arcade=false){
-  const {long,pack}=g.mid;
+  const {long,pack,route}=g.mid;
   const [top,glow,far,near,lit]=[
     ['#80bfcb','#ffe2ad','#a9b6a7','#789896','#fff3bc'],
     ['#49597d','#afd7db','#809bb3','#546e89','#ffe0a3'],
@@ -12179,6 +12331,11 @@ function passageSky(ctx,g,w,h,time,quiet,arcade=false){
       ['#30355c','#54568e','#7c96c5','#c5e7df'],
       ['#261d53','#603578','#aa4678','#ffb478']
     ][pack];
+    if(long&&route%2)bands.splice(0,4,...[
+      ['#334784','#427ca4','#56b8bd','#ffda9a'],
+      ['#2e2452','#664f83','#b06e81','#ffe4ac'],
+      ['#180f34','#3b2256','#8e2959','#dd654d']
+    ][pack]);
     bands.forEach((color,j)=>{
       ctx.fillStyle=color;ctx.fillRect(-16,Math.floor(h*j*.16)-16,w+32,h+32);
     });
@@ -12212,6 +12369,34 @@ function passageSky(ctx,g,w,h,time,quiet,arcade=false){
       }
     }
   }
+  if(long){
+    ctx.globalAlpha=.66;
+    const drift=cx*.24;
+    for(let n=Math.floor(drift/340)-1;n*340<drift+span;n++){
+      const a=n*340-drift;
+      if(route===0){
+        for(let k=0;k<5;k++)rect(a+k*12,-76+9*k,140-24*k,10,near);
+        rect(a+78,-114,4,38,near);rect(a+82,-114,28,14,lit);
+      }else if(route===1){
+        rect(a,42,341,9,near);rect(a+28,-55,13,200,near);
+        for(let k=0;k<20;k++)rect(a+34+k*17,-49+Math.sin(k*Math.PI/20)*70,18,5,near);
+      }else if(route===2){
+        for(let k=0;k<10;k++)rect(a+k*34,63+(k*23)%68,31,3,k%3?near:lit);
+        rect(a+41,28,5,27,lit);rect(a+48,28,5,27,lit);
+      }else if(route===3){
+        rect(a+21,-102,84,255,near);
+        for(let k=0;k<8;k++)rect(a+18+k*5,-102-k*7,90-k*10,8,near);
+        rect(a+37,-87,52,52,lit);rect(a+60,-80,6,24,near);rect(a+61,-62,18,5,near);
+      }else{
+        const track=route===4?18:-42;
+        rect(a,track+36,342,7,near);rect(a+9,track-48,6,188,near);
+        for(let k=0;k<5;k++){
+          rect(a+68*k,track,64,34,near);
+          rect(a+68*k+6,track+5,21,11,lit);rect(a+68*k+32,track+5,21,11,lit);
+        }
+      }
+    }
+  }
   if(long&&!quiet){
     ctx.globalAlpha=.45;
     for(let a=0;a<38;a++){
@@ -12235,18 +12420,32 @@ function drawMid(ctx,g,pattern,view,quiet){
   ctx.save();
   for(const r of m.rooms){
     const {x,y,roof,kind:k,time:t}=r;
-    if(x+380<g.cameraX||x>g.cameraX+view)continue;
+    if(r.end<g.cameraX||r.start>g.cameraX+view)continue;
     const d=px-x;
-    box(x+16,roof,3,24,ink);lamp(x+17,roof+19,!!r.stage);
+    if(!r.open&&k!=='.'&&r.mask!==1){
+      box(x+16,roof,3,24,ink);lamp(x+17,roof+19,!!r.stage);
+    }
+    if(m.long)drawPassageSet(ctx,g,r,box,lamp,ink,gold,accent,quiet);
+    if(r.canopy&&t<r.canopy){
+      box(x+86,y-124,190,11,ink);
+      box(x+92,y-121,178*(1-t/r.canopy),4,gold);
+    }
+    if(r.echo){
+      const arm=t<r.echo+1.36;
+      box(x+184,roof,4,42,ink);box(x+210,roof,4,42,ink);
+      box(x+177,roof+34,44,14,ink);
+      box(x+181,roof+38,36,6,arm?gold:'#604852');
+      if(arm&&t>r.echo-.58)box(x+178,y,59,5,gold);
+    }
     if(r.sends){
       const v=y+(k==='U'?-60:k==='N'?60:0);
       box(x+270,v+2,22,4,r.sent?accent:'#c58444');
       for(let i=0;i<3;i++)box(x+310+16*i,v+5,6,3,r.sent?accent:'#703326');
     }
     if(r.signal){
-      box(x+84,y+2,38,5,gold);
+      box(x+84+r.wire*19,y+2,38,5,gold);
       for(let j=0;j<4;j++)box(x+5+j*20,y+5,9,3,accent);
-      if(r.signal<.4)for(let j=0;j<3;j++)box(x+92+10*j,y-6-j*3,3,3,ink);
+      if(r.signal<r.flare)for(let j=0;j<3;j++)box(x+92+r.wire*19+10*j,y-6-j*3,3,3,ink);
     }
     if(k==='J'){
       for(let j=0;j<5;j++){
@@ -12260,27 +12459,46 @@ function drawMid(ctx,g,pattern,view,quiet){
       for(let j=0;j<count;j++)lamp(x+135+j*30,roof+4,r.stage>j);
       if(k==='H')box(x+165,y-18,90,3,ink);
     }
-    if('WKSPDRBCH'.includes(k)){
+    if('WKSPDRBCHO'.includes(k)){
       // An inset brass contact and two rivets are the only tells before release.
-      box(x,y+2,24,4,r.stage?accent:'#aa6439');
-      for(let j=0;j<2;j++)box(x+5+12*j,y+3,3,2,ink);
+      box(x+r.trip,y+2,24,4,r.stage?accent:'#aa6439');
+      for(let j=0;j<2;j++)box(x+r.trip+5+12*j,y+3,3,2,ink);
+      if(k==='O'&&r.bait&&t<.48)box(x+r.bait,y-3,60,5,gold);
       const top='WPBC'.includes(k)||r.jumped;
       box(x+156,top?roof-6:y+3,46,3,r.stage===1?gold:'#753620');
       if(t>0&&t<.32)for(let j=0;j<4;j++)box(x+158+12*j,top?roof+4+j*3:y-5-j*2,3,3,'#854125');
     }
-    if(k==='F'){
-      const u=quiet?(t>.34?1:0):Math.max(0,Math.min(1,(t-.23)*6));
+    if(k==='F'||k==='M'){
+      const u=k==='M'?0:quiet?(t>.34?1:0):Math.max(0,Math.min(1,(t-.23)*6));
       const w=Math.round(45*(1-u));
       for(const off of [150,240-w]){
         box(x+off,y,w,300,pattern);box(x+off,y,w,10,ink);box(x+off,y+2,w,6,'#783521');
         for(let j=0;j+6<w;j+=10)box(x+off+j,y+2,4,2,'#ae5832');
       }
       if(w>0)box(x+194,y,2,17,'#edac69');
+      if(k==='M'){
+        box(x+185,y+4,4,4,gold);box(x+202,y+4,4,4,gold);
+        for(let j=0;j<7;j++)box(x+70+j*31,y-114,9,4,ink);
+      }
     }
     if(k==='T'){
       box(x+63,roof,216,66,pattern);box(x+63,y-89,216,4,ink);
     }
-    if(k==='E'){
+    if(k==='L'){
+      box(x+285,y-29,90,5,r.landed?gold:ink);
+      for(let j=0;j<4;j++)box(x+303+15*j,y-30,6,3,'#ffc871');
+    }
+    if(k==='<'){
+      const h=r.opened?20:y-roof;
+      box(x+242,roof,40,h,ink);
+      for(let j=0;j<h-12;j+=16)box(x+246,roof+j,32,10,'#805365');
+      box(x+145,y-3,34,7,r.armed?gold:accent);
+      box(x+59,y-3,35,7,r.opened?'#4bf195':gold);
+      ctx.save();ctx.fillStyle=ink;ctx.fillRect(x+119,y-102,90,33);
+      ctx.font='bold 20px monospace';ctx.fillStyle=r.opened?'#4bf195':gold;
+      ctx.textAlign='center';ctx.fillText(r.armed&&!r.opened?'<<<':'>>>',x+164,y-79);ctx.restore();
+    }
+    if(k==='E'||k==='?'){
       const u=Math.max(0,Math.min(1,(t-.29)*4));
       const v=y-54-Math.round(u*(y-roof-57));
       box(x+189,v,42,54,ink);box(x+193,v+4,34,46,'#71352e');
@@ -12293,6 +12511,10 @@ function drawMid(ctx,g,pattern,view,quiet){
     }
     for(const b of midShapes(r)){
       if(b.kind==='tooth')kilnSpike(ctx,b);
+      else if(b.kind==='jet'){
+        box(b.x,b.y,b.w,b.h,'#2499bf');
+        box(b.x+6,b.y,6,b.h,'#95faff');box(b.x,b.y,b.w,5,'#e8ffff');
+      }
       else if(b.kind==='press'){
         box(b.x,b.y,b.w,b.h,pattern);box(b.x,b.y+b.h-4,b.w,4,ink);
         box(b.x+6,b.y+b.h-10,b.w-12,5,'#784633');
@@ -12305,10 +12527,19 @@ function drawMid(ctx,g,pattern,view,quiet){
       }
     }
     if(r.veil){
-      const u=x+120+(r.n%2)*30,w=84+(r.n%3)*12;
+      const u=x+r.cover,w=[84,66,114][r.mask];
       const fade=Math.max(0,Math.min(1,(Math.abs(px-u-w/2)-94)/88));
       ctx.save();ctx.globalAlpha=quiet ? .12 : .1+.85*fade;
-      box(u,roof-36,w,y-roof+112,ink);box(u+4,roof-34,w-8,y-roof+106,pattern);
+      if(r.mask===1){
+        for(let j=0;j<5;j++){
+          box(u+j*14,roof,13,y-roof+5,j%2?'#8e3256':'#b54859');
+          box(u+j*14,y-6,13,6,gold);
+        }
+      }else if(r.mask===2){
+        for(let j=0;j<6;j++)box(u+j*21,roof-10,10,y-roof+50,ink);
+      }else{
+        box(u,roof-36,w,y-roof+112,ink);box(u+4,roof-34,w-8,y-roof+106,pattern);
+      }
       for(const v of [roof+8,y-25]){
         box(u-5,v,w+10,16,ink);box(u-2,v+3,w+4,9,'#694333');
         for(const h of [5,w-10])box(u+h,v+5,5,5,'#e1a957');
@@ -12325,6 +12556,78 @@ function drawMid(ctx,g,pattern,view,quiet){
     lamp(x,y-36,on);
   });
   ctx.restore();
+}
+
+function drawPassageSet(ctx,g,r,box,lamp,ink,gold,accent,quiet){
+  const {x,y,kind:k,time:t}=r;
+  const label=(text,u,v,w)=>{
+    box(u-3,v-3,w+6,32,ink);box(u,v,w,26,'#293554');
+    ctx.save();ctx.textAlign='center';ctx.font='bold 16px monospace';
+    ctx.fillStyle=gold;ctx.fillText(text,u+w/2,v+18);ctx.restore();
+  };
+  if(k==='V'){
+    box(x+83,y-72,6,72,ink);
+    label(r.late?'<<<':'>>>',x+50,y-83,74);
+    for(const u of [14,253])for(let j=0;j<4;j++)
+      box(x+u+j*11,y+60+j*8,88-j*22,8,j%2?ink:'#714048');
+  }
+  if(k==='Y'){
+    for(let j=0;j<4;j++){
+      const u=x+122+j*123;
+      box(u,y-101,5,93,'#584253');box(u-4,y-105,13,11,ink);
+      for(let n=0;n<10;n++)box(u+n*12,y-94+32*Math.sin(n*.314),13,4,ink);
+    }
+    ctx.save();ctx.globalAlpha=.57;
+    box(x+120,y+44,510,16,'#3eb4d9');
+    for(let q=0;q<12;q++)box(x+126+q*42,y+45+q%3,23,3,'#b1fafa');
+    ctx.restore();
+    const w=90*(1-Math.min(1,t/(quiet?.15:.38)));
+    if(w>0){box(x+120,y,w,10,ink);box(x+120,y,w,4,gold);}
+    box(x+610,y+24,15,4,gold);box(x+617,y+17,8,5,gold);
+  }
+  if(k==='Q'){
+    box(x+107,y+5,190,48,'#174361');
+    for(const [u,when] of [[143,.44],[231,1.28],[165,2.04]]){
+      if(when===2.04&&!r.late)continue;
+      const warn=t>0&&t>=when-.55&&t<when;
+      box(x+u,y,35,6,ink);
+      for(let j=0;j<4;j++)box(x+u+2+j*9,y+8,4,warn?34:10,warn?'#b6faff':'#4c85ac');
+    }
+  }
+  if(k==='G'){
+    box(x+124,y-168,134,7,ink);
+    const gear=midShapes(r).find(s=>s.kind==='blade');
+    if(gear)box(gear.x+13,y-166,6,gear.y-y+170,ink);
+    lamp(x+193,y-179,t>.22&&t<1.5);
+  }
+  if(k==='A'){
+    const cab=g.traps[r.deck];
+    for(const off of [97,281]){
+      box(x+off,r.roof,7,cab.y-r.roof,ink);
+      for(let h=r.roof+7;h<cab.y;h+=17)box(x+off-1,h,9,4,gold);
+    }
+    label('LIFT',x+158,y-205,76);
+    box(cab.x,cab.y,cab.w,24,ink);box(cab.x+3,cab.y+2,cab.w-6,8,gold);
+    for(let j=0;j<9;j++)box(cab.x+8+j*23,cab.y+12,11,5,accent);
+  }
+  if(k==='X'){
+    const train=g.traps[r.deck],arrive=train.solid?1:Math.min(.97,t/(r.late?1.46:.94));
+    const w=quiet&&!train.solid?165:130+110*arrive;
+    const u=x+150+(240-w)/2+(quiet?0:(1-arrive)*150),v=y+Math.round(56*(1-arrive));
+    label(train.solid?'BOARD':'WAIT',x+40,y-96,76);
+    ctx.save();ctx.globalAlpha=train.solid?1:.5;
+    box(u,v,w,86,ink);box(u+3,v+4,w-6,76,'#683d66');
+    box(u+3,v+3,w-6,6,train.solid?'#85ffd4':accent);
+    for(let j=0;j<6;j++)box(u+8+j*(w-12)/6,v+18,w/6-10,26,train.solid?gold:ink);
+    box(u+2,v+55,w-4,8,accent);ctx.restore();
+  }
+  if(k==='Z'){
+    box(x+14,y-13,441,4,ink);
+    for(let j=0;j<21;j++)box(x+21+j*21,y-17,4,10,ink);
+    for(const u of [135,255])box(x+u,y-134,5,134,ink);
+    label(t>.57?'RUN >>>':'FINISH',x+130,y-142,136);
+    for(let j=0;j<12;j++)box(x+138+j*10,y-113,10,9,j%2?ink:'#fff6cc');
+  }
 }
 
 // === MODULE: src/render/fronts.js ===
@@ -14228,7 +14531,7 @@ class GameRenderer {
 
   _buildVisualSolidGrid(lv, engine) {
     if (!lv) return;
-    // Authored passages have immutable tiles and only non-solid scares.
+    // Passage decks have separate artwork; the masonry is immutable.
     if(engine?.mid && this._staticPassage===lv)return;
     this._staticPassage=engine?.mid?lv:null;
     const w = lv.width;
@@ -14516,6 +14819,7 @@ class GameRenderer {
     const cullLeft = engine.cameraX - 180;
     const cullRight = engine.cameraX + visWorldW + 180;
     for (const t of engine.traps) {
+      if(engine.mid&&t.props.passageDeck)continue;
       if (!t.active) continue;
       if (!t.visible && t.type !== 'invisible_platform') continue;
       if (
@@ -14532,7 +14836,7 @@ class GameRenderer {
 
       switch (t.type) {
         case 'scare_pop': {
-          if(t.phase!==1||this.settings.scares===false)break;
+          if(t.phase!==1||this.settings.scares===false||t.props.effect==='s')break;
           const calm=this.settings.reduceMotion||antiFlash;
           const age=1-t.timer/.74,variant=t.props.variant||0,p=engine.player;
           ctx.save();
@@ -14542,7 +14846,17 @@ class GameRenderer {
           ctx.scale(size,size);
           const rect=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h);};
           const ink='#271933',white='#fff4da',red='#ff4757';
-          if(variant===1){
+          if(t.props.effect==='e'){
+            rect(-34,-15,68,32,ink);
+            for(const eye of [-17,17]){
+              rect(eye-12,-5,24,11,white);
+              rect(eye-4+Math.sign(p.x-t.x)*5,-5,8,11,red);
+            }
+          }else if(t.props.effect==='d'){
+            rect(-9,-13,20,17,ink);rect(-7,4,16,12,ink);
+            rect(-14,-8,8,5,ink);rect(-8,15,6,6,ink);rect(6,13,6,6,ink);
+            rect(-6,-6,4,4,white);rect(3,-6,4,4,white);
+          }else if(variant===1){
             for(let i=-1;i<=1;i++){
               ctx.save();ctx.translate(i*(calm?23:12+age*55),calm?0:-age*44+12*i*i);
               const lift=calm?0:Math.sin(age*24+i)*6;
@@ -16821,7 +17135,7 @@ class TrustNothingApp {
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
             <div class="tn-menu-brand">
-              <div class="tn-badge">V4.6.0 • 118 STAGES + 2.5D • 6 BOSSES • ∞</div>
+              <div class="tn-badge">V4.7.0 • 118 STAGES + 2.5D • 6 BOSSES • ∞</div>
               <div class="tn-logo-row">
                 <canvas id="arcade-miner" class="tn-arcade-art" width="18" height="18" aria-hidden="true"></canvas>
                 <h1 id="menu-title" class="tn-title"></h1>
@@ -17414,7 +17728,7 @@ class TrustNothingApp {
       g.fillStyle=pal.tileMain;g.fillRect(0,555,1200,75);
       g.fillStyle=pal.tileTop;g.fillRect(0,555,1200,12);
       g.fillStyle='rgba(248,250,252,0.88)';g.font='bold 20px monospace';
-      g.fillText('TRUST NOTHING V4.6.0  ·  liu11-21.github.io/trust-nothing',60,602,1080);
+      g.fillText('TRUST NOTHING V4.7.0  ·  liu11-21.github.io/trust-nothing',60,602,1080);
       if(cart)g.drawImage(this.root.querySelector('#arcade-miner'),896,205,216,216);
       else this.renderer._drawPipo(g,904,252,1,1,'run1',9,1,1,0,this.save.data.settings.skin||false);
       const link=document.createElement('a');
@@ -17997,6 +18311,7 @@ class TrustNothingApp {
           return `<button class="tn-level-card ${best?'cleared':''}" data-mid="${i}" ${locked?'disabled':''}>
             ${label}
             <div class="tn-lv-id">${id}${best?' ✓':''}</div><div class="tn-lv-name">${route[zh?0:1]}</div>
+            ${long?'<div class="tn-lv-meta">'+route[zh?4:5]+'</div>':''}
             ${forecastLabel(Array.from({length:long?6:2},(_,n)=>passageWeather(k,long,i,n)),zh)}
             <div class="tn-lv-meta">${long?(route[2].length-2)+(zh?' 區 · ':' rooms · '):''}${best?'PB '+best.toFixed(2)+'s · S '+sGoal+'s':'S '+sGoal+'s'}</div></button>`;
         }).join('')).join('');

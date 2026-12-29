@@ -45,10 +45,10 @@ function passageFronts(lv,stops,pack,long,i){
   for(let j=1;j<edges.length;j++){
     const a=edges[j-1]+90,b=edges[j]-145;
     const count=long?2:1;
+    const cut=a+(b-a)*(.32+.36*passageDice(i,j,61));
     for(let n=0;n<count;n++){
       const kind=passageWeather(pack,long,i,(j-1)*count+n);
-      out.push({kind,from:a+(b-a)*n/count,
-        until:a+(b-a)*(n+1)/count-(n<count-1?125:0),force:long ? 1 : .88});
+      out.push({kind,from:n?cut:a,until:n<count-1?cut-125:b,force:long ? 1 : .88});
     }
   }
   return out;
