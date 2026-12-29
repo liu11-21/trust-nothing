@@ -63,6 +63,7 @@ function midStage(i,long=false){
     lv.hintEn='Two beacons save. Wait for both hammers, jump the low blades and walk beneath bells. A relay click warns of teeth ahead.';
   }
   lv[MIDWAY]={rooms,save:stops[0],stops,pack,long};
+  lv[FRONTS]=passageFronts(lv,stops,pack,long,i);
   return lv;
 }
 function resetMid(g){

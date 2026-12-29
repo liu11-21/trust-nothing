@@ -31,6 +31,7 @@ function createDefaultSettings() {
     chatter: true,
     screenShake: true,
     reduceMotion: false,
+    clearWeather: false,
     antiFlash: false,
     brickStyle: true,
     brickDefaultV2: true,
@@ -203,6 +204,7 @@ function validateAndMigrateSave(raw) {
     narratorOn: sRaw.narratorOn !== undefined ? !!sRaw.narratorOn : true,
     screenShake: sRaw.screenShake !== undefined ? !!sRaw.screenShake : true,
     reduceMotion: !!sRaw.reduceMotion,
+    clearWeather: !!sRaw.clearWeather,
     antiFlash: !!sRaw.antiFlash,
     // Before 3.11, false was written even when the theme had never been selected.
     brickStyle: !sRaw.brickDefaultV2 || sRaw.brickStyle!==false,

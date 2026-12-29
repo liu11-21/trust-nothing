@@ -334,6 +334,33 @@ class SoundEngine {
     }catch{end();}
   }
 
+  weatherMix(kind,strength){
+    if(!this.ctx||!this.ambienceBus)return;
+    const now=this.ctx.currentTime;
+    if(this.frontKind!==kind){
+      this.frontKind=kind;
+      const token=this.frontToken={};
+      if(this.frontTrack){
+        this.frontTrack.gain.gain.setTargetAtTime(0,now,.07);
+        this.frontTrack.src.stop(now+.38);this.frontTrack=null;
+      }
+      this.frontGain=0;
+      if(!kind)return;
+      // These four loops are bundled. Do not make a network request on entry.
+      const clip=SKY_TYPES[kind][3];
+      this._buffer(clip).then(buffer=>{
+        if(!buffer||token!==this.frontToken)return;
+        this.frontTrack=this._sample(buffer,0,true,kind==='dusk' ? .55 : kind==='frost' ? 1.33 : 1.04,this.ambienceBus);
+        this.frontTrack.gain.gain.setTargetAtTime(this.frontGain,this.ctx.currentTime,.12);
+      });
+    }
+    if(!kind)return;
+    const gain=Math.round(strength*14)/14*(kind==='fog' ? .75 : 1.4);
+    if(gain===this.frontGain)return;
+    this.frontGain=gain;
+    this.frontTrack?.gain.gain.setTargetAtTime(gain,now,.1);
+  }
+
   async _ambience(){
     this.bedRequested=true;
     const token=++this.sceneId;
@@ -496,6 +523,7 @@ class SoundEngine {
   }
 
   stopMusic() {
+    this.weatherMix(null,0);
     this.sceneId++;
     this.bedRequested=false;
     this.bed?.src.stop();this.bed=null;

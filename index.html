@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>別相信任何東西 V4.2.0 | Trust Nothing</title>
+  <title>別相信任何東西 V4.3.0 | Trust Nothing</title>
   <style>
     :root {
       color-scheme: dark;
@@ -2246,7 +2246,7 @@ function drawWarden(ctx,g,reduced) {
 const TRANSLATIONS = {
   'zh-TW': {
     title: '別相信任何東西',
-    subtitle: 'TRUST NOTHING · V4.2.0',
+    subtitle: 'TRUST NOTHING · V4.3.0',
     tagline: '每一塊地板都在說謊，連旁白也在等你犯錯',
     play: '開始遊戲',
     continue: '繼續遊戲',
@@ -2547,7 +2547,7 @@ const TRANSLATIONS = {
   },
   en: {
     title: 'Trust Nothing',
-    subtitle: '別相信任何東西 · V4.2.0',
+    subtitle: '別相信任何東西 · V4.3.0',
     tagline: 'Every floor lies — and the narrator is rooting against you.',
     play: 'Play Game',
     continue: 'Continue',
@@ -2929,6 +2929,7 @@ function createDefaultSettings() {
     chatter: true,
     screenShake: true,
     reduceMotion: false,
+    clearWeather: false,
     antiFlash: false,
     brickStyle: true,
     brickDefaultV2: true,
@@ -3101,6 +3102,7 @@ function validateAndMigrateSave(raw) {
     narratorOn: sRaw.narratorOn !== undefined ? !!sRaw.narratorOn : true,
     screenShake: sRaw.screenShake !== undefined ? !!sRaw.screenShake : true,
     reduceMotion: !!sRaw.reduceMotion,
+    clearWeather: !!sRaw.clearWeather,
     antiFlash: !!sRaw.antiFlash,
     // Before 3.11, false was written even when the theme had never been selected.
     brickStyle: !sRaw.brickDefaultV2 || sRaw.brickStyle!==false,
@@ -4309,6 +4311,33 @@ class SoundEngine {
     }catch{end();}
   }
 
+  weatherMix(kind,strength){
+    if(!this.ctx||!this.ambienceBus)return;
+    const now=this.ctx.currentTime;
+    if(this.frontKind!==kind){
+      this.frontKind=kind;
+      const token=this.frontToken={};
+      if(this.frontTrack){
+        this.frontTrack.gain.gain.setTargetAtTime(0,now,.07);
+        this.frontTrack.src.stop(now+.38);this.frontTrack=null;
+      }
+      this.frontGain=0;
+      if(!kind)return;
+      // These four loops are bundled. Do not make a network request on entry.
+      const clip=SKY_TYPES[kind][3];
+      this._buffer(clip).then(buffer=>{
+        if(!buffer||token!==this.frontToken)return;
+        this.frontTrack=this._sample(buffer,0,true,kind==='dusk' ? .55 : kind==='frost' ? 1.33 : 1.04,this.ambienceBus);
+        this.frontTrack.gain.gain.setTargetAtTime(this.frontGain,this.ctx.currentTime,.12);
+      });
+    }
+    if(!kind)return;
+    const gain=Math.round(strength*14)/14*(kind==='fog' ? .75 : 1.4);
+    if(gain===this.frontGain)return;
+    this.frontGain=gain;
+    this.frontTrack?.gain.gain.setTargetAtTime(gain,now,.1);
+  }
+
   async _ambience(){
     this.bedRequested=true;
     const token=++this.sceneId;
@@ -4471,6 +4500,7 @@ class SoundEngine {
   }
 
   stopMusic() {
+    this.weatherMix(null,0);
     this.sceneId++;
     this.bedRequested=false;
     this.bed?.src.stop();this.bed=null;
@@ -7645,6 +7675,93 @@ class MultiplayerClient {
   }
 }
 
+// === MODULE: src/physics/fronts.js ===
+// Forecasts are authored in level space. No dependence on render rate,
+// screen width, audio, online clocks or random numbers.
+const FRONTS=Symbol('fronts');
+const SKY_TYPES={
+  wind:['逆風 · 減速','Headwind · drag','#95efd6','ridge'],
+  rain:['驟雨 · 濕滑','Rain · slick','#92d4ff','rain'],
+  fog:['濃霧 · 遠處不清','Fog · short sight','#d5eeee','drip'],
+  frost:['風雪 · 轉向打滑','Snow · slow turns','#c6daff','wind'],
+  dust:['沙塵 · 起步慢','Dust · slow start','#ffd18a','ridge'],
+  dusk:['夜幕 · 看近處','Night · low light','#e3b5ff','wind']
+};
+const STORY_SKIES=[
+  'wind rain fog wind dust rain fog wind',
+  'fog rain fog wind fog fog rain fog',
+  'dust rain rain dusk wind fog dust rain',
+  'frost wind frost rain frost fog rain wind',
+  'fog dusk frost rain rain frost dusk dust',
+  'wind dust rain frost fog dusk rain rain dust dusk'
+].map(s=>s.split(' '));
+const PASSAGE_SKIES=[
+  ['wind','fog','dust','rain','dusk','frost'],
+  ['rain','frost','fog','wind','dust','dusk'],
+  ['dusk','dust','wind','fog','frost','rain']
+];
+function storyFront(lv){
+  const kind=STORY_SKIES[lv.chapter-1][lv.index-1];
+  const span=lv.width*30;
+  const west=lv.exit.x<lv.spawn.x||lv.id==='2-3';
+  return [{kind,from:west?55:Math.max(lv.spawn.x+55,Math.round(span*.14)),
+    until:west?lv.spawn.x-30:span-130,force:lv.chapter<=2 ? .68 : .85}];
+}
+function passageWeather(pack,long,i,n){
+  const types=PASSAGE_SKIES[pack];
+  const offset=(long?i%2:i%4)+n;
+  return !long&&i===5&&n===0?'rain':types[offset%types.length];
+}
+function forecastLabel(kinds,zh){
+  const first=SKY_TYPES[kinds[0]];
+  const names=kinds.map(k=>SKY_TYPES[k][zh?0:1].split(' · ')[0]);
+  const text=names.length>2?names[0]+(zh?'起 · 六種天氣':' · 6 fronts'):names.join(' → ');
+  return '<div class="tn-lv-meta" style="color:'+first[2]+'">'+text+'</div>';
+}
+function passageFronts(lv,stops,pack,long,i){
+  const edges=[lv.spawn.x,...stops.map(s=>s.x),lv.exit.x],out=[];
+  for(let j=1;j<edges.length;j++){
+    const a=edges[j-1]+90,b=edges[j]-145;
+    const count=long?2:1;
+    for(let n=0;n<count;n++){
+      const kind=passageWeather(pack,long,i,(j-1)*count+n);
+      out.push({kind,from:a+(b-a)*n/count,
+        until:a+(b-a)*(n+1)/count-(n<count-1?125:0),force:long ? 1 : .88});
+    }
+  }
+  return out;
+}
+function tickFront(g,dt){
+  const p=g.player,x=p.x+10;
+  const zone=g.level[FRONTS]?.find(f=>x>=f.from&&x<f.until);
+  if(!zone){
+    if(g.front)g.sound?.weatherMix?.(null,0);
+    g.front=null;return;
+  }
+  if(g.front?.zone!==zone)g.front={zone,age:0,kind:zone.kind};
+  const f=g.front;
+  f.age+=dt;
+  const phase=f.age%5.6;
+  // An approach cue, a gust with soft edges, then a full lull to cross.
+  f.phase=phase<.68?'warn':phase<3.56?'active':'lull';
+  f.strength=zone.force*Math.max(0,Math.min(1,(phase-.68)/.45,(3.56-phase)/.68,
+    (zone.until-x)/75,(x-zone.from)/75));
+  f.bar=f.phase==='warn'?phase/.68:f.phase==='active'?(3.56-phase)/2.88:(5.6-phase)/2.04;
+  if(!g._isGhost)g.sound?.weatherMix?.(zone.kind,f.strength);
+}
+function exposedGround(g,input){
+  const f=g.front,p=g.player;
+  if(!f?.strength||!p.onGround||g.gravityDir!==1||g.frameFrictionMode!=='normal'||
+     input.jumpPressed||p.jumpBufferTimer>0)return 0;
+  // Leave braking space before a lip, steps, lava, a disappearing floor or
+  // the end of a platform. Keep authored ice/mud and airborne motion intact.
+  const row=Math.round((p.y+p.h)/30),tiles=g.level.tiles;
+  for(let col=Math.floor((p.x-62)/30);col<=Math.floor((p.x+p.w+62)/30);col++){
+    if(tiles[row]?.[col]!==1||tiles[row-1]?.[col]!==0)return 0;
+  }
+  return f.strength;
+}
+
 // === MODULE: src/physics/engine.js ===
 // V3 Deterministic 60 FPS Fixed-Timestep Platformer Physics Engine
 // Upgrades:
@@ -7741,6 +7858,7 @@ class GameEngine {
     this.jumpScale = 1.0;
     this.playerScale = 1.0;
     this.cameraFlipped = false;
+    this.front=null;
     this.cameraX = 0;
     this.cameraY = 0;
     this.shakeTimer = 0;
@@ -7830,6 +7948,7 @@ class GameEngine {
     copy.jumpScale = this.jumpScale;
     copy.playerScale = this.playerScale;
     copy.cameraFlipped = this.cameraFlipped;
+    copy.front=this.front?{...this.front}:null;
     copy.cameraX = this.cameraX;
     copy.cameraY = this.cameraY;
     copy.hitstopTimer = this.hitstopTimer;
@@ -7979,6 +8098,7 @@ class GameEngine {
     const lv = this.level;
     if (!lv) return;
     if (this.sound) {
+      this.sound.weatherMix?.(null,0);
       this.sound.setTension(false);
       this.sound.setDynamicState({ timeScale: this.extraMode ? 1.12 : 1.0, gravityDir: 1, reversed: false });
     }
@@ -8425,6 +8545,7 @@ class GameEngine {
     if(this.level.rift)stepRift(this,dt);
     if(this.kiln)stepKiln(this,dt);
     if(this.mid)stepMid(this,dt,rawInput);
+    if(this.level[FRONTS])tickFront(this,dt);
     if (this.boss) tickBoss(this);
     if (!this.player.alive) return;
     this.narrator?.observe?.(this,dt);
@@ -8518,11 +8639,19 @@ class GameEngine {
 
     const autoSprint = !!(this.isTouchDevice && rawInput.autoSprint && this.frameFrictionMode !== 'mud');
     const moveDir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-    const maxSpeed = this.frameFrictionMode === 'mud' ? 125 : (autoSprint ? 245 : 235);
+    const exposure=exposedGround(this,input),sky=this.front?.kind;
+    let maxSpeed = this.frameFrictionMode === 'mud' ? 125 : (autoSprint ? 245 : 235);
+    if(exposure&&sky==='wind'&&moveDir>0)maxSpeed*=1-.24*exposure;
     const baseAccel = this.frameFrictionMode === 'ice' ? 480 : p.onGround ? 2450 : 1650;
     const isReversingOnTouch = this.isTouchDevice && moveDir !== 0 && p.vx !== 0 && Math.sign(p.vx) !== moveDir && this.frameFrictionMode !== 'ice';
-    const accel = baseAccel * (autoSprint ? 1.3 : 1.0) * (isReversingOnTouch ? 1.35 : 1.0);
-    const friction = this.frameFrictionMode === 'ice' ? 120 : p.onGround ? 1650 : 280;
+    let accel = baseAccel * (autoSprint ? 1.3 : 1.0) * (isReversingOnTouch ? 1.35 : 1.0);
+    let friction = this.frameFrictionMode === 'ice' ? 120 : p.onGround ? 1650 : 280;
+    if(exposure){
+      const turning=moveDir*p.vx<0;
+      if(sky==='rain'){friction*=1-.49*exposure;if(turning)accel*=1-.29*exposure;}
+      if(sky==='frost'){friction*=1-.58*exposure;if(turning)accel*=1-.6*exposure;}
+      if(sky==='dust'&&Math.abs(p.vx)<175)accel*=1-.54*exposure;
+    }
 
     if (moveDir !== 0) {
       p.facing = moveDir;
@@ -8785,6 +8914,7 @@ class GameEngine {
       }
       this.cleared = true;
       if (this.sound) {
+        this.sound.weatherMix?.(null,0);
         this.sound.setTension(false);
         this.sound.setDynamicState({ timeScale: 1.0, gravityDir: 1, reversed: false });
       }
@@ -10294,6 +10424,7 @@ const TRIP_STRIPS={
   '6-7':[900,420,90], '6-9':[855,450,60]
 };
 for(const lv of ALL_LEVELS){
+  lv[FRONTS]=storyFront(lv);
   const add=(...items)=>lv.traps.push(...items);
   if(TRIP_STRIPS[lv.id]){
     const [x,y,w]=TRIP_STRIPS[lv.id];
@@ -10870,6 +11001,7 @@ function midStage(i,long=false){
     lv.hintEn='Two beacons save. Wait for both hammers, jump the low blades and walk beneath bells. A relay click warns of teeth ahead.';
   }
   lv[MIDWAY]={rooms,save:stops[0],stops,pack,long};
+  lv[FRONTS]=passageFronts(lv,stops,pack,long,i);
   return lv;
 }
 function resetMid(g){
@@ -11332,6 +11464,91 @@ function drawMid(ctx,g,pattern,view,quiet){
     ctx.textAlign='center';ctx.font='bold 15px monospace';ctx.fillStyle=ink;ctx.fillText(m.long?'SAVE '+(i+1):'SAVE',x,y-64);
     lamp(x,y-36,on);
   });
+  ctx.restore();
+}
+
+// === MODULE: src/render/fronts.js ===
+// World-space layers stay below the runner and all HUD text. Weather uses
+// simulation time so it freezes on pause. No particles enter the physics pool.
+function drawFront(ctx,g,w,h,quality,soft){
+  const f=g.front;if(!f||f.phase==='lull')return;
+  const k=f.kind,sky=SKY_TYPES[k],px=g.player.x+10,py=g.player.y+13;
+  const x=Math.floor(g.cameraX),y=Math.floor(g.cameraY),s=f.strength;
+  const t=soft?0:f.age;
+  const mod=(v,n)=>((v%n)+n)%n;
+  const night=k==='dusk',fog=k==='fog',snow=k==='frost',dust=k==='dust',wind=k==='wind',rain=k==='rain';
+  const tint=night?'#080e22':fog?'#d4e2eb':snow?'#d8ebff':dust?'#b57534':wind?'#30756e':'#122f59';
+  const mist=night ? .94 : fog ? .87 : snow ? .55 : dust ? .68 : wind ? .24 : .42;
+  ctx.save();
+  if(s>.005){
+    // Preserve the landing and a small forward cone; the distant route is obscured.
+    const lead=g.player.facing*32,ox=px+lead;
+    const shade=ctx.createRadialGradient(ox,py,102,ox,py,Math.max(240,Math.min(340,w*.47)));
+    shade.addColorStop(0,tint+'00');shade.addColorStop(.52,tint+'b8');shade.addColorStop(1,tint);
+    ctx.fillStyle=shade;ctx.globalAlpha=s*mist*(soft ? .33 : 1);ctx.fillRect(x-4,y-4,w+8,h+8);
+    if(night){
+      ctx.globalAlpha=.23*s;
+      const glow=ctx.createRadialGradient(px,py,3,px,py,99);
+      glow.addColorStop(0,'#ffdc8a');glow.addColorStop(1,'#ffdc8a00');
+      ctx.fillStyle=glow;ctx.fillRect(px-100,py-100,200,200);
+    }
+  }
+  const count=(quality==='low'||soft?19:rain?114:fog?24:65);
+  for(let j=0;j<count;j++){
+    const layer=1+(j%4)*.23;
+    const dx=wind?-232:rain?-91:snow?-70:dust?-158:fog?-21:13;
+    const dy=wind?12:rain?354:snow?105:dust?-18:fog?2:-18;
+    const a=x+mod(71*j+j*j*17+t*dx*layer-x*.32,w+64)-32;
+    const b=y+mod(43*j+j*j*29+t*dy*layer+Math.sin(t*2+j)*6-y*.14,h+36)-18;
+    if(Math.abs(a-px)<82&&Math.abs(b-py)<68)continue;
+    ctx.globalAlpha=(f.phase==='warn' ? .17 : .14+.55*s)*(soft ? .4 : 1);
+    ctx.fillStyle=sky[2];
+    if(rain){
+      ctx.strokeStyle=j%3?'#bce0ff':'#678ea9';ctx.lineWidth=1.4;
+      ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(a-4*layer,b+14*layer);ctx.stroke();
+    }else if(fog){
+      ctx.globalAlpha*=.29;ctx.fillStyle='#e8f6ff';
+      ctx.fillRect(a-35,b,77,7);ctx.fillRect(a-19,b-5,46,6);
+    }else if(wind){
+      ctx.fillStyle=j%4?'#f5f5ca':'#598647';
+      ctx.fillRect(a,b,j%4?23*layer:8,2);
+      if(j%4===0)ctx.fillRect(a+3,b-2,4,6);
+    }else if(snow){
+      ctx.fillStyle='#fff';ctx.fillRect(a-2,b,6,2);ctx.fillRect(a,b-2,2,6);
+    }else if(dust){
+      ctx.fillStyle=j%2?'#f7d39b':'#70472f';ctx.fillRect(a,b,layer*6,2.5);
+    }else{
+      ctx.fillStyle='#ffe499';ctx.fillRect(a,b,2.5,2.5);
+    }
+  }
+  ctx.restore();
+}
+
+function drawForecast(ctx,g,w,h,scale){
+  const f=g.front;if(!f)return;
+  const zh=g.lang==='zh-TW',sky=SKY_TYPES[f.kind];
+  const warning=f.phase==='warn',lull=f.phase==='lull';
+  const color=warning?'#ffd585':lull?'#a6dcba':sky[2];
+  const label=sky[zh?0:1],prefix=warning?(zh?'將至  ':'Soon  '):lull?(zh?'緩和  ':'Lull  '):'';
+  const text=prefix+(warning||lull?label.split(' · ')[0]:label);
+  const z=Math.min(2.3,Math.max(.9,1/(scale||1)));
+  ctx.save();ctx.translate(10*z,h-(g.mid?.long?49:36)*z);ctx.scale(z,z);
+  ctx.font='bold 12px sans-serif';ctx.textAlign='left';ctx.textBaseline='middle';
+  const width=ctx.measureText(text).width+37;
+  ctx.globalAlpha=.91;ctx.fillStyle='#0c1828';ctx.fillRect(0,0,width,28);
+  ctx.fillStyle=color;ctx.fillRect(0,0,3,28);ctx.fillText(text,28,13);
+  ctx.fillRect(3,26,(width-3)*f.bar,2);
+  const mark=(a,b,c,d)=>ctx.fillRect(a,b,c,d);
+  if(f.kind==='wind'||f.kind==='dust'){
+    mark(9,12,14,2);mark(11,10,3,6);mark(14,8,2,10);
+  }else if(f.kind==='rain'||f.kind==='frost'){
+    mark(9,8,14,4);mark(13,6,6,2);
+    for(let i=0;i<3;i++)mark(10+i*5,14+i%2,2,5);
+  }else if(f.kind==='fog'){
+    mark(10,8,13,2);mark(8,12,13,2);mark(11,16,12,2);
+  }else{
+    mark(11,8,3,10);mark(13,6,5,3);mark(13,16,8,3);mark(19,14,3,3);
+  }
   ctx.restore();
 }
 
@@ -12014,6 +12231,7 @@ class GameRenderer {
       ctx.globalAlpha = 1;
     }
 
+    if(engine.front)drawFront(ctx,engine,visWorldW,vh/zoom,quality,reduceMotion||antiFlash||this.settings.clearWeather);
     // Protagonist "Pipo V3" OR Comedic Death Animation
     if (engine.player.alive) {
       const hb = engine.getPlayerHitbox();
@@ -12161,6 +12379,7 @@ class GameRenderer {
     ctx.globalAlpha = 1;
 
     ctx.restore(); // End world space
+    if(engine.front)drawForecast(ctx,engine,vw,vh,this.viewport?.scale);
     if(lv.rift){
       const r=lv.rift,px=engine.player.x+10,u=r.mirror?lv.width*30-px:px;
       const done=Math.max(0,Math.min(1,(u-60)/(2850-60)));
@@ -15445,7 +15664,7 @@ class TrustNothingApp {
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
             <div class="tn-menu-brand">
-              <div class="tn-badge">V4.2.0 • 118 STAGES • 6 BOSSES • ∞</div>
+              <div class="tn-badge">V4.3.0 • 118 STAGES • 6 BOSSES • ∞</div>
               <h1 id="menu-title" class="tn-title"></h1>
               <div id="menu-subtitle" class="tn-subtitle"></div>
               <p id="menu-tagline" class="tn-tagline"></p>
@@ -16021,7 +16240,7 @@ class TrustNothingApp {
       g.fillStyle=pal.tileMain;g.fillRect(0,555,1200,75);
       g.fillStyle=pal.tileTop;g.fillRect(0,555,1200,12);
       g.fillStyle='rgba(248,250,252,0.88)';g.font='bold 20px monospace';
-      g.fillText('TRUST NOTHING V4.2.0  ·  liu11-21.github.io/trust-nothing',60,602,1080);
+      g.fillText('TRUST NOTHING V4.3.0  ·  liu11-21.github.io/trust-nothing',60,602,1080);
       this.renderer._drawPipo(g,904,252,1,1,'run1',9,1,1,0,this.save.data.settings.skin||false);
       const link=document.createElement('a');
       link.download='trust-nothing-'+this.playMode+'-'+this.currentLevelIdx+'.png';
@@ -16588,6 +16807,7 @@ class TrustNothingApp {
           const i=k*size+j,id=long?longId(i):midId(i),best=times[id],sGoal=stageGoals(id).s;
           return `<button class="tn-level-card ${best?'cleared':''}" data-mid="${i}" ${locked?'disabled':''}>
             <div class="tn-lv-id">${id}${best?' ✓':''}</div><div class="tn-lv-name">${route[zh?0:1]}</div>
+            ${forecastLabel(Array.from({length:long?6:2},(_,n)=>passageWeather(k,long,i,n)),zh)}
             <div class="tn-lv-meta">${long?(route[2].length-2)+(zh?' 區 · ':' rooms · '):''}${best?'PB '+best.toFixed(2)+'s · S '+sGoal+'s':'S '+sGoal+'s'}</div></button>`;
         }).join('')).join('');
       gridEl.querySelectorAll('[data-mid]').forEach(btn=>btn.addEventListener('click',()=>{
@@ -16610,6 +16830,7 @@ class TrustNothingApp {
           <button class="tn-level-card ${rec ? 'cleared' : ''} ${unlocked ? '' : 'locked'}" data-idx="${idx}" data-unlocked="${unlocked ? '1' : '0'}">
             <div class="tn-lv-id">${lv.id} ${rec?.zeroDeath ? '⭐' : rec ? '✓' : unlocked ? '' : '🔒'}${rec?.rank ? `<span class="tn-rank-badge tn-rank-${rec.rank}">${rec.rank}</span>` : ''}</div>
             <div class="tn-lv-name">${name}</div>
+            ${forecastLabel(lv[FRONTS].map(f=>f.kind),zh)}
             <div class="tn-lv-meta">S+ ${stageGoals(lv.id).plus}s · S ${stageGoals(lv.id).s}s</div>
             <div class="tn-lv-meta">${rec ? `⏱ ${rec.bestTime}s · 💀 ${rec.deaths}${rec.noHint ? ' · 🧠' : ''}` : (unlocked ? this.t('ready') : this.t('locked'))}</div>
           </button>
@@ -16902,6 +17123,7 @@ class TrustNothingApp {
           <label for="set-chatter"><input id="set-chatter" type="checkbox" ${s.chatter?'checked':''} /> ${zh?'情境反應與短笑':'Contextual remarks and chuckles'}</label>
           <label for="set-shake"><input id="set-shake" type="checkbox" ${s.screenShake ? 'checked' : ''} /> ${this.t('screenShake')}</label>
           <label for="set-motion"><input id="set-motion" type="checkbox" ${s.reduceMotion ? 'checked' : ''} /> ${this.t('reduceMotion')}</label>
+          <label for="set-clear-weather"><input id="set-clear-weather" type="checkbox" ${s.clearWeather?'checked':''}> ${zh?'減弱天氣遮擋（保留地面影響）':'Reduce weather visuals (keep traction effects)'}</label>
           <label for="set-flash"><input id="set-flash" type="checkbox" ${s.antiFlash ? 'checked' : ''} /> ${this.t('antiFlash')}</label>
           <label for="set-dmarkers"><input id="set-dmarkers" type="checkbox" ${s.deathMarkers !== false ? 'checked' : ''} /> ${this.t('deathMarkers')}</label>
           <label for="set-ghost"><input id="set-ghost" type="checkbox" ${s.ghostReplay !== false ? 'checked' : ''} /> ${this.t('ghostReplay')}</label>
@@ -16991,6 +17213,7 @@ class TrustNothingApp {
     bind('#set-scares',e=>{s.scares=e.target.checked;this.save.save();});
     bind('#set-shake', (e) => { s.screenShake = e.target.checked; this.save.save(); });
     bind('#set-motion', (e) => { s.reduceMotion = e.target.checked; this.save.save(); this._refreshTexts(); });
+    bind('#set-clear-weather',e=>{s.clearWeather=e.target.checked;this.save.save();});
     bind('#set-bricks',e=>{s.brickStyle=e.target.checked;this.save.save();this._refreshTexts();});
     bind('#set-flash', (e) => { s.antiFlash = e.target.checked; this.save.save(); });
     bind('#set-dock', (e) => { s.showTouchDock = e.target.checked; this.save.save(); this._refreshTexts(); syncViewportLater(); });
@@ -17405,7 +17628,7 @@ class TrustNothingApp {
       ? decodeRLEInputs(this.save.data.bestReplays[lv.id] || '')
       : [];
     // Don't guide players along obsolete terrain. Keep their saved records.
-    const revised = ['1-5','2-2','2-4','2-5','2-6','3-3','3-4','3-6','4-4','4-6','6-4','6-9'].includes(lv.id)
+    const revised = !!lv[FRONTS]||['1-5','2-2','2-4','2-5','2-6','3-3','3-4','3-6','4-4','4-6','6-4','6-9'].includes(lv.id)
       || lv.traps.some(({props:p})=>p && (p.reload || p.retract || p.trip || p.highWire || p.revisit));
     if (ghostInputs.length && revised
         && !verifyAuthorRun(lv,this.save.data.bestReplays[lv.id])) {
