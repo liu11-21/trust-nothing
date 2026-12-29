@@ -1939,11 +1939,6 @@
     }
     #screen-menu #btn-skyway:hover{filter:brightness(1.18)}
     #btn-clear-menu[hidden]{display:none}
-    #game-root.sky-mode #joystick-visual::before,
-    #game-root.sky-mode #joystick-visual::after{
-      content:'▲';position:absolute;inset:4% 0 auto;text-align:center;color:#d1f6ff99;font-size:14px
-    }
-    #game-root.sky-mode #joystick-visual::after{content:'▼';inset:auto 0 4%}
     body[data-orientation="landscape"] #screen-menu{justify-content:flex-start}
     @media(max-height:430px) and (orientation:landscape){
       #screen-menu .tn-menu-grid .tn-btn{min-height:38px;padding:4px;font-size:clamp(.69rem,1.5vw,.9rem);white-space:normal}

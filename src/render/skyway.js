@@ -1,205 +1,246 @@
-// Small perspective rasterizer. Islands occupy disjoint depth ranges, so the
-// back-to-front order also works on devices without WebGL or a depth buffer.
+// Distance -> position and tangent of a continuous 3D rail. Every quarter
+// circle has the same arc length as the corresponding stretch of flat tiles.
+// No turn timers: reversing, pausing or jumping always retraces the same view.
+function skyRail(distance){
+  let x=0,z=0,yaw=0,start=0;
+  const radius=360/Math.PI;
+  for(const bend of SKY_BENDS){
+    const a=bend-90,b=bend+90;
+    if(distance<=a)break;
+    x+=(a-start)*Math.cos(yaw);z+=(a-start)*Math.sin(yaw);
+    const end=yaw+(Math.min(distance,b)-a)/radius;
+    x+=radius*(Math.sin(end)-Math.sin(yaw));
+    z+=radius*(Math.cos(yaw)-Math.cos(end));
+    start=Math.min(b,distance);yaw=end;
+    if(distance<=b)break;
+  }
+  return {x:x+(distance-start)*Math.cos(yaw),z:z+(distance-start)*Math.sin(yaw),yaw};
+}
+
+function skyBackdrop(c,W,H,shift,time,face){
+  const unit=H/360;
+  c.save();c.scale(unit,unit);
+  const width=W/unit,sky=c.createLinearGradient(0,0,0,360);
+  sky.addColorStop(0,'#3667a3');sky.addColorStop(.38,'#72bfd3');
+  sky.addColorStop(.66,'#ffe2ad');sky.addColorStop(1,'#e79079');
+  c.fillStyle=sky;c.fillRect(0,0,width,360);
+  const rect=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h);};
+  function disk(x,y,r,col){
+    c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();
+  }
+  const sun=width*(.24+.55*(.5+.5*Math.sin(face+1)));
+  disk(sun,99,61,'#ffefb920');disk(sun,99,46,'#fff4c435');disk(sun,99,32,'#fff2c7');
+  function repeat(step,speed,fn){
+    const start=Math.floor(speed/step);
+    for(let n=start-2;n<=start+width/step+2;n++)fn(n*step-speed,n);
+  }
+  function cloud(x,y,k){
+    c.save();c.translate(x,y);c.scale(k,k);
+    rect(-56,-3,126,7,'#fff2d5');rect(-39,-11,90,9,'#fff2d5');
+    rect(-21,-19,51,10,'#fff2d5');rect(-8,-26,24,9,'#fff2d5');
+    rect(-42,4,97,4,'#ffd8b2');rect(63,10,32,3,'#fff2d5');c.restore();
+  }
+  repeat(158,shift*.12-time*2,(x,n)=>cloud(x,77+Math.sin(n*13)*41,.45+.36*Math.cos(n*3)**2));
+  // Distant rooflines and flying ferries pan as the camera rounds each tower.
+  for(let row=0;row<2;row++)repeat(37+row*15,shift*(.20+.23*row),(x,n)=>{
+    const w=34+row*15,y=174+row*64+Math.sin(n*31.9)*37+Math.sin(n*4)*13;
+    const color=row?'#687d9d':'#81a3b3',shadow=row?'#506386':'#6c91a9';
+    rect(x,y,w,360-y,color);rect(x+w*.72,y,w*.28,360-y,shadow);
+    rect(x-2,y-5,w+4,6,shadow);rect(x+w*.18,y-13,w*.64,9,color);
+    if(n%3===0){
+      rect(x+w*.34,y-32,w*.32,20,color);rect(x+w*.5,y-51,1.8,21,shadow);
+      rect(x+w*.5,y-50,12,7,row?'#d5644b':'#fdad76');
+    }
+    for(let j=0;j<3;j++)for(let l=0;l<2;l++)
+      rect(x+6+l*11,y+8+j*15,5,8,(j+l+n)%3===0?'#ffe0a3':shadow);
+  });
+  repeat(570,shift*.32-time*3,(x,n)=>{
+    const y=104+Math.sin(n)*36;
+    c.save();c.translate(x+90,y);
+    for(const [r,col] of [[1,'#9a4846'],[.84,'#f6945b'],[.48,'#ffe5a4']]){
+      c.beginPath();c.ellipse(0,0,37,r*14,0,0,Math.PI*2);c.fillStyle=col;c.fill();
+    }
+    for(const u of [-17,15]){rect(u,-12,3,24,'#923f42');rect(u,11,1.5,10,'#4d4358');}
+    rect(-15,19,30,7,'#493951');rect(-10,19,13,3,'#efb25b');rect(-43,-7,8,14,'#e3674c');
+    c.restore();
+  });
+  repeat(112,shift*.57-time*4,(x,n)=>cloud(x,342+Math.sin(n*6.8)*27,1.36));
+  c.restore();
+}
+
 function drawSkyway(c,g,W,H,settings,quality){
-  const s=g.sky,p=g.player,low=quality==='low',time=settings.reduceMotion?0:g.elapsed;
-  const f=Math.min(H*.98,W*1.02),pitch=.29,cs=Math.cos(pitch),sn=Math.sin(pitch);
-  const cx=s.cameraX,cy=s.cameraY+6.7,cz=p.z-8.5,mid=H*.77-f*.40;
-  function project(x,y,z){
-    const dy=cy-y,dz=z-cz,k=f/Math.max(1,cs*dz+sn*dy);
-    return [W*.5+(x-cx)*k,mid+(cs*dy-sn*dz)*k,k];
+  const p=g.player,s=g.sky,at=p.x+10,focus=skyRail(at);
+  const angle=focus.yaw,cos=Math.cos(angle),sin=Math.sin(angle);
+  const scale=Math.min(H/322,W/487),center=W*.37;
+  const time=settings.reduceMotion?0:g.elapsed,far=quality==='low'?490:630;
+  const base=Math.min(H*.73,H-(g.safeBottomOffset||0)-45*scale);
+  // Track changes in deck elevation, not the character's jump height.
+  let floor=390;
+  for(const [a,,y] of SKY_DECKS.slice(1)){
+    const u=Math.max(0,Math.min(1,(at-a*30+120)/140));
+    floor+=(y*30-floor)*u*u*(3-2*u);
   }
-  function flat(color,pts,edge){
-    c.fillStyle=color;c.beginPath();
-    for(let j=0;j<pts.length;j++)c.lineTo(pts[j][0],pts[j][1]);
-    c.closePath();c.fill();
-    if(edge){c.strokeStyle=edge;c.lineWidth=.85;c.stroke();}
-  }
-  function poly(color,pts,edge){flat(color,pts.map(v=>project(...v)),edge);}
-  function top(color,x,a,r,b,y,edge){
-    poly(color,[[x,y,a],[r,y,a],[r,y,b],[x,y,b]],edge);
-  }
-  const stone=['#ffe5ac','#b46c55','#81445a'],iron=['#8694b6','#394a71','#242f50'],
-    gold=['#ffed98','#f6a42f','#a84d27'],aqua=['#ccfff5','#23dac8','#097b8b'],
-    red=['#ffb08c','#eb4646','#912640'];
-  function box(x,y,z,w,h,d,pal,edge){
-    const l=x-w/2,r=x+w/2,a=z-d/2,b=z+d/2,t=y+h;
-    if(b<cz+1)return;
-    if(l>cx||r<cx){
-      const u=l>cx?l:r;
-      poly(pal[2],[[u,y,a],[u,y,b],[u,t,b],[u,t,a]],edge);
+  skyBackdrop(c,W,H,(settings.reduceMotion?0:angle*250)+at*.34,time,angle);
+  const path=new Map();
+  function pt(d,y,offset=0){
+    let r=path.get(d);
+    if(!r){
+      const q=skyRail(d),dx=q.x-focus.x,dz=q.z-focus.z;
+      r={side:dx*cos+dz*sin,depth:dz*cos-dx*sin,sin:Math.sin(q.yaw-angle),cos:Math.cos(q.yaw-angle)};
+      path.set(d,r);
     }
-    if(a>cz)poly(pal[1],[[l,y,a],[r,y,a],[r,t,a],[l,t,a]],edge);
-    top(pal[0],l,a,r,b,t,edge);
+    const depth=r.depth+offset*r.cos,k=scale*760/(760+depth);
+    return [center+(r.side-offset*r.sin)*k,base+(y-floor-depth*.28)*k,k];
   }
-  const bg=c.createLinearGradient(0,0,0,H);
-  for(const [k,v] of [[0,'#3989df'],[.31,'#94e4ff'],[.5,'#fff5d8'],[.8,'#96c7ed'],[1,'#7794ce']])bg.addColorStop(k,v);
-  c.fillStyle=bg;c.fillRect(0,0,W,H);
-  const horizon=mid-sn/cs*f;
-  function orb(x,y,r,color){
-    c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();
+  function polygon(color,points,edge){
+    c.beginPath();
+    for(const q of points)c.lineTo(q[0],q[1]);
+    c.closePath();c.fillStyle=color;c.fill();
+    if(edge){c.strokeStyle=edge;c.lineWidth=Math.max(.7,scale*.7);c.stroke();}
   }
-  for(const [r,col] of [[.129,'#fffbd52a'],[.095,'#fffbd553'],[.069,'#fff8bf']])
-    orb(.78*W-cx*2,Math.max(H*.13,horizon-.035*H),H*r,col);
-  // Stepped cloud banks and snow-capped ridges behind the floating foundry.
-  for(let n=0;n<2;n++){
-    for(let i=-2;i<Math.ceil(W/H*3)+4;i++){
-      const x=(i*.4+.22*n)*H-cx*(2+3*n),y=horizon+H*(.06+.12*n+.07*Math.sin(7*i+n));
-      const h=H*(.35+.14*n);
-      flat(n?'#6a9fd0':'#99c6e4',[[x-h,y+h],[x,y],[x+h,y+h]]);
-      flat(n?'#557fb2':'#80afd6',[[x,y],[x+h,y+h],[x+h*.22,y+h]]);
-      flat('#e4faff',[[x,y],[x-h*.24,y+h*.24],[x-h*.09,y+h*.19],[x,y+h*.27],[x+h*.04,y+h*.16],[x+h*.2,y+h*.2]]);
-    }
-    for(let i=0;i<15;i++){
-      const x=((i*.617*W+time*(3+2*n)-cx*5+W*2)%(W+H*.7))-H*.35;
-      const y=horizon+H*(.24+n*.4+.16*Math.sin(32*i+n)),u=H*(.019+.015*(1+Math.cos(i*5)));
-      c.fillStyle=n?'#c5e6ff':'#d3f3ff';c.fillRect(x-4*u,y,8*u,1.1*u);
-      c.fillStyle=n?'#e2f5ff':'#fffdf3';
-      c.fillRect(x-4*u,y-u,8*u,u);c.fillRect(x-2*u,y-2*u,4.5*u,u+.5);c.fillRect(x-u,y-2.6*u,2*u,u);
-    }
-  }
-  // Detached towers give parallax without looking like reachable platforms.
-  for(let i=15;i>=-1;i--){
-    const z=i*10+8,side=i%2?1:-1,x=side*(11+Math.abs(i%3)*2);
-    if(z<p.z-3||z>p.z+54)continue;
-    const y=-2+Math.sin(i*7)*2;
-    c.globalAlpha=Math.min(1,1.4-(z-p.z)/59);
-    box(x,y-9,z,3.6,9,3.6,iron);
-    box(x,y-.5,z,4,.5,4,gold);
-    if(i%3===1){
-      const pine=['#93e8a0','#2d9d80','#20606c'];
-      box(x,y,z,4,.46,4,pine);
-      for(const side of [-1,1]){
-        const height=side===1?1.3:.85;
-        box(x+side,y+.46,z, .45,.92,.45,stone);
-        for(let j=0;j<3;j++)box(x+side,y+1.34+j*height,z,2-j*.55,height,2-j*.55,pine);
+  const wall=(a,b,y,h,z,col,edge)=>polygon(col,[pt(a,y,z),pt(b,y,z),pt(b,y+h,z),pt(a,y+h,z)],edge);
+  const roof=(a,b,y,l,r,col,edge)=>polygon(col,[pt(a,y,l),pt(b,y,l),pt(b,y,r),pt(a,y,r)],edge);
+  const ink='#402840',brass='#ffba49',cream='#fff0ae';
+  const colors=['#ce5d38','#127e86','#674c9b','#af3b54'];
+  // The curved wall, windows and cap use the very same normals as the track.
+  for(const [i,bend] of SKY_BENDS.entries()){
+    if(Math.abs(at-bend)>far)continue;
+    const y=skyFloor(bend),tint=colors[i],top=y-174;
+    const bands=[];
+    for(let a=bend-126;a<bend+126;a+=18)bands.push(a);
+    bands.sort((a,b)=>Math.abs(b+9-at)-Math.abs(a+9-at));
+    for(const a of bands){
+      const b=a+18;
+      wall(a,b,top,400,53,'#60384a','#52324a');
+      wall(a,b,top+3,157,52,tint,'#572f42');
+      wall(a,b,top+25,6,51,'#ffbd59');
+      wall(a,b,top+108,7,50,'#542f45');
+      wall(a,b,top+115,4,49,'#ef9260');
+      wall(a,b,top-9,15,45,ink);
+      wall(a,b,top-7,6,44,brass);
+      if((a-bend)%36===0){
+        wall(a,b,top+49,47,51,ink);wall(a+3,b-3,top+52,39,50,'#254060');
+        wall(a+4,b-4,top+53,15,49,'#ffdd8d');wall(a+4,b-4,top+71,12,49,'#ec9356');
+        wall(a-1,b+1,top+94,4,48,'#ffbd68');
+        wall(a,b,top-23,15,54,ink);wall(a+1,b-1,top-22,10,53,tint);
       }
-      continue;
     }
-    box(x,y,z,3,4.8,3,stone);
-    box(x,y+4.8,z,3.6,.42,3.6,red);
-    for(let j=0;j<3;j++)box(x,y+5.22+j*.56,z,2.9-j*.85,.56,2.9-j*.85,red);
-    for(const u of [-.85,.85])box(x+u,y+.65,z-1.51,.44,1,.12,iron);
-    const hub=[x,y+4,z-1.95];
-    for(let j=0;j<4;j++){
-      const th=j*Math.PI/2+time*.46+i,ux=Math.cos(th),uy=Math.sin(th);
-      const vane=(a,b)=>[x+ux*a-uy*b,y+4+uy*a+ux*b,z-1.96];
-      poly('#fff1bf',[hub,vane(1,.65),vane(3.3,.75),vane(3.55,0)],'#83574c');
-      poly('#b96a43',[hub,vane(3.55,0),vane(3.55,-.13),vane(0,-.13)]);
-    }
-    box(x,y+3.68,z-2,.65,.65,.54,gold);
+    const [tx,ty,k]=pt(bend,top+16,41);
+    c.save();c.translate(tx,ty);c.scale(k,k);
+    c.fillStyle=ink;c.fillRect(-25,-23,50,44);c.fillStyle=brass;c.fillRect(-23,-21,46,40);
+    c.fillStyle=ink;c.fillRect(-21,-19,42,36);
+    c.fillStyle=cream;c.font='bold 22px monospace';c.textAlign='center';c.fillText('0'+(i+1),0,6);
+    c.restore();
   }
-  c.globalAlpha=1;
-  function arrow(x,y,z,color){
-    poly(color,[[-1,0],[0,1.24],[1,0],[.4,0],[.4,-.68],[-.4,-.68],[-.4,0]].map(([a,b])=>[x+a,y,z+b]));
+  // Sort the short sections rather than the two endpoints of an entire bend.
+  const sections=[];
+  for(const [a,b,y] of SKY_DECKS){
+    const start=Math.max(a,Math.floor((at-far)/30)),end=Math.min(b,Math.ceil((at+far)/30));
+    for(let i=start;i<end;i++)sections.push([i*30,y*30]);
   }
-  function gate(x,y,z,fake){
-    const rim=fake?gold:aqua;
-    box(x,y,z,2.7,3.15,.42,iron);
-    box(x,y,z-.23,2.12,2.85,.1,rim);
-    box(x,y,z-.3,1.8,2.68,.1,iron);
-    for(const u of [-1.35,1.35])box(x+u,y,z,.42,3.5,.72,stone);
-    box(x,y+3.3,z,3.55,.38,.94,rim);
-    const [a,b,k]=project(x,y+1.55,z-.41);
-    c.fillStyle='#fffddd';c.font='900 '+k*.67+'px monospace';c.textAlign='center';c.fillText('EXIT',a,b);
-  }
-  const hazards=skyHazards(s);
-  for(let i=SKY_ISLES.length-1;i>=0;i--){
-    const t=SKY_ISLES[i],{x,a,b,w,kind}=t;
-    if(b<p.z-5||a>p.z+46)continue;
-    const fall=Math.max(0,(s.events['pad'+i]||0)-.32);
-    if(fall>1)continue;
-    const y=t.y-16*fall*fall,l=x-w/2,r=x+w/2,z=(a+b)/2,d=b-a;
-    const near=a<p.z+(low?12:24),save=kind==='save',real=kind==='real';
-    box(x,y-.64,z,w-.35,.26,d-.46,iron);
-    box(x,y-.42,z,w,.25,d,stone);
-    box(x,y-.19,z,w,.19,d,save?aqua:gold);
-    top('#a46253',l+.23,a+.19,r-.23,b-.19,y+.01);
-    const rows=near?Math.round(d):3,cols=near?Math.round(w/1.55):3;
-    const dh=(d-.45)/rows,dw=(w-.52)/cols;
-    for(let j=0;j<rows;j++)for(let k=0;k<cols+j%2;k++){
-      const u=l+.26+(k-.5*(j%2))*dw,v=a+.24+j*dh;
-      const tint=(i+j*7+k*3)%4;
-      top((save?['#97e0d3','#ade6cf','#b6edda','#8cddcc']:['#e8ab77','#f1be85','#f6cc92','#efb680'])[tint],
-        Math.max(l+.26,u)+.024,v,Math.min(r-.26,u+dw)-.024,v+dh-.05,y+.02);
+  sections.sort(([a],[b])=>Math.abs(b+15-at)-Math.abs(a+15-at));
+  for(const [a,y] of sections){
+    const b=a+30,turn=SKY_BENDS.some(d=>Math.abs(a+15-d)<92);
+    const detail=Math.abs(a-at)<380;
+    const shade=(a/30)%2?'#a64b3c':'#954137';
+    const cap=turn?'#ef9c3d':'#edac68';
+    const side=at<a?a:b;
+    polygon('#633246',[pt(side,y,-20),pt(side,y,20),pt(side,y+49,20),pt(side,y+49,-20)],ink);
+    if(a%120===0){
+      wall(a+2,b-2,y+40,190,3,'#493348',ink);
+      wall(a+4,a+11,y+45,190,2,'#814248');
+      wall(a-4,b+4,y+47,9,-6,'#ca714b',ink);
+      wall(a,b,y+58,4,-5,brass);
     }
-    if(near)for(const u of [l+.2,r-.2])for(const v of [a+.25,b-.25])
-      box(u,y+.02,v,.32,.09,.31,real?aqua:iron);
-    if(kind==='start'||kind==='false')arrow(x,y+.04,z+2,kind==='false'?'#fff68b':'#fff5d4');
-    if(near&&kind!=='exit')for(let j=-1;j<=1;j++){
-      const u=x+j*.56;
-      poly('#643955',[[u-.22,y+.04,b-.57],[u,y+.04,b-.26],[u+.22,y+.04,b-.57]]);
-    }
-    if(kind==='false'&&s.events['pad'+i])top('#f64647',l,a,r,b,y+.05);
-    if(save){
-      for(const u of [l+.4,r-.4]){
-        box(u,y,b-2,.48,2.2,.48,iron);
-        box(u,y+2.2,b-2,.75,.78,.75,aqua);
-        box(u,y+3,b-2,.92,.16,.92,gold);
+    wall(a,b,y,54,-20,'#562a39',ink);
+    wall(a,b,y+47,4,-21,'#cb653f');
+    if(detail){
+      for(let r=0;r<3;r++){
+        const t=y+9+12*r;
+        if(r===1){
+          wall(a+1,a+14,t,10,-21,shade);wall(a+15,b,t,10,-21,'#c95b3c');
+        }else wall(a+1,b,t,10,-21,shade);
+        wall(a+1,b,t,2,-22,'#d87947');
       }
-      top('#129994',l+.4,z-.23,r-.4,z+.23,y+.03);
+    }else wall(a,b,y+9,34,-21,shade);
+    wall(a,b,y,8,-21,turn?'#ffe582':'#f7994d',ink);
+    roof(a,b,y,-21,21,cap,'#784344');
+    roof(a,b,y,-21,-17,cream);roof(a,b,y,16,21,'#ffc16b');
+    if(turn){
+      polygon('#603341',[pt(a+8,y,-12),pt(a+21,y,0),pt(a+8,y,12),pt(a+15,y,12),pt(a+28,y,0),pt(a+15,y,-12)]);
     }
-    if(kind==='mimic'&&!s.events.mimic)gate(x,y,b-2,true);
-    if(kind==='exit')gate(s.exitX,y,118.8,false);
-    for(const h of hazards){
-      if(h.z<a||h.z>b)continue;
-      const left=h.x-h.w/2,right=h.x+h.w/2,v=h.z-h.d/2;
-      if(h.blade){
-        top('#634453',l+.3,h.z-.1,r-.3,h.z+.1,y+.035);
-        box(h.x,y+.04,h.z,h.w,h.h,h.d,red,'#612741');
-        box(h.x,y+.22,h.z,h.w+.05,.26,h.d+.05,gold);
-        continue;
-      }
-      top(h.warn?'#de3347':'#8a5850',left,v,right,v+h.d,y+.04);
-      const count=Math.ceil(h.w/.52),step=h.w/count;
-      for(let j=0;j<count;j++){
-        const u=left+step*j;
-        top(h.warn?'#ffcc5c':'#452e41',u+.05,v+.1,u+step-.05,v+h.d-.1,y+.045);
-        if(h.h>.01){
-          const tip=[u+step/2,y+h.h,h.z],base=[u+step*.68,y+.04,v];
-          poly('#fff6dc',[[u,y+.04,v],base,tip],'#81343f');
-          poly('#f35448',[base,[u+step,y+.04,v],[u+step,y+.04,v+h.d],tip]);
-        }
+    if(detail&&a%90===0){
+      wall(a+10,a+19,y+20,8,-23,ink);wall(a+12,a+17,y+21,4,-24,'#ea9554');
+    }
+  }
+  function lamp(d,y,active){
+    const z=13;
+    wall(d-3,d+3,y-72,72,z,ink);
+    wall(d-10,d+10,y-74,24,z,ink);
+    wall(d-7,d+7,y-71,17,z-1,active?'#5effdf':cream);
+    wall(d-13,d+13,y-78,5,z,brass,ink);
+    polygon(active?'#09aa9d':'#ef5341',[pt(d+3,y-49,z),pt(d+36,y-46,z),pt(d+28,y-37,z),pt(d+36,y-29,z),pt(d+3,y-32,z)],ink);
+    roof(d-15,d+15,y,-17,16,active?'#45eace':'#ffd453');
+  }
+  for(let i=1;i<SKY_SAVES.length;i++){
+    const d=SKY_SAVES[i];if(Math.abs(d-at)<far)lamp(d,skyFloor(d),s.stop>=i);
+  }
+  // False door rides the backdrop, while the real one stands on the path.
+  function door(d,y,fake){
+    if(Math.abs(d-at)>far)return;
+    const z=fake?19:5;
+    wall(d-26,d+26,y-78,78,z,ink);
+    wall(d-23,d+23,y-75,75,z-1,fake?brass:'#65f6d3');
+    wall(d-19,d+19,y-71,71,z-2,'#27304d');
+    wall(d+10,d+15,y-29,5,z-3,cream);
+    const [x,t,k]=pt(d,y-52,z-4);
+    c.font='bold '+Math.floor(13*k)+'px monospace';c.textAlign='center';c.fillStyle=cream;c.fillText('EXIT',x,t);
+  }
+  if(!s.events.paint||s.events.paint<.65)door(4650,390-(s.events.paint||0)**2*1300,true);
+  door(g.exitPos.x+20,360,false);
+  for(const h of skyHazards(s)){
+    const a=h.x,b=a+h.w,y=h.floor;
+    if(Math.abs(a-at)>far)continue;
+    roof(a,b,y,-16,16,h.warn?'#ff3c34':'#64333c',ink);
+    wall(a,b,y+2,6,-22,h.warn?'#ff463b':'#5f3246');
+    if(h.gate){
+      wall(a+5,b-5,h.y,h.h,10,'#383451',ink);
+      for(let n=0;n<5;n++)wall(a+10,b-10,h.y+n*30+5,18,9,'#554569');
+      wall(a,b,h.y+h.h-26,26,4,'#b73b35',ink);
+      for(let j=0;j<4;j++)wall(a+4+j*13,a+10+j*13,h.y+h.h-22,14,3,brass);
+      wall(a,b,h.y+h.h-5,5,0,ink);
+    }else{
+      const n=Math.round(h.w/12),w=h.w/n;
+      for(let j=0;j<n;j++){
+        const u=a+j*w;
+        if(!h.live){roof(u+2,u+w-2,y,-10,10,h.warn?cream:ink);continue;}
+        polygon('#ff5841',[pt(u,y,-4),pt(u+w,y,-4),pt(u+w/2,h.y,-4)],ink);
+        polygon('#ffebba',[pt(u+1,y-1,-5),pt(u+w/2,y-1,-5),pt(u+w/2,h.y+2,-5)]);
       }
     }
   }
-  // Landing shadow follows the actual pad below, not the previous floor.
-  const pad=skyAt(s,p.x,p.z,.14);
-  if(pad&&p.y>=pad.y-.05){
-    const [x,y,k]=project(p.x,pad.y+.04,p.z);
-    c.fillStyle='#36245385';c.beginPath();c.ellipse(x,y,k*.54,k*.26,0,0,Math.PI*2);c.fill();
+  const [px,py]=pt(at,p.y+13);
+  const under=skyFloor(at);
+  if(under!==null&&p.y+26<=under+2){
+    const [x,y]=pt(at,under);
+    c.beginPath();c.ellipse(x,y,13*scale,3.7*scale,0,0,Math.PI*2);c.fillStyle='#4c172f88';c.fill();
   }
-  // Pipo, seen from behind. Swing boots and scarf independently of the camera.
-  const {x,z}=p,y=p.y+.04,walk=p.onGround?Math.sin(s.stride*2.6):1;
-  const blue=['#68deff','#1880ce','#18488f'],navy=['#405278','#1c284c','#141538'];
-  const block=(a,b,d,w,h,l,pal)=>box(x+a,y+b,z+d,w,h,l,pal,'#14284e');
-  c.globalAlpha=p.alive?1:.54;
-  for(const side of [-1,1]){
-    block(side*.215,.08+Math.max(0,side*walk*.13),side*walk*.22,.33,.35,.48,navy);
-    block(side*.425,.46,-side*walk*.13,.27,.4,.37,gold);
+  if(p.alive){
+    c.save();c.translate(px,py);c.scale(scale,scale);c.translate(-Math.round(at),-Math.round(p.y+13));
+    kilnRunner(c,g);c.restore();
   }
-  block(0,.32,0,.74,.64,.56,blue);
-  block(0,.38,-.31,.52,.46,.22,navy);
-  block(0,.54,-.44,.29,.09,.05,aqua);
-  block(0,.86,0,.89,.21,.73,red);
-  block(-.34,.81,-.43,.24,.18,.36,red);
-  block(-.5,.71+walk*.08,-.67,.4,.16,.26,red);
-  block(0,1.06,0,1.02,.57,.85,blue);
-  block(0,1.32,-.43,.76,.2,.06,blue);
-  block(0,1.63,0,.79,.13,.67,blue);
-  block(0,1.12,-.02,1.09,.12,.9,navy);
-  block(0,1.66,0,.19,.15,.7,gold);
-  for(const side of [-1,1])block(side*.51,1.16,0,.17,.31,.38,gold);
-  c.globalAlpha=1;
+  for(const part of g.particles){
+    const [x,y]=pt(part.x,part.y);
+    c.fillStyle=part.color;c.fillRect(x,y,2*scale,2*scale);
+  }
   const zh=g.lang==='zh-TW';
-  const intro=p.z<3&&s.stop===0;
-  const help=g.isTouchDevice?(zh?'推搖桿移動 · 按鍵跳躍':'Drag to move · Tap jump'):(zh?'WASD / 方向鍵移動 · 空白鍵跳躍':'WASD / Arrows to move · Space to jump');
-  const msg=!p.alive?(zh?'差了一點。':'Nearly.') : s.bannerTime>0?s.banner:intro?help:
-    (settings.narratorOn&&g.narrator?.timer>0?g.narrator.currentText:'');
+  const msg=g.bannerTimer>0?g.bannerText:at<220?(zh?'按住向右，沿著塔身轉彎':'Hold right to round the tower'):
+    settings.narratorOn&&g.narrator?.timer>0?g.narrator.currentText:'';
   if(msg){
-    const size=Math.max(17,Math.min(25,W/25,H*.047));
-    c.textAlign='center';c.font='bold '+size+'px sans-serif';
-    const w=Math.min(W*.94,c.measureText(msg).width+36);
-    c.fillStyle='#142b50df';c.fillRect((W-w)/2,16,w,size+18);
-    c.fillStyle='#fff8dc';c.fillText(msg,W/2,23+size,w-20);
+    const size=Math.min(24,Math.max(16,W*.027),H*.05);
+    c.font='bold '+size+'px sans-serif';c.textAlign='center';
+    const w=Math.min(W*.94,c.measureText(msg).width+34);
+    c.fillStyle='#1b2545de';c.fillRect((W-w)/2,15,w,size+18);
+    c.fillStyle='#fff1c0';c.fillText(msg,W/2,21+size,w-20);
   }
 }
