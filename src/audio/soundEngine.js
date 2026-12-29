@@ -196,10 +196,13 @@ class SoundEngine {
 
   // Real-time music reactivity driven by physics zone state
   setDynamicState(state = {}) {
+    const same=this.dynState.timeScale===(state.timeScale??1)&&this.dynState.gravityDir===(state.gravityDir??1)&&this.dynState.reversed===!!state.reversed;
+    if(same&&this.filterReady)return;
     this.dynState.timeScale = state.timeScale ?? 1.0;
     this.dynState.gravityDir = state.gravityDir ?? 1;
     this.dynState.reversed = !!state.reversed;
     if (!this.ctx || !this.musicFilter) return;
+    this.filterReady=true;
     try {
       const now = this.ctx.currentTime;
       const targetFreq =
@@ -298,6 +301,7 @@ class SoundEngine {
 
   stopVoice(){
     this.voiceId++;
+    this.loadingVoice=false;
     clearTimeout(this.voiceTimeout);
     try{this.voice?.src.stop();}catch{}
     this.voice=null;
@@ -305,15 +309,22 @@ class SoundEngine {
     this.mix();
   }
 
-  async speak(text){
+  laugh(){
+    this.laughTake=(this.laughTake||0)%3+1;
+    return this.speak('', 'laugh'+this.laughTake);
+  }
+
+  async speak(text,sting=null){
     this.stopVoice();
     const id=this.voiceId,s=this.settings;
-    if(!text||!this.ctx||!s.narratorOn||!s.voiceOn||!this._vol('voice'))return;
+    if((!text&&!sting)||!this.ctx||!s.narratorOn||!s.voiceOn||!this._vol('voice'))return;
     const end=()=>{if(id===this.voiceId)this.stopVoice();};
     try{
-      const clip=DUB_CLIPS.get(text);
+      const clip=sting||DUB_CLIPS.get(text);
       if(!clip)return;
+      this.loadingVoice=true;
       const buf=await this._buffer(clip);
+      if(id===this.voiceId)this.loadingVoice=false;
       if(id!==this.voiceId||!this._vol('voice'))return;
       if(!buf)return;
       this.voice=this._sample(buf,1,false,1,this.voiceBus||this.ctx.destination);
@@ -327,7 +338,8 @@ class SoundEngine {
     this.bedRequested=true;
     const token=++this.sceneId;
     const [clip,rate]=this.scene==='kiln'?['wind',.46]:
-      this.scene==='endless'?['rain',.82]:
+      this.scene==='endless'?['rain',.82]:this.scene==='longhaul'?['ridge',.78]:
+      this.scene==='midway'?['drip',.86]:this.currentChapter===4?['ridge',1.1]:this.currentChapter===2?['drip',1]:
       [null,['wind',1.12],['rain',1],['wind',.64],['wind',1.48],['rain',.62],['wind',.39]][this.currentChapter]||['wind',1];
     const buffer=await this._buffer(clip);
     if(!buffer||token!==this.sceneId)return;
@@ -437,6 +449,17 @@ class SoundEngine {
             const dest = this.musicBus || this.ctx.destination;
             // Two bars of counter-rhythm, with a different pulse for each room.
             const beat=this.stepIdx%16;
+            // Let the fourth bar breathe. Echo the bass in the distance and
+            // leave the centre of the mix clear for the trap telegraphs.
+            const bar=Math.floor(this.stepIdx/16)%4;
+            const note=NOTE_FREQ[theme.bass[idx]];
+            if(note && (beat===0||beat===8)&&!this.tensionMode){
+              const bed=this.ambienceBus||dest;
+              this._toneAt(this.nextNoteTime,note*.5,stepSec*7,'sine',.23,null,bed);
+              this._toneAt(this.nextNoteTime+stepSec,note*1.5,stepSec*4,'triangle',.085,null,bed);
+            }
+            if(this.scene==='longhaul'&&beat%4===3)
+              this._toneAt(this.nextNoteTime,beat===15?587:392,.17,'sine',.045,294,dest);
             const pattern=this.scene==='kiln'?0x9191:this.scene==='endless'?0x4a49:
               [0,0x1111,0x4121,0x5555,0x1911,0x4921,0x5955][chapter];
             if(pattern & (1<<beat)){
@@ -450,7 +473,7 @@ class SoundEngine {
             const hNote = theme.harmony[idx];
             const bNote = theme.bass[idx];
 
-            if (mNote && NOTE_FREQ[mNote]) {
+            if (mNote && NOTE_FREQ[mNote] && (bar!==3||beat%2===0||this.tensionMode)) {
               const mFreq = NOTE_FREQ[mNote] * pitchMult * (this.dynState.gravityDir < 0 ? 1.122 : 1.0);
               this._toneAt(this.nextNoteTime, mFreq, stepSec * 0.86, theme.wave, 0.075, null, dest);
             }

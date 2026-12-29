@@ -197,7 +197,7 @@ function updateTraps(engine, dt, rawInput = {}) {
       Object.assign(t,{active:true,triggered:false,x:t.ox,y:t.oy,vx:0,vy:0,timer:0,phase:0});
       delete t.props._vy;
     }
-    if (!t.active) continue;
+    if (!t.active || t.delayTimer>0) continue;
     const p = t.props;
     const px = pBox.x + pBox.w * 0.5;
     const py = pBox.y + pBox.h * 0.5;
@@ -1111,6 +1111,15 @@ function updateTraps(engine, dt, rawInput = {}) {
         if (p.highWire) {
           // Grounded players pass underneath. A new approach arms it again.
           t.triggered=px>t.x-165 && px<t.x+t.w+90;
+          if(p.contactStrip){
+            // Approach from either side gets a visible pre-charge; the
+            // warning itself is harmless and resets after leaving.
+            t.triggered=px>t.x-195&&px<t.x+t.w+195;
+            t.timer=t.triggered?Math.min(.28,t.timer+dt):0;
+            t.phase=t.timer>=.28?2:1;t.lethal=t.phase===2;
+            if(prevPhase!==2&&t.phase===2){engine.emitSfx('relay');fireChain(t,engine);}
+            break;
+          }
           t.phase=t.triggered?2:1;
           t.lethal=t.triggered;
           if (prevPhase!==2 && t.triggered) engine.emitSfx('laser');
@@ -1861,6 +1870,6 @@ function updateTraps(engine, dt, rawInput = {}) {
   }
   // Propagate externally activated nodes without recursion. Each edge fires once.
   for(const t of engine.traps){
-    if(t.triggered && t.chainTo && !t.chained && t.type!=='trick_relay')fireChain(t,engine);
+    if(t.triggered && t.chainTo && !t.chained && t.type!=='trick_relay' && !t.props.contactStrip)fireChain(t,engine);
   }
 }

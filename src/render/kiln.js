@@ -89,7 +89,7 @@ function kilnCap(ctx,px,v,theme=null){
 function kilnWalls(ctx,lv,engine,viewW,viewH,pattern,theme=null){
   const x0=Math.floor(engine.cameraX/30)-1,x1=Math.ceil((engine.cameraX+viewW)/30)+1;
   const y0=Math.floor(engine.cameraY/30)-1,y1=Math.ceil((engine.cameraY+viewH)/30)+1;
-  const cell=(x,y)=>lv.tiles[y]?.[x]??(lv[KILN]?1:0);
+  const cell=(x,y)=>lv.tiles[y]?.[x]??(lv[KILN]||lv[MIDWAY]?1:0);
   const wall=(x,y)=>[1,2,3].includes(cell(x,y));
   const edge=theme?theme.ink:'#281719';
   for(let y=y0;y<=y1;y++){

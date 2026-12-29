@@ -249,10 +249,10 @@ class NarratorSystem {
     this.usedIds = new Set();
     this.currentText = '';
     this.timer = 0;
-    this.cooldown = 0;
+    this.noticed=new Set();
+    this.intros=new Set();
     this.outsmartCount = 0;
     this.lastLine='';
-    this.pending=null;
     this.lastFall=null;
     this.onOutsmartMilestone = null;
     // Persistent reference straight to SaveManager.data.narratorMemory when provided
@@ -269,26 +269,28 @@ class NarratorSystem {
   }
 
   resetSession() {
-    this.pending=this.lastFall=null;
+    this.lastFall=null;
+    this.noticed.clear();this.intros.clear();
     this.usedIds.clear();
     this.outsmartCount = 0;
     this.currentText = '';
     this.timer = 0;
-    this.cooldown = 0;
   }
 
   update(dt) {
-    if(!this.settings.narratorOn){this.pending=null;this.timer=0;return;}
-    if(this.sound?.talking){
-      this.timer=Math.max(this.timer,.15);
-      this.cooldown=Math.max(this.cooldown,.15);
-    }
+    // Display lifetime only. No deferred quips or speaking timer.
+    if(!this.settings.narratorOn){this.timer=0;return;}
+    if(this.sound?.talking)this.timer=Math.max(this.timer,.15);
     if (this.timer > 0) this.timer = Math.max(0, this.timer - dt);
-    if (this.cooldown > 0) this.cooldown = Math.max(0, this.cooldown - dt);
-    if(this.pending && (this.pending.ttl-=dt)<=0)this.pending=null;
-    if(this.pending && this.cooldown<=0){
-      const event=this.pending.event;this.pending=null;this.react(event);
-    }
+  }
+
+  busy(){return !!(this.sound?.talking||this.sound?.loadingVoice);}
+
+  snicker(){
+    if(this.busy()||!this.settings.narratorOn||!this.settings.chatter)return;
+    this.currentText=this.settings.lang==='en'?'[chuckles]':'（偷笑）';
+    this.timer=1.1;
+    if(this.settings.voiceOn)this.sound?.laugh?.();
   }
 
   _pick(pool) {
@@ -310,7 +312,6 @@ class NarratorSystem {
     if (!this.settings.narratorOn) return;
     this.currentText = this.settings.lang === 'en' ? en : zh;
     this.timer = dur;
-    this.cooldown = this.settings.chatter===false?4:2.05;
     this.sound?.speak?.(this.currentText);
   }
 
@@ -328,10 +329,10 @@ class NarratorSystem {
 
   react(event){
     if(!this.settings.narratorOn||this.settings.chatter===false)return;
-    if(this.cooldown>0){
-      if(!this.pending||event.startsWith('boo_')||event==='past_spot')this.pending={event,ttl:2.3};
-      return;
-    }
+    if(this.busy()||this.noticed.has(event))return;
+    if(!['boo_jump','past_spot','same_spot','same_pit','close_exit','scout','domino','mid_enter'].includes(event))return;
+    this.noticed.add(event);
+    if(event==='boo_jump'||event==='domino')return this.snicker();
     const item=this._pick(EVENT_LINES[event]);
     if(item)this.sayCustom(item.zh,item.en,2.4);
   }
@@ -339,49 +340,47 @@ class NarratorSystem {
   observe(g,dt){
     if(!this.settings.narratorOn||this.settings.chatter===false||g._isGhost)return;
     const p=g.player,f=this.lastFall;
-    if(g.elapsed<.04){this.prevDir=0;this.prevGrav=1;this.turnAt=-10;this.scouted=false;this.nextAside=10;}
     if(f&&!f.passed&&f.id===g.level.id && Math.abs(f.x-g.level.spawn.x)>45 &&
        (p.x-f.x)*Math.sign(f.x-g.level.spawn.x)>34){
-      f.passed=true;this.react('past_spot');
-    }
-    if(this.prevGrav!==g.gravityDir){this.prevGrav=g.gravityDir;this.react('gravity_turn');}
-    if(Math.abs(p.vx)>115){
-      const dir=Math.sign(p.vx);
-      if(this.prevDir&&dir!==this.prevDir&&g.elapsed-this.turnAt>6){this.turnAt=g.elapsed;this.react('turn_back');}
-      this.prevDir=dir;
-    }
-    if(!this.scouted && p.onGround && p.idleTimer>1.2 && g.elapsed>2 &&
-       (g.traps.some(t=>t.active&&t.triggered&&Math.abs(t.x-p.x)<180)||g.mid?.rooms.some(r=>r.stage&&Math.abs(r.x-p.x)<120)||g.scanners?.some(s=>s.phase&&Math.abs(s.x-p.x)<200))){
-      this.scouted=true;this.react('scout');
-    }
-    if(g.elapsed>this.nextAside && this.cooldown<=0 && this.timer<=0){
-      this.nextAside=g.elapsed+14;this.react('quiet_run');
+      f.passed=true;if(f.count>=2)this.react('past_spot');
     }
   }
 
   emit(eventType, ctx = {}) {
     if (!this.settings.narratorOn) return;
     if(eventType==='level_enter'){
-      this.pending=null;this.lastFall=null;this.cooldown=0;this.timer=0;
+      this.sound?.stopVoice?.();
+      this.lastFall=null;this.timer=0;this.currentText='';this.noticed.clear();
+      const group=String(ctx.levelId||'').split('-')[0]||String(ctx.chapter);
+      if(this.intros.has(group))return;
+      this.intros.add(group);
       if(ctx.levelId==='K')eventType='kiln_enter';
-      if(/^M[1-3]-[1-4]$/.test(ctx.levelId)&&this.settings.chatter)eventType='mid_enter';
+      if(/^[ML]\d-/.test(ctx.levelId)&&this.settings.chatter)eventType='mid_enter';
     }
     if(eventType==='true_exit')this.memory.levelsClearedSession++;
     if(eventType==='trap_outsmarted'){
       this.outsmartCount++;
       if(this.outsmartCount===10)this.onOutsmartMilestone?.();
+      return;
     }
+    if(['idle_long','reverse_move','save_mark','last_jump'].includes(eventType))return;
     if(['death_at_spot','repeated_death','death_fake_star'].includes(eventType)){
       this.memory.totalSessionDeaths++;
-      this.pending=null;
       const prev=this.lastFall;
       const same=prev && prev.id===ctx.levelId && Math.hypot(prev.x-ctx.x,prev.y-ctx.y)<52;
-      this.lastFall={x:ctx.x,y:ctx.y,id:ctx.levelId,passed:false};
-      if(this.settings.chatter!==false&&(same||ctx.nearExit)){
-        this.cooldown=0;
-        this.react(same?(ctx.cause==='pit'?'same_pit':'same_spot'):'close_exit');
-        return;
+      const count=same?prev.count+1:1;
+      this.lastFall={x:ctx.x,y:ctx.y,id:ctx.levelId,passed:false,count};
+      if(this.busy()||!this.settings.chatter)return;
+      if(count===2)return this.snicker();
+      if(count===3){
+        if(ctx.cause==='generic')return this.sayCustom('你又回到同一格。暫停看看你留下的路線。','Same spot again. Pause and inspect your trail.');
+        return this.react(ctx.cause==='pit'?'same_pit':'same_spot');
       }
+      if(count>1)return;
+      if(ctx.nearExit)return this.react('close_exit');
+      if(!['trap_exit','coin','fake_star','rebel_sign'].includes(ctx.cause))return;
+      if(this.noticed.has(ctx.cause))return;
+      this.noticed.add(ctx.cause);
     }
     if(REACTIONS[eventType]&&eventType!=='kiln_enter'){this.react(eventType);return;}
     const highPriority =
@@ -390,7 +389,7 @@ class NarratorSystem {
       eventType === 'secret_found' ||
       eventType === 'final_ending' ||
       eventType === 'death_fake_star';
-    if (this.cooldown > 0 && !highPriority) return;
+    if(this.busy()&&!highPriority)return;
 
     // Persistent cross-session memory callbacks!
     if (eventType === 'level_enter') {
@@ -449,7 +448,6 @@ class NarratorSystem {
     if (item) {
       this.currentText = this.settings.lang === 'en' ? item.en : item.zh;
       this.timer = eventType === 'true_exit' && ctx.isFinal ? 5.0 : 3.2;
-      this.cooldown = this.settings.chatter===false?4:1.9;
       this.sound?.speak?.(this.currentText);
     }
   }

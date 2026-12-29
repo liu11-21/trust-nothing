@@ -1,3 +1,54 @@
+// Distant mountain silhouettes, glass towers and the elevated railway travel
+// at separate rates. No geometry here is part of a playable surface.
+function passageSky(ctx,g,w,h,time,quiet){
+  const {long,pack}=g.mid;
+  const [top,glow,far,near,lit]=[
+    ['#80bfcb','#ffe2ad','#a9b6a7','#789896','#fff3bc'],
+    ['#49597d','#afd7db','#809bb3','#546e89','#ffe0a3'],
+    ['#343255','#d78ba2','#9d6e91','#654e76','#ffdc94']
+  ][pack];
+  const grad=ctx.createLinearGradient(0,0,0,h*.78);
+  grad.addColorStop(0,top);grad.addColorStop(1,glow);
+  ctx.fillStyle=grad;ctx.fillRect(-16,-16,w+32,h+32);
+  const rect=(x,y,a,b,c)=>{ctx.fillStyle=c;ctx.fillRect(Math.floor(x),Math.floor(y),Math.ceil(a),Math.ceil(b));};
+  ctx.save();ctx.translate(0,h*.5);ctx.scale(h/400,h/400);
+  const span=w*400/h,cx=quiet?0:g.cameraX;
+  const orb=span*.71;
+  for(let v=-27;v<=27;v+=3){
+    const s=Math.round(Math.sqrt(28*28-v*v));
+    rect(orb-s,-48+v,s*2,3,lit);
+  }
+  for(let j=0;j<2;j++){
+    ctx.globalAlpha=long ? .68 : .34;
+    const c=j?near:far,step=j?154:107;
+    const shift=cx*(j ? .19 : .065);
+    for(let n=Math.floor(shift/step)-1;n*step<shift+span;n++){
+      const x=n*step-shift,y=20+((n*17+pack*31+80)%61)-45+j*58;
+      for(let k=0;k<8;k++)rect(x+k*step/8,y+Math.abs(k-4)*9,step/8+1,195,c);
+      if(!j)continue;
+      rect(x+39,y-40,30,180,c);rect(x+35,y-43,38,7,c);
+      rect(x+52,y-65,3,25,c);rect(x+51,y-68,5,4,lit);
+      for(let q=0;q<3;q++)rect(x+44+8*q,y-30,4,12,lit);
+      if(pack===0){
+        ctx.save();ctx.translate(x+54,y-44);ctx.rotate(quiet ? .4 : time*.34+n);
+        for(let a=0;a<4;a++){ctx.rotate(Math.PI/2);rect(0,-2,34,3,c);rect(12,-6,23,5,c);}
+        ctx.restore();
+      }else{
+        rect(x,y+8,step,6,c);rect(x,y+18,step,2,c);
+        for(let a=0;a<6;a++)rect(x+a*26,y+4,3,16,c);
+      }
+    }
+  }
+  if(long&&!quiet){
+    ctx.globalAlpha=.45;
+    for(let a=0;a<38;a++){
+      const x=((a*113+time*(pack===1?-16:12))%span+span)%span;
+      const y=(a*47+time*(pack===1?147:12))%235-116;
+      rect(x,y,pack===1?1:3,pack===1?10:2,lit);
+    }
+  }
+  ctx.restore();
+}
 // All distances are world space. Foreground masks fade before the player reaches
 // the hazard, and are painted before Pipo. They never enter the collision grid.
 function drawMid(ctx,g,pattern,view,quiet){
@@ -24,11 +75,23 @@ function drawMid(ctx,g,pattern,view,quiet){
       for(let j=0;j<4;j++)box(x+5+j*20,y+5,9,3,accent);
       if(r.signal<.4)for(let j=0;j<3;j++)box(x+92+10*j,y-6-j*3,3,3,ink);
     }
-    if('WKSPDR'.includes(k)){
+    if(k==='J'){
+      for(let j=0;j<5;j++){
+        const a=x+83+j*48;
+        box(a,roof,2,y-122-roof,ink);box(a-6,y-125,14,12,ink);
+        box(a-4,y-124,10,9,gold);box(a-8,y-115,18,3,ink);
+      }
+    }
+    if('BCH'.includes(k)){
+      const count=k==='C'?3:k==='B'?2:1;
+      for(let j=0;j<count;j++)lamp(x+135+j*30,roof+4,r.stage>j);
+      if(k==='H')box(x+165,y-18,90,3,ink);
+    }
+    if('WKSPDRBCH'.includes(k)){
       // An inset brass contact and two rivets are the only tells before release.
       box(x,y+2,24,4,r.stage?accent:'#aa6439');
       for(let j=0;j<2;j++)box(x+5+12*j,y+3,3,2,ink);
-      const top='WP'.includes(k)||r.jumped;
+      const top='WPBC'.includes(k)||r.jumped;
       box(x+156,top?roof-6:y+3,46,3,r.stage===1?gold:'#753620');
       if(t>0&&t<.32)for(let j=0;j<4;j++)box(x+158+12*j,top?roof+4+j*3:y-5-j*2,3,3,'#854125');
     }
@@ -80,10 +143,13 @@ function drawMid(ctx,g,pattern,view,quiet){
       ctx.restore();
     }
   }
-  const {x,y}=m.save;
-  box(x-4,y-75,8,75,ink);box(x-28,y-83,56,28,ink);
-  box(x-25,y-80,50,22,m.saved?'#59e3ac':'#ffbc58');
-  ctx.textAlign='center';ctx.font='bold 15px monospace';ctx.fillStyle=ink;ctx.fillText('SAVE',x,y-64);
-  lamp(x,y-36,m.saved);
+  m.stops.forEach(({x,y},i)=>{
+    if(x<g.cameraX-52||x>g.cameraX+view+52)return;
+    const on=m.stop>i;
+    box(x-4,y-75,8,75,ink);box(x-37,y-83,74,28,ink);
+    box(x-34,y-80,68,22,on?'#59e3ac':'#ffbc58');
+    ctx.textAlign='center';ctx.font='bold 15px monospace';ctx.fillStyle=ink;ctx.fillText(m.long?'SAVE '+(i+1):'SAVE',x,y-64);
+    lamp(x,y-36,on);
+  });
   ctx.restore();
 }
