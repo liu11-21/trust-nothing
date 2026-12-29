@@ -442,6 +442,30 @@ class SoundEngine {
     this._noiseAt(this.ctx.currentTime + delay, dur, gainAmt, this.sfxBus || this.ctx.destination);
   }
 
+  // Four-voice cartridge arrangement: two pulse voices, triangle bass and
+  // a noise drum. Use the existing transport, music bus and chapter scores.
+  _chipStep(theme,idx,sec,pitch,dest){
+    const t=this.nextNoteTime,beat=this.stepIdx%16,bar=Math.floor(this.stepIdx/16)%4;
+    const lead=NOTE_FREQ[theme.melody[idx]],answer=NOTE_FREQ[theme.harmony[idx]],bass=NOTE_FREQ[theme.bass[idx]];
+    const inverted=this.dynState.gravityDir<0;
+    const drumMask=this.scene==='skyway'?0x4921:this.scene==='kiln'?0x9191:this.scene==='endless'?0x4949:
+      [0,0x1111,0x4121,0x5151,0x1911,0x4921,0x5955][this.currentChapter]||0x1111;
+    if(lead&&(bar!==3||beat%2===0||this.tensionMode)){
+      const f=lead*pitch*(inverted?1.122:1);
+      this._toneAt(t,f,sec*(beat%4===0 ? .85:.63),'square',.052,null,dest);
+    }
+    if(answer&&bar!==3){
+      this._toneAt(t+sec*.12,answer*pitch,sec*.48,'square',.026,null,dest);
+      if(beat%4===2)this._toneAt(t+sec*.64,answer*pitch*1.5,sec*.26,'square',.019,null,dest);
+    }
+    if(bass){
+      this._toneAt(t,bass*pitch*(beat%2 ? .5:1),sec*.92,'triangle',.115,null,dest);
+    }
+    if(drumMask&(1<<beat))this._toneAt(t,146,.095,'triangle',.105,45,dest);
+    if(beat%4===2)this._noiseAt(t,.047,.038,dest);
+    else if(this.tensionMode&&beat%2===1)this._noiseAt(t,.018,.025,dest);
+  }
+
   // Web Audio lookahead scheduler: rock-solid timing with live tempo & zone pitch modulation
   startMusic(chapter,scene='story') {
     if (this.currentChapter === chapter && this.scene===scene && this.bgmTimer) return;
@@ -474,46 +498,50 @@ class SoundEngine {
               (this.dynState.timeScale < 0.85 ? 0.88 : this.dynState.timeScale > 1.08 ? 1.04 : 1.0);
 
             const dest = this.musicBus || this.ctx.destination;
-            // Two bars of counter-rhythm, with a different pulse for each room.
-            const beat=this.stepIdx%16;
-            // Let the fourth bar breathe. Echo the bass in the distance and
-            // leave the centre of the mix clear for the trap telegraphs.
-            const bar=Math.floor(this.stepIdx/16)%4;
-            const note=NOTE_FREQ[theme.bass[idx]];
-            if(note && (beat===0||beat===8)&&!this.tensionMode){
-              const bed=this.ambienceBus||dest;
-              this._toneAt(this.nextNoteTime,note*.5,stepSec*7,'sine',.23,null,bed);
-              this._toneAt(this.nextNoteTime+stepSec,note*1.5,stepSec*4,'triangle',.085,null,bed);
-            }
-            if(this.scene==='longhaul'&&beat%4===3)
-              this._toneAt(this.nextNoteTime,beat===15?587:392,.17,'sine',.045,294,dest);
-            const pattern=this.scene==='kiln'?0x9191:this.scene==='endless'?0x4a49:
-              [0,0x1111,0x4121,0x5555,0x1911,0x4921,0x5955][chapter];
-            if(pattern & (1<<beat)){
-              this._toneAt(this.nextNoteTime,132,.14,'sine',0.105,49,dest);
-              if(chapter===3||this.scene==='kiln')this._toneAt(this.nextNoteTime,980,.043,'triangle',0.048,570,dest);
-            }
-            if(this.stepIdx%32===28 && NOTE_FREQ[theme.bass[idx]]){
-              this._toneAt(this.nextNoteTime,NOTE_FREQ[theme.bass[idx]]*1.5,stepSec*3,'sine',0.05,null,dest);
-            }
-            const mNote = theme.melody[idx];
-            const hNote = theme.harmony[idx];
-            const bNote = theme.bass[idx];
+            if(this.settings.arcadeStyle){
+              this._chipStep(theme,idx,stepSec,pitchMult,dest);
+            }else{
+              // Two bars of counter-rhythm, with a different pulse for each room.
+              const beat=this.stepIdx%16;
+              // Let the fourth bar breathe. Echo the bass in the distance and
+              // leave the centre of the mix clear for the trap telegraphs.
+              const bar=Math.floor(this.stepIdx/16)%4;
+              const note=NOTE_FREQ[theme.bass[idx]];
+              if(note && (beat===0||beat===8)&&!this.tensionMode){
+                const bed=this.ambienceBus||dest;
+                this._toneAt(this.nextNoteTime,note*.5,stepSec*7,'sine',.23,null,bed);
+                this._toneAt(this.nextNoteTime+stepSec,note*1.5,stepSec*4,'triangle',.085,null,bed);
+              }
+              if(this.scene==='longhaul'&&beat%4===3)
+                this._toneAt(this.nextNoteTime,beat===15?587:392,.17,'sine',.045,294,dest);
+              const pattern=this.scene==='kiln'?0x9191:this.scene==='endless'?0x4a49:
+                [0,0x1111,0x4121,0x5555,0x1911,0x4921,0x5955][chapter];
+              if(pattern & (1<<beat)){
+                this._toneAt(this.nextNoteTime,132,.14,'sine',0.105,49,dest);
+                if(chapter===3||this.scene==='kiln')this._toneAt(this.nextNoteTime,980,.043,'triangle',0.048,570,dest);
+              }
+              if(this.stepIdx%32===28 && NOTE_FREQ[theme.bass[idx]]){
+                this._toneAt(this.nextNoteTime,NOTE_FREQ[theme.bass[idx]]*1.5,stepSec*3,'sine',0.05,null,dest);
+              }
+              const mNote = theme.melody[idx];
+              const hNote = theme.harmony[idx];
+              const bNote = theme.bass[idx];
 
-            if (mNote && NOTE_FREQ[mNote] && (bar!==3||beat%2===0||this.tensionMode)) {
-              const mFreq = NOTE_FREQ[mNote] * pitchMult * (this.dynState.gravityDir < 0 ? 1.122 : 1.0);
-              this._toneAt(this.nextNoteTime, mFreq, stepSec * 0.86, theme.wave, 0.075, null, dest);
+              if (mNote && NOTE_FREQ[mNote] && (bar!==3||beat%2===0||this.tensionMode)) {
+                const mFreq = NOTE_FREQ[mNote] * pitchMult * (this.dynState.gravityDir < 0 ? 1.122 : 1.0);
+                this._toneAt(this.nextNoteTime, mFreq, stepSec * 0.86, theme.wave, 0.075, null, dest);
+              }
+              if (hNote && NOTE_FREQ[hNote]) {
+                const hFreq = NOTE_FREQ[hNote] * pitchMult;
+                this._toneAt(this.nextNoteTime, hFreq, stepSec * 0.96, theme.harmWave, 0.045, null, dest);
+              }
+              if (bNote && NOTE_FREQ[bNote]) {
+                const bFreq = NOTE_FREQ[bNote] * pitchMult;
+                this._toneAt(this.nextNoteTime, bFreq, stepSec * 0.98, theme.bassWave, 0.09, null, dest);
+              }
+              if (rawIdx % 4 === 2) this._noiseAt(this.nextNoteTime, 0.03, 0.035, dest);
+              else if (this.tensionMode && rawIdx % 2 === 1) this._noiseAt(this.nextNoteTime, 0.02, 0.028, dest);
             }
-            if (hNote && NOTE_FREQ[hNote]) {
-              const hFreq = NOTE_FREQ[hNote] * pitchMult;
-              this._toneAt(this.nextNoteTime, hFreq, stepSec * 0.96, theme.harmWave, 0.045, null, dest);
-            }
-            if (bNote && NOTE_FREQ[bNote]) {
-              const bFreq = NOTE_FREQ[bNote] * pitchMult;
-              this._toneAt(this.nextNoteTime, bFreq, stepSec * 0.98, theme.bassWave, 0.09, null, dest);
-            }
-            if (rawIdx % 4 === 2) this._noiseAt(this.nextNoteTime, 0.03, 0.035, dest);
-            else if (this.tensionMode && rawIdx % 2 === 1) this._noiseAt(this.nextNoteTime, 0.02, 0.028, dest);
           }
         }
         this.nextNoteTime += stepSec;
@@ -543,6 +571,16 @@ class SoundEngine {
     const minGap = sfxName === 'step' ? 90 : 45;
     if (nowMs - (this.lastSfxTime[sfxName] || 0) < minGap) return;
     this.lastSfxTime[sfxName] = nowMs;
+    if(this.settings.arcadeStyle){
+      // Short stepped pitches leave the voice and danger cues intelligible.
+      const seq={jump:[262,330,440],double_jump:[392,523,784],death:[392,311,247,165,98],
+        ui:[523,784],spring:[247,330,494,659,988],coin:[880,1318]}[sfxName];
+      if(seq){
+        const gap=sfxName==='death' ? .045:sfxName==='ui' ? .023:.032;
+        seq.forEach((f,i)=>this._tone(f,gap*1.36,'square',sfxName==='ui' ? .046:.076,null,i*gap));
+        return;
+      }
+    }
     if(this.settings.arcadeStyle&&(sfxName==='secret'||sfxName==='clear'||sfxName==='fake_clear')){
       // Replace the normal cue, don't stack it. Keep the decoy's opening
       // identical to the real finish so the audio never gives it away.

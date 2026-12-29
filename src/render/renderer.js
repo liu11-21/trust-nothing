@@ -299,7 +299,15 @@ class GameRenderer {
     const isChapterBrick=brick&&!engine.kiln&&!engine.mid;
     let activeMasonry=null;
     let activeTheme=null;
-    if(isChapterBrick){
+    if(this.settings.arcadeStyle){
+      const ch=Math.max(1,Math.min(6,lv.chapter||1));
+      if(engine.mid)passageSky(ctx,engine,vw,vh,this.time,reduceMotion||quality==='low',true);
+      else cartridgeSky(ctx,engine.kiln?3:ch,engine.cameraX,vw,vh,reduceMotion);
+      if(brick){
+        activeTheme=CART_TILES[ch-1];
+        activeMasonry=this.masonryByChapter['cart'+ch] ||= kilnPattern(ctx,activeTheme);
+      }
+    }else if(isChapterBrick){
       const ch=Math.max(1,Math.min(6,lv.chapter||1));
       activeTheme=CHAPTER_BRICK_THEMES[ch]||CHAPTER_BRICK_THEMES[1];
       drawChapterBrickBackdrop(ctx,ch,activeTheme,engine.cameraX,vw,vh);
@@ -356,7 +364,7 @@ class GameRenderer {
     else this._drawTiles(ctx, lv, pal, engine.cameraX, visWorldW, quality, engine);
 
     // Real Exit Portal
-    if(engine.kiln)kilnScene(ctx,engine,this.masonry,reduceMotion);
+    if(engine.kiln)kilnScene(ctx,engine,activeMasonry,reduceMotion);
     this._drawExit(ctx, engine.exitPos, engine.exitLocked, pal);
 
     // Traps (all 80 types!)
@@ -901,12 +909,20 @@ class GameRenderer {
       }
       const mw = Math.min(vw - 24, ctx.measureText(msg).width + 52*captionScale);
       const mx = (vw - mw) * 0.5;
-      ctx.fillStyle = 'rgba(11, 15, 25, 0.88)';
+      if(this.settings.arcadeStyle){
+        ctx.fillStyle='#09071e';ctx.fillRect(mx-2,topY-2,mw+4,narrH+5);
+      }
+      ctx.fillStyle = this.settings.arcadeStyle?'#211938':'rgba(11, 15, 25, 0.88)';
       ctx.fillRect(mx, topY, mw, narrH);
-      ctx.strokeStyle = 'rgba(244, 63, 94, 0.84)';
+      ctx.strokeStyle = this.settings.arcadeStyle?'#ffc569':'rgba(244, 63, 94, 0.84)';
       ctx.strokeRect(mx, topY, mw, narrH);
       ctx.fillStyle = '#fda4af';
-      ctx.fillText('🎭', mx + 10, topY + narrH * 0.5 + narrFontPx * 0.34);
+      if(this.settings.arcadeStyle){
+        const x=Math.floor(mx+8*captionScale),y=Math.floor(topY+narrH*.5);
+        ctx.fillStyle='#ff7083';ctx.fillRect(x,y-5,15,10);ctx.fillRect(x+3,y-7,9,14);
+        ctx.fillStyle='#140d2f';ctx.fillRect(x+2,y-2,11,4);
+        ctx.fillStyle='#fff4ae';ctx.fillRect(x+4,y-1,2,2);ctx.fillRect(x+9,y-1,2,2);
+      }else ctx.fillText('🎭', mx + 10, topY + narrH * 0.5 + narrFontPx * 0.34);
       ctx.fillStyle = '#f1f5f9';
       ctx.fillText(msg, mx + 32*captionScale, topY + narrH * 0.5 + narrFontPx * 0.34,mw-42*captionScale);
     }
@@ -1656,6 +1672,20 @@ class GameRenderer {
   _drawSpikeSet(ctx, x, y, w, h, light, dark) {
     const count = Math.max(1, Math.round(w / 15));
     const sw = w / count;
+    if(this.settings.arcadeStyle&&h>=4){
+      const rows=Math.min(10,Math.ceil(h/2));
+      for(let i=0;i<count;i++){
+        const cx=x+(i+.5)*sw;
+        for(let j=0;j<rows;j++){
+          const half=Math.max(1,Math.floor((j+1)*sw/(2*rows)));
+          const top=y+Math.floor(j*h/rows),height=Math.ceil(h/rows);
+          ctx.fillStyle='#291734';ctx.fillRect(cx-half,top,half*2,height);
+          ctx.fillStyle=light;ctx.fillRect(cx-half+1,top,half,height);
+          if(half>1){ctx.fillStyle=dark;ctx.fillRect(cx,top,half-1,height);}
+        }
+      }
+      return;
+    }
     for (let i = 0; i < count; i++) {
       const sx = x + i * sw;
       ctx.beginPath();
@@ -1677,6 +1707,7 @@ class GameRenderer {
 
   _drawExit(ctx, pos, locked, pal) {
     const { x, y, w, h } = pos;
+    if(this.settings.arcadeStyle&&w>=18&&h>=22)return cartridgeExit(ctx,x,y,w,h,locked);
     ctx.fillStyle = '#1e293b';
     ctx.fillRect(x - 3, y - 3, w + 6, h + 3);
     const pulse = 0.75 + 0.25 * Math.sin(this.time * 6);

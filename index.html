@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#0b0f19" />
+  <meta name="theme-color" content="#171534" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>別相信任何東西 V4.5.2 | Trust Nothing</title>
+  <title>別相信任何東西 V4.6.0 | Trust Nothing</title>
   <style>
     :root {
       color-scheme: dark;
@@ -2029,6 +2029,187 @@
       .tn-badge::before { animation: none !important; }
       .tn-btn, .action-btn, .tn-tc-btn, .joystick-base, .joystick-knob { transition: none !important; }
     }
+/* Cartridge skin. The old UI and all layout breakpoints remain available. */
+#app.tn-arcade {
+  --bg:#0c0a24; --surface:#191837; --surface-2:#282451; --surface-3:#39316b;
+  --border:#655a95; --muted:#c0bce0; --text:#fff4d8; --primary:#6bfff2;
+  --good:#61efaf; --amber:#ffd460; --accent:#ff6980; --ink:#090720;
+  --font-mono:'Lucida Console','DejaVu Sans Mono',monospace;
+  font-family:var(--font-mono); color:var(--text); background:var(--bg);
+  accent-color:var(--primary); font-variant-numeric:tabular-nums;
+}
+.tn-arcade :is(button,input,select,textarea){font-family:inherit}
+#app.tn-arcade :is(button,select,textarea,input:not([type=range]),.tn-hero-card,.tn-badge,.tn-stats-bar span,
+ .tn-level-card,.tn-mode-card,.tn-ach-card,.tn-ach-progress,.tn-rank-badge,.tn-set-card,.tn-modal,.tn-toast,
+ .tn-mp-card,.tn-mp-drawer,.tn-mp-player,.tn-mp-chat-log,.tn-mp-room-chip,.tn-mp-mode-chip,.tn-mp-peer-chip,
+ .tn-hud-pill,.tn-hud-more-menu,.tn-editor-canvas-wrap,.tn-editor-sidebar,.tn-trap-item,.tn-inspector,
+ .tn-custom-row,.tn-thumb-img,.tn-layer-chip,.tn-scope-bar,.tn-mp-bar,.tn-tool-grid,.tn-drawer-meta,
+ .tn-mp-status,.tn-color-swatches,.tn-ch-desc,.tn-mp-strip) {
+  border-radius:0;backdrop-filter:none; -webkit-backdrop-filter:none;
+}
+.tn-arcade .tn-screen:not(#screen-play):not(#screen-menu),.tn-arcade #rotate-overlay{
+  background-color:#10102c;
+  background-image:radial-gradient(#35305a 1px,transparent 1px),linear-gradient(#100e2a,#1b1640 80%,#352051);
+  background-size:12px 12px,100% 100%;
+}
+.tn-arcade .tn-topbar{
+  border-bottom:3px double #615791; padding-bottom:9px;
+}
+.tn-arcade .tn-topbar h2,.tn-arcade .tn-modal h2,.tn-arcade .tn-mid-title{
+  color:#ffdc80; text-shadow:2px 2px #a5375c,3px 3px #080820;letter-spacing:.055em;
+}
+.tn-arcade .tn-topbar h2:before,.tn-arcade .tn-topbar h2:after{
+  content:'';display:inline-block;width:15px;height:6px;margin:0 12px 4px;
+  background:#ff7686;box-shadow:0 -4px #67e9dc;
+}
+.tn-arcade #screen-menu .tn-menu-bg{opacity:1}
+#app.tn-arcade .tn-hero-card,#app.tn-arcade .tn-modal,#app.tn-arcade .tn-mp-drawer,
+#app.tn-arcade .tn-hud-more-menu,#app.tn-arcade .tn-toast {
+  background:#171534;
+  border:3px solid #a498d6;
+  box-shadow:0 0 0 4px var(--ink),0 7px 0 4px #070621,inset 0 0 0 3px #342c60,inset 0 0 0 5px #14102e;
+}
+#app.tn-arcade .tn-hero-card {
+  border-color:#978ad5;
+  background-image:repeating-linear-gradient(0deg,#16142f 0 3px,#191737 3px 5px);
+}
+.tn-arcade .tn-hero-card::before,.tn-arcade .tn-hero-card::after{
+  content:'';position:absolute;height:5px;left:12%;right:12%;top:-4px;pointer-events:none;
+  background:linear-gradient(90deg,#7a69ad 0 8%,#73f6ed 8% 32%,#ffdf79 32% 68%,#ff687f 68% 92%,#7a69ad 92%);
+}
+.tn-arcade .tn-hero-card::after{top:auto;bottom:-4px;transform:scaleX(-1)}
+.tn-arcade .tn-badge {background:none;box-shadow:none;border:0;color:#f9a9b4;letter-spacing:.1em}
+.tn-arcade .tn-badge::before {border-radius:0;animation:none;box-shadow:0 0 0 2px #6b244c;}
+.tn-arcade .tn-badge::after {content:'';width:7px;height:7px;background:#66f3ec;box-shadow:0 0 0 2px #245363}
+.tn-arcade .tn-title {filter:drop-shadow(0 3px #a13555) drop-shadow(0 3px #08071d);text-transform:uppercase;}
+.tn-arcade .tn-tagline {color:#eddbbe}
+.tn-arcade .tn-help-line {color:#b3aed3}
+.tn-arcade .tn-stats-bar span {background:#100e29;border:1px solid #4a416f;color:#d5cdef;box-shadow:inset 0 2px #08061b;padding:4px 8px}
+.tn-arcade .tn-stats-bar b {color:var(--amber);text-shadow:none}
+.tn-arcade #menu-subtitle {color:#7cf0de;letter-spacing:.15em;text-shadow:2px 2px #0c0d28;opacity:1}
+.tn-arcade .tn-menu-actions {gap:12px}
+.tn-arcade #screen-menu .tn-menu-grid .cabinet-icon{color:#87f6e7}
+.tn-arcade #screen-menu .tn-menu-grid #btn-multiplayer .cabinet-icon{color:#ffd799}
+.tn-arcade #screen-menu .tn-menu-grid #btn-modes .cabinet-icon,.tn-arcade #screen-menu .tn-menu-grid #btn-achievements .cabinet-icon{color:#ffd06c}
+.tn-arcade #screen-menu .tn-menu-grid .tn-btn {font-weight:900}
+/* Each key has a light top edge, two-tone face and a dark physical lip. */
+#app.tn-arcade :is(.tn-btn,.tn-tab,.tn-cat-btn,.tn-drawer-tab,.tn-trap-item,.tn-tabbar-btn){
+  --key:#342f61;--key-top:#413a73;--rim:#8174b1;--lit:#655a9c;--letter:#fff5df;
+  border:2px solid var(--rim);color:var(--letter);
+  background:linear-gradient(var(--key-top) 0 48%,var(--key) 48% 100%);
+  box-shadow:inset 0 2px var(--lit),inset 0 -3px #08091d55,0 3px var(--ink);
+  text-shadow:1px 2px #0b072880;transition:none;
+}
+#app.tn-arcade :is(.tn-btn-primary,.tn-btn-good,.tn-btn-fs-menu,.tn-btn.active,.tn-tab.active,.tn-cat-btn.active,.tn-drawer-tab.active,.tn-trap-item.active,.tn-tabbar-btn.active){
+  --key:#08636c;--key-top:#117581;--rim:#60f5d9;--lit:#30a89b;--letter:#ecfff7;
+}
+#app.tn-arcade :is(.tn-btn-warn,.tn-btn-danger,.tn-btn-mp){
+  --key:#792947;--key-top:#943455;--rim:#ff8a99;--lit:#bb4563;--letter:#ffe8ce;
+}
+#app.tn-arcade #screen-menu #btn-continue{
+  --key:#f6a235;--key-top:#ffca53;--rim:#ffea94;--lit:#fff3bc;--letter:#30182d;text-shadow:none;
+}
+#app.tn-arcade #btn-continue::before{background:currentColor}
+#app.tn-arcade #btn-skyway{--key:#0c537a;--key-top:#106796;--rim:#67def9;--lit:#3088a7}
+#app.tn-arcade #screen-menu #btn-skyway{background:linear-gradient(#106796 0 48%,#0c537a 48%);border-color:#67def9}
+#app.tn-arcade #btn-midway{--key:#733460;--key-top:#883d71;--rim:#ff99b8;--lit:#bb548d}
+#app.tn-arcade #btn-longhaul{--key:#115755;--key-top:#156a60;--rim:#6ceab8;--lit:#238b7d}
+#app.tn-arcade #btn-kiln{--key:#75362c;--key-top:#93422e;--rim:#ffa465;--lit:#b95b40}
+#app.tn-arcade .tn-btn-install{--key:#241f43;--key-top:#27234b;--letter:#c5bde4;--lit:#433c70}
+#app.tn-arcade :is(.tn-btn,.tn-tab,.tn-level-card,.tn-trap-item,.tn-cat-btn):hover:not(:disabled):not(.locked){
+  filter:brightness(1.17);border-color:#fff3bc;transform:translateY(-1px)
+}
+#app.tn-arcade :is(.tn-btn,.tn-tab,.tn-trap-item):active:not(:disabled){
+  transform:translateY(2px);box-shadow:inset 0 3px #09092277;
+}
+#app.tn-arcade :focus-visible{outline:3px solid #ffde77;outline-offset:2px}
+#app.tn-arcade :is(.tn-level-card,.tn-mode-card,.tn-ach-card,.tn-set-card,.tn-mp-card,.tn-inspector,.tn-editor-sidebar,.tn-scope-bar,.tn-custom-row) {
+  background:#201e41;color:#f8f2e7;border:2px solid #594f82;
+  box-shadow:inset 0 3px #342d60,0 3px #080620;transition:none;
+}
+#app.tn-arcade :is(.tn-level-card.cleared,.tn-ach-card.unlocked){border-color:#52dcb0;background:#143344}
+#app.tn-arcade :is(.tn-level-card,.tn-mode-card,.tn-ach-card).locked,.tn-arcade .tn-ach-card:not(.unlocked){opacity:.72}
+#app.tn-arcade .tn-level-card{border-top:4px solid var(--level-edge,#ab8de1)}
+#app.tn-arcade .tn-level-card.locked{border-top-color:#736a96}
+#app.tn-arcade .tn-mid-grid .tn-level-card{--level-edge:#ffb861}
+#app.tn-arcade .tn-long-grid .tn-level-card{--level-edge:#70edd0}
+.tn-arcade :is(.tn-lv-id,.tn-ach-name,.tn-set-card-title,.tn-mode-card h3,.tn-insp-title,.tn-mp-card h3){
+  color:var(--amber);text-shadow:1px 2px var(--ink);
+}
+.tn-arcade .tn-mode-card:nth-child(odd){border-top:4px solid #6edee6!important}
+.tn-arcade .tn-mode-card:nth-child(even){border-top:4px solid #fb8595!important}
+.tn-arcade .tn-ach-progress i{background:repeating-linear-gradient(90deg,#62f3cb 0 11px,#163644 11px 14px)}
+.tn-arcade .tn-set-row label,.tn-arcade .tn-ach-progress,.tn-arcade .tn-ach-progress i {border-radius:0!important}
+.tn-arcade .tn-set-group input[type=range] {appearance:none;background:transparent;cursor:pointer}
+.tn-arcade input[type=range]::-webkit-slider-runnable-track{
+  height:9px;border:1px solid #7b6aa1;background:repeating-linear-gradient(90deg,#524477 0 7px,#1a1634 7px 10px);
+}
+.tn-arcade input[type=range]::-webkit-slider-thumb{
+  appearance:none;width:15px;height:23px;margin-top:-8px;border:2px solid #caffec;background:#54ceb5;box-shadow:inset 0 -4px #2e807d,2px 2px #0b0920;
+}
+.tn-arcade input[type=range]::-moz-range-track{height:8px;background:#524477}
+.tn-arcade input[type=range]::-moz-range-thumb{border-radius:0;border:2px solid #caffec;background:#54ceb5}
+.tn-arcade .tn-ch-desc{color:#d6ccec}
+.tn-arcade .tn-level-card .cart-label{width:100%;height:clamp(42px,5.5vw,72px);display:block;image-rendering:pixelated;margin-bottom:9px;border:2px solid #0c0824}
+.tn-arcade .tn-level-card.locked .cart-label{filter:saturate(.5)}
+.tn-arcade .tn-level-card .tn-lv-id{display:flex;align-items:center;gap:8px}
+.tn-arcade #screen-chapters .tn-level-card:not(.locked):hover .cart-label{border-color:var(--amber)}
+@media(min-width:1000px) and (min-height:600px){
+  .tn-arcade #ch-levels-grid:not(.tn-mid-grid){grid-template-columns:repeat(4,minmax(0,1fr));}
+  .tn-arcade #ch-levels-grid:not(.tn-mid-grid):has([data-idx]:nth-child(10)){grid-template-columns:repeat(5,minmax(0,1fr))}
+  .tn-arcade #ch-levels-grid:not(.tn-mid-grid) .cart-label {height:clamp(60px,11vh,124px)}
+}
+#app.tn-arcade :is(.tn-select,.tn-input,.tn-textarea,.tn-mp-chat-log,.tn-mp-player,.tn-mp-room-chip,.tn-layer-chip,.tn-mp-mode-chip){
+  border:2px solid #63548d;box-shadow:inset 2px 2px #08061e;background:#12112c;color:#f6e8cd;
+}
+.tn-arcade .tn-app-tabbar{background:#13112e;backdrop-filter:none;border-top:2px solid #7d70b2}
+.tn-arcade .tn-mode-icon,.tn-arcade .tn-ach-icon{color:#67eddf}
+.tn-arcade .cabinet-icon{display:inline-block;vertical-align:middle;width:1em;height:1em;flex:none;fill:currentColor}
+.tn-arcade .tn-stats-bar .cabinet-icon{color:#ffd771}
+.tn-arcade .tn-tabbar-btn .ico{display:none}
+.tn-tabbar-btn .cabinet-icon{display:none}
+.tn-arcade .tn-tabbar-btn .cabinet-icon{display:block;font-size:18px}
+#app.tn-arcade :is(#hud-layer,.tn-mp-bar),#app.tn-arcade #game-root[data-touch-layout="docked"] .tn-touch-dock{
+  background-color:#12112c;border-color:#665d98;
+}
+#app.tn-arcade #hud-layer{border-bottom:3px double #9583c7}
+#app.tn-arcade .tn-hud-pill{background:#0f0e26;border-color:#504876;box-shadow:none}
+#app.tn-arcade #hud-deaths{color:#ffa5ac}
+#app.tn-arcade #hud-level{color:#ffdb72}
+#app.tn-arcade #hud-timer{color:#6effda}
+#app.tn-arcade .tn-touch-dock .action-btn,#app.tn-arcade .tn-tc-btn{
+  border:2px solid #9286c4;background:#3b3467;box-shadow:inset 0 3px #625795,inset 0 -4px #211d45;
+  clip-path:polygon(0 7px,7px 7px,7px 0,calc(100% - 7px) 0,calc(100% - 7px) 7px,100% 7px,100% calc(100% - 7px),calc(100% - 7px) calc(100% - 7px),calc(100% - 7px) 100%,7px 100%,7px calc(100% - 7px),0 calc(100% - 7px));
+}
+#app.tn-arcade .tn-touch-dock #tc-jump{border-color:#ffbd7d;background:#ba3850;box-shadow:inset 0 5px #fc726e,inset 0 -6px #7a1938}
+#app.tn-arcade .tn-touch-dock .is-pressed{filter:brightness(1.4)}
+#app.tn-arcade .joystick-base{border:3px double #8074b6;background:#0f102a9e}
+#app.tn-arcade .joystick-knob{background:#317693;border:3px solid #84edee;box-shadow:inset 0 4px #5cbfd1,inset 0 -5px #195170}
+.tn-arcade .tn-overlay{backdrop-filter:none;background:#09071ac9}
+.tn-arcade #run-result,.tn-arcade #clear-stats{font-family:var(--font-mono)}
+.tn-arcade #clear-title,.tn-arcade #pause-title{letter-spacing:.09em}
+.tn-arcade #clear-stage{color:#9df3ed}
+.tn-arcade .tn-editor-canvas-wrap{border:2px solid #7c71aa;background:#100c29}
+@media(max-width:700px),(max-height:450px){
+  .tn-arcade #screen-menu .tn-menu-grid .cabinet-icon{display:none}
+  .tn-arcade .tn-topbar h2:before,.tn-arcade .tn-topbar h2:after{display:none}
+  .tn-arcade .tn-topbar{padding-bottom:5px}
+  .tn-arcade .tn-menu-actions{gap:6px}
+  #app.tn-arcade .tn-hero-card{border-width:2px}
+  #app.tn-arcade .tn-btn{border-width:1px}
+  .tn-arcade .tn-menu-grid .tn-btn{letter-spacing:0}
+  .tn-arcade .tn-level-card .cart-label{height:38px;margin-bottom:5px}
+}
+@media(orientation:portrait){
+  #app.tn-arcade #screen-menu .tn-menu-grid button[id]:not(#btn-multiplayer){grid-column:span 3}
+  #app.tn-arcade #screen-menu .tn-menu-grid #btn-multiplayer{grid-column:1/-1}
+}
+@media(max-width:360px){
+  #app.tn-arcade #screen-menu .tn-menu-grid button[id]{font-size:.82rem;padding-inline:2px}
+}
+@media(prefers-reduced-motion:reduce){
+  #app.tn-arcade button:hover:not(:disabled){transform:none}
+}
   </style>
 </head>
 <body>
@@ -2304,7 +2485,7 @@ function drawWarden(ctx,g,reduced) {
 const TRANSLATIONS = {
   'zh-TW': {
     title: '別相信任何東西',
-    subtitle: 'TRUST NOTHING · V4.5.2',
+    subtitle: 'TRUST NOTHING · V4.6.0',
     tagline: '每一塊地板都在說謊，連旁白也在等你犯錯',
     play: '開始遊戲',
     continue: '繼續遊戲',
@@ -2362,7 +2543,7 @@ const TRANSLATIONS = {
     screenShake: '畫面震動',
     reduceMotion: '減少動態效果',
     antiFlash: '防閃爍視覺安全',
-    arcadeStyle: '復古街機（像素裝飾、淡掃描線與短音效）',
+    arcadeStyle: '全套復古街機（介面、場景與晶片音樂）',
     showTouchDock: '顯示觸控操作列',
     deathMarkers: '顯示死亡殘影標記',
     ghostReplay: '顯示最佳紀錄幽靈',
@@ -2606,7 +2787,7 @@ const TRANSLATIONS = {
   },
   en: {
     title: 'Trust Nothing',
-    subtitle: '別相信任何東西 · V4.5.2',
+    subtitle: '別相信任何東西 · V4.6.0',
     tagline: 'Every floor lies — and the narrator is rooting against you.',
     play: 'Play Game',
     continue: 'Continue',
@@ -2664,7 +2845,7 @@ const TRANSLATIONS = {
     screenShake: 'Screen Shake',
     reduceMotion: 'Reduce Motion',
     antiFlash: 'Anti-Flash Safety',
-    arcadeStyle: 'Retro arcade (pixel art, soft scanlines and jingles)',
+    arcadeStyle: 'Full arcade theme (menus, stages and chiptunes)',
     showTouchDock: 'Show Touch Dock',
     deathMarkers: 'Death Echo Markers',
     ghostReplay: 'Best Ghost Replay',
@@ -4481,6 +4662,30 @@ class SoundEngine {
     this._noiseAt(this.ctx.currentTime + delay, dur, gainAmt, this.sfxBus || this.ctx.destination);
   }
 
+  // Four-voice cartridge arrangement: two pulse voices, triangle bass and
+  // a noise drum. Use the existing transport, music bus and chapter scores.
+  _chipStep(theme,idx,sec,pitch,dest){
+    const t=this.nextNoteTime,beat=this.stepIdx%16,bar=Math.floor(this.stepIdx/16)%4;
+    const lead=NOTE_FREQ[theme.melody[idx]],answer=NOTE_FREQ[theme.harmony[idx]],bass=NOTE_FREQ[theme.bass[idx]];
+    const inverted=this.dynState.gravityDir<0;
+    const drumMask=this.scene==='skyway'?0x4921:this.scene==='kiln'?0x9191:this.scene==='endless'?0x4949:
+      [0,0x1111,0x4121,0x5151,0x1911,0x4921,0x5955][this.currentChapter]||0x1111;
+    if(lead&&(bar!==3||beat%2===0||this.tensionMode)){
+      const f=lead*pitch*(inverted?1.122:1);
+      this._toneAt(t,f,sec*(beat%4===0 ? .85:.63),'square',.052,null,dest);
+    }
+    if(answer&&bar!==3){
+      this._toneAt(t+sec*.12,answer*pitch,sec*.48,'square',.026,null,dest);
+      if(beat%4===2)this._toneAt(t+sec*.64,answer*pitch*1.5,sec*.26,'square',.019,null,dest);
+    }
+    if(bass){
+      this._toneAt(t,bass*pitch*(beat%2 ? .5:1),sec*.92,'triangle',.115,null,dest);
+    }
+    if(drumMask&(1<<beat))this._toneAt(t,146,.095,'triangle',.105,45,dest);
+    if(beat%4===2)this._noiseAt(t,.047,.038,dest);
+    else if(this.tensionMode&&beat%2===1)this._noiseAt(t,.018,.025,dest);
+  }
+
   // Web Audio lookahead scheduler: rock-solid timing with live tempo & zone pitch modulation
   startMusic(chapter,scene='story') {
     if (this.currentChapter === chapter && this.scene===scene && this.bgmTimer) return;
@@ -4513,46 +4718,50 @@ class SoundEngine {
               (this.dynState.timeScale < 0.85 ? 0.88 : this.dynState.timeScale > 1.08 ? 1.04 : 1.0);
 
             const dest = this.musicBus || this.ctx.destination;
-            // Two bars of counter-rhythm, with a different pulse for each room.
-            const beat=this.stepIdx%16;
-            // Let the fourth bar breathe. Echo the bass in the distance and
-            // leave the centre of the mix clear for the trap telegraphs.
-            const bar=Math.floor(this.stepIdx/16)%4;
-            const note=NOTE_FREQ[theme.bass[idx]];
-            if(note && (beat===0||beat===8)&&!this.tensionMode){
-              const bed=this.ambienceBus||dest;
-              this._toneAt(this.nextNoteTime,note*.5,stepSec*7,'sine',.23,null,bed);
-              this._toneAt(this.nextNoteTime+stepSec,note*1.5,stepSec*4,'triangle',.085,null,bed);
-            }
-            if(this.scene==='longhaul'&&beat%4===3)
-              this._toneAt(this.nextNoteTime,beat===15?587:392,.17,'sine',.045,294,dest);
-            const pattern=this.scene==='kiln'?0x9191:this.scene==='endless'?0x4a49:
-              [0,0x1111,0x4121,0x5555,0x1911,0x4921,0x5955][chapter];
-            if(pattern & (1<<beat)){
-              this._toneAt(this.nextNoteTime,132,.14,'sine',0.105,49,dest);
-              if(chapter===3||this.scene==='kiln')this._toneAt(this.nextNoteTime,980,.043,'triangle',0.048,570,dest);
-            }
-            if(this.stepIdx%32===28 && NOTE_FREQ[theme.bass[idx]]){
-              this._toneAt(this.nextNoteTime,NOTE_FREQ[theme.bass[idx]]*1.5,stepSec*3,'sine',0.05,null,dest);
-            }
-            const mNote = theme.melody[idx];
-            const hNote = theme.harmony[idx];
-            const bNote = theme.bass[idx];
+            if(this.settings.arcadeStyle){
+              this._chipStep(theme,idx,stepSec,pitchMult,dest);
+            }else{
+              // Two bars of counter-rhythm, with a different pulse for each room.
+              const beat=this.stepIdx%16;
+              // Let the fourth bar breathe. Echo the bass in the distance and
+              // leave the centre of the mix clear for the trap telegraphs.
+              const bar=Math.floor(this.stepIdx/16)%4;
+              const note=NOTE_FREQ[theme.bass[idx]];
+              if(note && (beat===0||beat===8)&&!this.tensionMode){
+                const bed=this.ambienceBus||dest;
+                this._toneAt(this.nextNoteTime,note*.5,stepSec*7,'sine',.23,null,bed);
+                this._toneAt(this.nextNoteTime+stepSec,note*1.5,stepSec*4,'triangle',.085,null,bed);
+              }
+              if(this.scene==='longhaul'&&beat%4===3)
+                this._toneAt(this.nextNoteTime,beat===15?587:392,.17,'sine',.045,294,dest);
+              const pattern=this.scene==='kiln'?0x9191:this.scene==='endless'?0x4a49:
+                [0,0x1111,0x4121,0x5555,0x1911,0x4921,0x5955][chapter];
+              if(pattern & (1<<beat)){
+                this._toneAt(this.nextNoteTime,132,.14,'sine',0.105,49,dest);
+                if(chapter===3||this.scene==='kiln')this._toneAt(this.nextNoteTime,980,.043,'triangle',0.048,570,dest);
+              }
+              if(this.stepIdx%32===28 && NOTE_FREQ[theme.bass[idx]]){
+                this._toneAt(this.nextNoteTime,NOTE_FREQ[theme.bass[idx]]*1.5,stepSec*3,'sine',0.05,null,dest);
+              }
+              const mNote = theme.melody[idx];
+              const hNote = theme.harmony[idx];
+              const bNote = theme.bass[idx];
 
-            if (mNote && NOTE_FREQ[mNote] && (bar!==3||beat%2===0||this.tensionMode)) {
-              const mFreq = NOTE_FREQ[mNote] * pitchMult * (this.dynState.gravityDir < 0 ? 1.122 : 1.0);
-              this._toneAt(this.nextNoteTime, mFreq, stepSec * 0.86, theme.wave, 0.075, null, dest);
+              if (mNote && NOTE_FREQ[mNote] && (bar!==3||beat%2===0||this.tensionMode)) {
+                const mFreq = NOTE_FREQ[mNote] * pitchMult * (this.dynState.gravityDir < 0 ? 1.122 : 1.0);
+                this._toneAt(this.nextNoteTime, mFreq, stepSec * 0.86, theme.wave, 0.075, null, dest);
+              }
+              if (hNote && NOTE_FREQ[hNote]) {
+                const hFreq = NOTE_FREQ[hNote] * pitchMult;
+                this._toneAt(this.nextNoteTime, hFreq, stepSec * 0.96, theme.harmWave, 0.045, null, dest);
+              }
+              if (bNote && NOTE_FREQ[bNote]) {
+                const bFreq = NOTE_FREQ[bNote] * pitchMult;
+                this._toneAt(this.nextNoteTime, bFreq, stepSec * 0.98, theme.bassWave, 0.09, null, dest);
+              }
+              if (rawIdx % 4 === 2) this._noiseAt(this.nextNoteTime, 0.03, 0.035, dest);
+              else if (this.tensionMode && rawIdx % 2 === 1) this._noiseAt(this.nextNoteTime, 0.02, 0.028, dest);
             }
-            if (hNote && NOTE_FREQ[hNote]) {
-              const hFreq = NOTE_FREQ[hNote] * pitchMult;
-              this._toneAt(this.nextNoteTime, hFreq, stepSec * 0.96, theme.harmWave, 0.045, null, dest);
-            }
-            if (bNote && NOTE_FREQ[bNote]) {
-              const bFreq = NOTE_FREQ[bNote] * pitchMult;
-              this._toneAt(this.nextNoteTime, bFreq, stepSec * 0.98, theme.bassWave, 0.09, null, dest);
-            }
-            if (rawIdx % 4 === 2) this._noiseAt(this.nextNoteTime, 0.03, 0.035, dest);
-            else if (this.tensionMode && rawIdx % 2 === 1) this._noiseAt(this.nextNoteTime, 0.02, 0.028, dest);
           }
         }
         this.nextNoteTime += stepSec;
@@ -4582,6 +4791,16 @@ class SoundEngine {
     const minGap = sfxName === 'step' ? 90 : 45;
     if (nowMs - (this.lastSfxTime[sfxName] || 0) < minGap) return;
     this.lastSfxTime[sfxName] = nowMs;
+    if(this.settings.arcadeStyle){
+      // Short stepped pitches leave the voice and danger cues intelligible.
+      const seq={jump:[262,330,440],double_jump:[392,523,784],death:[392,311,247,165,98],
+        ui:[523,784],spring:[247,330,494,659,988],coin:[880,1318]}[sfxName];
+      if(seq){
+        const gap=sfxName==='death' ? .045:sfxName==='ui' ? .023:.032;
+        seq.forEach((f,i)=>this._tone(f,gap*1.36,'square',sfxName==='ui' ? .046:.076,null,i*gap));
+        return;
+      }
+    }
     if(this.settings.arcadeStyle&&(sfxName==='secret'||sfxName==='clear'||sfxName==='fake_clear')){
       // Replace the normal cue, don't stack it. Keep the decoy's opening
       // identical to the real finish so the audio never gives it away.
@@ -11344,7 +11563,7 @@ function skyRail(distance){
   return {x:x+(distance-start)*Math.cos(yaw),z:z+(distance-start)*Math.sin(yaw),yaw};
 }
 
-function skyBackdrop(c,W,H,shift,time,face,dusk){
+function skyBackdrop(c,W,H,shift,time,face,dusk,arcade){
   const unit=H/360;
   c.save();c.scale(unit,unit);
   const width=W/unit,sky=c.createLinearGradient(0,0,0,360);
@@ -11353,7 +11572,17 @@ function skyBackdrop(c,W,H,shift,time,face,dusk){
   c.fillStyle=sky;c.fillRect(0,0,width,360);
   const rect=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h);};
   function disk(x,y,r,col){
+    if(arcade){
+      for(let a=-r;a<r;a+=2){
+        const half=Math.round(Math.sqrt(Math.max(0,r*r-(a+1)**2)));
+        rect(Math.floor(x-half),Math.floor(y+a),half*2,2,col);
+      }
+      return;
+    }
     c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();
+  }
+  if(arcade){
+    ['#304b96','#416cbb','#5598ce','#7acadd','#b2e3db','#ffdeae'].forEach((col,i)=>rect(0,i*32,width,360-i*32,col));
   }
   const sun=width*(.24+.55*(.5+.5*Math.sin(face+1)));
   disk(sun,99,61,'#ffefb920');disk(sun,99,46,'#fff4c435');disk(sun,99,32,'#fff2c7');
@@ -11366,7 +11595,9 @@ function skyBackdrop(c,W,H,shift,time,face,dusk){
     const twilight=c.createLinearGradient(0,0,0,338);
     twilight.addColorStop(0,'#162554');twilight.addColorStop(.49,'#694783');
     twilight.addColorStop(.8,'#fc8976');twilight.addColorStop(1,'#f7b270');
-    rect(0,0,width,360,twilight);
+    if(arcade){
+      ['#17163c','#29204f','#432968','#613675','#83437e','#be567a','#ec726b','#ffb276'].forEach((col,i)=>rect(0,i*45,width,45,col));
+    }else rect(0,0,width,360,twilight);
     repeat(31,shift*.06,(x,n)=>{
       const y=12+Math.sin(19*n)**2*130;
       rect(x,y,1.8,1.8,'#fff2cd');
@@ -11464,7 +11695,7 @@ function drawSkyway(c,g,W,H,settings,quality){
     floor+=(y*30-floor)*u*u*(3-2*u);
   }
   const dusk=Math.max(0,Math.min(1,(at-5460)/540));
-  skyBackdrop(c,W,H,(settings.reduceMotion?0:angle*250)+at*.34,time,angle,dusk);
+  skyBackdrop(c,W,H,(settings.reduceMotion?0:angle*250)+at*.34,time,angle,dusk,settings.arcadeStyle);
   function pt(d,y,offset=0){
     const r=rail(d);
     const depth=r.depth+offset*r.cos,k=scale*lens/(lens+depth);
@@ -11932,7 +12163,7 @@ function kilnRunner(ctx,g){
 // === MODULE: src/render/midway.js ===
 // Distant mountain silhouettes, glass towers and the elevated railway travel
 // at separate rates. No geometry here is part of a playable surface.
-function passageSky(ctx,g,w,h,time,quiet){
+function passageSky(ctx,g,w,h,time,quiet,arcade=false){
   const {long,pack}=g.mid;
   const [top,glow,far,near,lit]=[
     ['#80bfcb','#ffe2ad','#a9b6a7','#789896','#fff3bc'],
@@ -11942,6 +12173,16 @@ function passageSky(ctx,g,w,h,time,quiet){
   const grad=ctx.createLinearGradient(0,0,0,h*.78);
   grad.addColorStop(0,top);grad.addColorStop(1,glow);
   ctx.fillStyle=grad;ctx.fillRect(-16,-16,w+32,h+32);
+  if(arcade){
+    const bands=[
+      ['#2e74b6','#4bacc8','#8ddbd7','#ffecaa'],
+      ['#30355c','#54568e','#7c96c5','#c5e7df'],
+      ['#261d53','#603578','#aa4678','#ffb478']
+    ][pack];
+    bands.forEach((color,j)=>{
+      ctx.fillStyle=color;ctx.fillRect(-16,Math.floor(h*j*.16)-16,w+32,h+32);
+    });
+  }
   const rect=(x,y,a,b,c)=>{ctx.fillStyle=c;ctx.fillRect(Math.floor(x),Math.floor(y),Math.ceil(a),Math.ceil(b));};
   ctx.save();ctx.translate(0,h*.5);ctx.scale(h/400,h/400);
   const span=w*400/h,cx=quiet?0:g.cameraX;
@@ -12315,6 +12556,36 @@ class Viewport2D {
 }
 
 // === MODULE: src/render/arcade.js ===
+// 9 x 9 cartridge stamps. Icons contain only fixed local geometry.
+const CABINET_STAMPS={
+  menu:[16,56,124,254,511,238,238,238,238],
+  chapters:[508,388,500,398,500,384,384,384,448],
+  multiplayer:[198,495,495,198,0,198,495,495,495],
+  settings:[16,186,254,455,455,455,254,186,16],
+  modes:[28,56,112,254,60,56,48,32,64],
+  trophy:[124,511,365,365,254,56,16,56,124],
+  skull:[124,254,511,313,313,495,254,108,108],
+  key:[112,136,136,138,126,20,14,4,0],
+  unknown:[124,198,198,12,24,16,0,16,16],
+  lock:[56,68,68,68,254,238,238,254,254],
+  gem:[0,254,341,511,254,124,56,16,0],
+  extra:[32,48,52,118,254,495,455,238,124],
+  archive:[511,511,257,511,257,313,257,257,511],
+  boss:[257,387,455,511,511,313,511,238,68],
+  daily:[68,511,325,511,257,313,297,313,511],
+  echo:[0,124,198,273,313,273,198,124,0],
+  endless:[0,0,198,297,273,297,198,0,0],
+  time:[124,198,273,273,281,261,257,198,124],
+  editor:[6,15,30,60,120,240,224,448,384]
+};
+function cabinetIcon(name){
+  const rows=CABINET_STAMPS[name]||CABINET_STAMPS.gem;
+  let path='';
+  rows.forEach((row,y)=>{
+    for(let x=0;x<9;x++)if(row&(256>>x))path+='M'+x+' '+y+'h1v1h-1Z';
+  });
+  return '<svg class="cabinet-icon" viewBox="0 0 9 9" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path d="'+path+'"/></svg>';
+}
 // Tiny original cabinet decals. Draw once at native pixel size, not on every frame.
 const ARCADE_DECALS={
   miner:[
@@ -12385,6 +12656,133 @@ function drawArcadeDecals(root){
     c.fillStyle=['#2dd6de','#6094de','#e86285'][i];
     c.fillRect(1+i*3,2+i*2,12-i*3,1);
     c.fillRect(86,2+i*2,12-i*3,1);
+  }
+}
+
+// Distinct palettes for hills, forest, foundry, ice, circuitry and twilight.
+// The same texture and cap are used for real and disguised platforms.
+const CART_COLORS=[
+  ['#2877c3','#56bce9','#a0e6ef','#ffebae','#76b6ab','#489887','#286f6c','#fffae2','#b95438','#f7924b','#6bcf54','#d5fa77'],
+  ['#211d58','#394383','#5766a1','#ac9ac3','#425382','#284e69','#18324b','#fff0b9','#544478','#9778a0','#1d947b','#75edab'],
+  ['#612651','#b34352','#f77d4b','#ffce74','#a84b49','#743851','#452342','#ffe385','#a83d35','#ff9952','#ce6a30','#ffdb78'],
+  ['#404c9b','#6399d1','#99c6ec','#f8e2dc','#82a8cf','#5a78ae','#3a548b','#fffbf1','#475785','#869add','#70b7df','#e2ffff'],
+  ['#161638','#26346d','#345d99','#548dbc','#2a467c','#243462','#171e46','#7ffff1','#235478','#46abb6','#1694ad','#82ffde'],
+  ['#241444','#502864','#973d80','#ff9787','#71356f','#55255b','#351d49','#ffdb85','#753161','#cc6492','#c34473','#ffa483']
+];
+const CART_TILES=CART_COLORS.map(p=>({
+  ink:'#18112c',mortar:'#35203e',faces:[p[8],p[8],p[8],p[9]],hi:p[9],side:p[9],
+  shade:'#411d4166',chip:'#26152e',capMain:p[10],capDark:'#1c203c99',capHi:p[11]
+}));
+function cartridgeSky(c,ch,cam,w,h,quiet){
+  const p=CART_COLORS[ch-1]||CART_COLORS[0];
+  c.save();
+  const unit=h/180,span=w/unit;
+  c.scale(unit,unit);
+  const rect=(x,y,b,d,col)=>{c.fillStyle=col;c.fillRect(Math.floor(x),Math.floor(y),Math.ceil(b),Math.ceil(d));};
+  // Palette bands and stippled transitions instead of smoothed gradients.
+  rect(-16,-16,span+32,212,p[0]);
+  for(let j=1;j<4;j++){
+    const y=18+28*j;
+    rect(-16,y,span+32,190-y,p[j]);
+    for(let x=-12;x<span+12;x+=4){rect(x,y-1,2,1,p[j]);rect(x+2,y+1,1,1,p[j-1]);}
+  }
+  const off=quiet?0:cam/unit;
+  const sunX=span*.72;
+  for(let j=-14;j<=14;j++){
+    const v=Math.round(Math.sqrt(210-j*j));
+    rect(sunX-v,43+j,2*v,1,p[7]);
+    if(ch===2||ch===6)rect(sunX-v+6,43+j-4,2*v,1,p[0]);
+  }
+  for(let i=0;i<17;i++){
+    const x=(i*79+16)%span,y=12+i*31%48;
+    if(ch===1||ch===4){
+      if(i>5)continue;
+      rect(x-13,y+2,32,3,p[7]);rect(x-8,y-2,18,5,p[7]);rect(x-4,y-5,9,4,p[7]);
+    }else{
+      rect(x,y,1,1,p[7]);if(i%4===0){rect(x-1,y,3,1,p[7]);rect(x,y-1,1,3,p[7]);}
+    }
+  }
+  for(let layer=0;layer<3;layer++){
+    const shift=Math.floor(off*[.05,.12,.22][layer]),step=[52,44,36][layer];
+    const color=p[layer+4];
+    for(let n=Math.floor(shift/step)-1;n*step-shift<span+16;n++){
+      const x=n*step-shift,y=76+layer*25+Math.abs(n*19+ch*11)%29-12;
+      if(ch===1||ch===4){
+        for(let j=0;j<10;j++){
+          const edge=ch===4?j*3:Math.floor(22*Math.sqrt(j/10));
+          rect(x-edge,y+3*j,2*edge+6,4,color);
+          if(ch===4&&j<4)rect(x-edge,y+3*j,2*edge+6,3,p[7]);
+        }
+        rect(x-step/2,y+30,step+6,110,color);
+        if(ch===1&&layer===1){
+          rect(x+6,y-8,3,17,color);rect(x+3,y-10,9,8,color);rect(x+5,y-14,5,5,color);
+        }
+      }else if(ch===2){
+        for(const u of [0,18,32]){
+          const t=y+(u*3)%23;
+          rect(x+u,t,3,95,color);
+          for(let j=0;j<7;j++)rect(x+u-j*2,t+j*4,4+j*4,6,color);
+        }
+        rect(x,y+42,step,76,color);
+      }else{
+        rect(x,y,step-6,125,color);
+        rect(x+6,y-6,step-18,8,color);
+        if(ch===3){
+          rect(x+8,y-21,7,22,color);rect(x+6,y-22,11,4,color);
+          rect(x+21,y-15,5,16,color);rect(x+20,y-16,7,3,color);
+        }else if(ch===5){
+          rect(x+9,y-21,2,16,color);rect(x+8,y-22,4,3,p[7]);
+          rect(x+step-6,y+13,7,3,color);
+        }else{
+          for(let j=0;j<4;j++)rect(x+3+j*7,y-11,4,13,color);
+          rect(x-3,y,step,4,color);
+        }
+        for(let j=0;j<6;j++)if((n+j)%3!==0)rect(x+5+j%3*7,y+6+Math.floor(j/3)*7,3,4,layer===2?p[7]:p[3]);
+      }
+    }
+  }
+  c.restore();
+}
+function cartridgeExit(ctx,x,y,w,h,locked){
+  const r=(a,b,u,v,col)=>{ctx.fillStyle=col;ctx.fillRect(Math.floor(x+a),Math.floor(y+b),u,v);};
+  const ink='#150e2b',rim=locked?'#9186b1':'#4cebb8',light=locked?'#ffd275':'#c9ffb3';
+  r(-2,3,w+4,h-3,ink);r(2,-2,w-4,6,ink);
+  r(1,5,w-2,h-5,rim);r(4,1,w-8,6,rim);r(5,7,w-10,h-7,'#273054');
+  r(3,3,w-6,2,light);r(2,8,2,h-9,light);
+  for(let u=6;u<w-7;u+=6)r(u,7,3,3,light);
+  const a=Math.floor(w/2),b=Math.floor(h*.55);
+  if(locked){
+    r(a-4,b-7,8,7,light);r(a-2,b-5,4,5,ink);r(a-6,b-1,12,8,light);r(a-1,b+1,2,4,ink);
+  }else{
+    r(a-7,b-2,12,4,light);
+    for(let j=0;j<4;j++)r(a+j*2,b-7+j*2,2,14-j*4,light);
+  }
+  r(0,h-3,w,3,rim);
+}
+
+// Cosmetic cartridge labels, deliberately independent of trap locations.
+function drawCartLabels(grid,selected){
+  for(const canvas of grid.querySelectorAll('.cart-label')){
+    const btn=canvas.parentElement;
+    const index=Number(btn.dataset.mid??btn.dataset.idx);
+    const ratio=canvas.clientWidth/Math.max(1,canvas.clientHeight);
+    canvas.width=Math.round(48*Math.max(2,Math.min(18,ratio)));
+    const c=canvas.getContext('2d');
+    c.imageSmoothingEnabled=false;
+    if(selected<=0){
+      const pack=Math.floor(index/(selected<0?2:4));
+      passageSky(c,{mid:{pack,long:selected<0},cameraX:index*111},canvas.width,canvas.height,0,false,true);
+    }else cartridgeSky(c,selected,index*37,canvas.width,canvas.height,false);
+    const base=canvas.height-6;
+    for(let j=0;j<Math.ceil(canvas.width/14);j++){
+      const y=base-((j*13+index*3)%7);
+      c.fillStyle='#14142a';c.fillRect(j*14,y,14,14);
+      c.fillStyle='#3d3251';c.fillRect(j*14+1,y+2,12,3);
+    }
+    const x=12+Math.floor((.16+((index*37)%70)/100)*(canvas.width-32));
+    c.fillStyle='#191731';c.fillRect(x,base-20,2,20);
+    c.fillStyle='#ffde6e';c.fillRect(x-1,base-21,4,3);
+    c.fillStyle='#ff4b64';c.fillRect(x+2,base-18,10,6);c.fillRect(x+12,base-17,3,4);
   }
 }
 
@@ -12690,7 +13088,15 @@ class GameRenderer {
     const isChapterBrick=brick&&!engine.kiln&&!engine.mid;
     let activeMasonry=null;
     let activeTheme=null;
-    if(isChapterBrick){
+    if(this.settings.arcadeStyle){
+      const ch=Math.max(1,Math.min(6,lv.chapter||1));
+      if(engine.mid)passageSky(ctx,engine,vw,vh,this.time,reduceMotion||quality==='low',true);
+      else cartridgeSky(ctx,engine.kiln?3:ch,engine.cameraX,vw,vh,reduceMotion);
+      if(brick){
+        activeTheme=CART_TILES[ch-1];
+        activeMasonry=this.masonryByChapter['cart'+ch] ||= kilnPattern(ctx,activeTheme);
+      }
+    }else if(isChapterBrick){
       const ch=Math.max(1,Math.min(6,lv.chapter||1));
       activeTheme=CHAPTER_BRICK_THEMES[ch]||CHAPTER_BRICK_THEMES[1];
       drawChapterBrickBackdrop(ctx,ch,activeTheme,engine.cameraX,vw,vh);
@@ -12747,7 +13153,7 @@ class GameRenderer {
     else this._drawTiles(ctx, lv, pal, engine.cameraX, visWorldW, quality, engine);
 
     // Real Exit Portal
-    if(engine.kiln)kilnScene(ctx,engine,this.masonry,reduceMotion);
+    if(engine.kiln)kilnScene(ctx,engine,activeMasonry,reduceMotion);
     this._drawExit(ctx, engine.exitPos, engine.exitLocked, pal);
 
     // Traps (all 80 types!)
@@ -13292,12 +13698,20 @@ class GameRenderer {
       }
       const mw = Math.min(vw - 24, ctx.measureText(msg).width + 52*captionScale);
       const mx = (vw - mw) * 0.5;
-      ctx.fillStyle = 'rgba(11, 15, 25, 0.88)';
+      if(this.settings.arcadeStyle){
+        ctx.fillStyle='#09071e';ctx.fillRect(mx-2,topY-2,mw+4,narrH+5);
+      }
+      ctx.fillStyle = this.settings.arcadeStyle?'#211938':'rgba(11, 15, 25, 0.88)';
       ctx.fillRect(mx, topY, mw, narrH);
-      ctx.strokeStyle = 'rgba(244, 63, 94, 0.84)';
+      ctx.strokeStyle = this.settings.arcadeStyle?'#ffc569':'rgba(244, 63, 94, 0.84)';
       ctx.strokeRect(mx, topY, mw, narrH);
       ctx.fillStyle = '#fda4af';
-      ctx.fillText('🎭', mx + 10, topY + narrH * 0.5 + narrFontPx * 0.34);
+      if(this.settings.arcadeStyle){
+        const x=Math.floor(mx+8*captionScale),y=Math.floor(topY+narrH*.5);
+        ctx.fillStyle='#ff7083';ctx.fillRect(x,y-5,15,10);ctx.fillRect(x+3,y-7,9,14);
+        ctx.fillStyle='#140d2f';ctx.fillRect(x+2,y-2,11,4);
+        ctx.fillStyle='#fff4ae';ctx.fillRect(x+4,y-1,2,2);ctx.fillRect(x+9,y-1,2,2);
+      }else ctx.fillText('🎭', mx + 10, topY + narrH * 0.5 + narrFontPx * 0.34);
       ctx.fillStyle = '#f1f5f9';
       ctx.fillText(msg, mx + 32*captionScale, topY + narrH * 0.5 + narrFontPx * 0.34,mw-42*captionScale);
     }
@@ -14047,6 +14461,20 @@ class GameRenderer {
   _drawSpikeSet(ctx, x, y, w, h, light, dark) {
     const count = Math.max(1, Math.round(w / 15));
     const sw = w / count;
+    if(this.settings.arcadeStyle&&h>=4){
+      const rows=Math.min(10,Math.ceil(h/2));
+      for(let i=0;i<count;i++){
+        const cx=x+(i+.5)*sw;
+        for(let j=0;j<rows;j++){
+          const half=Math.max(1,Math.floor((j+1)*sw/(2*rows)));
+          const top=y+Math.floor(j*h/rows),height=Math.ceil(h/rows);
+          ctx.fillStyle='#291734';ctx.fillRect(cx-half,top,half*2,height);
+          ctx.fillStyle=light;ctx.fillRect(cx-half+1,top,half,height);
+          if(half>1){ctx.fillStyle=dark;ctx.fillRect(cx,top,half-1,height);}
+        }
+      }
+      return;
+    }
     for (let i = 0; i < count; i++) {
       const sx = x + i * sw;
       ctx.beginPath();
@@ -14068,6 +14496,7 @@ class GameRenderer {
 
   _drawExit(ctx, pos, locked, pal) {
     const { x, y, w, h } = pos;
+    if(this.settings.arcadeStyle&&w>=18&&h>=22)return cartridgeExit(ctx,x,y,w,h,locked);
     ctx.fillStyle = '#1e293b';
     ctx.fillRect(x - 3, y - 3, w + 6, h + 3);
     const pulse = 0.75 + 0.25 * Math.sin(this.time * 6);
@@ -15707,7 +16136,8 @@ class LevelEditor {
     ctx.beginPath();ctx.rect(0,0,worldW,worldH);ctx.clip();
     ctx.scale(this.zoom,this.zoom);
     ctx.translate(-this.panX,-this.panY);
-    ctx.fillStyle = '#0f172a';
+    const cart=this.arcadeStyle?CART_TILES[this.level.chapter-1]||CART_TILES[0]:null;
+    ctx.fillStyle = cart?'#161330':'#0f172a';
     ctx.fillRect(0, 0, worldW, worldH);
 
     // Grid
@@ -15728,6 +16158,13 @@ class LevelEditor {
           if (!c) continue;
           ctx.fillStyle = c === 1 || c === 2 || c === 3 ? '#475569' : c === 4 ? '#ef4444' : '#f97316';
           ctx.fillRect(x * TILE_SIZE + 1, y * TILE_SIZE + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+          if(cart&&c<=3){
+            const u=x*TILE_SIZE,v=y*TILE_SIZE;
+            ctx.fillStyle=cart.faces[0];ctx.fillRect(u+1,v+1,28,28);
+            ctx.fillStyle=cart.ink;ctx.fillRect(u+1,v+14,28,2);ctx.fillRect(u+14,v+16,2,13);
+            ctx.fillStyle=cart.hi;ctx.fillRect(u+2,v+16,11,2);ctx.fillRect(u+17,v+16,10,2);
+            if(!this.level.tiles[y-1]?.[x])kilnCap(ctx,u,v,cart);
+          }
         }
       }
     }
@@ -16384,7 +16821,7 @@ class TrustNothingApp {
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
             <div class="tn-menu-brand">
-              <div class="tn-badge">V4.5.2 • 118 STAGES + 2.5D • 6 BOSSES • ∞</div>
+              <div class="tn-badge">V4.6.0 • 118 STAGES + 2.5D • 6 BOSSES • ∞</div>
               <div class="tn-logo-row">
                 <canvas id="arcade-miner" class="tn-arcade-art" width="18" height="18" aria-hidden="true"></canvas>
                 <h1 id="menu-title" class="tn-title"></h1>
@@ -16693,6 +17130,9 @@ class TrustNothingApp {
 
     this.menuBgCanvas = this.root.querySelector('#menu-bg-canvas');
     drawArcadeDecals(this.root);
+    this.root.querySelectorAll('.tn-tabbar-btn').forEach(btn=>{
+      btn.insertAdjacentHTML('afterbegin',cabinetIcon(btn.dataset.tab));
+    });
     this.gameCanvas = this.root.querySelector('#game-canvas');
     this.gameViewport = new Viewport2D(this.gameCanvas, {
       designWidth: VIEW_W,
@@ -16948,18 +17388,25 @@ class TrustNothingApp {
       const c=document.createElement('canvas');
       c.width=1200; c.height=630;
       const g=c.getContext('2d');
+      const cart=this.save.data.settings.arcadeStyle;
       const pal=CHAPTER_PALETTES[lv.chapter] || CHAPTER_PALETTES[1];
       g.fillStyle='#0c1221';g.fillRect(0,0,c.width,c.height);
+      if(cart){
+        cartridgeSky(g,lv.chapter,0,1200,555,true);
+        g.fillStyle='#110d29ee';g.fillRect(32,35,1136,494);
+        g.imageSmoothingEnabled=false;
+        g.drawImage(this.root.querySelector('#arcade-clear'),744,56,396,40);
+      }
       g.fillStyle=pal.accent;g.fillRect(0,0,1200,12);
       g.strokeStyle='rgba(56,189,248,0.28)';g.lineWidth=2;g.strokeRect(24,28,1152,506);
       const bracket=(x,y,dx,dy,col)=>{g.strokeStyle=col;g.lineWidth=4;g.beginPath();g.moveTo(x+dx*28,y);g.lineTo(x,y);g.lineTo(x,y+dy*28);g.stroke();};
       bracket(20,24,1,1,'#38bdf8');bracket(1180,24,-1,1,'#fbbf24');
       bracket(20,538,1,-1,'#fbbf24');bracket(1180,538,-1,-1,'#38bdf8');
       g.fillStyle='#e2e8f0';
-      g.font='bold 30px sans-serif';g.fillText('TRUST NOTHING  /  '+this._chapterLabel(lv),60,84,1080);
+      g.font=cart?'bold 30px monospace':'bold 30px sans-serif';g.fillText('TRUST NOTHING  /  '+this._chapterLabel(lv),60,84,cart?665:1080);
       g.fillStyle='#fff';g.font='bold 56px sans-serif';
       g.fillText(lv.id+'   '+(this.lang()==='en'?lv.nameEn:lv.nameZh),60,174,1080);
-      g.fillStyle=pal.accent;g.font='bold 92px monospace';
+      g.fillStyle=cart?'#ffce54':pal.accent;g.font='bold 92px monospace';
       g.fillText(this.engine.levelElapsed.toFixed(2)+' s',60,302);
       g.fillStyle='#e2e8f0';g.font='bold 34px sans-serif';
       g.fillText(this.t('deaths')+'   '+this.sessionDeaths,64,380);
@@ -16967,8 +17414,9 @@ class TrustNothingApp {
       g.fillStyle=pal.tileMain;g.fillRect(0,555,1200,75);
       g.fillStyle=pal.tileTop;g.fillRect(0,555,1200,12);
       g.fillStyle='rgba(248,250,252,0.88)';g.font='bold 20px monospace';
-      g.fillText('TRUST NOTHING V4.5.2  ·  liu11-21.github.io/trust-nothing',60,602,1080);
-      this.renderer._drawPipo(g,904,252,1,1,'run1',9,1,1,0,this.save.data.settings.skin||false);
+      g.fillText('TRUST NOTHING V4.6.0  ·  liu11-21.github.io/trust-nothing',60,602,1080);
+      if(cart)g.drawImage(this.root.querySelector('#arcade-miner'),896,205,216,216);
+      else this.renderer._drawPipo(g,904,252,1,1,'run1',9,1,1,0,this.save.data.settings.skin||false);
       const link=document.createElement('a');
       link.download='trust-nothing-'+this.playMode+'-'+this.currentLevelIdx+'.png';
       link.href=c.toDataURL('image/png'); link.click();
@@ -17324,6 +17772,7 @@ class TrustNothingApp {
     const {arcadeStyle,antiFlash,reduceMotion}=this.save.data.settings;
     this.root.classList.toggle('tn-arcade',!!arcadeStyle);
     this.root.classList.toggle('tn-scanlines',!!arcadeStyle&&!antiFlash);
+    if(this.editor)this.editor.arcadeStyle=!!arcadeStyle;
     if(this.menuBgCanvas&&reduceMotion)renderMenuBackground(this.menuBgCanvas,0,arcadeStyle);
     const hasProgress = Object.keys(this.save.data.clearedLevels).length > 0;
     $('#menu-title').textContent = this.t('title');
@@ -17343,10 +17792,14 @@ class TrustNothingApp {
     $('#btn-editor').textContent = this.t('editor');
     $('#btn-achievements').textContent = this.t('achievements');
     $('#btn-settings').textContent = this.t('settings');
+    if(arcadeStyle)for(const [id,stamp] of [['chapters','chapters'],['modes','modes'],['editor','editor'],['achievements','trophy'],['settings','settings']]){
+      $('#btn-'+id).insertAdjacentHTML('afterbegin',cabinetIcon(stamp));
+    }
     const mpBtn = $('#btn-multiplayer');
     if (mpBtn) {
       const cnt = this.mp.isConnected() ? ` (${this.mp.roomCode} · ${this.mp.players.length}👥)` : '';
-      mpBtn.textContent = `🌐 ${this.t('multiplayer')}${cnt}`;
+      mpBtn.textContent = (arcadeStyle?'':'🌐 ')+this.t('multiplayer')+cnt;
+      if(arcadeStyle)mpBtn.insertAdjacentHTML('afterbegin',cabinetIcon('multiplayer'));
     }
     const mpBack = $('#mp-back');
     if (mpBack) mpBack.textContent = '← ' + this.t('back');
@@ -17362,9 +17815,9 @@ class TrustNothingApp {
     const clearedCount = Object.keys(this.save.data.clearedLevels).length;
     const bestRun = this.save.data.bestFullRunTime ? `<span>⚡ ${this.t('bestFullRun')}: <b>${this.save.data.bestFullRunTime}s</b></span>` : '';
     $('#menu-stats-bar').innerHTML = `
-      <span>🏆 ${this.t('cleared')}: <b>${clearedCount}/50</b></span>
-      <span>💀 ${this.t('totalDeaths')}: <b>${this.save.data.totalDeaths}</b></span>
-      <span>🗝️ ${this.t('secrets')}: <b>${this.save.data.secretsFound.length}/6</b></span>
+      <span>${arcadeStyle?cabinetIcon('trophy'):'🏆'} ${this.t('cleared')}: <b>${clearedCount}/50</b></span>
+      <span>${arcadeStyle?cabinetIcon('skull'):'💀'} ${this.t('totalDeaths')}: <b>${this.save.data.totalDeaths}</b></span>
+      <span>${arcadeStyle?cabinetIcon('key'):'🗝️'} ${this.t('secrets')}: <b>${this.save.data.secretsFound.length}/6</b></span>
       ${bestRun}
     `;
 
@@ -17442,7 +17895,7 @@ class TrustNothingApp {
         instBtn.classList.add('hidden');
       } else {
         instBtn.classList.remove('hidden');
-        instBtn.textContent = this.t('installApp');
+        instBtn.textContent = arcadeStyle?this.t('installApp').replace(/^\S+ /,''):this.t('installApp');
       }
     }
 
@@ -17511,6 +17964,8 @@ class TrustNothingApp {
     const chapters = this.t('chaptersList');
 
     const zh=this.lang()==='zh-TW',long=this.selectedChapterTab===-1,mid=this.selectedChapterTab<=0;
+    const cart=this.save.data.settings.arcadeStyle;
+    const label=cart?'<canvas class="cart-label" width="120" height="48" aria-hidden="true"></canvas>':'';
     const midTitle=long?(zh?'長程篇 · 逆風遠征':'Long haul · Against the Wind'):(zh?'中程篇 · 幕後磚廊':'Midway · Behind the Bricks');
     this.root.querySelector('#ch-heading').textContent=mid?midTitle:this.t('chapters');
     tabsEl.innerHTML = [{id:-1,name:zh?'長程篇 · 6 關':'Long haul · 6',color:'#41dec5'},{id:0,name:zh?'中程篇 · 12 關':'Midway · 12 stages',color:'#fbbf24'},...chapters]
@@ -17540,10 +17995,12 @@ class TrustNothingApp {
         routes.slice(size*k,size*k+size).map((route,j)=>{
           const i=k*size+j,id=long?longId(i):midId(i),best=times[id],sGoal=stageGoals(id).s;
           return `<button class="tn-level-card ${best?'cleared':''}" data-mid="${i}" ${locked?'disabled':''}>
+            ${label}
             <div class="tn-lv-id">${id}${best?' ✓':''}</div><div class="tn-lv-name">${route[zh?0:1]}</div>
             ${forecastLabel(Array.from({length:long?6:2},(_,n)=>passageWeather(k,long,i,n)),zh)}
             <div class="tn-lv-meta">${long?(route[2].length-2)+(zh?' 區 · ':' rooms · '):''}${best?'PB '+best.toFixed(2)+'s · S '+sGoal+'s':'S '+sGoal+'s'}</div></button>`;
         }).join('')).join('');
+      if(cart)drawCartLabels(gridEl,this.selectedChapterTab);
       gridEl.querySelectorAll('[data-mid]').forEach(btn=>btn.addEventListener('click',()=>{
         this.sound.unlock();this.sound.play('ui');
         if(document.body.classList.contains('is-touch')&&this.save.data.settings.enforceLandscape!==false)this._enterFullscreenAndLandscape();
@@ -17562,7 +18019,8 @@ class TrustNothingApp {
         const name = this.lang() === 'zh-TW' ? lv.nameZh : lv.nameEn;
         return `
           <button class="tn-level-card ${rec ? 'cleared' : ''} ${unlocked ? '' : 'locked'}" data-idx="${idx}" data-unlocked="${unlocked ? '1' : '0'}">
-            <div class="tn-lv-id">${lv.id} ${rec?.zeroDeath ? '⭐' : rec ? '✓' : unlocked ? '' : '🔒'}${rec?.rank ? `<span class="tn-rank-badge tn-rank-${rec.rank}">${rec.rank}</span>` : ''}</div>
+            ${label}
+            <div class="tn-lv-id">${lv.id} ${rec?.zeroDeath ? (cart?cabinetIcon('trophy'):'⭐') : rec ? '✓' : unlocked ? '' : (cart?cabinetIcon('lock'):'🔒')}${rec?.rank ? `<span class="tn-rank-badge tn-rank-${rec.rank}">${rec.rank}</span>` : ''}</div>
             <div class="tn-lv-name">${name}</div>
             ${forecastLabel(lv[FRONTS].map(f=>f.kind),zh)}
             <div class="tn-lv-meta">S+ ${stageGoals(lv.id).plus}s · S ${stageGoals(lv.id).s}s</div>
@@ -17572,6 +18030,7 @@ class TrustNothingApp {
       })
       .join('');
 
+    if(cart)drawCartLabels(gridEl,this.selectedChapterTab);
     // V2 FIX: Strictly enforce locked levels!
     gridEl.querySelectorAll('.tn-level-card').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -17642,7 +18101,7 @@ class TrustNothingApp {
     grid.innerHTML = modes
       .map((m) => `
         <div class="tn-mode-card ${m.locked ? 'locked' : ''}">
-          <div class="tn-mode-icon">${m.icon}</div>
+          <div class="tn-mode-icon">${this.save.data.settings.arcadeStyle?cabinetIcon(m.id==='speedrun'?'time':m.id):m.icon}</div>
           <h3>${m.title}</h3>
           <p>${m.desc}</p>
           ${m.id==='endless'&&checkpoint?'<select class="tn-select" id="rift-pick" aria-label="Checkpoint"><option value="'+checkpoint+'">'+(zh?'繼續':'Resume')+' #'+checkpoint+' · '+RIFT_WORLDS[Math.floor(checkpoint/2)%8][zh?0:1]+'</option><option value="0">'+(zh?'從頭練習（保留最遠紀錄）':'Practice from start (keep best)')+'</option></select>':''}
@@ -17699,9 +18158,9 @@ class TrustNothingApp {
     const unlockedCount = ACHIEVEMENTS.filter(a => d.achievements.includes(a.id)).length;
     const pct = total ? Math.round((unlockedCount / total) * 100) : 0;
     sum.innerHTML = `
-      <span>🏆 ${unlockedCount}/${total} (${pct}%)</span>
-      <span>💀 ${this.t('totalDeaths')}: ${d.totalDeaths}</span>
-      <span>⏱ ${this.t('totalTime')}: ${Math.floor(d.totalPlayTime)}s</span>
+      <span>${d.settings.arcadeStyle?cabinetIcon('trophy'):'🏆'} ${unlockedCount}/${total} (${pct}%)</span>
+      <span>${d.settings.arcadeStyle?cabinetIcon('skull'):'💀'} ${this.t('totalDeaths')}: ${d.totalDeaths}</span>
+      <span>${d.settings.arcadeStyle?cabinetIcon('time'):'⏱'} ${this.t('totalTime')}: ${Math.floor(d.totalPlayTime)}s</span>
       ${d.bestFullRunTime ? `<span>⚡ ${this.t('bestFullRun')}: ${d.bestFullRunTime}s</span>` : ''}
     `;
     if (bar) {
@@ -17732,7 +18191,7 @@ class TrustNothingApp {
       const desc = this.lang() === 'zh-TW' ? a.descZh : a.descEn;
       return `
         <div class="tn-ach-card ${unlocked ? 'unlocked' : ''}">
-          <div class="tn-ach-icon">${unlocked ? a.icon : '❓'}</div>
+          <div class="tn-ach-icon">${d.settings.arcadeStyle?cabinetIcon(unlocked?'trophy':'unknown'):unlocked ? a.icon : '❓'}</div>
           <div>
             <div class="tn-ach-name">${name}</div>
             <div class="tn-ach-desc">${desc}</div>
@@ -17750,7 +18209,7 @@ class TrustNothingApp {
 
     const touchCard = `
       <section class="tn-set-card">
-        <div class="tn-set-card-title">🎮 ${this.t('setTouchSec')}</div>
+        <div class="tn-set-card-title">${s.arcadeStyle?cabinetIcon('multiplayer'):'🎮'} ${this.t('setTouchSec')}</div>
         <div class="tn-set-grid-2">
           <div class="tn-set-group">
             <label for="set-tcmode">${this.t('touchControlMode')}</label>
@@ -17789,7 +18248,7 @@ class TrustNothingApp {
 
     const displayCard = `
       <section class="tn-set-card">
-        <div class="tn-set-card-title">🎨 ${this.t('setDisplaySec')}</div>
+        <div class="tn-set-card-title">${s.arcadeStyle?cabinetIcon('gem'):'🎨'} ${this.t('setDisplaySec')}</div>
         <div class="tn-set-row">
           <label for="set-bricks"><input type="checkbox" id="set-bricks" ${s.brickStyle?'checked':''} /> ${zh?'磚瓦像素畫風（關閉可恢復章節美術）':'Brick theme (off for chapter art)'}</label>
           <label for="set-arcade"><input type="checkbox" id="set-arcade" ${s.arcadeStyle?'checked':''} /> ${this.t('arcadeStyle')}</label>
@@ -17876,11 +18335,11 @@ class TrustNothingApp {
     `;
     const kbCard = isMobile
       ? `<section class="tn-set-card"><details class="tn-kb-fold"><summary>⌨️ ${this.t('setKeyboardFold')}</summary>${kbInner}</details></section>`
-      : `<section class="tn-set-card"><div class="tn-set-card-title">⌨️ ${this.t('keybinds')}</div>${kbInner}</section>`;
+      : `<section class="tn-set-card"><div class="tn-set-card-title">${s.arcadeStyle?cabinetIcon('editor'):'⌨️'} ${this.t('keybinds')}</div>${kbInner}</section>`;
 
     const systemCard = `
       <section class="tn-set-card">
-        <div class="tn-set-card-title">💾 ${this.t('setSystemSec')}</div>
+        <div class="tn-set-card-title">${s.arcadeStyle?cabinetIcon('settings'):'💾'} ${this.t('setSystemSec')}</div>
         <div class="tn-set-actions">
           <button id="set-install" class="tn-btn tn-btn-sm">${this._isStandaloneApp() ? this.t('installedBadge') : this.t('installApp')}</button>
           <button id="set-fullscreen" class="tn-btn tn-btn-sm">${this.t('fullscreen')}</button>
@@ -17950,7 +18409,10 @@ class TrustNothingApp {
     bind('#set-motion', (e) => { s.reduceMotion = e.target.checked; this.save.save(); this._refreshTexts(); });
     bind('#set-clear-weather',e=>{s.clearWeather=e.target.checked;this.save.save();});
     bind('#set-bricks',e=>{s.brickStyle=e.target.checked;this.save.save();this._refreshTexts();});
-    bind('#set-arcade',e=>{s.arcadeStyle=e.target.checked;this.save.save();this._refreshTexts();});
+    bind('#set-arcade',e=>{
+      s.arcadeStyle=e.target.checked;this.save.save();this._refreshTexts();this._renderSettings();
+      this.root.querySelector('#set-arcade')?.focus({preventScroll:true});
+    });
     bind('#set-flash', (e) => { s.antiFlash = e.target.checked; this.save.save();this._refreshTexts(); });
     bind('#set-dock', (e) => { s.showTouchDock = e.target.checked; this.save.save(); this._refreshTexts(); syncViewportLater(); });
     bind('#set-dmarkers', (e) => { s.deathMarkers = e.target.checked; this.save.save(); });
@@ -18681,7 +19143,8 @@ class TrustNothingApp {
       c.lvTxt = lvTxt;
     }
     const fakeOff = (!this.save.data.settings.reduceMotion && this.engine.extraHudPrankTimer > 0) ? (this.engine.extraDeathFakeOffset || 0) : 0;
-    const deathTxt = `💀 ${this.sessionDeaths + fakeOff}`;
+    const arcade=this.save.data.settings.arcadeStyle;
+    const deathTxt = arcade?'KO '+String(this.sessionDeaths+fakeOff).padStart(2,'0'):`💀 ${this.sessionDeaths + fakeOff}`;
     if (c.deathTxt !== deathTxt && this._hudEls.deaths) {
       this._hudEls.deaths.textContent = deathTxt;
       c.deathTxt = deathTxt;
@@ -18700,7 +19163,8 @@ class TrustNothingApp {
     }
     // V2 FIX: Show true cumulative levelElapsed (does not reset on death!)
     const speedrunDisplay = this.engine.cleared ? this.speedrunTotal : (this.speedrunTotal + this.engine.levelElapsed);
-    const timerTxt =
+    const timerTxt = arcade?((this.playMode==='speedrun'?'RUN ':'')+
+      (this.playMode==='speedrun'?speedrunDisplay:this.engine.levelElapsed).toFixed(1).padStart(5,'0')+'s'):
       this.playMode === 'speedrun'
         ? `⚡ ${speedrunDisplay.toFixed(1)}s`
         : `⏱ ${this.engine.levelElapsed.toFixed(1)}s`;

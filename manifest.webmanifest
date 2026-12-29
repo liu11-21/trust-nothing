@@ -7,8 +7,8 @@
   "display": "fullscreen",
   "display_override": ["fullscreen", "standalone"],
   "orientation": "landscape",
-  "background_color": "#0b0f19",
-  "theme_color": "#0b0f19",
+  "background_color": "#100e2a",
+  "theme_color": "#171534",
   "lang": "zh-Hant",
   "categories": ["games", "entertainment"],
   "icons": [
