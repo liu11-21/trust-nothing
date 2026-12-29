@@ -29,6 +29,8 @@ export const MODULE_ORDER = [
   'src/levels/endless.js',
   'src/levels/kiln.js',
   'src/levels/midway.js',
+  'src/levels/skyway.js',
+  'src/render/skyway.js',
   'src/render/kiln.js',
   'src/render/midway.js',
   'src/render/fronts.js',

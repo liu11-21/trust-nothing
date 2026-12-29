@@ -75,7 +75,7 @@ class TrustNothingApp {
         const idx = ALL_LEVELS.findIndex((l) => l.id === lvId);
         if (idx >= 0) {
           this.showToast(`🧭 ${byName} → ${lvId}`);
-          this.startLevel(idx, ['playtest','boss','daily','echo','archive','endless','kiln','midway','longhaul'].includes(this.playMode) ? 'normal' : this.playMode);
+          this.startLevel(idx, ['playtest','boss','daily','echo','archive','endless','kiln','skyway','midway','longhaul'].includes(this.playMode) ? 'normal' : this.playMode);
         }
       },
       onRaceStart: (msg) => {
@@ -452,7 +452,7 @@ class TrustNothingApp {
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
             <div class="tn-menu-brand">
-              <div class="tn-badge">V4.3.0 • 118 STAGES • 6 BOSSES • ∞</div>
+              <div class="tn-badge">V4.4.0 • 118 STAGES + 3D • 6 BOSSES • ∞</div>
               <h1 id="menu-title" class="tn-title"></h1>
               <div id="menu-subtitle" class="tn-subtitle"></div>
               <p id="menu-tagline" class="tn-tagline"></p>
@@ -462,6 +462,7 @@ class TrustNothingApp {
             <div class="tn-menu-actions">
               <div class="tn-menu-grid">
                 <button id="btn-continue" class="tn-btn tn-btn-primary"></button>
+                <button id="btn-skyway" class="tn-btn"></button>
                 <button id="btn-midway" class="tn-btn"></button>
                 <button id="btn-longhaul" class="tn-btn"></button>
                 <button id="btn-kiln" class="tn-btn"></button>
@@ -921,11 +922,11 @@ class TrustNothingApp {
     });
 
     // Gameplay HUD
-    $('#btn-kiln').addEventListener('click',()=>{
+    for(const special of ['kiln','skyway'])$('#btn-'+special).addEventListener('click',()=>{
       if(this.mp.isConnected()){this.showToast(this.lang()==='zh-TW'?'請先離開聯機房間':'Leave the room first');return;}
       this.sound.unlock();this.sound.play('ui');
       if(document.body.classList.contains('is-touch')&&this.save.data.settings.enforceLandscape!==false)this._enterFullscreenAndLandscape();
-      this.startLevel(0,'kiln');
+      this.startLevel(0,special);
     });
     $('#btn-pause').addEventListener('click', () => this.togglePause());
     $('#btn-zoom').addEventListener('click', () => {
@@ -1028,7 +1029,7 @@ class TrustNothingApp {
       g.fillStyle=pal.tileMain;g.fillRect(0,555,1200,75);
       g.fillStyle=pal.tileTop;g.fillRect(0,555,1200,12);
       g.fillStyle='rgba(248,250,252,0.88)';g.font='bold 20px monospace';
-      g.fillText('TRUST NOTHING V4.3.0  ·  liu11-21.github.io/trust-nothing',60,602,1080);
+      g.fillText('TRUST NOTHING V4.4.0  ·  liu11-21.github.io/trust-nothing',60,602,1080);
       this.renderer._drawPipo(g,904,252,1,1,'run1',9,1,1,0,this.save.data.settings.skin||false);
       const link=document.createElement('a');
       link.download='trust-nothing-'+this.playMode+'-'+this.currentLevelIdx+'.png';
@@ -1050,7 +1051,7 @@ class TrustNothingApp {
         this.showScreen('editor');
         return;
       }
-      if(this.playMode==='kiln'){this.sound.stopMusic();this.showScreen('menu');return;}
+      if(this.playMode==='kiln'||this.playMode==='skyway'){this.sound.stopMusic();this.showScreen('menu');return;}
       const nextIdx = this.currentLevelIdx + 1;
       if(this.playMode==='longhaul'){
         if(nextIdx<LONG_ROUTES.length)this.startLevel(nextIdx,'longhaul');
@@ -1258,6 +1259,7 @@ class TrustNothingApp {
   }
 
   showScreen(name) {
+    this.input.skyMode=name==='play'&&this.playMode==='skyway';
     if(name==='menu'||name==='chapters'||name==='modes')this.allowPortraitRun=false;
     if(name!=='play'||(this.screen==='settings'&&this.paused))this.sound.stopVoice();
     this.screen = name;
@@ -1391,6 +1393,8 @@ class TrustNothingApp {
     const longCleared=Object.keys(this.save.data.trials.longhaul||{}).length;
     $('#btn-longhaul').textContent=(this.lang()==='zh-TW'?'長程篇':'Long haul')+' · '+(longCleared?longCleared+'/6':this.lang()==='zh-TW'?'6 關':'6');
     const kilnPb = this.save.data.trials.kiln || 0;
+    const skyPb=this.save.data.trials.skyway;
+    $('#btn-skyway').textContent=(this.lang()==='zh-TW'?'3D · 雲頂騙局':'3D · Skyward Bluff')+(skyPb?' · '+skyPb.toFixed(1)+'s':'  ›');
     $('#btn-kiln').textContent = (this.lang() === 'zh-TW' ? '磚窟機關道' : 'Crooked Kiln') + (kilnPb > 0 ? ` · ${kilnPb.toFixed(1)}s` : '  ›');
     $('#btn-midway').textContent = (this.lang() === 'zh-TW' ? '中程篇' : 'Midway') + ` · ${midCleared > 0 ? midCleared + '/12' : (this.lang() === 'zh-TW' ? '12 關' : '12')}`;
     $('#btn-chapters').textContent = this.t('chapters');
@@ -1445,6 +1449,7 @@ class TrustNothingApp {
         .replace('{jump}', fmtKey(kb.jump))
         .replace('{restart}', fmtKey(kb.restart))
         .replace('{pause}', fmtKey(kb.pause));
+      if(this.input.skyMode)kh.textContent=this.lang()==='zh-TW'?'WASD / 方向鍵 · 空白鍵跳 · R 重試':'WASD / Arrows · Space jump · R retry';
     }
     const togBtn = $('#btn-toggle-dock');
     if (togBtn) {
@@ -1502,7 +1507,8 @@ class TrustNothingApp {
     }
 
     const gameRoot = $('#game-root');
-    const mode = this.save.data.settings.touchControlMode === 'dpad' ? 'dpad' : 'joystick';
+    const mode = !this.input.skyMode&&this.save.data.settings.touchControlMode === 'dpad' ? 'dpad' : 'joystick';
+    for(const id of ['#btn-touch-style','#btn-zoom'])$(id)?.classList.toggle('hidden',this.input.skyMode);
     const layout = this.save.data.settings.touchLayout === 'floating' ? 'floating' : 'docked';
     const tsBtn = $('#btn-touch-style');
     if (tsBtn) tsBtn.textContent = mode === 'joystick' ? this.t('switchToDpad') : this.t('switchToJoystick');
@@ -1512,6 +1518,7 @@ class TrustNothingApp {
     if (swBtn) swBtn.textContent = this.t('switchSwapSides');
     document.body?.classList?.toggle('reduce-motion', !!this.save.data.settings.reduceMotion);
     if (gameRoot) {
+      gameRoot.classList.toggle('sky-mode',!!this.input.skyMode);
       const rawScale = this.save.data.settings.touchSize ?? 1.0;
       gameRoot.style.setProperty('--tc-scale', String(rawScale));
       gameRoot.style.setProperty('--tc-dock-scale', String(Math.max(0.85, Math.min(1.22, rawScale))));
@@ -2394,6 +2401,7 @@ class TrustNothingApp {
   }
 
   startLevel(idx, mode = 'normal') {
+    if(mode==='skyway'&&(idx!==0||this.mp.isConnected()))return;
     if(mode==='longhaul'&&(this.mp.isConnected()||!Number.isInteger(idx)||!LONG_ROUTES[idx]))return;
     if(mode==='midway'&&(this.mp.isConnected()||!Number.isInteger(idx)||!MID_ROUTES[idx]))return;
     this.input.clearAll();
@@ -2409,7 +2417,7 @@ class TrustNothingApp {
     this.levelHintUsed = false;
     this.paused = false;
     this.modalPaused = false;
-    const lv = mode==='longhaul'?longStage(idx):mode==='midway'?midStage(idx):mode==='kiln'?kilnStage():mode==='endless'?riftRegion(idx):mode === 'boss' ? bossStage(idx) : mode === 'archive' ? archiveStage(idx) : ALL_LEVELS[idx];
+    const lv = mode==='skyway'?skyStage():mode==='longhaul'?longStage(idx):mode==='midway'?midStage(idx):mode==='kiln'?kilnStage():mode==='endless'?riftRegion(idx):mode === 'boss' ? bossStage(idx) : mode === 'archive' ? archiveStage(idx) : ALL_LEVELS[idx];
     this.engine.lang = this.lang();
     this.engine.cameraZoom = this.save.data.settings.cameraZoom ?? 1.55;
     let ghostInputs = !this.engine.echoMode && !this.engine.bossMode && mode !== 'extra' && this.save.data.settings.ghostReplay !== false
@@ -2492,7 +2500,7 @@ class TrustNothingApp {
     this.root.querySelector('#overlay-pause').classList.toggle('hidden', !this.paused);
     if (this.paused) {
       const lv = this.engine.level;
-      const hasCheckpoint = !!this.engine.mid?.saved || (this.playMode === 'kiln' && (this.engine.kiln?.stop || 0) > 0);
+      const hasCheckpoint = !!this.engine.sky?.stop||!!this.engine.mid?.saved || (this.playMode === 'kiln' && (this.engine.kiln?.stop || 0) > 0);
       const pfs = this.root.querySelector('#btn-pause-from-start');
       const pr = this.root.querySelector('#btn-pause-restart');
       if (pfs) pfs.classList.toggle('hidden', !hasCheckpoint);
@@ -2517,6 +2525,7 @@ class TrustNothingApp {
 
   _onPlayerDeath(cause) {
     this.sessionDeaths += 1;
+    if(this.playMode==='skyway'){this.save.recordDeath(cause);return;}
     if(this.playMode==='endless'||this.playMode==='kiln'){
       if (this.playMode === 'kiln' && this.engine.level) {
         const id = this.engine.level.id;
@@ -2571,6 +2580,7 @@ class TrustNothingApp {
 
   _chapterLabel(lv){
     const zh=this.lang()==='zh-TW';
+    if(this.playMode==='skyway')return zh?'獨立關卡 · 3D':'Standalone · 3D';
     if(this.playMode==='kiln')return zh?'特別篇 · 磚窟':'Special · Kiln';
     if(this.playMode==='longhaul'){
       const book=Math.floor(this.currentLevelIdx/2);
@@ -2616,6 +2626,10 @@ class TrustNothingApp {
       stats.midway[lv.id]=Math.min(stats.midway[lv.id]||Infinity,levelElapsed);
       result.textContent=Object.keys(stats.midway).length+'/'+MID_ROUTES.length+' · PB '+stats.midway[lv.id].toFixed(2)+'s · S '+stageGoals(lv.id).s+'s';
       this.save.save();
+    } else if(this.playMode==='skyway'){
+      stats.skyway=Math.min(stats.skyway||Infinity,levelElapsed);
+      result.textContent=(zh?'個人最佳 ':'Personal best ')+stats.skyway.toFixed(2)+'s · S '+stageGoals(lv.id).s+'s';
+      this.save.save();
     } else if(this.playMode==='kiln'){
       stats.kiln=Math.min(stats.kiln||Infinity,levelElapsed);
       result.textContent=(zh?'磚窟機關道 · 最佳 ':'The Crooked Kiln · Best ')+stats.kiln.toFixed(2)+'s';
@@ -2658,7 +2672,7 @@ class TrustNothingApp {
       this.mp.sendClear(lv.id, levelElapsed, this.sessionDeaths);
       this._updateMpInGameBar();
     }
-    if (!['playtest','daily','echo','boss','archive','kiln','midway','longhaul'].includes(this.playMode)) {
+    if (!['playtest','daily','echo','boss','archive','kiln','skyway','midway','longhaul'].includes(this.playMode)) {
       if (this.sessionDeaths === 0 && ghostFrames.length > 0 && this.playMode !== 'extra' && !this.mp.isConnected()) {
         const rle = encodeRLEInputs(ghostFrames);
         if (rle) this.save.recordGhostReplay(lv.id, rle, levelElapsed);
@@ -2672,7 +2686,7 @@ class TrustNothingApp {
         this.save.recordFullSpeedrun(this.speedrunTotal);
       }
     }
-    const isFinal = !['playtest','daily','echo','boss','archive','kiln','midway','longhaul'].includes(this.playMode) && this.currentLevelIdx === ALL_LEVELS.length - 1;
+    const isFinal = !['playtest','daily','echo','boss','archive','kiln','skyway','midway','longhaul'].includes(this.playMode) && this.currentLevelIdx === ALL_LEVELS.length - 1;
     this.root.querySelector('#clear-title').textContent = isFinal ? this.t('allClearTitle') : this.t('levelClear');
     const extraInfo = isFinal && this.playMode === 'speedrun' ? `  •  ⚡ ${this.speedrunTotal.toFixed(2)}s` : '';
     const hintNote = noHint ? `  •  🧠 ${this.t('noHintBonus')}` : `  ${this.t('hintUsedNote')}`;
@@ -2695,6 +2709,8 @@ class TrustNothingApp {
       if (this.currentLevelIdx === 5) this.root.querySelector('#btn-next-level').textContent = this.t('modes');
     }
     if (this.playMode === 'echo' && this.currentLevelIdx === ALL_LEVELS.length-1) this.root.querySelector('#btn-next-level').textContent = this.t('mainMenu');
+    this.root.querySelector('#btn-clear-menu').hidden=this.playMode==='skyway';
+    if(this.playMode==='skyway')this.root.querySelector('#btn-next-level').textContent=this.t('mainMenu');
     if(this.playMode==='kiln'){
       this.root.querySelector('#btn-next-level').textContent=this.t('mainMenu');
       this.root.querySelector('#clear-stats').textContent=levelElapsed.toFixed(2)+'s · '+this.t('deaths')+' '+this.sessionDeaths;
@@ -2754,7 +2770,7 @@ class TrustNothingApp {
     if (this._hudEls.mode) {
       const showMode = this.playMode !== 'normal';
       const prefix=narrow?'':'SAVE ';
-      const modeTxt = this.engine.mid?prefix+this.engine.mid.stop+'/'+this.engine.mid.stops.length:this.engine.kiln?prefix+this.engine.kiln.stop+'/4':lv.rift?'#'+(lv.rift.n*2+Number(lv.rift.checked))+(lv.rift.mirror?' ←':' →'):showMode ? this.playMode.toUpperCase() : '';
+      const modeTxt = this.engine.sky?prefix+this.engine.sky.stop+'/2':this.engine.mid?prefix+this.engine.mid.stop+'/'+this.engine.mid.stops.length:this.engine.kiln?prefix+this.engine.kiln.stop+'/4':lv.rift?'#'+(lv.rift.n*2+Number(lv.rift.checked))+(lv.rift.mirror?' ←':' →'):showMode ? this.playMode.toUpperCase() : '';
       if (c.showMode !== showMode) {
         this._hudEls.mode.classList.toggle('hidden', !showMode);
         c.showMode = showMode;
@@ -2812,7 +2828,7 @@ class TrustNothingApp {
           const inp = this.input.sample();
           if (this.paused) { this.accumulator = 0; break; }
           const p = this.engine.player;
-          if (p.alive && !this.engine.cleared) {
+          if (!this.engine.sky&&p.alive && !this.engine.cleared) {
             if (this.trail.length >= 180) this.trail.shift();
             this.trail.push([p.x+10,p.y+12]);
           }

@@ -155,6 +155,7 @@ class GameEngine {
     copy.jumped=this.jumped;
     copy.scareQuiet=this.scareQuiet;
     if(this.kiln)copy.kiln={...this.kiln};
+    if(this.sky)copy.sky={...this.sky,events:{...this.sky.events}};
     if(this.mid)copy.mid={...this.mid,rooms:this.mid.rooms.map(r=>({...r}))};
     if(this.level?.rift){
       copy.level={...this.level,rift:{...this.level.rift}};
@@ -288,6 +289,7 @@ class GameEngine {
   }
 
   loadLevel(levelData, extraMode = false, ghostInputs = []) {
+    this.sky=null;
     this.kiln=null;
     this.mid=null;
     if(levelData?.rift&&!levelData[RIFT_NATIVE])levelData={...levelData,rift:null};
@@ -297,7 +299,7 @@ class GameEngine {
     this.lastDeathPos = null;
     this.deathMarkers = [];
     this.levelDeathCount = 0;
-    this.ghostReplayInputs = Array.isArray(ghostInputs) ? ghostInputs : [];
+    this.ghostReplayInputs = !levelData[SKYWAY]&&Array.isArray(ghostInputs) ? ghostInputs : [];
     this.resetLevel();
     this.emitNarrator('level_enter', {
       chapter: levelData?.chapter || 1,
@@ -342,6 +344,7 @@ class GameEngine {
     this.player.y = lv.spawn.y;
     if(lv[KILN])resetKiln(this);
     if(lv[MIDWAY])resetMid(this);
+    if(lv[SKYWAY])resetSky(this);
     this.exitPos = {
       x: lv.exit.x,
       y: lv.exit.y,
@@ -380,6 +383,10 @@ class GameEngine {
   }
 
   emitNarrator(event, ctx) {
+    if(this.sky){
+      this.narrator?.emit(event,{...ctx,levelId:this.level.id,x:this.player.z*30,y:this.player.x*30,nearExit:this.player.z>114});
+      return;
+    }
     if(this.narrator)this.narrator.emit(event,{...ctx,x:this.player.x,y:this.player.y,
       time:this.elapsed,levelId:this.level?.id,gravity:this.gravityDir,
       nearExit:Math.hypot(this.player.x-this.exitPos.x,this.player.y-this.exitPos.y)<90});
@@ -733,6 +740,7 @@ class GameEngine {
       return;
     }
 
+    if(this.sky){this.elapsed+=dt;skyTick(this,rawInput,dt);return;}
     // Record compact bitmask input for deterministic ghost replay
     if (!this._isGhost && this.ghostFrames.length < MAX_GHOST_FRAMES) {
       // Bit 7 marks v2 frames. Keep explicit edges for short taps between ticks.
