@@ -75,7 +75,7 @@ class TrustNothingApp {
         const idx = ALL_LEVELS.findIndex((l) => l.id === lvId);
         if (idx >= 0) {
           this.showToast(`🧭 ${byName} → ${lvId}`);
-          this.startLevel(idx, ['playtest','boss','daily','echo','archive','endless','kiln','midway'].includes(this.playMode) ? 'normal' : this.playMode);
+          this.startLevel(idx, ['playtest','boss','daily','echo','archive','endless','kiln','midway','longhaul'].includes(this.playMode) ? 'normal' : this.playMode);
         }
       },
       onRaceStart: (msg) => {
@@ -237,12 +237,17 @@ class TrustNothingApp {
     if (typeof window === 'undefined' || typeof document === 'undefined') return false;
     const s = this.save?.data?.settings || {};
     const state = resolvePlatformState({
+      viewportW:window.visualViewport?.width,viewportH:window.visualViewport?.height,
       touchForced: !!this._touchForced,
       showTouchDock: s.showTouchDock !== false,
       touchLayout: s.touchLayout === 'floating' ? 'floating' : 'docked',
       swapTouchSides: !!s.swapTouchSides
     });
     this.platformState = state;
+    const vv=window.visualViewport;
+    if(vv&&vv.scale===1){
+      document.documentElement.style.setProperty('--visible-h',Math.round(vv.height)+'px');
+    }
     const appEl = this.root?.querySelector?.('#tn-app') || null;
     const gameRoot = this.root?.querySelector?.('#game-root') || null;
     applyPlatformAttributes(document, appEl, gameRoot, state);
@@ -328,9 +333,9 @@ class TrustNothingApp {
     const isCoarse = !!window.matchMedia?.('(pointer: coarse)')?.matches;
     const isPortrait = !!window.matchMedia?.('(orientation: portrait)')?.matches;
     const enforce = this.save.data.settings.enforceLandscape !== false;
-    this._portraitBlocked = isCoarse && isPortrait && enforce;
+    this._portraitBlocked = this.screen==='play' && isCoarse && isPortrait && enforce && !this.allowPortraitRun;
     const rotOv = this.root.querySelector('#rotate-overlay');
-    if (rotOv) rotOv.classList.toggle('enforce-landscape', enforce);
+    if (rotOv) rotOv.classList.toggle('enforce-landscape', this._portraitBlocked);
     if (this._portraitBlocked) this.input?.clearAll?.();
     return this._portraitBlocked;
   }
@@ -341,15 +346,22 @@ class TrustNothingApp {
     this.input.attach();
     if (typeof window !== 'undefined' && window.matchMedia) {
       try {
-        const syncLayout = () => {
-          this._syncDeviceClass();
-          this._syncOrientationGate();
-          this._refreshTexts();
-          requestAnimationFrame(() => {
+        let frame=0;
+        const syncLayout=()=>{
+          if(frame)return;
+          frame=requestAnimationFrame(()=>{
+            frame=0;
+            const prev=this.platformState;
+            this._syncDeviceClass();
+            if(prev?.orientation!==this.platformState.orientation||prev?.platform!==this.platformState.platform){
+              this.input.clearAll();this._setHudMoreOpen(false);this._refreshTexts();
+            }
+            this._syncOrientationGate();
             this.gameViewport?.resize();
-            this._syncViewportMetrics();
+            if(this.screen==='editor')this.editor?.viewport?.resize();
           });
         };
+        window.visualViewport?.addEventListener('resize',syncLayout);
         const mq = window.matchMedia('(pointer: coarse)');
         if (mq.addEventListener) mq.addEventListener('change', syncLayout);
         else if (mq.addListener) mq.addListener(syncLayout);
@@ -440,7 +452,7 @@ class TrustNothingApp {
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
             <div class="tn-menu-brand">
-              <div class="tn-badge">V4.1.2 • 50 + 12 + 50 STAGES • 6 BOSSES • ∞</div>
+              <div class="tn-badge">V4.2.0 • 118 STAGES • 6 BOSSES • ∞</div>
               <h1 id="menu-title" class="tn-title"></h1>
               <div id="menu-subtitle" class="tn-subtitle"></div>
               <p id="menu-tagline" class="tn-tagline"></p>
@@ -451,6 +463,7 @@ class TrustNothingApp {
               <div class="tn-menu-grid">
                 <button id="btn-continue" class="tn-btn tn-btn-primary"></button>
                 <button id="btn-midway" class="tn-btn"></button>
+                <button id="btn-longhaul" class="tn-btn"></button>
                 <button id="btn-kiln" class="tn-btn"></button>
                 <button id="btn-chapters" class="tn-btn"></button>
                 <button id="btn-modes" class="tn-btn"></button>
@@ -718,6 +731,7 @@ class TrustNothingApp {
           <h2 id="rotate-title"></h2>
           <p id="rotate-desc" class="tn-modal-sub"></p>
           <button id="btn-enter-landscape-fs" class="tn-btn tn-btn-primary"></button>
+          <button id="btn-portrait-run" class="tn-btn"></button>
           <p id="rotate-ios-hint" class="tn-help-line"></p>
         </div>
 
@@ -800,6 +814,10 @@ class TrustNothingApp {
       const idx = Math.min(ALL_LEVELS.length - 1, Math.max(0, this.save.data.unlockedLevel - 1));
       this.startLevel(idx, 'normal');
     });
+    $('#btn-longhaul').addEventListener('click',()=>{
+      this.sound.unlock();this.sound.play('ui');
+      this.selectedChapterTab=-1;this.showScreen('chapters');
+    });
     $('#btn-midway').addEventListener('click',()=>{
       this.sound.unlock();this.sound.play('ui');
       this.selectedChapterTab=0;
@@ -807,7 +825,7 @@ class TrustNothingApp {
     });
     $('#btn-chapters').addEventListener('click', () => {
       this.sound.unlock();this.sound.play('ui');
-      if(this.selectedChapterTab===0)this.selectedChapterTab=1;
+      if(this.selectedChapterTab<=0)this.selectedChapterTab=1;
       this.showScreen('chapters');
     });
     $('#btn-modes').addEventListener('click', () => { this.sound.unlock(); this.sound.play('ui'); this.showScreen('modes'); });
@@ -864,6 +882,11 @@ class TrustNothingApp {
         this.gameViewport?.resize();
         this._syncViewportMetrics();
       });
+    });
+    $('#btn-portrait-run').addEventListener('click',()=>{
+      this.allowPortraitRun=true;
+      this.sound.unlock();this.input.clearAll();
+      this._syncOrientationGate();this.gameViewport?.resize();
     });
     $('#btn-enter-landscape-fs')?.addEventListener('click', () => {
       this.sound.unlock();
@@ -1005,7 +1028,7 @@ class TrustNothingApp {
       g.fillStyle=pal.tileMain;g.fillRect(0,555,1200,75);
       g.fillStyle=pal.tileTop;g.fillRect(0,555,1200,12);
       g.fillStyle='rgba(248,250,252,0.88)';g.font='bold 20px monospace';
-      g.fillText('TRUST NOTHING V4.1.2  ·  liu11-21.github.io/trust-nothing',60,602,1080);
+      g.fillText('TRUST NOTHING V4.2.0  ·  liu11-21.github.io/trust-nothing',60,602,1080);
       this.renderer._drawPipo(g,904,252,1,1,'run1',9,1,1,0,this.save.data.settings.skin||false);
       const link=document.createElement('a');
       link.download='trust-nothing-'+this.playMode+'-'+this.currentLevelIdx+'.png';
@@ -1029,6 +1052,11 @@ class TrustNothingApp {
       }
       if(this.playMode==='kiln'){this.sound.stopMusic();this.showScreen('menu');return;}
       const nextIdx = this.currentLevelIdx + 1;
+      if(this.playMode==='longhaul'){
+        if(nextIdx<LONG_ROUTES.length)this.startLevel(nextIdx,'longhaul');
+        else {this.sound.stopMusic();this.selectedChapterTab=-1;this.showScreen('chapters');}
+        return;
+      }
       if(this.playMode==='midway'){
         if(nextIdx<MID_ROUTES.length)this.startLevel(nextIdx,'midway');
         else {this.sound.stopMusic();this.selectedChapterTab=0;this.showScreen('chapters');}
@@ -1230,6 +1258,7 @@ class TrustNothingApp {
   }
 
   showScreen(name) {
+    if(name==='menu'||name==='chapters'||name==='modes')this.allowPortraitRun=false;
     if(name!=='play'||(this.screen==='settings'&&this.paused))this.sound.stopVoice();
     this.screen = name;
     this._setHudMoreOpen(false);
@@ -1359,6 +1388,8 @@ class TrustNothingApp {
     $('#menu-tagline').textContent = this.t('tagline');
     $('#btn-continue').textContent = hasProgress ? `${this.t('continue')} (${this.save.data.unlockedLevel}/50)` : this.t('play');
     const midCleared = Object.keys(this.save.data.trials.midway || {}).length;
+    const longCleared=Object.keys(this.save.data.trials.longhaul||{}).length;
+    $('#btn-longhaul').textContent=(this.lang()==='zh-TW'?'長程篇':'Long haul')+' · '+(longCleared?longCleared+'/6':this.lang()==='zh-TW'?'6 關':'6');
     const kilnPb = this.save.data.trials.kiln || 0;
     $('#btn-kiln').textContent = (this.lang() === 'zh-TW' ? '磚窟機關道' : 'Crooked Kiln') + (kilnPb > 0 ? ` · ${kilnPb.toFixed(1)}s` : '  ›');
     $('#btn-midway').textContent = (this.lang() === 'zh-TW' ? '中程篇' : 'Midway') + ` · ${midCleared > 0 ? midCleared + '/12' : (this.lang() === 'zh-TW' ? '12 關' : '12')}`;
@@ -1517,6 +1548,7 @@ class TrustNothingApp {
     const rotOv = $('#rotate-overlay');
     if (rotOv) {
       $('#rotate-title').textContent = this.t('rotateTitle');
+      $('#btn-portrait-run').textContent=this.lang()==='zh-TW'?'這次直向玩':'Play in portrait this time';
       $('#rotate-desc').textContent = this.t('rotateDesc');
       const entBtn = $('#btn-enter-landscape-fs');
       if (entBtn) entBtn.textContent = this.t('enterLandscapeFs');
@@ -1532,10 +1564,10 @@ class TrustNothingApp {
     const gridEl = this.root.querySelector('#ch-levels-grid');
     const chapters = this.t('chaptersList');
 
-    const zh=this.lang()==='zh-TW',mid=this.selectedChapterTab===0;
-    const midTitle=zh?'中程篇 · 幕後磚廊':'Midway · Behind the Bricks';
+    const zh=this.lang()==='zh-TW',long=this.selectedChapterTab===-1,mid=this.selectedChapterTab<=0;
+    const midTitle=long?(zh?'長程篇 · 逆風遠征':'Long haul · Against the Wind'):(zh?'中程篇 · 幕後磚廊':'Midway · Behind the Bricks');
     this.root.querySelector('#ch-heading').textContent=mid?midTitle:this.t('chapters');
-    tabsEl.innerHTML = [{id:0,name:zh?'中程篇 · 12 關':'Midway · 12 stages',color:'#fbbf24'},...chapters]
+    tabsEl.innerHTML = [{id:-1,name:zh?'長程篇 · 6 關':'Long haul · 6',color:'#41dec5'},{id:0,name:zh?'中程篇 · 12 關':'Midway · 12 stages',color:'#fbbf24'},...chapters]
       .map((c) => `<button class="tn-tab ${c.id === this.selectedChapterTab ? 'active' : ''}" data-ch="${c.id}" style="--ch-col:${c.color}">${c.name}</button>`)
       .join('');
     tabsEl.querySelectorAll('.tn-tab').forEach((b) => {
@@ -1546,26 +1578,29 @@ class TrustNothingApp {
     });
 
     gridEl.classList.toggle('tn-mid-grid',mid);
+    gridEl.classList.toggle('tn-long-grid',long);
     this.root.querySelector('#screen-chapters').scrollTop=0;
     const activeTab = tabsEl.querySelector('.tn-tab.active');
     if (activeTab && activeTab.scrollIntoView) activeTab.scrollIntoView({ behavior: 'auto', inline: 'center', block: 'nearest' });
     if(mid){
       tabsEl.scrollLeft=0;
-      const times=this.save.data.trials.midway,locked=this.mp.isConnected();
-      descEl.textContent=locked?(zh?'請先離開聯機房間，再開始單人中程篇。':'Leave multiplayer to play Midway.'):
-        (zh?'可直接選關 · 每關都有中途復活點 · 已通關 ':'Choose any stage · Midpoint saves · Cleared ')+Object.keys(times).length+'/12';
-      gridEl.innerHTML=MID_BOOK.map((book,k)=>
+      const mode=long?'longhaul':'midway',times=this.save.data.trials[mode],locked=this.mp.isConnected();
+      const books=long?LONG_BOOK:MID_BOOK,routes=long?LONG_ROUTES:MID_ROUTES,size=long?2:4;
+      descEl.textContent=locked?(zh?'請先離開聯機房間，再開始單人篇章。':'Leave multiplayer to start a solo run.'):
+        (long?(zh?'每關三段 · 兩座復活燈塔 · 已通關 ':'Three sectors · Two checkpoints · Cleared '):
+        (zh?'可直接選關 · 每關都有中途復活點 · 已通關 ':'Choose any stage · Midpoint saves · Cleared '))+Object.keys(times).length+'/'+routes.length;
+      gridEl.innerHTML=books.map((book,k)=>
         `<h3 class="tn-mid-title">${zh?'第 '+(k+1)+' 章':'Act '+(k+1)} · ${book[zh?0:1]}</h3>`+
-        MID_ROUTES.slice(4*k,4*k+4).map((route,j)=>{
-          const i=k*4+j,id=midId(i),best=times[id],sGoal=stageGoals(id).s;
+        routes.slice(size*k,size*k+size).map((route,j)=>{
+          const i=k*size+j,id=long?longId(i):midId(i),best=times[id],sGoal=stageGoals(id).s;
           return `<button class="tn-level-card ${best?'cleared':''}" data-mid="${i}" ${locked?'disabled':''}>
             <div class="tn-lv-id">${id}${best?' ✓':''}</div><div class="tn-lv-name">${route[zh?0:1]}</div>
-            <div class="tn-lv-meta">${best?'PB '+best.toFixed(2)+'s · S '+sGoal+'s':'S '+sGoal+'s'}</div></button>`;
+            <div class="tn-lv-meta">${long?(route[2].length-2)+(zh?' 區 · ':' rooms · '):''}${best?'PB '+best.toFixed(2)+'s · S '+sGoal+'s':'S '+sGoal+'s'}</div></button>`;
         }).join('')).join('');
       gridEl.querySelectorAll('[data-mid]').forEach(btn=>btn.addEventListener('click',()=>{
         this.sound.unlock();this.sound.play('ui');
         if(document.body.classList.contains('is-touch')&&this.save.data.settings.enforceLandscape!==false)this._enterFullscreenAndLandscape();
-        this.startLevel(Number(btn.dataset.mid),'midway');
+        this.startLevel(Number(btn.dataset.mid),mode);
       }));
       return;
     }
@@ -1871,7 +1906,7 @@ class TrustNothingApp {
         <div class="tn-set-row">
           <label for="set-mute"><input id="set-mute" type="checkbox" ${s.muted ? 'checked' : ''} /> ${this.t('mute')}</label>
           <label for="set-narrator"><input id="set-narrator" type="checkbox" ${s.narratorOn !== false ? 'checked' : ''} /> ${this.t('narratorOn')}</label>
-          <label for="set-chatter"><input id="set-chatter" type="checkbox" ${s.chatter?'checked':''} /> ${zh?'旁白多話模式：依操作即時吐槽':'More commentary: react to my play'}</label>
+          <label for="set-chatter"><input id="set-chatter" type="checkbox" ${s.chatter?'checked':''} /> ${zh?'情境反應與短笑':'Contextual remarks and chuckles'}</label>
           <label for="set-shake"><input id="set-shake" type="checkbox" ${s.screenShake ? 'checked' : ''} /> ${this.t('screenShake')}</label>
           <label for="set-motion"><input id="set-motion" type="checkbox" ${s.reduceMotion ? 'checked' : ''} /> ${this.t('reduceMotion')}</label>
           <label for="set-flash"><input id="set-flash" type="checkbox" ${s.antiFlash ? 'checked' : ''} /> ${this.t('antiFlash')}</label>
@@ -1959,7 +1994,7 @@ class TrustNothingApp {
       btn.textContent = this.t('voicePreloadDone').replace('{ok}', res.ok).replace('{total}', res.total);
       btn.disabled = false;
     });
-    bind('#set-chatter',e=>{s.chatter=e.target.checked;this.narrator.pending=null;this.save.save();});
+    bind('#set-chatter',e=>{s.chatter=e.target.checked;if(!s.chatter)this.sound.stopVoice();this.save.save();});
     bind('#set-scares',e=>{s.scares=e.target.checked;this.save.save();});
     bind('#set-shake', (e) => { s.screenShake = e.target.checked; this.save.save(); });
     bind('#set-motion', (e) => { s.reduceMotion = e.target.checked; this.save.save(); this._refreshTexts(); });
@@ -2355,6 +2390,7 @@ class TrustNothingApp {
   }
 
   startLevel(idx, mode = 'normal') {
+    if(mode==='longhaul'&&(this.mp.isConnected()||!Number.isInteger(idx)||!LONG_ROUTES[idx]))return;
     if(mode==='midway'&&(this.mp.isConnected()||!Number.isInteger(idx)||!MID_ROUTES[idx]))return;
     this.input.clearAll();
     if (this.zeroDeathTimer) { clearTimeout(this.zeroDeathTimer); this.zeroDeathTimer = null; }
@@ -2369,7 +2405,7 @@ class TrustNothingApp {
     this.levelHintUsed = false;
     this.paused = false;
     this.modalPaused = false;
-    const lv = mode==='midway'?midStage(idx):mode==='kiln'?kilnStage():mode==='endless'?riftRegion(idx):mode === 'boss' ? bossStage(idx) : mode === 'archive' ? archiveStage(idx) : ALL_LEVELS[idx];
+    const lv = mode==='longhaul'?longStage(idx):mode==='midway'?midStage(idx):mode==='kiln'?kilnStage():mode==='endless'?riftRegion(idx):mode === 'boss' ? bossStage(idx) : mode === 'archive' ? archiveStage(idx) : ALL_LEVELS[idx];
     this.engine.lang = this.lang();
     this.engine.cameraZoom = this.save.data.settings.cameraZoom ?? 1.55;
     let ghostInputs = !this.engine.echoMode && !this.engine.bossMode && mode !== 'extra' && this.save.data.settings.ghostReplay !== false
@@ -2452,7 +2488,7 @@ class TrustNothingApp {
     this.root.querySelector('#overlay-pause').classList.toggle('hidden', !this.paused);
     if (this.paused) {
       const lv = this.engine.level;
-      const hasCheckpoint = (this.playMode === 'midway' && !!this.engine.mid?.saved) || (this.playMode === 'kiln' && (this.engine.kiln?.stop || 0) > 0);
+      const hasCheckpoint = !!this.engine.mid?.saved || (this.playMode === 'kiln' && (this.engine.kiln?.stop || 0) > 0);
       const pfs = this.root.querySelector('#btn-pause-from-start');
       const pr = this.root.querySelector('#btn-pause-restart');
       if (pfs) pfs.classList.toggle('hidden', !hasCheckpoint);
@@ -2500,8 +2536,6 @@ class TrustNothingApp {
       if (history.length > 64) history.shift();
       if (this.sessionDeaths === 3 && this.playMode === 'echo') {
         this.narrator.sayCustom('看見圓環了？等我瞄準，再換位置。','See the ring? Move after I lock on.');
-      } else if (history.length >= 4 && history.slice(-4).every(([x,y]) => Math.hypot(x-p.x-10,y-p.y-12)<40)) {
-        if (this.sessionDeaths % 4 === 0) this.narrator.sayCustom('你又回到同一格。暫停看看你留下的路線。','Same spot again. Pause and inspect your trail.');
       }
       this.save.recordDeath(cause);
     }
@@ -2534,6 +2568,10 @@ class TrustNothingApp {
   _chapterLabel(lv){
     const zh=this.lang()==='zh-TW';
     if(this.playMode==='kiln')return zh?'特別篇 · 磚窟':'Special · Kiln';
+    if(this.playMode==='longhaul'){
+      const book=Math.floor(this.currentLevelIdx/2);
+      return (zh?'長程篇 第 '+(book+1)+' 章':'Long haul Act '+(book+1))+' · '+LONG_BOOK[book][zh?0:1];
+    }
     if(this.playMode==='midway'){
       const book=Math.floor(this.currentLevelIdx/4);
       return (zh?'中程篇 第 '+(book+1)+' 章':'Midway Act '+(book+1))+' · '+MID_BOOK[book][zh?0:1];
@@ -2566,6 +2604,10 @@ class TrustNothingApp {
         this.editor.level.authorRun=run;
         result.textContent=zh?'已驗證通關，分享碼會附上這次路線。':'Verified clear. Sharing will include this route.';
       }
+    } else if(this.playMode==='longhaul'){
+      stats.longhaul[lv.id]=Math.min(stats.longhaul[lv.id]||Infinity,levelElapsed);
+      result.textContent=Object.keys(stats.longhaul).length+'/6 · PB '+stats.longhaul[lv.id].toFixed(2)+'s · S '+stageGoals(lv.id).s+'s';
+      this.save.save();
     } else if(this.playMode==='midway'){
       stats.midway[lv.id]=Math.min(stats.midway[lv.id]||Infinity,levelElapsed);
       result.textContent=Object.keys(stats.midway).length+'/'+MID_ROUTES.length+' · PB '+stats.midway[lv.id].toFixed(2)+'s · S '+stageGoals(lv.id).s+'s';
@@ -2612,7 +2654,7 @@ class TrustNothingApp {
       this.mp.sendClear(lv.id, levelElapsed, this.sessionDeaths);
       this._updateMpInGameBar();
     }
-    if (!['playtest','daily','echo','boss','archive','kiln','midway'].includes(this.playMode)) {
+    if (!['playtest','daily','echo','boss','archive','kiln','midway','longhaul'].includes(this.playMode)) {
       if (this.sessionDeaths === 0 && ghostFrames.length > 0 && this.playMode !== 'extra' && !this.mp.isConnected()) {
         const rle = encodeRLEInputs(ghostFrames);
         if (rle) this.save.recordGhostReplay(lv.id, rle, levelElapsed);
@@ -2626,7 +2668,7 @@ class TrustNothingApp {
         this.save.recordFullSpeedrun(this.speedrunTotal);
       }
     }
-    const isFinal = !['playtest','daily','echo','boss','archive','kiln','midway'].includes(this.playMode) && this.currentLevelIdx === ALL_LEVELS.length - 1;
+    const isFinal = !['playtest','daily','echo','boss','archive','kiln','midway','longhaul'].includes(this.playMode) && this.currentLevelIdx === ALL_LEVELS.length - 1;
     this.root.querySelector('#clear-title').textContent = isFinal ? this.t('allClearTitle') : this.t('levelClear');
     const extraInfo = isFinal && this.playMode === 'speedrun' ? `  •  ⚡ ${this.speedrunTotal.toFixed(2)}s` : '';
     const hintNote = noHint ? `  •  🧠 ${this.t('noHintBonus')}` : `  ${this.t('hintUsedNote')}`;
@@ -2637,6 +2679,7 @@ class TrustNothingApp {
       this.playMode === 'playtest' ? this.t('stopTest') : isFinal ? this.t('mainMenu') : this.t('nextLevel');
     if (this.playMode === 'daily' && this.daily.index === 2) this.root.querySelector('#btn-next-level').textContent = this.t('modes');
     if(this.playMode==='midway'&&this.currentLevelIdx===MID_ROUTES.length-1)this.root.querySelector('#btn-next-level').textContent=zh?'中程篇選關':'Midway stages';
+    if(this.playMode==='longhaul'&&this.currentLevelIdx===LONG_ROUTES.length-1)this.root.querySelector('#btn-next-level').textContent=zh?'長程篇選關':'Long haul stages';
     if (this.playMode === 'archive') {
       this.root.querySelector('#clear-stats').textContent=lv.id+' · '+levelElapsed.toFixed(2)+'s · '+this.t('deaths')+' '+this.sessionDeaths;
       if (this.currentLevelIdx===49 || (this.currentLevelIdx===39 && !archivesOpen(stats.archives))) {
@@ -2669,7 +2712,8 @@ class TrustNothingApp {
     if (!lv || !this._hudEls) return;
     const c = this._hudCache;
     const name = this.lang() === 'zh-TW' ? lv.nameZh : lv.nameEn;
-    const lvTxt = (lv.rift?'∞ '+(lv.rift.n+1)+' · ':(this.playMode==='daily' ? (this.daily.index+1)+'/3 · ' : '') + lv.id + ' · ') + name +
+    const narrow=this.platformState?.orientation==='portrait'&&this.platformState.narrow;
+    const lvTxt = narrow?(lv.rift?'∞ '+(lv.rift.n+1):lv.id):(lv.rift?'∞ '+(lv.rift.n+1)+' · ':(this.playMode==='daily' ? (this.daily.index+1)+'/3 · ' : '') + lv.id + ' · ') + name +
       (this.save.data.settings.showFps && this.renderer.budget.fps ? ' · ' + this.renderer.budget.fps + ' FPS' : '');
     if (c.lvTxt !== lvTxt && this._hudEls.level) {
       this._hudEls.level.textContent = lvTxt;
@@ -2705,7 +2749,8 @@ class TrustNothingApp {
     }
     if (this._hudEls.mode) {
       const showMode = this.playMode !== 'normal';
-      const modeTxt = this.engine.mid?(this.engine.mid.saved?'SAVE 1/1':'SAVE 0/1'):this.engine.kiln?'SAVE '+this.engine.kiln.stop+'/4':lv.rift?'#'+(lv.rift.n*2+Number(lv.rift.checked))+(lv.rift.mirror?' ←':' →'):showMode ? this.playMode.toUpperCase() : '';
+      const prefix=narrow?'':'SAVE ';
+      const modeTxt = this.engine.mid?prefix+this.engine.mid.stop+'/'+this.engine.mid.stops.length:this.engine.kiln?prefix+this.engine.kiln.stop+'/4':lv.rift?'#'+(lv.rift.n*2+Number(lv.rift.checked))+(lv.rift.mirror?' ←':' →'):showMode ? this.playMode.toUpperCase() : '';
       if (c.showMode !== showMode) {
         this._hudEls.mode.classList.toggle('hidden', !showMode);
         c.showMode = showMode;

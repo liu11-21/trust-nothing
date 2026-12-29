@@ -6,13 +6,14 @@ function boot() {
   window.__TRUST_NOTHING__ = app;
   if(new URLSearchParams(location.search).get('play')==='kiln'&&!location.hash&&!app.mp.isConnected())app.startLevel(0,'kiln');
   const params=new URLSearchParams(location.search);
-  if(params.get('play')==='midway'&&!location.hash&&!app.mp.isConnected()){
-    const i=MID_ROUTES.findIndex((_,idx)=>midId(idx)===params.get('stage'));
-    app.startLevel(Math.max(0,i),'midway');
+  const mode=params.get('play'),long=mode==='longhaul';
+  if((long||mode==='midway')&&!location.hash&&!app.mp.isConnected()){
+    const i=(long?LONG_ROUTES:MID_ROUTES).findIndex((_,idx)=>(long?longId(idx):midId(idx))===params.get('stage'));
+    app.startLevel(Math.max(0,i),mode);
     const greet=()=>{
       window.removeEventListener('pointerdown',greet);
       window.removeEventListener('keydown',greet);
-      if(app.screen==='play'&&app.playMode==='midway'&&app.narrator.timer>0&&!app.sound.talking){
+      if(app.screen==='play'&&app.playMode===mode&&app.narrator.timer>0&&!app.sound.talking){
         app.sound.unlock();app.sound.speak(app.narrator.currentText);
       }
     };

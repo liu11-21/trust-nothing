@@ -1,0 +1,13 @@
+{
+  "schema":"sound-effects/1",
+  "title":"Trust Nothing | High passes",
+  "notes":"Distant air over a short brick passage; no sharp ticks to mask trap cues.",
+  "variants":1,
+  "level":{"target_lufs":-27,"ceiling_dbtp":-3},
+  "sounds":[
+    {"id":"ridge","category":"ambience","recipe":"ambience.wind_gusty","channels":2,
+      "loop":{"seconds":9},"params":{"band_hz":188,"gust_hz":0.16,"whistle_hz":392,"whistle_db":-21,"turbulence":0.17}},
+    {"id":"drip","category":"ambience","recipe":"ambience.rain_light","channels":2,
+      "loop":{"seconds":9},"params":{"rate":285,"drop_mm":4.3,"wash_db":-13}}
+  ]
+}

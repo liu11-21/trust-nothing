@@ -279,9 +279,15 @@ class GameRenderer {
       if(!this.masonryByChapter[ch])this.masonryByChapter[ch]=kilnPattern(ctx,activeTheme);
       activeMasonry=this.masonryByChapter[ch];
     }else if(brick){
-      ctx.fillStyle=engine.mid?['#f7d3a2','#c5dfd4','#f2b598'][engine.mid.pack]:'#f7d3a2';ctx.fillRect(-16,-16,vw+32,vh+32);
-      this.masonry ||= kilnPattern(ctx);
-      activeMasonry=this.masonry;
+      if(engine.mid){
+        passageSky(ctx,engine,vw,vh,this.time,reduceMotion||quality==='low');
+        activeTheme=CHAPTER_BRICK_THEMES[lv.chapter];
+        activeMasonry=this.masonryByChapter[lv.chapter] ||= kilnPattern(ctx,activeTheme);
+      }else{
+        ctx.fillStyle='#f7d3a2';ctx.fillRect(-16,-16,vw+32,vh+32);
+        this.masonry ||= kilnPattern(ctx);
+        activeMasonry=this.masonry;
+      }
     }else this._drawParallax(ctx, lv.chapter, pal, engine.cameraX, quality, vw, vh, topY);
     this._activeMasonry=activeMasonry;
     this._activeBrickTheme=activeTheme;
@@ -329,7 +335,7 @@ class GameRenderer {
     // Traps (all 80 types!)
     this._drawTraps(ctx, engine, pal, antiFlash, visWorldW);
     if(lv.rift)drawRift(ctx,engine);
-    if(engine.mid)drawMid(ctx,engine,this.masonry,visWorldW,reduceMotion);
+    if(engine.mid)drawMid(ctx,engine,activeMasonry,visWorldW,reduceMotion);
     if (engine.eye) drawEye(ctx, engine, reduceMotion || antiFlash);
     if (engine.boss) drawWarden(ctx, engine, reduceMotion || antiFlash);
 
@@ -717,7 +723,8 @@ class GameRenderer {
 
     const hasNarrator = this.settings.narratorOn!==false && !!(engine.narrator && engine.narrator.timer > 0 && engine.narrator.currentText);
     const hasPeers = !!(engine.remotePeers && engine.remotePeers.length);
-    const narrH = isTouchHud ? 34 : 32;
+    const captionScale=Math.min(1.85,Math.max(1,.88/(this.viewport?.scale||1)));
+    const narrH = Math.round((isTouchHud ? 34 : 32)*captionScale);
     const progressBarY = hasNarrator ? topY + narrH + 4 : topY + 2;
     const attackY = hasPeers ? progressBarY + 18 : (hasNarrator ? topY + narrH + 4 : topY + 2);
     const bannerY = engine.incomingAttack ? attackY + 34 : attackY;
@@ -841,17 +848,29 @@ class GameRenderer {
       }
     }
 
-    // Non-blocking V3 Narrator Strip (auto-fits font size so long lines never clip)
+    if(engine.mid?.long){
+      const w=vw*.48,x=(vw-w)/2,y=vh-20,span=Math.max(1,engine.exitPos.x-engine.level.spawn.x);
+      const at=pos=>Math.min(1,Math.max(0,(pos-engine.level.spawn.x)/span));
+      ctx.save();
+      ctx.fillStyle='#14222e';ctx.fillRect(x-4,y-4,w+8,13);
+      ctx.fillStyle='#5f6775';ctx.fillRect(x,y,w,5);
+      ctx.fillStyle='#61efd3';ctx.fillRect(x,y,w*at(engine.player.x),5);
+      engine.mid.stops.forEach((s,i)=>{
+        ctx.fillStyle=i<engine.mid.stop?'#afffe1':'#ffc36e';ctx.fillRect(x+w*at(s.x)-4,y-5,8,15);
+      });
+      ctx.restore();
+    }
+    // Keep subtitles legible when side docks reduce the backing canvas.
     if (hasNarrator) {
       const msg = engine.narrator.currentText;
-      let narrFontPx = isTouchHud ? 16 : 14.5;
-      const maxMsgW = Math.max(120, vw - 76);
+      let narrFontPx = (isTouchHud ? 16 : 14.5)*captionScale;
+      const maxMsgW = Math.max(120, vw - 96);
       ctx.font = `bold ${narrFontPx}px sans-serif`;
       while (narrFontPx > 12.5 && ctx.measureText(msg).width > maxMsgW) {
         narrFontPx -= 1;
         ctx.font = `bold ${narrFontPx}px sans-serif`;
       }
-      const mw = Math.min(vw - 24, ctx.measureText(msg).width + 46);
+      const mw = Math.min(vw - 24, ctx.measureText(msg).width + 52*captionScale);
       const mx = (vw - mw) * 0.5;
       ctx.fillStyle = 'rgba(11, 15, 25, 0.88)';
       ctx.fillRect(mx, topY, mw, narrH);
@@ -860,7 +879,7 @@ class GameRenderer {
       ctx.fillStyle = '#fda4af';
       ctx.fillText('🎭', mx + 10, topY + narrH * 0.5 + narrFontPx * 0.34);
       ctx.fillStyle = '#f1f5f9';
-      ctx.fillText(msg, mx + 32, topY + narrH * 0.5 + narrFontPx * 0.34);
+      ctx.fillText(msg, mx + 32*captionScale, topY + narrH * 0.5 + narrFontPx * 0.34,mw-42*captionScale);
     }
 
     if (engine.bannerTimer > 0) {
@@ -1375,6 +1394,9 @@ class GameRenderer {
 
   _buildVisualSolidGrid(lv, engine) {
     if (!lv) return;
+    // Authored passages have immutable tiles and only non-solid scares.
+    if(engine?.mid && this._staticPassage===lv)return;
+    this._staticPassage=engine?.mid?lv:null;
     const w = lv.width;
     const h = lv.height;
     const size = w * h;

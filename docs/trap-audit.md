@@ -1,6 +1,6 @@
-# 主線機關診斷｜V3.11.0
+# 主線機關診斷｜V4.2.0
 
-執行 `npm run audit:traps` 重現。以下僅包含主線 50 關，82 種共 244 個實例。每種走法在每關從出生開始，遇到首次死亡或通關即停止。通關路線來自 scripts/campaign-routes.json；右移與固定跳躍各限 600 幀，固定跳躍每 36 幀按住前 15 幀。
+執行 `npm run audit:traps` 重現。以下僅包含主線 50 關，82 種共 267 個實例。每種走法在每關從出生開始，遇到首次死亡或通關即停止。通關路線來自 scripts/campaign-routes.json；右移與固定跳躍各限 600 幀，固定跳躍每 36 幀按住前 15 幀。
 
 前三個測試欄為各走法曾出現 triggered 的實例數，接觸欄是三種走法任一幀玩家碰撞框曾與機關矩形重疊的實例數。不同走法會重複碰到相同機關，不可直接相加。沒有碰撞不等於機關故障，例如投射物與遠端機關不必直接觸碰。數據不代表真人死亡率。
 
@@ -8,8 +8,8 @@
 
 | 類型 | 配置 | 通關 | 右移 | 固定跳躍 | 接觸 |
 |---|---:|---:|---:|---:|---:|
-| scare_pop | 15 | 13 | 6 | 6 | 13 |
-| trick_relay | 3 | 2 | 1 | 1 | 3 |
+| scare_pop | 19 | 14 | 7 | 6 | 15 |
+| trick_relay | 7 | 6 | 2 | 5 | 6 |
 | disappear_floor | 2 | 2 | 2 | 0 | 2 |
 | crumble_floor | 12 | 9 | 2 | 1 | 0 |
 | flip_platform | 2 | 1 | 0 | 2 | 0 |
@@ -31,9 +31,9 @@
 | predictive_turret | 2 | 0 | 0 | 0 | 0 |
 | zombie_trap | 1 | 0 | 0 | 0 | 1 |
 | chain_spike | 5 | 2 | 3 | 1 | 3 |
-| falling_spike | 25 | 23 | 3 | 13 | 13 |
-| sawblade_track | 5 | 1 | 1 | 1 | 3 |
-| laser_beam | 12 | 7 | 4 | 7 | 12 |
+| falling_spike | 29 | 26 | 3 | 14 | 13 |
+| sawblade_track | 5 | 1 | 1 | 1 | 2 |
+| laser_beam | 23 | 18 | 8 | 17 | 21 |
 | spring_launch_trap | 1 | 0 | 0 | 0 | 0 |
 | bouncing_orb | 1 | 1 | 1 | 1 | 0 |
 | rising_hazard | 1 | 1 | 0 | 1 | 0 |
@@ -41,7 +41,7 @@
 | weaponized_trap | 1 | 0 | 0 | 0 | 0 |
 | proximity_seeker | 2 | 1 | 0 | 1 | 0 |
 | tracking_laser | 1 | 1 | 0 | 0 | 0 |
-| radar_spike_zone | 2 | 2 | 1 | 2 | 2 |
+| radar_spike_zone | 2 | 2 | 1 | 1 | 2 |
 | mimic_cloud | 1 | 1 | 0 | 1 | 0 |
 | lying_sign | 7 | 0 | 0 | 0 | 7 |
 | fake_spike | 3 | 0 | 0 | 0 | 2 |
@@ -64,7 +64,7 @@
 | world_shift_item | 1 | 1 | 0 | 1 | 1 |
 | cursed_coin | 1 | 1 | 0 | 0 | 1 |
 | bomb_apple | 1 | 0 | 0 | 0 | 0 |
-| magnet_coin | 1 | 0 | 0 | 0 | 1 |
+| magnet_coin | 1 | 0 | 0 | 0 | 0 |
 | true_key | 2 | 2 | 0 | 0 | 2 |
 | reverse_controls | 3 | 0 | 0 | 0 | 3 |
 | gravity_flip | 5 | 0 | 0 | 0 | 5 |
@@ -81,7 +81,7 @@
 | flee_exit | 2 | 2 | 1 | 0 | 1 |
 | trap_exit | 1 | 0 | 0 | 0 | 0 |
 | fake_exit | 1 | 0 | 0 | 0 | 0 |
-| last_second_trap | 2 | 2 | 0 | 1 | 2 |
+| last_second_trap | 2 | 2 | 0 | 0 | 2 |
 | exit_to_start | 1 | 1 | 0 | 0 | 0 |
 | fake_victory | 2 | 2 | 0 | 1 | 2 |
 | true_level_start | 1 | 1 | 1 | 1 | 1 |

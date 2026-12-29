@@ -224,6 +224,7 @@ class GameEngine {
   }
 
   getEffectiveZoom() {
+    if(this.mid&&this.isTouchDevice)return Math.min(this.viewW/610,this.viewH/390)*Math.min(1.12,this.cameraZoom/1.55);
     if(this.level?.[KILN]||this.level?.[MIDWAY])return Math.min(this.viewW/750,this.viewH/405)*Math.min(1.15,this.cameraZoom/1.55);
     return this.viewH > this.viewW ? Math.min(this.cameraZoom, 1.35) : this.cameraZoom;
   }

@@ -46,8 +46,31 @@ const ALL_LEVELS = [
   ...buildChapter6()
 ];
 // Hand-placed feints. Never attach a damaging output to a scare.
+// The short overhead trip strips leave the intended low route open. The
+// second value is the beam height in world space, not a new jump target.
+const TRIP_STRIPS={
+  '1-4':[495,240,60], '1-7':[645,315,60], '2-4':[360,285,60],
+  '2-7':[885,255,60], '3-1':[270,315,60], '3-8':[1110,420,60],
+  '4-5':[945,330,90], '5-4':[285,375,60], '6-1':[870,315,60],
+  '6-7':[900,420,90], '6-9':[855,450,60]
+};
 for(const lv of ALL_LEVELS){
   const add=(...items)=>lv.traps.push(...items);
+  if(TRIP_STRIPS[lv.id]){
+    const [x,y,w]=TRIP_STRIPS[lv.id];
+    const wire=jumpWire(x,y+42,w);
+    wire.id='overhead';
+    wire.props.contactStrip=true;
+    add(wire);
+    if(['2-7','3-8','5-4','6-9'].includes(lv.id)){
+      // The next jump edge, not the player's position, selects the branch.
+      wire.chainTo='echoSwitch';
+      const fork=relayAt('echoSwitch',x,y-31,'echoMask',.56,true);
+      fork.props.jumpTo='echoDrop';
+      add(fork,scareAt('echoMask',x+30,y-90,lv.chapter%3,true),
+        {id:'echoDrop',type:'falling_spike',x:x-162,y:Math.max(48,y-195),w:26,h:34,props:{range:0}});
+    }
+  }
   const link=(from,to)=>{lv.traps.find(t=>t.id===from).chainTo=to;};
   switch(lv.id){
     case '1-1': add(scareAt('boo',326,346));break;
