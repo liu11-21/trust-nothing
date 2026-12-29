@@ -689,7 +689,8 @@ class LevelEditor {
     ctx.beginPath();ctx.rect(0,0,worldW,worldH);ctx.clip();
     ctx.scale(this.zoom,this.zoom);
     ctx.translate(-this.panX,-this.panY);
-    ctx.fillStyle = '#0f172a';
+    const cart=this.arcadeStyle?CART_TILES[this.level.chapter-1]||CART_TILES[0]:null;
+    ctx.fillStyle = cart?'#161330':'#0f172a';
     ctx.fillRect(0, 0, worldW, worldH);
 
     // Grid
@@ -710,6 +711,13 @@ class LevelEditor {
           if (!c) continue;
           ctx.fillStyle = c === 1 || c === 2 || c === 3 ? '#475569' : c === 4 ? '#ef4444' : '#f97316';
           ctx.fillRect(x * TILE_SIZE + 1, y * TILE_SIZE + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+          if(cart&&c<=3){
+            const u=x*TILE_SIZE,v=y*TILE_SIZE;
+            ctx.fillStyle=cart.faces[0];ctx.fillRect(u+1,v+1,28,28);
+            ctx.fillStyle=cart.ink;ctx.fillRect(u+1,v+14,28,2);ctx.fillRect(u+14,v+16,2,13);
+            ctx.fillStyle=cart.hi;ctx.fillRect(u+2,v+16,11,2);ctx.fillRect(u+17,v+16,10,2);
+            if(!this.level.tiles[y-1]?.[x])kilnCap(ctx,u,v,cart);
+          }
         }
       }
     }

@@ -452,7 +452,7 @@ class TrustNothingApp {
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
             <div class="tn-menu-brand">
-              <div class="tn-badge">V4.5.2 • 118 STAGES + 2.5D • 6 BOSSES • ∞</div>
+              <div class="tn-badge">V4.6.0 • 118 STAGES + 2.5D • 6 BOSSES • ∞</div>
               <div class="tn-logo-row">
                 <canvas id="arcade-miner" class="tn-arcade-art" width="18" height="18" aria-hidden="true"></canvas>
                 <h1 id="menu-title" class="tn-title"></h1>
@@ -761,6 +761,9 @@ class TrustNothingApp {
 
     this.menuBgCanvas = this.root.querySelector('#menu-bg-canvas');
     drawArcadeDecals(this.root);
+    this.root.querySelectorAll('.tn-tabbar-btn').forEach(btn=>{
+      btn.insertAdjacentHTML('afterbegin',cabinetIcon(btn.dataset.tab));
+    });
     this.gameCanvas = this.root.querySelector('#game-canvas');
     this.gameViewport = new Viewport2D(this.gameCanvas, {
       designWidth: VIEW_W,
@@ -1016,18 +1019,25 @@ class TrustNothingApp {
       const c=document.createElement('canvas');
       c.width=1200; c.height=630;
       const g=c.getContext('2d');
+      const cart=this.save.data.settings.arcadeStyle;
       const pal=CHAPTER_PALETTES[lv.chapter] || CHAPTER_PALETTES[1];
       g.fillStyle='#0c1221';g.fillRect(0,0,c.width,c.height);
+      if(cart){
+        cartridgeSky(g,lv.chapter,0,1200,555,true);
+        g.fillStyle='#110d29ee';g.fillRect(32,35,1136,494);
+        g.imageSmoothingEnabled=false;
+        g.drawImage(this.root.querySelector('#arcade-clear'),744,56,396,40);
+      }
       g.fillStyle=pal.accent;g.fillRect(0,0,1200,12);
       g.strokeStyle='rgba(56,189,248,0.28)';g.lineWidth=2;g.strokeRect(24,28,1152,506);
       const bracket=(x,y,dx,dy,col)=>{g.strokeStyle=col;g.lineWidth=4;g.beginPath();g.moveTo(x+dx*28,y);g.lineTo(x,y);g.lineTo(x,y+dy*28);g.stroke();};
       bracket(20,24,1,1,'#38bdf8');bracket(1180,24,-1,1,'#fbbf24');
       bracket(20,538,1,-1,'#fbbf24');bracket(1180,538,-1,-1,'#38bdf8');
       g.fillStyle='#e2e8f0';
-      g.font='bold 30px sans-serif';g.fillText('TRUST NOTHING  /  '+this._chapterLabel(lv),60,84,1080);
+      g.font=cart?'bold 30px monospace':'bold 30px sans-serif';g.fillText('TRUST NOTHING  /  '+this._chapterLabel(lv),60,84,cart?665:1080);
       g.fillStyle='#fff';g.font='bold 56px sans-serif';
       g.fillText(lv.id+'   '+(this.lang()==='en'?lv.nameEn:lv.nameZh),60,174,1080);
-      g.fillStyle=pal.accent;g.font='bold 92px monospace';
+      g.fillStyle=cart?'#ffce54':pal.accent;g.font='bold 92px monospace';
       g.fillText(this.engine.levelElapsed.toFixed(2)+' s',60,302);
       g.fillStyle='#e2e8f0';g.font='bold 34px sans-serif';
       g.fillText(this.t('deaths')+'   '+this.sessionDeaths,64,380);
@@ -1035,8 +1045,9 @@ class TrustNothingApp {
       g.fillStyle=pal.tileMain;g.fillRect(0,555,1200,75);
       g.fillStyle=pal.tileTop;g.fillRect(0,555,1200,12);
       g.fillStyle='rgba(248,250,252,0.88)';g.font='bold 20px monospace';
-      g.fillText('TRUST NOTHING V4.5.2  ·  liu11-21.github.io/trust-nothing',60,602,1080);
-      this.renderer._drawPipo(g,904,252,1,1,'run1',9,1,1,0,this.save.data.settings.skin||false);
+      g.fillText('TRUST NOTHING V4.6.0  ·  liu11-21.github.io/trust-nothing',60,602,1080);
+      if(cart)g.drawImage(this.root.querySelector('#arcade-miner'),896,205,216,216);
+      else this.renderer._drawPipo(g,904,252,1,1,'run1',9,1,1,0,this.save.data.settings.skin||false);
       const link=document.createElement('a');
       link.download='trust-nothing-'+this.playMode+'-'+this.currentLevelIdx+'.png';
       link.href=c.toDataURL('image/png'); link.click();
@@ -1392,6 +1403,7 @@ class TrustNothingApp {
     const {arcadeStyle,antiFlash,reduceMotion}=this.save.data.settings;
     this.root.classList.toggle('tn-arcade',!!arcadeStyle);
     this.root.classList.toggle('tn-scanlines',!!arcadeStyle&&!antiFlash);
+    if(this.editor)this.editor.arcadeStyle=!!arcadeStyle;
     if(this.menuBgCanvas&&reduceMotion)renderMenuBackground(this.menuBgCanvas,0,arcadeStyle);
     const hasProgress = Object.keys(this.save.data.clearedLevels).length > 0;
     $('#menu-title').textContent = this.t('title');
@@ -1411,10 +1423,14 @@ class TrustNothingApp {
     $('#btn-editor').textContent = this.t('editor');
     $('#btn-achievements').textContent = this.t('achievements');
     $('#btn-settings').textContent = this.t('settings');
+    if(arcadeStyle)for(const [id,stamp] of [['chapters','chapters'],['modes','modes'],['editor','editor'],['achievements','trophy'],['settings','settings']]){
+      $('#btn-'+id).insertAdjacentHTML('afterbegin',cabinetIcon(stamp));
+    }
     const mpBtn = $('#btn-multiplayer');
     if (mpBtn) {
       const cnt = this.mp.isConnected() ? ` (${this.mp.roomCode} · ${this.mp.players.length}👥)` : '';
-      mpBtn.textContent = `🌐 ${this.t('multiplayer')}${cnt}`;
+      mpBtn.textContent = (arcadeStyle?'':'🌐 ')+this.t('multiplayer')+cnt;
+      if(arcadeStyle)mpBtn.insertAdjacentHTML('afterbegin',cabinetIcon('multiplayer'));
     }
     const mpBack = $('#mp-back');
     if (mpBack) mpBack.textContent = '← ' + this.t('back');
@@ -1430,9 +1446,9 @@ class TrustNothingApp {
     const clearedCount = Object.keys(this.save.data.clearedLevels).length;
     const bestRun = this.save.data.bestFullRunTime ? `<span>⚡ ${this.t('bestFullRun')}: <b>${this.save.data.bestFullRunTime}s</b></span>` : '';
     $('#menu-stats-bar').innerHTML = `
-      <span>🏆 ${this.t('cleared')}: <b>${clearedCount}/50</b></span>
-      <span>💀 ${this.t('totalDeaths')}: <b>${this.save.data.totalDeaths}</b></span>
-      <span>🗝️ ${this.t('secrets')}: <b>${this.save.data.secretsFound.length}/6</b></span>
+      <span>${arcadeStyle?cabinetIcon('trophy'):'🏆'} ${this.t('cleared')}: <b>${clearedCount}/50</b></span>
+      <span>${arcadeStyle?cabinetIcon('skull'):'💀'} ${this.t('totalDeaths')}: <b>${this.save.data.totalDeaths}</b></span>
+      <span>${arcadeStyle?cabinetIcon('key'):'🗝️'} ${this.t('secrets')}: <b>${this.save.data.secretsFound.length}/6</b></span>
       ${bestRun}
     `;
 
@@ -1510,7 +1526,7 @@ class TrustNothingApp {
         instBtn.classList.add('hidden');
       } else {
         instBtn.classList.remove('hidden');
-        instBtn.textContent = this.t('installApp');
+        instBtn.textContent = arcadeStyle?this.t('installApp').replace(/^\S+ /,''):this.t('installApp');
       }
     }
 
@@ -1579,6 +1595,8 @@ class TrustNothingApp {
     const chapters = this.t('chaptersList');
 
     const zh=this.lang()==='zh-TW',long=this.selectedChapterTab===-1,mid=this.selectedChapterTab<=0;
+    const cart=this.save.data.settings.arcadeStyle;
+    const label=cart?'<canvas class="cart-label" width="120" height="48" aria-hidden="true"></canvas>':'';
     const midTitle=long?(zh?'長程篇 · 逆風遠征':'Long haul · Against the Wind'):(zh?'中程篇 · 幕後磚廊':'Midway · Behind the Bricks');
     this.root.querySelector('#ch-heading').textContent=mid?midTitle:this.t('chapters');
     tabsEl.innerHTML = [{id:-1,name:zh?'長程篇 · 6 關':'Long haul · 6',color:'#41dec5'},{id:0,name:zh?'中程篇 · 12 關':'Midway · 12 stages',color:'#fbbf24'},...chapters]
@@ -1608,10 +1626,12 @@ class TrustNothingApp {
         routes.slice(size*k,size*k+size).map((route,j)=>{
           const i=k*size+j,id=long?longId(i):midId(i),best=times[id],sGoal=stageGoals(id).s;
           return `<button class="tn-level-card ${best?'cleared':''}" data-mid="${i}" ${locked?'disabled':''}>
+            ${label}
             <div class="tn-lv-id">${id}${best?' ✓':''}</div><div class="tn-lv-name">${route[zh?0:1]}</div>
             ${forecastLabel(Array.from({length:long?6:2},(_,n)=>passageWeather(k,long,i,n)),zh)}
             <div class="tn-lv-meta">${long?(route[2].length-2)+(zh?' 區 · ':' rooms · '):''}${best?'PB '+best.toFixed(2)+'s · S '+sGoal+'s':'S '+sGoal+'s'}</div></button>`;
         }).join('')).join('');
+      if(cart)drawCartLabels(gridEl,this.selectedChapterTab);
       gridEl.querySelectorAll('[data-mid]').forEach(btn=>btn.addEventListener('click',()=>{
         this.sound.unlock();this.sound.play('ui');
         if(document.body.classList.contains('is-touch')&&this.save.data.settings.enforceLandscape!==false)this._enterFullscreenAndLandscape();
@@ -1630,7 +1650,8 @@ class TrustNothingApp {
         const name = this.lang() === 'zh-TW' ? lv.nameZh : lv.nameEn;
         return `
           <button class="tn-level-card ${rec ? 'cleared' : ''} ${unlocked ? '' : 'locked'}" data-idx="${idx}" data-unlocked="${unlocked ? '1' : '0'}">
-            <div class="tn-lv-id">${lv.id} ${rec?.zeroDeath ? '⭐' : rec ? '✓' : unlocked ? '' : '🔒'}${rec?.rank ? `<span class="tn-rank-badge tn-rank-${rec.rank}">${rec.rank}</span>` : ''}</div>
+            ${label}
+            <div class="tn-lv-id">${lv.id} ${rec?.zeroDeath ? (cart?cabinetIcon('trophy'):'⭐') : rec ? '✓' : unlocked ? '' : (cart?cabinetIcon('lock'):'🔒')}${rec?.rank ? `<span class="tn-rank-badge tn-rank-${rec.rank}">${rec.rank}</span>` : ''}</div>
             <div class="tn-lv-name">${name}</div>
             ${forecastLabel(lv[FRONTS].map(f=>f.kind),zh)}
             <div class="tn-lv-meta">S+ ${stageGoals(lv.id).plus}s · S ${stageGoals(lv.id).s}s</div>
@@ -1640,6 +1661,7 @@ class TrustNothingApp {
       })
       .join('');
 
+    if(cart)drawCartLabels(gridEl,this.selectedChapterTab);
     // V2 FIX: Strictly enforce locked levels!
     gridEl.querySelectorAll('.tn-level-card').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1710,7 +1732,7 @@ class TrustNothingApp {
     grid.innerHTML = modes
       .map((m) => `
         <div class="tn-mode-card ${m.locked ? 'locked' : ''}">
-          <div class="tn-mode-icon">${m.icon}</div>
+          <div class="tn-mode-icon">${this.save.data.settings.arcadeStyle?cabinetIcon(m.id==='speedrun'?'time':m.id):m.icon}</div>
           <h3>${m.title}</h3>
           <p>${m.desc}</p>
           ${m.id==='endless'&&checkpoint?'<select class="tn-select" id="rift-pick" aria-label="Checkpoint"><option value="'+checkpoint+'">'+(zh?'繼續':'Resume')+' #'+checkpoint+' · '+RIFT_WORLDS[Math.floor(checkpoint/2)%8][zh?0:1]+'</option><option value="0">'+(zh?'從頭練習（保留最遠紀錄）':'Practice from start (keep best)')+'</option></select>':''}
@@ -1767,9 +1789,9 @@ class TrustNothingApp {
     const unlockedCount = ACHIEVEMENTS.filter(a => d.achievements.includes(a.id)).length;
     const pct = total ? Math.round((unlockedCount / total) * 100) : 0;
     sum.innerHTML = `
-      <span>🏆 ${unlockedCount}/${total} (${pct}%)</span>
-      <span>💀 ${this.t('totalDeaths')}: ${d.totalDeaths}</span>
-      <span>⏱ ${this.t('totalTime')}: ${Math.floor(d.totalPlayTime)}s</span>
+      <span>${d.settings.arcadeStyle?cabinetIcon('trophy'):'🏆'} ${unlockedCount}/${total} (${pct}%)</span>
+      <span>${d.settings.arcadeStyle?cabinetIcon('skull'):'💀'} ${this.t('totalDeaths')}: ${d.totalDeaths}</span>
+      <span>${d.settings.arcadeStyle?cabinetIcon('time'):'⏱'} ${this.t('totalTime')}: ${Math.floor(d.totalPlayTime)}s</span>
       ${d.bestFullRunTime ? `<span>⚡ ${this.t('bestFullRun')}: ${d.bestFullRunTime}s</span>` : ''}
     `;
     if (bar) {
@@ -1800,7 +1822,7 @@ class TrustNothingApp {
       const desc = this.lang() === 'zh-TW' ? a.descZh : a.descEn;
       return `
         <div class="tn-ach-card ${unlocked ? 'unlocked' : ''}">
-          <div class="tn-ach-icon">${unlocked ? a.icon : '❓'}</div>
+          <div class="tn-ach-icon">${d.settings.arcadeStyle?cabinetIcon(unlocked?'trophy':'unknown'):unlocked ? a.icon : '❓'}</div>
           <div>
             <div class="tn-ach-name">${name}</div>
             <div class="tn-ach-desc">${desc}</div>
@@ -1818,7 +1840,7 @@ class TrustNothingApp {
 
     const touchCard = `
       <section class="tn-set-card">
-        <div class="tn-set-card-title">🎮 ${this.t('setTouchSec')}</div>
+        <div class="tn-set-card-title">${s.arcadeStyle?cabinetIcon('multiplayer'):'🎮'} ${this.t('setTouchSec')}</div>
         <div class="tn-set-grid-2">
           <div class="tn-set-group">
             <label for="set-tcmode">${this.t('touchControlMode')}</label>
@@ -1857,7 +1879,7 @@ class TrustNothingApp {
 
     const displayCard = `
       <section class="tn-set-card">
-        <div class="tn-set-card-title">🎨 ${this.t('setDisplaySec')}</div>
+        <div class="tn-set-card-title">${s.arcadeStyle?cabinetIcon('gem'):'🎨'} ${this.t('setDisplaySec')}</div>
         <div class="tn-set-row">
           <label for="set-bricks"><input type="checkbox" id="set-bricks" ${s.brickStyle?'checked':''} /> ${zh?'磚瓦像素畫風（關閉可恢復章節美術）':'Brick theme (off for chapter art)'}</label>
           <label for="set-arcade"><input type="checkbox" id="set-arcade" ${s.arcadeStyle?'checked':''} /> ${this.t('arcadeStyle')}</label>
@@ -1944,11 +1966,11 @@ class TrustNothingApp {
     `;
     const kbCard = isMobile
       ? `<section class="tn-set-card"><details class="tn-kb-fold"><summary>⌨️ ${this.t('setKeyboardFold')}</summary>${kbInner}</details></section>`
-      : `<section class="tn-set-card"><div class="tn-set-card-title">⌨️ ${this.t('keybinds')}</div>${kbInner}</section>`;
+      : `<section class="tn-set-card"><div class="tn-set-card-title">${s.arcadeStyle?cabinetIcon('editor'):'⌨️'} ${this.t('keybinds')}</div>${kbInner}</section>`;
 
     const systemCard = `
       <section class="tn-set-card">
-        <div class="tn-set-card-title">💾 ${this.t('setSystemSec')}</div>
+        <div class="tn-set-card-title">${s.arcadeStyle?cabinetIcon('settings'):'💾'} ${this.t('setSystemSec')}</div>
         <div class="tn-set-actions">
           <button id="set-install" class="tn-btn tn-btn-sm">${this._isStandaloneApp() ? this.t('installedBadge') : this.t('installApp')}</button>
           <button id="set-fullscreen" class="tn-btn tn-btn-sm">${this.t('fullscreen')}</button>
@@ -2018,7 +2040,10 @@ class TrustNothingApp {
     bind('#set-motion', (e) => { s.reduceMotion = e.target.checked; this.save.save(); this._refreshTexts(); });
     bind('#set-clear-weather',e=>{s.clearWeather=e.target.checked;this.save.save();});
     bind('#set-bricks',e=>{s.brickStyle=e.target.checked;this.save.save();this._refreshTexts();});
-    bind('#set-arcade',e=>{s.arcadeStyle=e.target.checked;this.save.save();this._refreshTexts();});
+    bind('#set-arcade',e=>{
+      s.arcadeStyle=e.target.checked;this.save.save();this._refreshTexts();this._renderSettings();
+      this.root.querySelector('#set-arcade')?.focus({preventScroll:true});
+    });
     bind('#set-flash', (e) => { s.antiFlash = e.target.checked; this.save.save();this._refreshTexts(); });
     bind('#set-dock', (e) => { s.showTouchDock = e.target.checked; this.save.save(); this._refreshTexts(); syncViewportLater(); });
     bind('#set-dmarkers', (e) => { s.deathMarkers = e.target.checked; this.save.save(); });
@@ -2749,7 +2774,8 @@ class TrustNothingApp {
       c.lvTxt = lvTxt;
     }
     const fakeOff = (!this.save.data.settings.reduceMotion && this.engine.extraHudPrankTimer > 0) ? (this.engine.extraDeathFakeOffset || 0) : 0;
-    const deathTxt = `💀 ${this.sessionDeaths + fakeOff}`;
+    const arcade=this.save.data.settings.arcadeStyle;
+    const deathTxt = arcade?'KO '+String(this.sessionDeaths+fakeOff).padStart(2,'0'):`💀 ${this.sessionDeaths + fakeOff}`;
     if (c.deathTxt !== deathTxt && this._hudEls.deaths) {
       this._hudEls.deaths.textContent = deathTxt;
       c.deathTxt = deathTxt;
@@ -2768,7 +2794,8 @@ class TrustNothingApp {
     }
     // V2 FIX: Show true cumulative levelElapsed (does not reset on death!)
     const speedrunDisplay = this.engine.cleared ? this.speedrunTotal : (this.speedrunTotal + this.engine.levelElapsed);
-    const timerTxt =
+    const timerTxt = arcade?((this.playMode==='speedrun'?'RUN ':'')+
+      (this.playMode==='speedrun'?speedrunDisplay:this.engine.levelElapsed).toFixed(1).padStart(5,'0')+'s'):
       this.playMode === 'speedrun'
         ? `⚡ ${speedrunDisplay.toFixed(1)}s`
         : `⏱ ${this.engine.levelElapsed.toFixed(1)}s`;

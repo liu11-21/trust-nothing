@@ -17,7 +17,7 @@ function skyRail(distance){
   return {x:x+(distance-start)*Math.cos(yaw),z:z+(distance-start)*Math.sin(yaw),yaw};
 }
 
-function skyBackdrop(c,W,H,shift,time,face,dusk){
+function skyBackdrop(c,W,H,shift,time,face,dusk,arcade){
   const unit=H/360;
   c.save();c.scale(unit,unit);
   const width=W/unit,sky=c.createLinearGradient(0,0,0,360);
@@ -26,7 +26,17 @@ function skyBackdrop(c,W,H,shift,time,face,dusk){
   c.fillStyle=sky;c.fillRect(0,0,width,360);
   const rect=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h);};
   function disk(x,y,r,col){
+    if(arcade){
+      for(let a=-r;a<r;a+=2){
+        const half=Math.round(Math.sqrt(Math.max(0,r*r-(a+1)**2)));
+        rect(Math.floor(x-half),Math.floor(y+a),half*2,2,col);
+      }
+      return;
+    }
     c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();
+  }
+  if(arcade){
+    ['#304b96','#416cbb','#5598ce','#7acadd','#b2e3db','#ffdeae'].forEach((col,i)=>rect(0,i*32,width,360-i*32,col));
   }
   const sun=width*(.24+.55*(.5+.5*Math.sin(face+1)));
   disk(sun,99,61,'#ffefb920');disk(sun,99,46,'#fff4c435');disk(sun,99,32,'#fff2c7');
@@ -39,7 +49,9 @@ function skyBackdrop(c,W,H,shift,time,face,dusk){
     const twilight=c.createLinearGradient(0,0,0,338);
     twilight.addColorStop(0,'#162554');twilight.addColorStop(.49,'#694783');
     twilight.addColorStop(.8,'#fc8976');twilight.addColorStop(1,'#f7b270');
-    rect(0,0,width,360,twilight);
+    if(arcade){
+      ['#17163c','#29204f','#432968','#613675','#83437e','#be567a','#ec726b','#ffb276'].forEach((col,i)=>rect(0,i*45,width,45,col));
+    }else rect(0,0,width,360,twilight);
     repeat(31,shift*.06,(x,n)=>{
       const y=12+Math.sin(19*n)**2*130;
       rect(x,y,1.8,1.8,'#fff2cd');
@@ -137,7 +149,7 @@ function drawSkyway(c,g,W,H,settings,quality){
     floor+=(y*30-floor)*u*u*(3-2*u);
   }
   const dusk=Math.max(0,Math.min(1,(at-5460)/540));
-  skyBackdrop(c,W,H,(settings.reduceMotion?0:angle*250)+at*.34,time,angle,dusk);
+  skyBackdrop(c,W,H,(settings.reduceMotion?0:angle*250)+at*.34,time,angle,dusk,settings.arcadeStyle);
   function pt(d,y,offset=0){
     const r=rail(d);
     const depth=r.depth+offset*r.cos,k=scale*lens/(lens+depth);

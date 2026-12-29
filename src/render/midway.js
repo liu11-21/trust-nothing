@@ -1,6 +1,6 @@
 // Distant mountain silhouettes, glass towers and the elevated railway travel
 // at separate rates. No geometry here is part of a playable surface.
-function passageSky(ctx,g,w,h,time,quiet){
+function passageSky(ctx,g,w,h,time,quiet,arcade=false){
   const {long,pack}=g.mid;
   const [top,glow,far,near,lit]=[
     ['#80bfcb','#ffe2ad','#a9b6a7','#789896','#fff3bc'],
@@ -10,6 +10,16 @@ function passageSky(ctx,g,w,h,time,quiet){
   const grad=ctx.createLinearGradient(0,0,0,h*.78);
   grad.addColorStop(0,top);grad.addColorStop(1,glow);
   ctx.fillStyle=grad;ctx.fillRect(-16,-16,w+32,h+32);
+  if(arcade){
+    const bands=[
+      ['#2e74b6','#4bacc8','#8ddbd7','#ffecaa'],
+      ['#30355c','#54568e','#7c96c5','#c5e7df'],
+      ['#261d53','#603578','#aa4678','#ffb478']
+    ][pack];
+    bands.forEach((color,j)=>{
+      ctx.fillStyle=color;ctx.fillRect(-16,Math.floor(h*j*.16)-16,w+32,h+32);
+    });
+  }
   const rect=(x,y,a,b,c)=>{ctx.fillStyle=c;ctx.fillRect(Math.floor(x),Math.floor(y),Math.ceil(a),Math.ceil(b));};
   ctx.save();ctx.translate(0,h*.5);ctx.scale(h/400,h/400);
   const span=w*400/h,cx=quiet?0:g.cameraX;

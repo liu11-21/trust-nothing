@@ -69,7 +69,8 @@ const testJs = js.replace(
     riftRegion, riftHit, editorStarter, LevelEditor,
     kilnStage, KILN_STOPS, midStage, MID_ROUTES, MIDWAY, midShapes,longStage,LONG_ROUTES,
     FRONTS, SKY_TYPES, tickFront, exposedGround, skyStage, SKY_BENDS, skyRail, skyHazards,
-    skySight, drawSkyway, ARCADE_DECALS, drawArcadeDecals,
+    skySight, drawSkyway, ARCADE_DECALS, drawArcadeDecals, cabinetIcon, cartridgeSky, cartridgeExit,
+    CART_TILES, CHAPTER_THEMES,
     SKY_BELL, SKY_SAVES, skyBellGate, skyFloor,
     dailyRun, stageGoals, sanitizeTrials, FrameBudget, PAR_FRAMES, resolvePlatformState, applyPlatformAttributes, TrustNothingApp, bossStage, verifyAuthorRun, archiveStage, archivesOpen
   };
@@ -93,7 +94,7 @@ console.log('Running Trust Nothing V4 verification suite...\n');
 check('Single-file HTML contains script, zero unclosed </script> & lean bundle (< 2 MB)', () => {
   const html = fs.readFileSync(path.join(ROOT, 'v2_trust_nothing.html'), 'utf8');
   const idxHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.ok(html.includes('<title>別相信任何東西 V4.5.2 | Trust Nothing</title>'), 'Title should be V4.5.2');
+  assert.ok(html.includes('<title>別相信任何東西 V4.6.0 | Trust Nothing</title>'), 'Title should be V4.6.0');
   assert.equal((html.match(/<\/script>/gi) || []).length, 1, 'Exactly one closing script tag');
   assert.ok(Buffer.byteLength(html, 'utf8') < 2_000_000, `v2_trust_nothing.html too large: ${Buffer.byteLength(html, 'utf8')}`);
   assert.ok(Buffer.byteLength(idxHtml, 'utf8') < 2_000_000, `index.html too large: ${Buffer.byteLength(idxHtml, 'utf8')}`);
@@ -2612,6 +2613,44 @@ check('Arcade: jingles replace the original cues, preserve the fake exit and res
   assert.deepEqual(notes('relay'),notes('relay',{arcadeStyle:false}));
 });
 
+check('Cartridge: six distinct pixel landscapes and matching gates, no gameplay state needed',()=>{
+  const scenes=new Set();
+  const colors=new Set();
+  const c={fillRect(x,y,w,h){
+    assert.ok([x,y,w,h].every(Number.isFinite));colors.add(this.fillStyle);
+  },save(){},restore(){},scale(){}};
+  for(let ch=1;ch<=6;ch++){
+    colors.clear();T.cartridgeSky(c,ch,133,960,540,false);
+    assert.ok(colors.size>=7);scenes.add([...colors].join(','));
+    assert.equal(T.CART_TILES[ch-1].faces.length,4);
+  }
+  assert.equal(scenes.size,6);
+  colors.clear();T.cartridgeExit(c,5,5,36,48,true);
+  assert.ok(colors.has('#ffd275'));
+  colors.clear();T.cartridgeExit(c,5,5,36,48,false);
+  assert.ok(colors.has('#4cebb8'));
+  for(const name of ['menu','modes','multiplayer','chapters','settings','trophy','lock','time'])
+    assert.ok(T.cabinetIcon(name).includes('shape-rendering="crispEdges"'));
+});
+
+check('Cartridge: all six chapter scores schedule pulse, triangle and noise on the music bus',()=>{
+  const audio=new T.SoundEngine(T.createDefaultSettings()),bus={};
+  for(let ch=1;ch<=6;ch++){
+    const waves=new Set(),score=T.CHAPTER_THEMES[ch];
+    audio.currentChapter=ch;
+    audio._toneAt=(at,freq,dur,wave,gain,slide,dest)=>{
+      assert.equal(dest,bus);assert.ok(freq>0&&dur>0&&gain>0&&at>=audio.nextNoteTime);
+      waves.add(wave);
+    };
+    audio._noiseAt=(at,dur,gain,dest)=>{assert.equal(dest,bus);waves.add('noise');};
+    for(let n=0;n<64;n++){
+      audio.stepIdx=n;audio.nextNoteTime=n*.2;
+      audio._chipStep(score,n%score.melody.length,.2,1,bus);
+    }
+    assert.deepEqual([...waves].sort(),['noise','square','triangle']);
+  }
+});
+
 check('3.11 defaults: opt out of brick art once, keep it across reload and import',()=>{
   const d=T.createDefaultSave();
   assert.ok(d.settings.brickStyle&&d.settings.chatter&&d.settings.scares);
@@ -2955,7 +2994,7 @@ check('V4.1.2: SoundEngine bus/limiter graph, on-demand voice fetch retry, chapt
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8'));
   assert.ok(manifest.description.includes('82'), 'manifest description should mention 82 traps');
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  assert.ok(sw.includes("trust-nothing-v4-5-2"), 'sw.js should bump cache to trust-nothing-v4-5-2');
+  assert.ok(sw.includes("trust-nothing-v4-6-0"), 'sw.js should bump cache to trust-nothing-v4-6-0');
   assert.ok(sw.includes('.mp3'), 'sw.js should cache .mp3 audio bank clips');
 });
 

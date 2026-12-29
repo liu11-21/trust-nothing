@@ -1,6 +1,8 @@
-# 別相信任何東西 | Trust Nothing (V4.5.2)
+# 別相信任何東西 | Trust Nothing (V4.6.0)
 
-**[直接玩 2.5D・雲頂騙局](https://liu11-21.github.io/trust-nothing/?play=2.5d&v=4.5.2)**　從主選單第一排直接進入，不用先破主線，也不在挑戰模式裡。角色一直是側面跑跳，磚道沿著五座塔樓各拐一個直角。按住右鍵一路繞過去，按左鍵就能原路折返。
+**[開始遊戲：復古街機版](https://liu11-21.github.io/trust-nothing/?v=4.6.0)**　六章像素舞台、卡匣選關與晶片配樂。原本關閉「復古街機」的玩家，可在「設定 → 畫面與音效」開啟「全套復古街機」。原有進度與操作設定沿用。
+
+**[直接玩 2.5D・雲頂騙局](https://liu11-21.github.io/trust-nothing/?play=2.5d&v=4.6.0)**　從主選單第一排直接進入，不用先破主線，也不在挑戰模式裡。角色一直是側面跑跳，磚道沿著五座塔樓各拐一個直角。按住右鍵一路繞過去，按左鍵就能原路折返。
 
 - **電腦**：A / D 或左右方向鍵移動，空白鍵、W 或上方向鍵跳躍，空中再按一次可以二段跳。沿用主線自訂按鍵與手把操作，沒有前後軸，也不用控制鏡頭。
 - **手機**：原本的左右按鍵和搖桿都能用，另一指按跳躍。轉彎時不用改推搖桿的方向。
@@ -8,7 +10,7 @@
 - **暮鐘塔**：第四座塔之後還有路。夜幕降下時，留意磚縫、尖刺輪廓和吊閘上的兩盞燈。靜音遊玩也能靠畫面判斷時機。
 - **紀錄**：三座燈塔提供本局復活，R 回最近的燈塔。五塔版最佳時間獨立計算，保留四塔版和原始 3D 版成績，不混合排名。
 
-**[風雨干擾版](https://liu11-21.github.io/trust-nothing/?v=4.5.2)**　主線 50 關各有一段天氣，中程 12 關在中點前後各有一段，長程 6 關每關會遇上全部六種。選關卡可看預報；遊戲左下角提示「將至」、當前影響或「緩和」，可等強風或雨勢過去再動。
+**[風雨干擾版](https://liu11-21.github.io/trust-nothing/?v=4.6.0)**　主線 50 關各有一段天氣，中程 12 關在中點前後各有一段，長程 6 關每關會遇上全部六種。選關卡可看預報；遊戲左下角提示「將至」、當前影響或「緩和」，可等強風或雨勢過去再動。
 
 | 天氣 | 可觀察的變化 | 應對 |
 |---|---|---|
@@ -21,29 +23,29 @@
 
 風雨不會把靜止的角色吹走，也不直接修改空中速度或跳躍力。懸崖、階差和特殊地面不再疊加天氣移動效果。設定中的「減弱天氣遮擋」可降低畫面強度，不改物理或計時。
 
-**[長程篇：逆風遠征](https://liu11-21.github.io/trust-nothing/?play=longhaul&v=4.5.2)**　主選單 →「長程篇」，或「章節選擇」→「長程篇」。三章六關可自由選玩，不用先破主線，也不在挑戰模式內。
+**[長程篇：逆風遠征](https://liu11-21.github.io/trust-nothing/?play=longhaul&v=4.6.0)**　主選單 →「長程篇」，或「章節選擇」→「長程篇」。三章六關可自由選玩，不用先破主線，也不在挑戰模式內。
 
 | 章節 | 直達關卡 | 觀察重點 |
 |---|---|---|
-| 風塔渡口 | [L1-1 遠岸的信號](https://liu11-21.github.io/trust-nothing/?play=longhaul&stage=L1-1&v=4.5.2) · [L1-2 借來的橋](https://liu11-21.github.io/trust-nothing/?play=longhaul&stage=L1-2&v=4.5.2) | 看燈數，等第二次回敲。 |
-| 雨幕鐘樓 | [L2-1 雨落三次](https://liu11-21.github.io/trust-nothing/?play=longhaul&stage=L2-1&v=4.5.2) · [L2-2 背面的鐘聲](https://liu11-21.github.io/trust-nothing/?play=longhaul&stage=L2-2&v=4.5.2) | 掃地鋸要跳，銅鈴下走過即可。 |
-| 極夜列車 | [L3-1 未停靠的月台](https://liu11-21.github.io/trust-nothing/?play=longhaul&stage=L3-1&v=4.5.2) · [L3-2 只剩一站](https://liu11-21.github.io/trust-nothing/?play=longhaul&stage=L3-2&v=4.5.2) | 一次落地可能啟動下一區兩排暗刺。 |
+| 風塔渡口 | [L1-1 遠岸的信號](https://liu11-21.github.io/trust-nothing/?play=longhaul&stage=L1-1&v=4.6.0) · [L1-2 借來的橋](https://liu11-21.github.io/trust-nothing/?play=longhaul&stage=L1-2&v=4.6.0) | 看燈數，等第二次回敲。 |
+| 雨幕鐘樓 | [L2-1 雨落三次](https://liu11-21.github.io/trust-nothing/?play=longhaul&stage=L2-1&v=4.6.0) · [L2-2 背面的鐘聲](https://liu11-21.github.io/trust-nothing/?play=longhaul&stage=L2-2&v=4.6.0) | 掃地鋸要跳，銅鈴下走過即可。 |
+| 極夜列車 | [L3-1 未停靠的月台](https://liu11-21.github.io/trust-nothing/?play=longhaul&stage=L3-1&v=4.6.0) · [L3-2 只剩一站](https://liu11-21.github.io/trust-nothing/?play=longhaul&stage=L3-2&v=4.6.0) | 一次落地可能啟動下一區兩排暗刺。 |
 
 每關有 24 至 36 個機關區、兩個中途復活點。底部進度條的兩個刻度對應復活燈塔。死亡或按 R 回到最近的綠燈，計時繼續；選「從關首重開」或離開重選則從頭開始。最佳時間獨立保存。
 
-**[直接玩中程篇：幕後磚廊](https://liu11-21.github.io/trust-nothing/?play=midway&v=4.5.2)**　主選單 →「中程篇 · 12 關」，或「章節選擇」→「中程篇」。三章共 12 關可直接選玩，不需先通過主線。挑戰模式獨立，不包含中程篇。
+**[直接玩中程篇：幕後磚廊](https://liu11-21.github.io/trust-nothing/?play=midway&v=4.6.0)**　主選單 →「中程篇 · 12 關」，或「章節選擇」→「中程篇」。三章共 12 關可直接選玩，不需先通過主線。挑戰模式獨立，不包含中程篇。
 
 | 章節 | 關卡 | 觀察重點 |
 |---|---|---|
-| [磚縫之間](https://liu11-21.github.io/trust-nothing/?play=midway&stage=M1-1&v=4.5.2) | M1-1 至 M1-4 | 漏光的磚縫、藏在屋頂的壓牆，以及會把訊號送到下一區的落腳點。 |
-| [盲區劇場](https://liu11-21.github.io/trust-nothing/?play=midway&stage=M2-1&v=4.5.2) | M2-1 至 M2-4 | 靠近前景柱會逐漸看穿它。回程鋸和冒牌出口考驗停步時機。 |
-| [機關謝幕](https://liu11-21.github.io/trust-nothing/?play=midway&stage=M3-1&v=4.5.2) | M3-1 至 M3-4 | 連續遮擋、背刺、雙重壓牆與跳躍分岔。落地也可能是下一段的起點。 |
+| [磚縫之間](https://liu11-21.github.io/trust-nothing/?play=midway&stage=M1-1&v=4.6.0) | M1-1 至 M1-4 | 漏光的磚縫、藏在屋頂的壓牆，以及會把訊號送到下一區的落腳點。 |
+| [盲區劇場](https://liu11-21.github.io/trust-nothing/?play=midway&stage=M2-1&v=4.6.0) | M2-1 至 M2-4 | 靠近前景柱會逐漸看穿它。回程鋸和冒牌出口考驗停步時機。 |
+| [機關謝幕](https://liu11-21.github.io/trust-nothing/?play=midway&stage=M3-1&v=4.6.0) | M3-1 至 M3-4 | 連續遮擋、背刺、雙重壓牆與跳躍分岔。落地也可能是下一段的起點。 |
 
 每關的 SAVE 燈變綠後，死亡或按 R 會從中點復活，計時不重設；暫停選單支援「回存檔點」與「從關首重開」雙重重試。離開重選從頭開始。最佳時間與死亡位置另存，不改主線解鎖和幽靈。開啟「減少動態效果」可降低前景遮擋；保留字幕、關閉「旁白配音」可靜音旁白。
 
 **聲音與離線快取**：322 段雙語台詞按需載入，短笑與環境音隨遊戲內嵌。遊戲設定可預先快取當前語言，或執行 `npm run build:standalone` 建置含全部語音的離線 HTML。關閉「情境反應與短笑」可保留主要旁白；關閉「旁白配音」可只看字幕。
 
-[直接玩磚窟機關道](https://liu11-21.github.io/trust-nothing/?play=kiln&v=4.5.2) · [回到主選單](https://liu11-21.github.io/trust-nothing/?v=4.5.2) · [無盡裂旅與編輯器指南](docs/rift-guide.md) · [版本歷程](#版本歷程changelog)
+[直接玩磚窟機關道](https://liu11-21.github.io/trust-nothing/?play=kiln&v=4.6.0) · [回到主選單](https://liu11-21.github.io/trust-nothing/?v=4.6.0) · [無盡裂旅與編輯器指南](docs/rift-guide.md) · [版本歷程](#版本歷程changelog)
 
 **磚窟機關道**：主選單可直接進入的獨立單人關卡。杏色通道、深紅磚牆、銀色尖刺和戴礦燈的 Pipo。先觀察磚縫，別急著相信出口。四個紅色 SAVE 鈕經過後變綠，死亡或按 R 回到該處，暫停亦可查看死亡熱區或從關首重開；離開重進從頭開始，最佳通關時間另存，不改主線紀錄。
 
@@ -272,6 +274,13 @@ trust-nothing/
 ---
 
 ## 版本歷程（Changelog）
+
+### V4.6.0（2026-12-29）
+
+- [全套復古介面](src/arcade.css)：從主選單、關卡卡匣、挑戰、成就、編輯器、多人房間到遊戲 HUD、手機按鍵、暫停、通關及下載的成績圖。繁中、英文與原有觸控配置都保留。
+- [像素美術](src/render/arcade.js)：六章各自有色盤與遠景，磚牆和偽裝機關使用相同材質；中長程保留風塔和鐵路，雲頂騙局沿用雙向遮擋、五塔與三個復活點。
+- [晶片音樂](src/audio/soundEngine.js)：六章旋律改用方波雙聲部、三角波低音與噪音打擊，跳躍、死亡和選單改為短音階。保留變速、反轉、旁白降樂、天氣及陷阱提示。
+- 在「設定 → 畫面與音效」關閉「全套復古街機」即可切回舊版。沿用既有偏好，防閃爍時不開遊戲掃描線。不變更關卡物理、存檔格式、連線或後端。
 
 ### V4.5.2（2026-12-29）
 

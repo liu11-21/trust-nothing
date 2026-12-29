@@ -71,7 +71,7 @@ export function assembleJS({ inlineVoices = false } = {}) {
 
 export function buildSingleFile({ inlineVoices = false, outFile = null } = {}) {
   const template = fs.readFileSync(path.join(ROOT, 'template.html'), 'utf8');
-  const css = fs.readFileSync(path.join(ROOT, 'src/styles.css'), 'utf8').trimEnd();
+  const css = ['src/styles.css','src/arcade.css'].map(file=>fs.readFileSync(path.join(ROOT,file),'utf8').trimEnd()).join('\n');
   const js = assembleJS({ inlineVoices });
 
   // Guard against accidental closing script tag inside JS
