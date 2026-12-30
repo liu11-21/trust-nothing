@@ -74,6 +74,7 @@ class MultiplayerClient {
     this.onRaceStart = opts.onRaceStart || (() => {});
     this.onTeamWipe = opts.onTeamWipe || (() => {});
     this.onDirectorPromotion = opts.onDirectorPromotion || (() => {});
+    this.onDirectorResult = opts.onDirectorResult || (() => {});
     this.onPrankFeed = opts.onPrankFeed || (() => {});
     this.onShotResult = opts.onShotResult || (() => {});
     this.onTournamentEnd = opts.onTournamentEnd || (() => {});
@@ -220,6 +221,7 @@ class MultiplayerClient {
     this.ready = false;
     this.remoteStates.clear();
     this._resetShots();
+    this.directorReadyAt = 0;
     if (!silent) this._setStatus('disconnected');
     else this.status = 'disconnected';
   }
@@ -387,9 +389,16 @@ class MultiplayerClient {
       }
       case 'director_ack':
         this.directorReadyAt = Date.now()+5000;
+        this.onDirectorResult(msg);
+        this.onRoster(this);
+        break;
+      case 'director_wait':
+        this.directorReadyAt = Date.now()+(msg.ms||0);
+        this.onDirectorResult(msg);
         this.onRoster(this);
         break;
       case 'tournament_start': {
+        this.tournamentCharges = 1;
         this.mode = 'tournament';
         this.tournament = { active: true, stages: msg.stages || [], idx: msg.idx || 0 };
         this.roomLevelId = msg.levelId || this.roomLevelId;
@@ -403,10 +412,13 @@ class MultiplayerClient {
         break;
       }
       case 'team_wipe': {
+        if (msg.affected && msg.byId !== this.you?.id && !msg.affected.includes(this.you?.id)) break;
         this.onTeamWipe(msg);
         break;
       }
       case 'mode': {
+        this.tournament = null;
+        this.directorReadyAt = 0;
         this.mode = msg.mode;
         this.onRoster(this);
         break;
@@ -434,12 +446,11 @@ class MultiplayerClient {
           rs.bubble = msg.place ? `#${msg.place} 🏁 ${msg.time}s` : `🏁 ${msg.time}s`;
           rs.bubbleTimer = 2.6;
         }
-        this.records.unshift({
-          player_name: msg.name,
-          level_id: msg.levelId,
-          best_time: msg.time,
-          deaths: msg.deaths
-        });
+        const previous=this.records.find(r=>r.player_name===msg.name && r.level_id===msg.levelId);
+        if(!previous || msg.time<previous.best_time || (msg.time===previous.best_time && msg.deaths<previous.deaths)){
+          if(previous)this.records.splice(this.records.indexOf(previous),1);
+          this.records.unshift({player_name:msg.name,level_id:msg.levelId,best_time:msg.time,deaths:msg.deaths});
+        }
         if (this.records.length > 20) this.records.length = 20;
         this.onRemoteClear(msg);
         break;
@@ -486,7 +497,7 @@ class MultiplayerClient {
       if (this.you && p.id === this.you.id) continue;
       const rs = this.remoteStates.get(p.id);
       if (rs) {
-        if ((this.mode === 'director' && p.isHost) || rs.levelId !== p.levelId) {
+        if ((this.mode === 'director' && p.isHost) || rs.levelId !== p.levelId || (p.playing===false && rs.alive)) {
           this.remoteStates.delete(p.id);
           continue;
         }
@@ -586,7 +597,7 @@ class MultiplayerClient {
   direct(kind) {
     if (!this.isConnected() || this.mode !== 'director' || !this.you?.isHost ||
         Date.now() < (this.directorReadyAt || 0)) return false;
-    return this._send({t:'direct',kind});
+    return this._send({t:'direct',kind,feedback:true});
   }
 
   sendTournamentStart(stages = ['1-2', '2-5', '3-7']) {

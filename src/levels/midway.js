@@ -151,9 +151,10 @@ function midStage(i,long=false){
   const lv=makeLevel({id:long?longId(i):midId(i),chapter:(long?[1,2,6]:[3,5,6])[pack],index:i%(long?2:4)+1,nameZh,nameEn,
     hintZh:hints[0],hintEn:hints[1],width,height,tiles,traps,spawn:{x:72,y:454},exit:{x:(width-4)*30,y:floor*30-48,w:36,h:48}});
   lv[MIDWAY]={rooms,save:stops[0],stops,pack,long,route:i};
-  lv[PINCERS]=passagePincers(rooms);
+  const ambushes=GAMBITS[lv.id].pressure;
+  lv[PINCERS]=passagePincers(rooms.filter(r=>r.kind==='!'||ambushes.includes(r.n)));
   lv[FRONTS]=passageFronts(lv,stops,pack,long,i);
-  return lv;
+  return scoreGambit(lv);
 }
 function resetMid(g){
   const plan=g.level[MIDWAY],stop=g.mid?.stop||0;

@@ -98,6 +98,10 @@ function initTrapState(spec) {
     path: spec.path ? spec.path.map((pt) => ({ ...pt })) : null
   };
 }
+// Only traps whose remote transition is complete are shared. Setting the
+// "triggered" bit on a local puzzle can otherwise leave its solid gate shut.
+const CUP_HAZARDS=new Set(['hidden_spike','jump_triggered_spike','chain_spike','falling_spike',
+  'offscreen_missile','falling_text','fake_countdown','fake_victory','rebel_sign','mimic_cloud']);
 function triggerTrap(trap, engine) {
   if(trap.delayTimer>0)return;
   if (trap.delay > 0 && trap.delayTimer < 0 && !trap.triggered) {

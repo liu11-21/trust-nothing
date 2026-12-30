@@ -1,0 +1,165 @@
+// A stage chooses its own pressure rooms. Checkpoint bays never inherit an earlier shot.
+function passage(id,title,actions,pressure){
+  scene(id,title,(b,g)=>{
+    if(b.stop!==g.mid.stop){b.stop=g.mid.stop;b.props=[];b.seen={};}
+    const r=g.mid.rooms.find(o=>b.x>=o.x&&b.x<o.end);
+    if(r)actions(b,r,b.x-r.x,r.x,r.y,g);
+  },pressure);
+}
+passage('M1-1','磚縫邊有呼吸',(b,r,d,x,y)=>{
+  if(r.n===0&&b.once('breath',d>34)){b.put('brick',x+190,y,.48,0,-17);b.put('crack',x+190,y-8,.35,0,25,.48);}
+  if(r.n===5&&b.once('skip',d>82&&b.up))b.put('brick',x+188,y,.83);
+  if(r.n===10&&b.once('cap',r.jumped))b.put('chalk',x+244,y-115,.87,0,128);
+  if(r.n===12&&b.once('turn',b.v< -31&&d>115))b.put('saw',x+24,y,.87,175);
+},[1,7,11]);
+passage('M1-2','驗票後走回頭路',(b,r,d,x,y)=>{
+  if(r.n===1&&b.once('ticket',b.jump))b.put('key',x+189,y-72,1.14,81);
+  if(r.n===6&&b.once('stamp',d>17))b.put('left',x+213,y-83,1.4,-56);
+  if(r.n===6&&b.once('refund',d>77&&b.turn&&b.dir<0))b.put('bolt',x+6,y,.89,255);
+  if(r.n===10&&b.once('hole',r.time>.48))b.put('shut',x+299,y,.73,0,-164);
+},[8,11]);
+passage('M1-3','邀請函會撤回',(b,r,d,x,y)=>{
+  if(r.n===1&&b.once('roof',d>38)){b.put('up',x+138,y-124,1.2);b.put('coin',x+235,y-179,1.6);}
+  if(r.n===5&&b.once('ceiling',b.air&&d>69))b.put('bolt',x+319,y-131,.94,-267);
+  if(r.n===10&&b.once('rain',b.land))for(let i=0;i<3;i++)b.put('coin',x+170+35*i,y-149,.93,0,164,.08*i);
+  if(r.n===12&&b.once('reject',b.y<y-30))b.put('door',x+292,y-60,.74,0,-226);
+},[8,11]);
+passage('M1-4','錯過的第二聲',(b,r,d,x,y)=>{
+  if(r.n===1&&b.once('echo',r.time>0))b.put('shade',x+246,y,1.11,-173);
+  if(r.n===6&&b.once('first',d>31)){b.put('eyes',x+120,y-63,.37);b.put('eyes',x+78,y-38,.35,0,0,.53);}
+  if(r.n===6&&b.once('panic',b.since('first')>.49&&b.turn&&b.dir<0))b.put('saw',x-7,y,.65,207);
+  if(r.n===11&&b.once('door',d>45))b.put('flag',x+171,y-58,.82,111);
+},[0,3,9,12]);
+passage('M2-1','布幕只跟觀眾',(b,r,d,x,y)=>{
+  if(r.n===3&&b.once('audience',b.jump))b.put('curtain',x+167,y,.93,110);
+  if(r.n===5&&b.once('dark',d>72))b.put('eyes',x+277,y-48,.64,-155);
+  if(r.n===8&&b.once('part',d>50)){b.put('curtain',x+191,y,.73,124);b.put('curtain',x+185,y,.73,-125);}
+  if(r.n===8&&b.once('bow',d>137&&b.idle>.32))b.put('bolt',x+321,y,.91,-219);
+  if(r.n===13&&b.once('cast',r.time>0))b.put('echo',x+259,y,.65,-123);
+},[0,4,11]);
+passage('M2-2','視差測距',(b,r,d,x,y)=>{
+  if(r.n===0&&b.once('shift',d>32)){b.put('brick',x+242,y-63,1.05,-75);b.put('brick',x+242,y,.98,49);}
+  if(r.n===3&&b.once('wall',d>91&&b.v<0))b.put('saw',x+21,y,.83,165);
+  if(r.n===9&&b.once('match',d>23)){b.put('curtain',x+224,y,.73,-87);b.put('key',x+187,y-44,1.14,87);}
+  if(r.n===11&&b.once('slip',b.jump))b.put('shade',x+203,y-44,.9,132,68);
+},[1,6,13]);
+passage('M2-3','與自己搶跑',(b,r,d,x,y)=>{
+  if(r.n===0&&b.once('race',d>14))b.put('shade',x+158,y,1.8,119,-24);
+  if(r.n===2&&b.once('pass',d>120&&b.v>140))b.put('echo',x+19,y,1.08,300);
+  if(r.n===9&&b.once('steal',d>55))b.put('shade',x+280,y,.91,-222);
+  if(r.n===11&&b.once('tag',b.turn&&d>98&&b.dir<0))b.put('bolt',x,y-8,.96,230);
+  if(r.n===13&&b.once('fake',d>38))b.put('flag',x+155,y-48,.8,0,155);
+},[0,6,9]);
+passage('M2-4','門票的背面',(b,r,d,x,y)=>{
+  if(r.n===0&&b.once('one',d>8))b.put('flag',x+166,y-61,1);
+  if(r.n===4&&b.once('two',d>8))b.put('cross',x+166,y-61,.55,0,113);
+  if(r.n===8&&b.once('fake',d>55))b.put('door',x+195,y,1.22,111);
+  if(r.n===12&&b.once('key',r.armed))b.put('key',x+327,y-64,1.17,-203);
+  if(r.n===12&&b.once('relock',r.opened&&d>188&&b.dir<0))b.put('shut',x+243,y,.63);
+  if(r.n===13&&b.once('owe',d>111&&b.air))b.put('bolt',x+315,y-163,.83,-222);
+},[2,7,13]);
+passage('M3-1','倒帶只退半格',(b,r,d,x,y)=>{
+  if(r.n===2&&b.once('record',b.jump)){b.takeoff=d;b.put('echo',x+d,y,1.04,187,-39);}
+  if(r.n===4&&b.once('replay',d>28))b.put('shade',x+Math.min(b.takeoff||145,242),y,1.15,-116);
+  if(r.n===7&&b.once('reverse',d>44))b.put('right',x+275,y-72,1,-141);
+  if(r.n===10&&b.once('again',b.turn&&b.dir<0&&d>170))b.put('saw',x+68,y,.94,170);
+  if(r.n===12&&b.once('tape',r.time>.34))b.put('curtain',x+153,y,.58,0,-212);
+},[3,5,9,13]);
+passage('M3-2','選左選右都算數',(b,r,d,x,y)=>{
+  if(r.n===2&&b.once('pick',d>44)){b.side=b.ground;b.put(b.side?'left':'right',x+191,y-66,1.01);}
+  if(r.n===5&&b.once('flip',d>34))b.put(b.side?'right':'left',x+190,y-65,.84);
+  if(r.n===10&&b.once('mouth',d>21)){b.put('chalk',x+63,y,.77,137);b.put('chalk',x+299,y,.77,-136);}
+  if(r.n===11&&b.once('mouth2',b.air&&d>46))b.put('bolt',x+36,y-151,.91,248);
+  if(r.n===15&&b.once('none',d>62))b.put('up',x+195,y-94,.56,0,93);
+},[1,7,10,14]);
+passage('M3-3','用掉唯一缺口',(b,r,d,x,y)=>{
+  if(r.n===0&&b.once('slot',r.time>.2))b.put('key',x+224,y-21,1.3,0,-138);
+  if(r.n===5&&b.once('lock',r.jumped))b.put('shut',x+279,y,.54,0,-236);
+  if(r.n===10&&b.once('offer',d>5))b.put('crack',x+187,y,.83);
+  if(r.n===13&&b.once('window',r.time>.64&&d>111))b.put('echo',x+105,y,1,217);
+  if(r.n===15&&b.once('regret',b.turn&&b.v>65&&d>163))b.put('saw',x+61,y,1.03,202);
+},[0,6,8,13,16]);
+passage('M3-4','謝幕之後還有演員',(b,r,d,x,y)=>{
+  if(r.n===0&&b.once('bill',d>5))b.put('door',x+301,y,1.32);
+  if(r.n===8&&b.once('actors',d>51))for(let i=0;i<3;i++)b.put('echo',x+289,y,1.1,-230,-31*i,.16*i);
+  if(r.n===11&&b.once('fade',r.opened))b.put('curtain',x+243,y,1.33,82);
+  if(r.n===14&&b.once('final',b.jump))b.put('flag',x+249,y,1.4);
+  if(r.n===18&&b.once('toll',d>163&&b.idle>.49))b.put('bolt',x+16,y,1.15,288);
+  if(r.n===20&&b.once('bows',d>28))b.put('shade',x+158,y,.71,48,145);
+},[2,4,9,12,17,20]);
+// The three acts of each expedition use a different vocabulary.
+passage('L1-1','逆風的旗手',(b,r,d,x,y)=>{
+  if(r.n===0&&b.once('wind',d>4))b.put('right',x+227,y-94,1.31,-113);
+  if(r.n===5&&b.once('drift',b.up))b.put('flag',x+247,y,1.4,103,-55);
+  if(r.n===11&&b.once('sign',d>47)){b.put('left',x+148,y-87,1.37,134);b.put('brick',x+204,y,1.03,-75);}
+  if(r.n===14&&b.once('reverse',b.air&&b.dir<0))b.put('bolt',x,y-139,.83,242);
+  if(r.n===21&&b.once('signal',d>45))for(let i=0;i<3;i++)b.put('flag',x+151+72*i,y,1.2+i*.19,-61,0,i*.22);
+  if(r.n===26&&b.once('last',d>30))b.put('shade',x+307,y,.83,-256,88);
+},[3,10,17,22]);
+passage('L1-2','借橋要還利息',(b,r,d,x,y)=>{
+  if(r.n===0&&b.once('loan',d>74))b.put('brick',x+419,y,.93,-79);
+  if(r.n===4&&b.once('interest',d>190&&b.y>y+40))b.put('key',x+372,y+70,1.44,147,-22);
+  if(r.n===10&&b.once('pay',d>89))b.put('door',x+429,y+47,1.2,0,101);
+  if(r.n===15&&b.once('old',d>144&&b.turn&&b.dir<0))b.put('saw',x+40,y,.82,181);
+  if(r.n===20&&b.once('deck',d>50))b.put('echo',x+246,y,1.53,160,83);
+  if(r.n===24&&b.once('short',d>112)){b.put('brick',x+299,y,.9);b.put('brick',x+359,y,.56);b.put('brick',x+419,y,.26);}
+},[5,13,14,25]);
+passage('L2-1','雨點從下往上',(b,r,d,x,y)=>{
+  if(r.n===1&&b.once('drip',d>45))b.put('coin',x+197,y-201,1,0,203);
+  if(r.n===5&&b.once('reverse',d>47))b.put('coin',x+194,y,1.16,0,-168);
+  if(r.n===9&&b.once('third',b.air))b.put('bolt',x+306,y-184,.84,-237);
+  if(r.n===12&&b.once('mirror',d>31))b.put('shade',x+183,y,1.18,103,-187);
+  if(r.n===16&&b.once('pool',d>60))b.put('curtain',x+249,y,.79,-54,-115);
+  if(r.n===22&&b.once('after',d>76&&b.ground))b.put('wheel',x+122,y,1.35,159,-63);
+  if(r.n===29&&b.once('storm',d>69))for(let i=0;i<3;i++)b.put('eyes',x+89*i+90,y,.6,0,-139,i*.29);
+},[4,9,15,21,26,30]);
+passage('L2-2','載錯樓層的鐘',(b,r,d,x,y)=>{
+  if(r.n===1&&b.once('lobby',d>51))b.put('door',x+311,y-60,1.61,0,-62);
+  if(r.n===5&&b.once('chime',d>45))b.put('wheel',x+247,y-154,1,-96,128);
+  if(r.n===10&&b.once('rise',d>115&&b.y<y-29))b.put('flag',x+342,y-60,1,0,95);
+  if(r.n===15&&b.once('lock',r.armed))b.put('shut',x+67,y,.73,0,-165);
+  if(r.n===18&&b.once('retreat',d>140&&b.dir<0&&b.v< -41))b.put('bolt',x+3,y,.77,260);
+  if(r.n===24&&b.once('depart',d>41))b.put('echo',x+204,y-119,1.25,173,90);
+  if(r.n===31&&b.once('close',r.time>.74))b.put('door',x+293,y,.71,0,-213);
+},[0,6,12,21,27,31]);
+passage('L3-1','末班車的乘客',(b,r,d,x,y)=>{
+  if(r.n===0&&b.once('train',d>38))b.put('echo',x+388,y,1.46,-188);
+  if(r.n===5&&b.once('chase',d>110&&b.jump))b.put('shade',x+227,y,1,274,-40);
+  if(r.n===10&&b.once('car',d>44))b.put('door',x+303,y,1.26,157);
+  if(r.n===15&&b.once('ticket',d>53))b.put('key',x+176,y-65,.89,-137);
+  if(r.n===20&&b.once('fare',d>90&&b.air&&b.dir<0))b.put('saw',x+45,y-123,.83,195);
+  if(r.n===24&&b.once('train2',d>62))for(let i=0;i<4;i++)b.put('shade',x+340+48*i,y,1.39,-227);
+  if(r.n===28&&b.once('alone',d>75))b.put('eyes',x+158,y-31,.87,151);
+  if(r.n===34&&b.once('exit',d>85))b.put('door',x+311,y,.96,-292);
+},[2,6,14,18,25,32]);
+passage('L3-2','每道門都少了點什麼',(b,r,d,x,y)=>{
+  if(r.n===0&&b.once('seat',d>14))b.put('flag',x+158,y-55,1.4);
+  if(r.n===9&&b.once('missing',d>52))b.put('key',x+240,y-70,.88,76);
+  if(r.n===11&&b.once('gate',d>62))b.put('shut',x+285,y,1.04,0,-119);
+  if(r.n===13&&b.once('extra',d>91))b.put('echo',x+266,y,.88,-220);
+  if(r.n===18&&b.once('copy',d>86)){b.put('door',x+354,y,1.41,-71);b.put('cross',x+350,y-62,.83);}
+  if(r.n===25&&b.once('wrong',r.armed))b.put('right',x+173,y-61,.9);
+  if(r.n===27&&b.once('bill',d>144&&b.turn&&b.dir<0))b.put('saw',x+28,y,.94,238);
+  if(r.n===32&&b.once('paid',d>38))b.put('door',x+307,y,1.43,161);
+  if(r.n===37&&b.once('empty',d>39)){b.put('flag',x+251,y,.79,0,152);b.put('shade',x+287,y,.78,-214);}
+},[1,4,10,15,20,23,30,33,37]);
+
+scene('K','燒窯的替班工人',(b,g)=>{
+  if(b.once('worker',b.at(546,802)))b.put('echo',884,450,1.28,-185);
+  if(b.once('shift',g.gravityDir<0))b.put('cross',2175,355,1.63,0,110);
+  if(b.once('heat',b.at(2511,2834)&&b.turn&&b.dir<0))b.put('saw',2433,540,1.14,240);
+  if(b.once('retire',b.at(3870,4168)))b.put('door',4233,450,1.13,-154);
+});
+scene('∞','信標的海市蜃樓',(b,g)=>{
+  const f=g.level.rift,m=f.mirror?-1:1,u=m<0?2940-b.x:b.x;
+  if(b.once('mirage',u>846&&u<1120))b.put('flag',b.x+221*m,b.y,1.08,-41*m,f.sky?-97:89);
+  if(b.once('twin',u>1880&&u<2050))b.put('echo',b.x+233*m,b.y,1.25,-182*m,f.biome===3?0:-77);
+  if(b.once('lose',b.seen.twin&&u<1810&&b.dir===-m))b.put('eyes',b.x-100*m,b.y-45,1.2,60*m);
+});
+// Boss telegraphs remain authoritative. These props never paint fake red hit lanes.
+scene('B1','守衛先放人',(b,g)=>{if(b.once('door',g.boss?.round===1))b.put('door',565,390,1.36,-86);});
+scene('B2','多出的第三人',(b,g)=>{if(b.once('third',g.boss?.round===2&&b.turn))b.put('shade',720-b.x,390,1,98);});
+scene('B3','熔爐的假砝碼',(b,g)=>{if(b.once('weight',g.boss?.round===3))b.put('wheel',b.x+103,148,1.12,0,214);});
+scene('B4','織歪的冰階',(b,g)=>{if(b.once('step',g.boss?.round===1&&b.jump))for(let i=0;i<3;i++)b.put('brick',291+i*60,329-i*18,1,24,72,i*.17);});
+scene('B5','反射裡的慢半拍',(b,g)=>{if(b.once('mirror',g.boss?.round===3)){b.put('echo',720-b.x,390,1.24,b.v);b.put('shade',b.x,390,1,-b.v,0,.34);}});
+scene('B6','未經同意的散場',(b,g)=>{if(b.once('end',g.boss?.round===6)){b.put('flag',583,390,1.7);b.put('door',118,390,2.2);}if(b.once('lock',g.boss?.round===7))b.put('shut',582,390,.74,0,-92);});

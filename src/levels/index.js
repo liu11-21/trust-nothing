@@ -55,6 +55,7 @@ const TRIP_STRIPS={
   '6-7':[900,420,90], '6-9':[855,450,60]
 };
 for(const lv of ALL_LEVELS){
+  scoreGambit(lv);
   lv[FRONTS]=storyFront(lv);
   // Story ambushes read the current body, never predicted movement.
   for(const t of lv.traps){

@@ -155,6 +155,7 @@ class GameEngine {
     copy.dominoQueue=this.dominoQueue.map(e=>({...e}));
     copy.retryDeath=this.retryDeath?{...this.retryDeath}:null;
     copy.pincers=this.pincers.map(z=>({...z}));
+    copy.gambit=this.gambit?.clone();
     copy.scareCount=this.scareCount;
     copy.chainCount=this.chainCount;
     copy.airUsed=this.airUsed;
@@ -356,6 +357,7 @@ class GameEngine {
     this.player.x = lv.spawn.x;
     if(lv.rift)resetRift(this);
     this.player.y = lv.spawn.y;
+    this.gambit=lv[GAMBIT] ? new Gambit(lv[GAMBIT]) : null;
     this.pincers=(lv[PINCERS]||[]).map(z=>({...z,age:0,flight:0,furthest:0,fired:false}));
     if(lv[KILN])resetKiln(this);
     if(lv[MIDWAY])resetMid(this);
@@ -426,7 +428,7 @@ class GameEngine {
 
   fireRemoteTrap(trapId, byName = '', byColor = '#facc15') {
     const t = this.traps.find((x) => x.id === trapId && x.active && !x.triggered);
-    if (!t) return;
+    if (!t || t.type==='patience_gate' || t.type==='true_key' || t.type==='flee_item') return;
     this._applyingRemoteTrap = true;
     try {
       if (t.type === 'flee_exit') {
@@ -815,6 +817,7 @@ class GameEngine {
     if(this.player.alive&&this.pincers.length)stepPincers(this,dt);
     if(this.level[FRONTS])tickFront(this,dt);
     if (this.boss) tickBoss(this);
+    if(this.gambit && this.player.alive)this.gambit.tick(this,dt,rawInput);
     if (!this.player.alive) return;
     this.narrator?.observe?.(this,dt);
     if (this.player.emotionTimer > 0) {

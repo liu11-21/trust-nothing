@@ -43,7 +43,7 @@ function archiveStage(index) {
       case 'e': put('trap_exit',402,36,48);break;
     }
   }
-  return makeLevel({id:'X'+(pack+1)+'-'+(n+1),chapter,index:n+1,
+  return scoreGambit(makeLevel({id:'X'+(pack+1)+'-'+(n+1),chapter,index:n+1,
     nameZh:zh+' '+(n+1), nameEn:en+' '+(n+1), hintZh,hintEn,
-    width,height:18,tiles,traps,spawn:{x:64,y:390},exit:{x:(width-4)*30,y:402,w:36,h:48}});
+    width,height:18,tiles,traps,spawn:{x:64,y:390},exit:{x:(width-4)*30,y:402,w:36,h:48}}));
 }

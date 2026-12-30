@@ -73,7 +73,7 @@ function riftRegion(anchor) {
   lv.rift={n,biome,cycle,sky,mirror,mid,sensors,skyTop,skyBot,accent,checked:!!(anchor%2),
     fuse:Math.max(.72,.88-cycle*.025)};
   lv[RIFT_NATIVE]=true;
-  return lv;
+  return scoreGambit(lv);
 }
 function resetRift(g){
   g.scanners=g.level.rift.sensors.map(s=>({...s,phase:0,time:0}));

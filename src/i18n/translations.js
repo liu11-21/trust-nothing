@@ -2,7 +2,7 @@
 const TRANSLATIONS = {
   'zh-TW': {
     title: '別相信任何東西',
-    subtitle: 'TRUST NOTHING · V4.9.1',
+    subtitle: 'TRUST NOTHING · V4.10.0',
     tagline: '每一塊地板都在說謊，連旁白也在等你犯錯',
     play: '開始遊戲',
     continue: '繼續遊戲',
@@ -197,8 +197,8 @@ const TRANSLATIONS = {
     mpPrankMissile: '🚀飛彈',
     mpPrankSent: '已對好友施放惡作劇：',
     mpPrankReceived: '對你使壞：',
-    mpModeSharedFate: '命運共同體（一人死全員團滅＋戰犯統計）',
-    mpModeTournament: '三關積分錦標賽（倒數開跑＋惡作劇幹擾）',
+    mpModeSharedFate: '命運共同體（同關連坐＋責任統計）',
+    mpModeTournament: '三關積分錦標賽（連動攻擊＋道具干擾）',
     mpReady: '準備開戰',
     mpReadyOn: '已準備 ✓',
     mpRaceStart: '🏁 3-2-1 同步開跑',
@@ -306,7 +306,7 @@ const TRANSLATIONS = {
   },
   en: {
     title: 'Trust Nothing',
-    subtitle: '別相信任何東西 · V4.9.1',
+    subtitle: '別相信任何東西 · V4.10.0',
     tagline: 'Every floor lies — and the narrator is rooting against you.',
     play: 'Play Game',
     continue: 'Continue',
@@ -501,7 +501,7 @@ const TRANSLATIONS = {
     mpPrankMissile: '🚀Missile',
     mpPrankSent: 'Sent prank to friends: ',
     mpPrankReceived: 'pranked you: ',
-    mpModeSharedFate: 'Shared Fate (One Dies = Team Wipe)',
+    mpModeSharedFate: 'Shared Fate (Same-stage wipe + blame)',
     mpModeTournament: '3-Stage Tournament (Scored + Pranks)',
     mpReady: 'Ready Up',
     mpReadyOn: 'Ready ✓',

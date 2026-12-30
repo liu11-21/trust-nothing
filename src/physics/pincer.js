@@ -6,25 +6,28 @@ function pincer(x,end,floor,delay,style,front){
   return {x,end,floor,delay,style,front,dir:Math.sign(end-x)};
 }
 function storyPincers(lv){
-  // Use an actual landing strip, not an arbitrary rectangle over a chasm.
-  if(lv.id==='1-1')return [pincer(492,648,450,3.25,0,'t4')];
-  const dir=lv.exit.x<lv.spawn.x?-1:1;
-  const pairs=[];
-  for(const t of lv.traps){
-    if(!['hidden_spike','falling_spike','drop_ceiling','jump_triggered_spike','laser_beam'].includes(t.type))continue;
-    if(t.props?.range===0||t.type==='laser_beam'&&!t.props?.highWire)continue;
-    const center=t.x+t.w/2;
-    if((center-lv.spawn.x)*dir<244||(lv.exit.x-center)*dir<68)continue;
-    if(pairs.some(z=>Math.abs(center-z.end)<360))continue;
-    const col=Math.floor((center-dir*61)/30);
-    const row=lv.tiles.findIndex((line,j)=>j>2&&line[col]===1&&
-      !lv.tiles[j-1][col]&&!lv.tiles[j-2][col]&&
-      [-2,-1,1,2].every(o=>line[col+o]===1&&!lv.tiles[j-1][col+o]));
-    if(row<0||Math.abs(t.y+t.h-row*30)>105&&t.type!=='falling_spike'&&t.type!=='drop_ceiling')continue;
-    const style=(lv.chapter+lv.index+pairs.length)%3;
-    pairs.push(pincer(center-dir*135,center+dir*47,row*30,2.7+style*.36,style,t.id));
+  // Never infer a pursuit from a trap type. A solved door, a deliberate wait
+  // and the second leg of a return route need different escape margins.
+  switch(lv.id){
+    case '1-1':return [pincer(492,648,450,3.25,0,'t4')];
+    case '1-7':return [pincer(823,986,450,3.36,1,'hs1')];
+    case '1-8':return [pincer(801,975,450,3.54,2,'fs_18')];
+    case '2-2':return [pincer(510,692,510,3.19,1,'jt_22')];
+    case '2-4':return [pincer(469,660,330,2.93,0,'fs_24')];
+    case '2-6':return [pincer(1185,1367,270,3.71,2,'wire1230')];
+    case '2-8':return [pincer(572,748,390,3.13,0,'fs_28')];
+    case '3-1':return [pincer(428,613,450,2.82,1,'fs_31')];
+    case '3-2':return [pincer(225,407,480,3.52,2,'dc1'),pincer(787,975,480,2.88,0,'hs_32')];
+    case '3-5':return [pincer(587,746,300,3.28,1,'hs1')];
+    case '3-8':return [pincer(1005,1187,510,2.75,2,'overhead')];
+    case '4-1':return [pincer(208,390,450,3.11,1,'fs1')];
+    case '4-2':return [pincer(538,720,510,3.87,0,'fs_42')];
+    case '5-4':return [pincer(463,647,450,3.26,2,'hs1')];
+    case '6-5':return [pincer(598,780,450,3.03,2,'fs_65')];
+    case '6-7':return [pincer(810,992,450,2.67,1,'overhead')];
+    case '6-9':return [pincer(750,932,510,3.16,0,'overhead')];
+    default:return [];
   }
-  return pairs;
 }
 function passagePincers(rooms){
   return rooms.filter(r=>'KSPWRBCHDGEQOZ!'.includes(r.kind)).map(r=>{

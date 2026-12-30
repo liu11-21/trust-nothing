@@ -18,6 +18,9 @@ export const MODULE_ORDER = [
   'src/net/multiplayer.js',
   'src/physics/fronts.js',
   'src/physics/pincer.js',
+  'src/levels/gambits.js',
+  'src/levels/archive-gambits.js',
+  'src/levels/passage-gambits.js',
   'src/physics/engine.js',
   'src/levels/builder.js',
   'src/levels/ch1.js',
@@ -73,7 +76,7 @@ export function assembleJS({ inlineVoices = false } = {}) {
 
 export function buildSingleFile({ inlineVoices = false, outFile = null } = {}) {
   const template = fs.readFileSync(path.join(ROOT, 'template.html'), 'utf8');
-  const css = ['src/styles.css','src/arcade.css'].map(file=>fs.readFileSync(path.join(ROOT,file),'utf8').trimEnd()).join('\n');
+  const css = ['src/styles.css','src/arcade.css','src/mobile.css'].map(file=>fs.readFileSync(path.join(ROOT,file),'utf8').trimEnd()).join('\n');
   const js = assembleJS({ inlineVoices });
 
   // Guard against accidental closing script tag inside JS
