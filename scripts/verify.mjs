@@ -64,6 +64,7 @@ const testJs = js.replace(
     SoundEngine, AUDIO_BANK, AUDIO_BASE, AUDIO_VOICE_IDS, DUB_PAIRS, DUB_CLIPS, TRAP_AUDIO, CHAPTER_ARCS,
     CHAPTER_BRICK_THEMES, kilnPattern,
     MultiplayerClient, MP_COLORS, normalizeServerHttpUrl, toWebSocketBaseUrl, generateRoomCode,
+    GAMBIT, GAMBITS, thumbFit, CUP_HAZARDS,
     Viewport2D, InputManager, GameEngine, GameRenderer, PIPO_FRAMES, PIPO_SPANS, FIXED_DT, TILE_SIZE, ALL_LEVELS,
     buildArena, makeLevel, quickSolvabilityCheck, validateLevel, updateTraps,
     riftRegion, riftHit, editorStarter, LevelEditor,
@@ -94,7 +95,7 @@ console.log('Running Trust Nothing V4 verification suite...\n');
 check('Single-file HTML contains script, zero unclosed </script> & lean bundle (< 2 MB)', () => {
   const html = fs.readFileSync(path.join(ROOT, 'v2_trust_nothing.html'), 'utf8');
   const idxHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.ok(html.includes('<title>別相信任何東西 V4.9.1 | Trust Nothing</title>'), 'Title should be V4.9.1');
+  assert.ok(html.includes('<title>別相信任何東西 V4.10.0 | Trust Nothing</title>'), 'Title should be V4.10.0');
   assert.equal((html.match(/<\/script>/gi) || []).length, 1, 'Exactly one closing script tag');
   assert.ok(Buffer.byteLength(html, 'utf8') < 2_000_000, `v2_trust_nothing.html too large: ${Buffer.byteLength(html, 'utf8')}`);
   assert.ok(Buffer.byteLength(idxHtml, 'utf8') < 2_000_000, `index.html too large: ${Buffer.byteLength(idxHtml, 'utf8')}`);
@@ -378,6 +379,40 @@ check('Chaos keeps map triggers local and charges each kind only on matching ser
   assert.equal(out.at(-1).t,'trap');
   receive({t:'trap',trapId:'t1'});
   assert.equal(fired,1);
+});
+
+check('Cup puzzle isolation: another runner cannot permanently lock the 1-6 waiting gate or consume a key',()=>{
+  for(const id of ['1-6','3-4','2-8']){
+    const g=new T.GameEngine();
+    g.loadLevel(T.ALL_LEVELS.find(l=>l.id===id));
+    const t=g.traps.find(o=>['patience_gate','true_key','flee_item'].includes(o.type));
+    assert.ok(t && !T.CUP_HAZARDS.has(t.type));
+    g.fireRemoteTrap(t.id,'Runner');
+    assert.equal(t.triggered,false,id);
+    if(id==='1-6'){
+      Object.assign(g.player,{x:t.x-23,y:424,vx:0,vy:0,onGround:true});
+      for(let n=0;n<220;n++)T.updateTraps(g,1/60,{});
+      assert.ok(!t.solid && t.triggered);
+    }
+  }
+});
+check('Five mode cards, isolated board times, same-stage wipe filter and tournament reset',()=>{
+  const app=new T.TrustNothingApp(),mp=app.mp;
+  assert.equal(new Set(['coop_ghost','shared_fate','chaos','director','tournament'].map(m=>app._modeRules(m))).size,5);
+  let hits=0;
+  mp.you={id:'b'};mp.onTeamWipe=()=>hits++;
+  const send=o=>mp._handleMessage(JSON.stringify(o));
+  send({t:'team_wipe',byId:'a',affected:['c']});
+  send({t:'team_wipe',byId:'a',affected:['b','c']});
+  assert.equal(hits,1);
+  mp.onRemoteClear=mp.onRoster=()=>{};
+  for(const [time,deaths] of [[8,2],[9,0],[8,1]])send({t:'clear',name:'J',levelId:'1-1',time,deaths});
+  assert.equal(mp.records.length,1);assert.equal(mp.records[0].deaths,1);
+  send({t:'tournament_start',stages:['1-4','1-7','1-6'],idx:0});
+  mp.tournamentCharges=0;
+  send({t:'tournament_start',stages:['1-4','1-7','1-6'],idx:1});
+  assert.equal(mp.chargesFor('missile'),1);
+  send({t:'mode',mode:'coop_ghost'});assert.equal(mp.tournament,null);
 });
 
 check('GameEngine shared traps and remote pranks work without re-broadcast loops', () => {
@@ -729,6 +764,18 @@ check('InputManager.bindFloatingJoystick snaps origin, triggers autoSprint at >=
   im.bindFloatingJoystick(zone, base, knob);
   im.bindActionButton(jump, 'jump');
 
+  zone.dispatch('pointerdown',{pointerId:8,clientX:3,clientY:699});
+  assert.equal(im.touchState.left,false,'the first edge touch is neutral');
+  zone.dispatch('pointermove',{pointerId:8,clientX:3,clientY:820});
+  assert.equal(im.touchAutoSprint,false,'vertical drags never sprint');
+  im.settings.touchSprint=false;
+  zone.dispatch('pointermove',{pointerId:8,clientX:113,clientY:820});
+  assert.equal(im.touchAutoSprint,false);
+  assert.equal(im.touchState.right,true);
+  zone.dispatch('pointercancel',{pointerId:8});
+  assert.equal(im.touchState.right,false);
+  im.settings.touchSprint=true;
+
   assert.equal(base.classList.contains('is-idle'), true, 'Should start idle');
   // Touch near left side of zone to verify dynamic origin snap
   zone.dispatch('pointerdown', { pointerId: 10, clientX: 60, clientY: 755 });
@@ -840,7 +887,7 @@ check('MultiplayerClient roster updates all mp.you fields and sendPosition flush
 
 check('Cloudflare Worker excludes closing socket on host migration and resets tournament deaths', () => {
   const worker = fs.readFileSync(path.join(ROOT, 'multiplayer/src/index.js'), 'utf8');
-  assert.ok(worker.includes("version: '3.7.0'"), 'Worker health version should be 3.7.0');
+  assert.ok(worker.includes("version: '3.8.0'"), 'Worker health version should be 3.8.0');
   assert.ok(worker.includes('_getActiveSockets(excludeWs = null)'), 'Worker must filter closing sockets');
   assert.ok(worker.includes('this._broadcastRoster(ws)'), 'webSocketClose/Error must exclude closing socket');
   assert.ok(worker.includes('m.deaths = 0;'), 'tournament_start must reset player deaths');
@@ -1635,6 +1682,10 @@ check('Director race keeps host in lobby and sends one attack per cooldown to ru
   send(host,'direct');
   assert.equal(runner.inbox.length,1);
   data.directorReady='1';
+  send(host,'direct');
+  assert.equal(host.inbox.pop().reason,'target');
+  send(runner,'pos');
+  host.inbox.length=0;
   send(runner,'direct');
   send(host,'direct');
   send(host,'direct');
@@ -1863,6 +1914,50 @@ check('2-6 lower fork: fake door returns to stump and ground door still bites',(
   }
 });
 
+check('Thumb deck bounds, response preferences, and migrated guard defaults',()=>{
+  const old=T.validateAndMigrateSave({version:3,unlockedLevel:1,settings:{}});
+  assert.equal(old.settings.guardRestart,true);
+  const prefs=T.validateAndMigrateSave({version:3,unlockedLevel:1,settings:{touchSensitivity:5,touchLift:98,touchSprint:false,guardRestart:false}}).settings;
+  assert.equal(prefs.touchSensitivity,1.6);assert.equal(prefs.touchLift,44);
+  assert.equal(prefs.guardRestart,false);assert.equal(prefs.touchSprint,false);
+  for(const [w,h] of [[320,568],[390,844],[568,320],[667,375],[844,390],[932,430],[768,1024]]){
+    for(const size of [.7,1,1.5]){
+      const f=T.thumbFit(w,h,h>w,{...prefs,touchSize:size});
+      assert.ok(f.wing>=110&&f.key>=72&&f.key<f.wing);
+      if(h<w)assert.ok(w-2*f.wing>=332);
+    }
+  }
+});
+check('118 individually scored courses: private state, independent choices, no editor ID spoofing',()=>{
+  const list=[...T.ALL_LEVELS,...Array.from({length:50},(_,i)=>T.archiveStage(i)),...T.MID_ROUTES.map((_,i)=>T.midStage(i)),...T.LONG_ROUTES.map((_,i)=>T.longStage(i))];
+  assert.equal(new Set(list.map(l=>l[T.GAMBIT].title)).size,118);
+  assert.equal(new Set(list.map(l=>l[T.GAMBIT].play)).size,118);
+  for(const lv of list){
+    const g=new T.GameEngine();g.loadLevel(lv);
+    assert.equal(g.gambit.script,T.GAMBITS[lv.id]);
+    g.gambit.put('key',230);g.gambit.seen.demo=1;
+    const c=g.cloneState();c.gambit.props[0].x++;c.gambit.seen.demo=2;
+    assert.equal(g.gambit.props[0].x,230);assert.equal(g.gambit.seen.demo,1);
+    g.resetLevel();assert.equal(g.gambit.props.length,0);assert.equal(g.gambit.seen.demo,undefined);
+  }
+  const custom=new T.GameEngine();custom.loadLevel(JSON.parse(JSON.stringify(list[0])));assert.equal(custom.gambit,null);
+});
+check('Orchard fruit, vault refund and return arrows require the matching decisions',()=>{
+  const visit=(id,steps)=>{
+    const g=new T.GameEngine();g.loadLevel(T.ALL_LEVELS.find(l=>l.id===id));
+    for(const [x,dir,unlock] of steps){
+      if(unlock){g.exitLocked=false;g.exitPos.x=64;}
+      g.player.x=x-10;g.player.vx=dir*155;
+      g.gambit.tick(g,1/60,{left:dir<0,right:dir>0});
+    }
+    return g.gambit;
+  };
+  assert.ok(!visit('1-3',[[780,-1],[702,-1],[631,-1]]).seen.greed);
+  assert.ok(visit('1-3',[[780,-1],[702,-1],[737,1]]).props.some(p=>p.kind==='saw'));
+  assert.ok(!visit('3-4',[[510,-1]]).seen.refund);
+  assert.ok(visit('3-4',[[710,1,true],[510,-1]]).seen.refund);
+  assert.ok(visit('4-8',[[540,1],[1154,1,true],[902,-1],[918,1]]).seen.argue);
+});
 check('100 stages clear with grounded jump presses and no air charges spent',()=>{
   const routes=JSON.parse(fs.readFileSync(path.join(ROOT,'scripts/grounded-routes.json'),'utf8'));
   const levels=[...T.ALL_LEVELS,...Array.from({length:50},(_,i)=>T.archiveStage(i))];
@@ -1879,6 +1974,7 @@ check('100 stages clear with grounded jump presses and no air charges spent',()=
       prev=down;
     }
     assert.ok(g.cleared,lv.id);
+    assert.ok(Object.keys(g.gambit.seen).length>0,'unseen scene: '+lv.id);
   }
 });
 
@@ -3351,7 +3447,7 @@ check('V4.1.2: SoundEngine bus/limiter graph, on-demand voice fetch retry, chapt
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8'));
   assert.ok(manifest.description.includes('82'), 'manifest description should mention 82 traps');
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  assert.ok(sw.includes("trust-nothing-v4-9-1"), 'sw.js should bump cache to trust-nothing-v4-9-1');
+  assert.ok(sw.includes("trust-nothing-v4-10-0"), 'sw.js should bump cache to trust-nothing-v4-10-0');
   assert.ok(sw.includes('.mp3'), 'sw.js should cache .mp3 audio bank clips');
 });
 

@@ -328,6 +328,10 @@ function drawSkyway(c,g,W,H,settings,quality){
       c.font='bold 13px monospace';c.textAlign='center';c.fillStyle=cream;c.fillText(label,0,0);
     });
   }
+  if(at>2470&&at<3240){
+    if(!s.events.lookBack)door(2870,360,true,'SAVE');
+    else if(s.events.lookBack<1.25)door(2870,360-s.events.lookBack*210,true,'?');
+  }
   if(!s.events.paint||s.events.paint<.65)door(4650,390-(s.events.paint||0)**2*1300,true);
   if(s.stop<3&&!(s.events.fold>.28))door(5610,360-(s.events.fold||0)**2*1600,false);
   const bell=SKY_BELL;

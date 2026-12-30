@@ -17,7 +17,7 @@ function kilnStage(){
     hintEn:'Bait the cracked bricks. Walk under low teeth. Blue arrows flip gravity, red switches save. Chase the runaway door!',
     width:w,height:h,tiles,traps:[scareAt('hatch',2175,252,1),scareAt('bite',4125,356,2)],spawn:{x:280,y:424},exit:{x:4330,y:402,w:38,h:48}});
   lv[KILN]=true;
-  return lv;
+  return scoreGambit(lv);
 }
 function resetKiln(g){
   const stop=g.kiln?.stop||0;

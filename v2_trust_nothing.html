@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
-  <title>別相信任何東西 V4.9.1 | Trust Nothing</title>
+  <title>別相信任何東西 V4.10.0 | Trust Nothing</title>
   <style>
     :root {
       color-scheme: dark;
@@ -2212,6 +2212,158 @@
 @media(prefers-reduced-motion:reduce){
   #app.tn-arcade button:hover:not(:disabled){transform:none}
 }
+/* Arcade thumb deck. Physical hit boxes, not CSS transforms, own the geometry. */
+#app #game-root[data-touch-active=true] {
+  --thumb-wing:132px; --thumb-key:84px; --thumb-lift:0px;
+  --aux:44px; --key-gap:8px;
+}
+#app #game-root[data-touch-active=true][data-touch-layout=docked][data-orientation=landscape] {
+  grid-template-columns:calc(var(--thumb-wing) + var(--safe-left)) minmax(0,1fr) calc(var(--thumb-wing) + var(--safe-right));
+}
+#app #game-root[data-touch-active=true][data-touch-layout=docked] .tn-touch-dock {
+  min-width:0; min-height:0; padding-inline:6px; align-items:center;
+  padding-bottom:calc(12px + var(--safe-bottom) + var(--thumb-lift));
+  background-image:radial-gradient(#353362 1px,transparent 1px);
+  background-size:8px 8px;
+}
+#app #game-root[data-touch-active=true][data-touch-layout=docked][data-orientation=landscape] .tn-touch-dock {
+  justify-content:flex-end; padding-top:3px; overflow:visible;
+}
+#app #game-root[data-touch-active=true][data-touch-layout=docked][data-orientation=landscape]:not([data-touch-swapped=true]) #touch-left-dock,
+#app #game-root[data-touch-active=true][data-touch-layout=docked][data-orientation=landscape][data-touch-swapped=true] #touch-right-dock {
+  padding-left:calc(6px + var(--safe-left));
+}
+#app #game-root[data-touch-active=true][data-touch-layout=docked][data-orientation=landscape]:not([data-touch-swapped=true]) #touch-right-dock,
+#app #game-root[data-touch-active=true][data-touch-layout=docked][data-orientation=landscape][data-touch-swapped=true] #touch-left-dock {
+  padding-right:calc(6px + var(--safe-right));
+}
+#app #game-root[data-touch-active=true][data-touch-layout=docked][data-orientation=portrait] .tn-touch-dock{
+  justify-content:center; padding-top:10px; min-height:calc(155px + var(--safe-bottom) + var(--thumb-lift));
+}
+#app #game-root[data-touch-active=true][data-touch-layout=floating] .tn-touch-dock{
+  width:min(43vw,178px); bottom:calc(12px + var(--safe-bottom) + var(--thumb-lift));
+  justify-content:center;
+}
+#app #game-root[data-touch-active=true] :is(#thumb-arc,#floating-joy-zone,#tc-dpad) {
+  width:100%;max-width:202px;transform:none;min-width:0;margin:0;touch-action:none;
+  -webkit-touch-callout:none;user-select:none;-webkit-user-select:none;
+}
+#app #game-root[data-touch-active=true] #thumb-arc {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:var(--key-gap);height:auto;align-items:center;justify-items:center;pointer-events:none;
+}
+#app #game-root[data-touch-active=true] #thumb-arc .tc-ctx-row {display:contents}
+#app #game-root[data-touch-active=true] #thumb-arc button{
+  pointer-events:auto;position:relative;inset:auto;margin:0;min-width:0;
+  width:var(--aux);height:var(--aux);padding:0;line-height:1;touch-action:none;
+}
+#app #game-root[data-touch-active=true] #thumb-arc button.btn-context:not(.is-visible){display:none}
+#app #game-root[data-touch-active=true] #thumb-arc button::after {inset:0}
+#app #game-root[data-touch-active=true] #thumb-arc #tc-mini-restart {
+  order:1;flex-direction:column;font-size:19px;gap:1px;color:#dad6f9;
+}
+#app #game-root[data-touch-active=true] #tc-mini-restart:first-of-type:last-of-type {justify-self:center}
+#app #game-root[data-touch-active=true] #thumb-arc:not(:has(.is-visible)) #tc-mini-restart{grid-column:span 2}
+#app #game-root[data-touch-active=true] #thumb-arc #tc-mini-prank {order:2;background:#882049;border-color:#ffa67f}
+#app #game-root[data-touch-active=true] #thumb-arc #tc-mini-prank .tc-badge{
+  top:0;right:0;min-width:15px;height:15px;line-height:15px;padding:0;border:0;font:700 12px monospace;
+}
+#app #game-root[data-touch-active=true] #thumb-arc #tc-jump {
+  grid-column:1/-1;order:3;align-self:end;flex-direction:column;
+  width:min(100%,var(--thumb-key));height:var(--thumb-key);font-size:28px;gap:2px;
+}
+#app #game-root[data-touch-active=true] #thumb-arc button small {font:700 11px/1.15 var(--font,monospace);letter-spacing:.03em}
+#app #game-root[data-touch-active=true] #tc-jump .air-dot {top:8px;bottom:auto;left:auto;right:8px;transform:none;width:8px;height:8px}
+#app #game-root[data-touch-active=true] #tc-jump.air-spent .air-dot {opacity:.3}
+#app #game-root[data-touch-active=true] #tc-mini-restart.is-holding::before{
+  content:"";position:absolute;inset:auto 3px 2px;height:5px;background:#ffcb66;transform-origin:left;
+  animation:charge-reset 380ms linear both;
+}
+@keyframes charge-reset{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+#app #game-root[data-touch-active=true] #tc-dpad {
+  display:flex;align-items:center;justify-content:center;gap:6px;height:var(--thumb-key);
+}
+#app #game-root[data-touch-active=true] #tc-dpad .tn-tc-btn {
+  min-width:44px;width:calc(50% - 3px);max-width:80px;height:min(82px,var(--thumb-key));
+  padding:0;font-size:23px;color:#a8fff5;touch-action:none;
+}
+#app #game-root[data-touch-active=true] #floating-joy-zone {
+  height:calc(var(--thumb-key) + 34px);max-height:166px;
+}
+#app #game-root[data-touch-active=true] .joystick-base {
+  width:min(100%,calc(var(--thumb-key) + 18px));height:auto;aspect-ratio:1;
+  background:#11152fe6;border:2px solid #6965a4;box-shadow:inset 0 0 0 5px #181837,inset 0 0 0 7px #34355d;
+}
+#app #game-root[data-touch-active=true] .joystick-base.is-active {opacity:1;border-color:#4dd7d3}
+#app #game-root[data-touch-active=true] .joystick-base.is-sprinting {border-color:#ffca69}
+#app #game-root[data-touch-active=true] .joystick-knob {
+  background:#257d93;box-shadow:inset 0 5px #54dacc,inset 0 -6px #144865; border:2px solid #83f5ef;
+}
+#app #game-root[data-touch-active=true] .joystick-base.is-sprinting .joystick-knob{
+  background:#c67739;box-shadow:inset 0 5px #fbb755,inset 0 -6px #834533;border-color:#ffdc80;
+}
+#app #game-root[data-touch-active=true][data-touch-layout=floating] #thumb-arc {pointer-events:none}
+#app #game-root[data-touch-active=true][data-orientation=landscape] #mp-quick-drawer {
+  left:50%;right:auto;transform:translateX(-50%);width:min(378px,calc(100vw - 2 * var(--thumb-wing) - 18px));
+  max-height:calc(100dvh - 18px - var(--safe-top) - var(--safe-bottom));bottom:calc(9px + var(--safe-bottom));
+}
+#app #game-root[data-touch-active=true] #mp-quick-drawer .tn-atk-card {min-width:0;min-height:61px}
+#app #game-root[data-touch-active=true] #mp-quick-drawer .tn-atk-text b {white-space:normal;overflow-wrap:anywhere}
+#app #game-root[data-touch-active=true] #mp-quick-drawer .tn-drawer-target{max-width:65%;min-width:0;overflow:hidden;text-overflow:ellipsis}
+#app #game-root[data-touch-active=true] #mp-quick-drawer .tn-drawer-energy {font-size:12px;flex-shrink:0}
+#app #game-root[data-touch-active=true] #mp-quick-drawer .tn-drawer-em-row{display:none}
+#app #game-root[data-touch-active=true] #mp-ingame-bar{flex-direction:row;align-items:center;max-width:100%;overflow:visible}
+#app #game-root[data-touch-active=true] .tn-mp-bar-actions{min-width:0;max-width:52%;overflow:auto}
+#app #game-root[data-touch-active=true] .tn-mp-bar-actions .tn-btn {min-height:34px}
+#app #game-root[data-touch-active=true] .tn-mp-bar-left{min-width:0}
+#app #game-root[data-touch-active=true] .tn-hud-right .tn-btn {min-height:40px;min-width:40px}
+#app #game-root[data-touch-active=true] .tn-hud-center {flex-shrink:0}
+#app #game-root[data-touch-active=true] .tn-hud-pill {font-variant-numeric:tabular-nums}
+#app #game-root[data-touch-active=true] .tn-hud-more-menu.open {
+  max-height:calc(100dvh - var(--safe-top) - var(--safe-bottom) - 22px);overflow:auto;overscroll-behavior:contain;
+}
+#app #game-root[data-touch-active=true] .tn-hud-more-menu.open button {min-height:44px}
+#app #game-root[data-touch-active=true][data-small-wing=true] {--key-gap:6px}
+#app #game-root[data-touch-active=true][data-small-wing=true] #thumb-arc:has(#tc-mini-prank.is-visible) :is(#tc-context-hint,#tc-mini-emote){display:none}
+#app #game-root[data-touch-active=true][data-orientation=portrait] #thumb-arc:has(#tc-mini-prank.is-visible) :is(#tc-context-hint,#tc-mini-emote){display:none}
+#app #game-root[data-touch-active=true][data-orientation=portrait] #thumb-arc #tc-mini-restart {justify-self:center}
+@media(max-height:360px) and (orientation:landscape){
+  #app #game-root[data-touch-active=true] #thumb-arc #tc-jump{height:min(77px,var(--thumb-key))}
+  #app #game-root[data-touch-active=true] #thumb-arc:has(#tc-mini-emote.is-visible) #tc-context-hint{display:none}
+  #app #game-root[data-touch-active=true] #mp-quick-drawer .tn-atk-text small{display:none}
+}
+@media(max-width:500px){
+  #app #game-root[data-touch-active=true] .tn-hud{gap:4px}
+  #app #game-root[data-touch-active=true] .tn-hud-right {gap:4px}
+  #app #game-root[data-touch-active=true] .tn-hud-pill{font-size:12px;padding:4px 5px}
+  #app #game-root[data-touch-active=true] .tn-hud-left{min-width:44px}
+  #app #game-root[data-touch-active=true] #mp-bar-sync{max-width:94px;overflow:hidden;text-overflow:ellipsis}
+  #app #game-root[data-touch-active=true] .tn-mp-mode-chip{display:none}
+  #app #game-root[data-touch-active=true] #mp-quick-drawer {bottom:calc(var(--safe-bottom) + 8px);max-height:calc(100dvh - 100px)}
+}
+body[data-platform=mobile] :is(#settings-body,#mp-body) :is(select,input:not([type=range],[type=checkbox])) {font-size:16px;min-height:44px}
+body[data-platform=mobile] #mp-body :is(.tn-btn,.tn-select) {min-height:42px}
+body[data-platform=mobile] #mp-body .tn-mp-card {min-width:0}
+body[data-platform=mobile] #mp-body .tn-mp-player {overflow-wrap:anywhere;gap:8px}
+body[data-platform=mobile] #settings-body .tn-set-row label {display:inline-flex;align-items:center;min-height:42px;gap:6px}
+body[data-platform=mobile] #settings-body input[type=range] {height:34px;width:100%}
+body[data-platform=mobile] #settings-body .tn-set-group {min-width:0}
+body[data-platform=mobile] #settings-body .tn-set-group select {max-width:100%}
+#mp-rules {padding:10px 12px;border-left:3px solid #74e5ce;background:#161730;color:#d6f7eb;line-height:1.55;max-width:980px;margin:0 auto 9px;text-align:left}
+#mp-direct-status:not(:empty) {color:#ffdc80;font:700 14px monospace}
+#thumb-lab {
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"status status" "move jump";
+  align-items:center;justify-items:center;gap:6px;padding:10px 12px;border:2px solid #494771;
+  background:repeating-linear-gradient(0deg,#14132b 0 3px,#101028 3px 4px);touch-action:none;
+}
+#thumb-lab.swapped{grid-template-areas:"status status" "jump move"}
+.lab-status{grid-area:status;display:flex;justify-content:space-between;gap:6px;width:100%;font-size:13px;color:#d9d5f4}
+.lab-status output {color:#62edd8;font-weight:bold}
+.lab-stick,.lab-arrows{grid-area:move;position:relative;width:100%;height:92px;display:flex;align-items:center;justify-content:center;gap:6px}
+.lab-stick .joystick-base{height:82px;width:82px}
+#thumb-lab button{min-height:56px;min-width:44px;padding:6px;background:#3b3467;border:2px solid #9388cf;color:#ffeed7;font-weight:800;touch-action:none}
+#thumb-lab .lab-jump{grid-area:jump;background:#a03558;border-color:#fb956e;width:min(100%,96px)}
+#thumb-lab button.is-pressed{background:#106b6b;color:white}
   </style>
 </head>
 <body>
@@ -2422,7 +2574,7 @@ function bossStage(index) {
     spawn:{x:342,y:330},exit:{x:626,y:342,w:36,h:48}
   });
   lv.warden = index;
-  return lv;
+  return scoreGambit(lv);
 }
 function bossZones(type,x,vx,round) {
   const lane = (cx,w=84) => ({x:cx-w/2,y:30,w,h:360});
@@ -2487,7 +2639,7 @@ function drawWarden(ctx,g,reduced) {
 const TRANSLATIONS = {
   'zh-TW': {
     title: '別相信任何東西',
-    subtitle: 'TRUST NOTHING · V4.9.1',
+    subtitle: 'TRUST NOTHING · V4.10.0',
     tagline: '每一塊地板都在說謊，連旁白也在等你犯錯',
     play: '開始遊戲',
     continue: '繼續遊戲',
@@ -2682,8 +2834,8 @@ const TRANSLATIONS = {
     mpPrankMissile: '🚀飛彈',
     mpPrankSent: '已對好友施放惡作劇：',
     mpPrankReceived: '對你使壞：',
-    mpModeSharedFate: '命運共同體（一人死全員團滅＋戰犯統計）',
-    mpModeTournament: '三關積分錦標賽（倒數開跑＋惡作劇幹擾）',
+    mpModeSharedFate: '命運共同體（同關連坐＋責任統計）',
+    mpModeTournament: '三關積分錦標賽（連動攻擊＋道具干擾）',
     mpReady: '準備開戰',
     mpReadyOn: '已準備 ✓',
     mpRaceStart: '🏁 3-2-1 同步開跑',
@@ -2791,7 +2943,7 @@ const TRANSLATIONS = {
   },
   en: {
     title: 'Trust Nothing',
-    subtitle: '別相信任何東西 · V4.9.1',
+    subtitle: '別相信任何東西 · V4.10.0',
     tagline: 'Every floor lies — and the narrator is rooting against you.',
     play: 'Play Game',
     continue: 'Continue',
@@ -2986,7 +3138,7 @@ const TRANSLATIONS = {
     mpPrankMissile: '🚀Missile',
     mpPrankSent: 'Sent prank to friends: ',
     mpPrankReceived: 'pranked you: ',
-    mpModeSharedFate: 'Shared Fate (One Dies = Team Wipe)',
+    mpModeSharedFate: 'Shared Fate (Same-stage wipe + blame)',
     mpModeTournament: '3-Stage Tournament (Scored + Pranks)',
     mpReady: 'Ready Up',
     mpReadyOn: 'Ready ✓',
@@ -3190,6 +3342,10 @@ function createDefaultSettings() {
     skin: '',
     cameraZoom: 1.55,
     touchSize: 1.0,
+    touchSensitivity: 1,
+    touchSprint: true,
+    guardRestart: true,
+    touchLift: 0,
     touchOpacity: 0.85,
     touchControlMode: 'joystick',
     touchLayout: 'docked',
@@ -3366,6 +3522,10 @@ function validateAndMigrateSave(raw) {
     skin: ['#fbbf24','#2dd4bf','#c4b5fd'].includes(sRaw.skin) ? sRaw.skin : '',
     cameraZoom: clamp(sRaw.cameraZoom, 1.0, 2.0, 1.55),
     touchSize: clamp(sRaw.touchSize, 0.7, 1.5, 1.0),
+    touchSensitivity: clamp(sRaw.touchSensitivity,.7,1.6,1),
+    touchSprint: sRaw.touchSprint!==false,
+    guardRestart: sRaw.guardRestart!==false,
+    touchLift: clamp(sRaw.touchLift,0,44,0),
     touchOpacity: clamp(sRaw.touchOpacity, 0.2, 1.0, 0.85),
     touchControlMode: sRaw.touchControlMode === 'dpad' ? 'dpad' : 'joystick',
     touchLayout: sRaw.touchLayout === 'floating' ? 'floating' : 'docked',
@@ -3719,6 +3879,7 @@ class InputManager {
     this._dpadPointerId = null;
     for (const set of this._btnPointers.values()) set.clear();
     this.pendingJumpPress = false;
+    this.prevJump = false;
     for (const reset of this._touchResetters) {
       try { reset(); } catch {}
     }
@@ -3874,56 +4035,28 @@ class InputManager {
 
     const updateFromEvent = (e) => {
       const baseW = getBaseDim();
-      const maxR = Math.max(24, baseW * 0.4);
+      // Use a horizontal travel radius, not the distance of a diagonal swipe.
+      // The virtual pivot follows the thumb even at a screen edge; only the
+      // painted base is clamped. A press at either edge must begin neutral.
+      const maxR = Math.max(22,baseW*.4/(this.settings.touchSensitivity||1));
       let dx = e.clientX - this._joyOriginX;
-      let dy = e.clientY - this._joyOriginY;
-      let dist = Math.hypot(dx, dy);
-      if (followCenter && dist > maxR) {
-        const shift = dist - maxR;
-        let nextOx = this._joyOriginX + (dx / dist) * shift;
-        let nextOy = this._joyOriginY + (dy / dist) * shift;
-        const rect = zoneEl.getBoundingClientRect?.();
-        if (clampToZone && rect && rect.width > 0 && rect.height > 0) {
-          const half = baseW * 0.5;
-          const minX = rect.left + Math.min(half, rect.width * 0.5);
-          const maxX = rect.left + Math.max(rect.width - half, rect.width * 0.5);
-          const minY = rect.top + Math.min(half, rect.height * 0.5);
-          const maxY = rect.top + Math.max(rect.height - half, rect.height * 0.5);
-          nextOx = Math.max(minX, Math.min(maxX, nextOx));
-          nextOy = Math.max(minY, Math.min(maxY, nextOy));
-          baseEl.style.left = `${nextOx - rect.left}px`;
-          baseEl.style.top = `${nextOy - rect.top}px`;
-        }
-        this._joyOriginX = nextOx;
-        this._joyOriginY = nextOy;
-        dx = e.clientX - this._joyOriginX;
-        dy = e.clientY - this._joyOriginY;
-        dist = Math.hypot(dx, dy);
+      if (followCenter && Math.abs(dx)>maxR) {
+        dx=Math.sign(dx)*maxR;
+        this._joyOriginX=e.clientX-dx;
+        const rect=zoneEl.getBoundingClientRect();
+        const half=Math.min(rect.width,baseW)/2;
+        baseEl.style.left=Math.max(half,Math.min(rect.width-half,this._joyOriginX-rect.left))+'px';
       }
-      if (dist > maxR) {
-        dx = (dx / dist) * maxR;
-        dy = (dy / dist) * maxR;
-      }
-
-      knobEl.style.transform = `translate3d(calc(-50% + ${dx.toFixed(1)}px), calc(-50% + ${dy.toFixed(1)}px), 0)`;
-
-      const nx = dx / maxR;
-      const ny = dy / maxR;
-      const mag = Math.hypot(nx, ny);
-      let moveX = 0;
-      let moveY = 0;
-      let sprint = false;
-      if (mag >= deadzone) {
-        const scaled = (mag - deadzone) / (1 - deadzone);
-        moveX = (nx / mag) * scaled;
-        moveY = (ny / mag) * scaled;
-        sprint = mag >= sprintThreshold;
-      }
+      const nx=Math.max(-1,Math.min(1,dx/maxR));
+      const moveX=Math.sign(nx)*Math.max(0,(Math.abs(nx)-deadzone)/(1-deadzone));
+      const moveY=Math.max(-1,Math.min(1,(e.clientY-this._joyOriginY)/maxR));
+      const sprint=this.settings.touchSprint!==false && Math.abs(nx)>=sprintThreshold-(this.touchAutoSprint?.1:0);
+      knobEl.style.transform='translate3d(calc(-50% + '+(nx*baseW*.27).toFixed(1)+'px),calc(-50% + '+(moveY*baseW*.07).toFixed(1)+'px),0)';
       this.touchAxis.x = moveX;
       this.touchAxis.y = moveY;
       this.touchAutoSprint = sprint;
-      const isLeft = moveX < -axisThreshold;
-      const isRight = moveX > axisThreshold;
+      const isLeft = moveX < -axisThreshold*(this.touchState.left?.55:1);
+      const isRight = moveX > axisThreshold*(this.touchState.right?.55:1);
       const nextDir = isRight ? 1 : isLeft ? -1 : 0;
       if (nextDir !== 0 && prevDir !== 0 && nextDir !== prevDir && onDirectionChange) {
         onDirectionChange(nextDir);
@@ -3958,8 +4091,8 @@ class InputManager {
         lx = Math.max(minX, Math.min(maxX, lx));
         ly = Math.max(minY, Math.min(maxY, ly));
       }
-      this._joyOriginX = rect.left + lx;
-      this._joyOriginY = rect.top + ly;
+      this._joyOriginX = e.clientX;
+      this._joyOriginY = e.clientY;
       baseEl.classList.remove('is-idle');
       baseEl.classList.add('is-active');
       baseEl.style.left = `${lx}px`;
@@ -4090,6 +4223,36 @@ class InputManager {
     btnEl.addEventListener('pointerup', release);
     btnEl.addEventListener('pointercancel', release);
     btnEl.addEventListener('lostpointercapture', release);
+  }
+
+  bindRestart(btn, fire, hint) {
+    let id=null, timer=null, done=false;
+    const cancel=()=>{
+      clearTimeout(timer);timer=null;id=null;
+      btn.classList.remove('is-holding');
+    };
+    this._touchResetters.push(cancel);
+    btn.addEventListener('contextmenu',e=>e.preventDefault());
+    btn.addEventListener('pointerdown',e=>{
+      if(id!==null||e.button>0)return;
+      e.preventDefault();id=e.pointerId;done=false;
+      try{btn.setPointerCapture(id);}catch{}
+      if(this.settings.guardRestart===false)return;
+      btn.classList.add('is-holding');
+      timer=setTimeout(()=>{done=true;btn.classList.remove('is-holding');fire();},380);
+    });
+    btn.addEventListener('pointermove',e=>{
+      if(id!==e.pointerId)return;
+      const r=btn.getBoundingClientRect();
+      if(e.clientX<r.left-6||e.clientX>r.right+6||e.clientY<r.top-6||e.clientY>r.bottom+6)cancel();
+    });
+    btn.addEventListener('pointerup',e=>{
+      if(e.pointerId!==id)return;
+      cancel();
+      if(!done)(this.settings.guardRestart===false?fire:hint)();
+    });
+    for(const ev of ['pointercancel','lostpointercapture'])btn.addEventListener(ev,e=>{if(id===e.pointerId)cancel();});
+    btn.addEventListener('click',e=>{if(e.detail===0)fire();});
   }
 
   startRebind(action, cb) {
@@ -5679,6 +5842,10 @@ function initTrapState(spec) {
     path: spec.path ? spec.path.map((pt) => ({ ...pt })) : null
   };
 }
+// Only traps whose remote transition is complete are shared. Setting the
+// "triggered" bit on a local puzzle can otherwise leave its solid gate shut.
+const CUP_HAZARDS=new Set(['hidden_spike','jump_triggered_spike','chain_spike','falling_spike',
+  'offscreen_missile','falling_text','fake_countdown','fake_victory','rebel_sign','mimic_cloud']);
 function triggerTrap(trap, engine) {
   if(trap.delayTimer>0)return;
   if (trap.delay > 0 && trap.delayTimer < 0 && !trap.triggered) {
@@ -7562,6 +7729,7 @@ class MultiplayerClient {
     this.onRaceStart = opts.onRaceStart || (() => {});
     this.onTeamWipe = opts.onTeamWipe || (() => {});
     this.onDirectorPromotion = opts.onDirectorPromotion || (() => {});
+    this.onDirectorResult = opts.onDirectorResult || (() => {});
     this.onPrankFeed = opts.onPrankFeed || (() => {});
     this.onShotResult = opts.onShotResult || (() => {});
     this.onTournamentEnd = opts.onTournamentEnd || (() => {});
@@ -7708,6 +7876,7 @@ class MultiplayerClient {
     this.ready = false;
     this.remoteStates.clear();
     this._resetShots();
+    this.directorReadyAt = 0;
     if (!silent) this._setStatus('disconnected');
     else this.status = 'disconnected';
   }
@@ -7875,9 +8044,16 @@ class MultiplayerClient {
       }
       case 'director_ack':
         this.directorReadyAt = Date.now()+5000;
+        this.onDirectorResult(msg);
+        this.onRoster(this);
+        break;
+      case 'director_wait':
+        this.directorReadyAt = Date.now()+(msg.ms||0);
+        this.onDirectorResult(msg);
         this.onRoster(this);
         break;
       case 'tournament_start': {
+        this.tournamentCharges = 1;
         this.mode = 'tournament';
         this.tournament = { active: true, stages: msg.stages || [], idx: msg.idx || 0 };
         this.roomLevelId = msg.levelId || this.roomLevelId;
@@ -7891,10 +8067,13 @@ class MultiplayerClient {
         break;
       }
       case 'team_wipe': {
+        if (msg.affected && msg.byId !== this.you?.id && !msg.affected.includes(this.you?.id)) break;
         this.onTeamWipe(msg);
         break;
       }
       case 'mode': {
+        this.tournament = null;
+        this.directorReadyAt = 0;
         this.mode = msg.mode;
         this.onRoster(this);
         break;
@@ -7922,12 +8101,11 @@ class MultiplayerClient {
           rs.bubble = msg.place ? `#${msg.place} 🏁 ${msg.time}s` : `🏁 ${msg.time}s`;
           rs.bubbleTimer = 2.6;
         }
-        this.records.unshift({
-          player_name: msg.name,
-          level_id: msg.levelId,
-          best_time: msg.time,
-          deaths: msg.deaths
-        });
+        const previous=this.records.find(r=>r.player_name===msg.name && r.level_id===msg.levelId);
+        if(!previous || msg.time<previous.best_time || (msg.time===previous.best_time && msg.deaths<previous.deaths)){
+          if(previous)this.records.splice(this.records.indexOf(previous),1);
+          this.records.unshift({player_name:msg.name,level_id:msg.levelId,best_time:msg.time,deaths:msg.deaths});
+        }
         if (this.records.length > 20) this.records.length = 20;
         this.onRemoteClear(msg);
         break;
@@ -7974,7 +8152,7 @@ class MultiplayerClient {
       if (this.you && p.id === this.you.id) continue;
       const rs = this.remoteStates.get(p.id);
       if (rs) {
-        if ((this.mode === 'director' && p.isHost) || rs.levelId !== p.levelId) {
+        if ((this.mode === 'director' && p.isHost) || rs.levelId !== p.levelId || (p.playing===false && rs.alive)) {
           this.remoteStates.delete(p.id);
           continue;
         }
@@ -8074,7 +8252,7 @@ class MultiplayerClient {
   direct(kind) {
     if (!this.isConnected() || this.mode !== 'director' || !this.you?.isHost ||
         Date.now() < (this.directorReadyAt || 0)) return false;
-    return this._send({t:'direct',kind});
+    return this._send({t:'direct',kind,feedback:true});
   }
 
   sendTournamentStart(stages = ['1-2', '2-5', '3-7']) {
@@ -8244,25 +8422,28 @@ function pincer(x,end,floor,delay,style,front){
   return {x,end,floor,delay,style,front,dir:Math.sign(end-x)};
 }
 function storyPincers(lv){
-  // Use an actual landing strip, not an arbitrary rectangle over a chasm.
-  if(lv.id==='1-1')return [pincer(492,648,450,3.25,0,'t4')];
-  const dir=lv.exit.x<lv.spawn.x?-1:1;
-  const pairs=[];
-  for(const t of lv.traps){
-    if(!['hidden_spike','falling_spike','drop_ceiling','jump_triggered_spike','laser_beam'].includes(t.type))continue;
-    if(t.props?.range===0||t.type==='laser_beam'&&!t.props?.highWire)continue;
-    const center=t.x+t.w/2;
-    if((center-lv.spawn.x)*dir<244||(lv.exit.x-center)*dir<68)continue;
-    if(pairs.some(z=>Math.abs(center-z.end)<360))continue;
-    const col=Math.floor((center-dir*61)/30);
-    const row=lv.tiles.findIndex((line,j)=>j>2&&line[col]===1&&
-      !lv.tiles[j-1][col]&&!lv.tiles[j-2][col]&&
-      [-2,-1,1,2].every(o=>line[col+o]===1&&!lv.tiles[j-1][col+o]));
-    if(row<0||Math.abs(t.y+t.h-row*30)>105&&t.type!=='falling_spike'&&t.type!=='drop_ceiling')continue;
-    const style=(lv.chapter+lv.index+pairs.length)%3;
-    pairs.push(pincer(center-dir*135,center+dir*47,row*30,2.7+style*.36,style,t.id));
+  // Never infer a pursuit from a trap type. A solved door, a deliberate wait
+  // and the second leg of a return route need different escape margins.
+  switch(lv.id){
+    case '1-1':return [pincer(492,648,450,3.25,0,'t4')];
+    case '1-7':return [pincer(823,986,450,3.36,1,'hs1')];
+    case '1-8':return [pincer(801,975,450,3.54,2,'fs_18')];
+    case '2-2':return [pincer(510,692,510,3.19,1,'jt_22')];
+    case '2-4':return [pincer(469,660,330,2.93,0,'fs_24')];
+    case '2-6':return [pincer(1185,1367,270,3.71,2,'wire1230')];
+    case '2-8':return [pincer(572,748,390,3.13,0,'fs_28')];
+    case '3-1':return [pincer(428,613,450,2.82,1,'fs_31')];
+    case '3-2':return [pincer(225,407,480,3.52,2,'dc1'),pincer(787,975,480,2.88,0,'hs_32')];
+    case '3-5':return [pincer(587,746,300,3.28,1,'hs1')];
+    case '3-8':return [pincer(1005,1187,510,2.75,2,'overhead')];
+    case '4-1':return [pincer(208,390,450,3.11,1,'fs1')];
+    case '4-2':return [pincer(538,720,510,3.87,0,'fs_42')];
+    case '5-4':return [pincer(463,647,450,3.26,2,'hs1')];
+    case '6-5':return [pincer(598,780,450,3.03,2,'fs_65')];
+    case '6-7':return [pincer(810,992,450,2.67,1,'overhead')];
+    case '6-9':return [pincer(750,932,510,3.16,0,'overhead')];
+    default:return [];
   }
-  return pairs;
 }
 function passagePincers(rooms){
   return rooms.filter(r=>'KSPWRBCHDGEQOZ!'.includes(r.kind)).map(r=>{
@@ -8323,6 +8504,808 @@ function drawPincers(ctx,g,quiet){
     ctx.restore();
   }
 }
+
+// === MODULE: src/levels/gambits.js ===
+// Only official stages receive the symbol. A shared level cannot opt in by copying its ID.
+// Scripts are executable scene directions, not a random skin attached to a universal trap.
+const GAMBIT=Symbol('stage direction'), GAMBITS=Object.create(null);
+function scoreGambit(lv){lv[GAMBIT]=GAMBITS[lv.id];return lv;}
+function scene(id,title,play,pressure=[]){
+  if(GAMBITS[id])throw Error('Duplicate scene '+id);
+  GAMBITS[id]={title,play,pressure};
+}
+class Gambit{
+  constructor(script){
+    this.script=script;this.t=0;this.seen={};this.props=[];this.idle=0;this.run=0;
+    this.jumps=0;this.turns=0;this.dir=0;this.landings=0;this.lastGround=false;
+  }
+  clone(){
+    return Object.assign(new Gambit(this.script),this,{seen:{...this.seen},props:this.props.map(p=>({...p}))});
+  }
+  once(key,condition){
+    if(!condition||this.seen[key])return false;
+    this.seen[key]=this.t;return true;
+  }
+  since(key){return this.seen[key]?this.t-this.seen[key]:-1;}
+  at(lo,hi){return this.x>=lo&&this.x<hi;}
+  // x is the centre, y the baseline. Velocities are fixed at release, no following the player.
+  put(kind,x,y=450,life=1,vx=0,vy=0,wait=0){
+    this.props.push({kind,x,y,life,vx,vy,age:-wait});
+  }
+  remove(kind){this.props=this.props.filter(p=>p.kind!==kind);}
+  tick(g,dt,input){
+    const p=g.player;
+    this.t+=dt;this.x=p.x+10;this.y=p.y+p.h;
+    this.v=p.vx;this.ground=p.onGround;this.up=p.vy< -15;this.fall=p.vy>20;
+    this.jump=!!input.jumpPressed;this.air=this.jump&&!this.ground;
+    this.land=this.ground&&!this.lastGround&&this.t>.15;
+    const dir=(input.right?1:0)-(input.left?1:0);
+    this.turn=!!dir&&!!this.dir&&dir!==this.dir;
+    if(dir)this.dir=dir;
+    if(this.turn)this.turns++;
+    if(this.jump)this.jumps++;
+    if(this.land)this.landings++;
+    this.idle=this.ground&&!dir&&Math.abs(this.v)<15?this.idle+dt:0;
+    this.run=dir&&Math.abs(this.v)>135&&!this.turn?this.run+dt:0;
+    this.lastGround=this.ground;
+    this.script.play(this,g);
+    for(let i=this.props.length-1;i>=0;i--){
+      const o=this.props[i];
+      o.age+=dt;
+      if(o.age>=o.life){this.props.splice(i,1);continue;}
+      if(o.age<0)continue;
+      o.x+=o.vx*dt;o.y+=o.vy*dt;
+      if(!['saw','fang','bolt'].includes(o.kind))continue;
+      if(o.age<dt+.000001)g.emitSfx('spike');
+      const w=o.kind==='fang'?30:18,h=o.kind==='bolt'?9:18;
+      if(rectsOverlap(g.getPlayerHitbox(),{x:o.x-w/2,y:o.y-12-h/2,w,h})){
+        g.killPlayer('spike');return;
+      }
+    }
+  }
+}
+function paintGambit(c,b,quiet){
+  for(const o of b.props){
+    if(o.age<0)continue;
+    c.save();c.translate(Math.round(o.x),Math.round(o.y));
+    const box=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h);};
+    const ink='#211935',light='#fff3cd',gold='#ffc647',red='#fd5860',aqua='#51f5c4';
+    const poly=(points,fill)=>{
+      c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));
+      c.closePath();c.fillStyle=fill;c.fill();c.lineWidth=2;c.strokeStyle=ink;c.stroke();
+    };
+    const k=o.kind;
+    if(k==='coin'||k==='key'){
+      box(-9,-24,18,22,ink);box(-6,-22,12,18,gold);box(-3,-19,4,11,light);
+      if(k==='key'){box(3,-14,20,6,gold);box(16,-10,5,7,gold);}
+    }else if(k==='flag'||k==='cross'){
+      box(-3,-53,6,53,ink);box(-2,-52,3,50,light);
+      box(0,-52,30,20,ink);box(2,-50,26,16,k==='flag'?aqua:red);
+      if(k==='cross'){box(12,-48,5,12,light);box(8,-44,13,4,light);}
+      else{box(6,-43,5,5,ink);box(11,-40,5,4,ink);box(16,-46,5,7,ink);}
+    }else if(k==='left'||k==='right'||k==='up'){
+      if(k==='left')c.scale(-1,1);
+      if(k==='up')c.rotate(-Math.PI/2);
+      poly([[-21,-7],[1,-7],[1,-15],[21,0],[1,15],[1,7],[-21,7]],gold);
+    }else if(k==='echo'||k==='shade'){
+      c.globalAlpha=k==='echo'?.72:.92;
+      const col=k==='echo'?aqua:'#4c385f';
+      box(-11,-28,22,25,ink);box(-8,-25,16,17,col);box(-13,-21,26,4,gold);
+      box(1,-17,5,5,light);box(-10,-6,7,6,col);box(3,-6,7,6,col);
+    }else if(k==='door'||k==='shut'){
+      box(-21,-54,42,54,ink);box(-17,-50,34,50,k==='shut'?red:aqua);
+      box(-13,-46,26,45,'#343257');box(4,-24,6,6,gold);
+      if(k==='shut')for(let j=-12;j<14;j+=8)box(j,-47,4,47,red);
+    }else if(k==='brick'||k==='crack'){
+      for(const dx of [-30,0]){box(dx,0,30,22,ink);box(dx+2,2,26,17,'#af5832');box(dx+2,2,26,4,'#ffb265');}
+      if(k==='crack'){box(-11,0,8,9,ink);box(-6,8,8,9,ink);}
+    }else if(k==='curtain'){
+      c.globalAlpha=.78;
+      for(let i=-36;i<36;i+=12){box(i,-128,12,128,ink);box(i,-128,8,126,'#493254');}
+      box(-36,-125,72,6,gold);
+    }else if(k==='eyes'){
+      box(-20,-20,38,21,ink);box(-15,-16,9,10,light);box(4,-16,9,10,light);
+      box(-12,-13,4,6,red);box(7,-13,4,6,red);
+    }else if(k==='bolt'){
+      if(o.vx<0)c.scale(-1,1);
+      poly([[-16,-17],[4,-17],[4,-22],[17,-12],[4,-2],[4,-7],[-16,-7]],red);
+      box(-13,-14,20,4,light);
+    }else if(k==='fang'||k==='chalk'){
+      for(let j=-18;j<18;j+=12)poly([[j,0],[j+6,-25],[j+12,0]],k==='fang'?red:'#d6ceff');
+    }else if(k==='saw'||k==='wheel'){
+      c.translate(0,-12);if(!quiet)c.rotate(o.age*8);
+      for(let i=0;i<4;i++){c.rotate(Math.PI/2);box(-6,-16,12,20,ink);box(-4,-14,8,12,k==='saw'?red:light);}
+      box(-5,-5,10,10,gold);
+    }
+    c.restore();
+  }
+}
+
+// Paradise: establish conventions, then cash in a different habit in each room.
+scene('1-1','落差保險',b=>{
+  if(b.once('step',b.at(143,224)))b.put('brick',268,360,1.2);
+  if(b.once('fall',b.x>222)){b.remove('brick');b.put('crack',268,360,.48,0,230);}
+  if(b.once('chase',b.at(232,344)&&b.turn&&b.fall))b.put('saw',204,450,.73,136);
+});
+scene('1-2','跟錯示範者',b=>{
+  if(b.once('pace',b.x>154))b.put('echo',231,450,1.32,175,-66);
+  if(b.once('copy',b.at(314,440)&&b.air)){b.put('shade',469,360,.7,0,95);b.put('bolt',572,297,.7,-245);}
+  if(b.once('under',b.ground&&b.at(450,515)))b.put('up',488,367,.48,0,-64);
+});
+scene('1-3','撿回掉落的果實',b=>{
+  if(b.once('fruit',b.x<824))b.put('coin',800,317,1.8,42,66);
+  if(b.once('return',b.x<748))b.put('coin',797,450,3);
+  if(b.once('greed',b.seen.return&&b.dir>0&&b.at(721,806))){b.remove('coin');b.put('saw',855,450,.85,-170);}
+});
+scene('1-4','樓梯多一級',b=>{
+  if(b.once('ledge',b.x>196)){b.put('brick',435,302,2);b.put('up',420,269,1.5);}
+  if(b.once('miss',b.at(370,496)&&b.fall)){b.remove('brick');b.put('left',429,278,.64,-94);}
+  if(b.once('correct',b.seen.miss&&b.air&&b.x<505))b.put('bolt',320,224,.9,225);
+});
+scene('1-5','落點競標',b=>{
+  if(b.once('bid',b.at(276,411))){b.put('flag',636,420,1.5);b.put('coin',672,389,2,-24);}
+  if(b.once('sell',b.x>531)){b.remove('flag');b.put('flag',765,450,.85,80);}
+  if(b.once('wait',b.at(610,735)&&b.idle>.29))b.put('fang',699,420,.55);
+});
+scene('1-6','等完才催',b=>{
+  if(b.once('hold',b.at(380,578)&&b.idle>.34))b.put('right',537,361,.6,60);
+  if(b.once('quit',b.since('hold')>.12&&b.since('hold')<.6&&b.v<0))b.put('bolt',316,450,.8,232);
+  if(b.once('release',b.x>584))b.put('eyes',682,410,.7,-83);
+});
+scene('1-7','存檔複寫',b=>{
+  if(b.once('ink',b.x>332))b.put('flag',513,390,2.4);
+  if(b.once('copy',b.x>512)){b.remove('flag');b.put('flag',600,390,.65);b.put('cross',514,390,1);}
+  if(b.once('recheck',b.x>565&&b.x<720&&b.turn&&b.v>0))b.put('fang',534,390,.47);
+});
+scene('1-8','門跑了誰留守',(b,g)=>{
+  if(b.once('home',g.exitPos.x<1000)){b.put('door',1156,450,2.4);b.put('echo',1060,450,1.28,-203);}
+  if(b.once('knock',b.since('home')>.32&&b.x>1140&&b.idle>.24)){b.remove('door');b.put('saw',1224,450,.9,-210);}
+});
+// Forest: objects have motives of their own.
+scene('2-1','雲的影子',b=>{
+  if(b.once('shade',b.at(228,407)))b.put('shade',408,390,1.9,142);
+  if(b.once('sky',b.at(411,582)&&b.up))b.put('brick',590,271,.64,70,-72);
+  if(b.once('down',b.seen.sky&&b.land&&b.x<570))b.put('saw',418,390,.92,155);
+});
+scene('2-2','穿牆的嚮導',b=>{
+  if(b.once('tunnel',b.x>307))b.put('echo',430,510,1.2,190);
+  if(b.once('blind',b.x>486))b.put('curtain',547,510,.45,0,-250);
+  if(b.once('climb',b.at(492,604)&&b.air))b.put('bolt',684,367,.61,-306);
+});
+scene('2-3','死巷才是入口',b=>{
+  if(b.once('sign',b.t>.08))b.put('right',486,360,4);
+  if(b.once('secret',b.x<186)){b.remove('right');b.put('flag',385,450,1.7,0,-82);}
+  if(b.once('loop',b.seen.secret&&b.turns>2&&b.at(241,429)&&b.dir<0))b.put('fang',207,450,.68);
+});
+scene('2-4','有價的警告',b=>{
+  if(b.once('chime',b.at(236,340)))b.put('coin',397,415,1.2,62);
+  if(b.once('price',b.x>475)){b.remove('coin');b.put('key',576,409,1.4);}
+  if(b.once('gaze',b.at(502,630)&&b.idle>.18)){b.remove('key');b.put('saw',685,450,.85,-213);}
+});
+scene('2-5','偷走第四拍',b=>{
+  if(b.once('beat',b.x>400))for(let i=0;i<3;i++)b.put('brick',660+60*i,390,.35,0,0,i*.246);
+  if(b.once('sync',b.at(801,887)&&b.air))b.put('bolt',1004,267,.84,-280);
+  if(b.once('off',b.x>892))b.put('crack',822,390,.51,0,220);
+});
+scene('2-6','樓下的招牌',b=>{
+  if(b.once('fork',b.at(490,756))){b.put('door',692,540,4);b.put('right',650,499,3);}
+  if(b.once('roof',b.at(702,864)&&b.y<390))b.put('echo',759,360,.84,35,206);
+  if(b.once('bottom',b.at(794,920)&&b.y>520&&b.dir<0))b.put('bolt',681,555,.93,234);
+});
+scene('2-7','倒數消失的半秒',b=>{
+  if(b.once('clock',b.x>150))for(let i=0;i<3;i++)b.put('eyes',295+i*62,342,.45,0,0,i*.45);
+  if(b.once('hide',b.since('clock')>.97&&b.x<390&&b.idle>.4))b.put('saw',146,450,1.25,201);
+  if(b.once('run',b.at(550,717)&&b.run>.95))b.put('shade',711,450,.69,-275);
+});
+scene('2-8','被鑰匙追', (b,g)=>{
+  if(b.once('lure',b.at(182,323)))b.put('key',318,390,1.4,111,-8);
+  if(b.once('unlock',!g.exitLocked)){b.remove('key');b.put('key',b.x+122,b.y-4,1,-202);}
+  if(b.once('turn',b.since('unlock')>.1&&b.since('unlock')<.87&&b.turn))b.put('saw',b.x-95,b.y,.7,172);
+});
+// Clockworks.
+scene('3-1','傳送帶上的逆行',b=>{
+  if(b.once('belt',b.x>196))b.put('left',323,395,1.4,-113);
+  if(b.once('jam',b.at(286,420)&&b.dir<0&&b.v>12))b.put('bolt',176,450,.65,264);
+  if(b.once('shut',b.x>510))b.put('shut',435,450,1.1);
+});
+scene('3-2','回彈測重',b=>{
+  if(b.once('test',b.x>170))b.put('wheel',344,265,.58,0,267);
+  if(b.once('press',b.x>348))b.put('wheel',630,443,.72,0,-257);
+  if(b.once('bounce',b.at(495,655)&&b.air&&b.up))b.put('fang',626,311,.62);
+});
+scene('3-3','轉子留白',b=>{
+  if(b.once('spin',b.x>210)){b.put('wheel',305,349,1.45,129);b.put('wheel',517,349,1.45,-129);}
+  if(b.once('middle',b.at(373,451)&&b.idle>.16))b.put('fang',414,450,.47,0,0,.24);
+  if(b.once('out',b.x>598&&b.fall))b.put('crack',746,435,.75);
+});
+scene('3-4','真鑰匙的收據',(b,g)=>{
+  if(b.once('dup',b.x>196))b.put('key',312,570,2.5);
+  if(b.once('get',!g.exitLocked)){b.remove('key');b.put('key',535,472,2,-26,34);b.put('door',310,570,2);}
+  if(b.once('refund',b.seen.get&&b.x<597&&b.dir<0))b.put('saw',435,570,1,174);
+});
+scene('3-5','電梯空層',b=>{
+  if(b.once('lift',b.at(295,492)))b.put('brick',481,495,1.3,0,-163);
+  if(b.once('skip',b.at(319,504)&&b.y<396)){b.put('left',347,299,1);b.put('door',217,300,1.5);}
+  if(b.once('floor',b.seen.skip&&b.x<317&&b.fall))b.put('bolt',196,378,1,144);
+});
+scene('3-6','背對刀架',b=>{
+  if(b.once('bait',b.at(282,486)))b.put('key',542,456,1.64,0,-33);
+  if(b.once('draw',b.x>520)){b.remove('key');b.put('shade',658,459,.67,-219);}
+  if(b.once('parry',b.seen.draw&&b.at(513,696)&&b.turns>=2&&b.turn))b.put('fang',494,510,.5);
+});
+scene('3-7','護盾只護影子',b=>{
+  if(b.once('buff',b.x>208)){b.put('cross',267,401,.48);b.put('echo',315,450,1.6,178);}
+  if(b.once('test',b.at(392,531)&&b.run>1.4))b.put('saw',333,450,.75,283);
+  if(b.once('proof',b.x>625))b.put('shade',644,430,.57,5,153);
+});
+scene('3-8','第三座橋的欠款',b=>{
+  if(b.once('one',b.at(282,383)&&b.land))b.put('crack',623,510,1.6);
+  if(b.once('two',b.at(528,738)&&b.jump))b.put('brick',932,510,1.3);
+  if(b.once('debt',b.seen.one&&b.seen.two&&b.x>807&&b.idle>.18))b.put('saw',780,510,1.02,220);
+  if(b.once('toll',b.x>973))b.put('shut',1191,510,.45,0,-256);
+});
+// Heat and cold.
+scene('4-1','冰面煞車痕',b=>{
+  if(b.once('skid',b.at(161,354)&&b.v>101&&b.dir<0))b.put('crack',b.x+72,450,1.4);
+  if(b.once('echo',b.at(531,705)))b.put('shade',673,450,.86,-137);
+  if(b.once('brake',b.seen.skid&&b.seen.echo&&b.turn&&b.dir<0))b.put('saw',b.x-109,450,.92,195);
+});
+scene('4-2','泥地浮標',b=>{
+  if(b.once('mud',b.x>211)){b.put('flag',342,504,1.22,0,45);b.put('brick',391,425,.82,0,94);}
+  if(b.once('sink',b.at(514,633)&&b.y>473&&b.idle>.2))b.put('bolt',754,505,.94,-194);
+  if(b.once('dry',b.x>739))b.put('up',772,431,.5,0,140);
+});
+scene('4-3','天花板的倒影',(b,g)=>{
+  if(b.once('flip',g.gravityDir<0)){b.put('echo',397,510,2,128);b.put('crack',540,180,1.5);}
+  if(b.once('hang',b.at(380,509)&&g.gravityDir<0&&b.idle>.26))b.put('bolt',614,181,1,-170);
+  if(b.once('back',b.seen.flip&&g.gravityDir>0))b.put('shade',b.x,192,.8,-21,244);
+});
+scene('4-4','假救生梯',b=>{
+  if(b.once('lava',b.x>237))for(let i=0;i<3;i++)b.put('brick',343,565-i*49,.74,0,-38,i*.18);
+  if(b.once('stall',b.at(311,471)&&b.idle>.28))b.put('saw',244,561,.77,234,-67);
+  if(b.once('high',b.x>760&&b.up))b.put('left',893,317,.7);
+});
+scene('4-5','砲口換邊',b=>{
+  if(b.once('shot',b.at(218,420)))b.put('wheel',541,274,1.1,-270,40);
+  if(b.once('duck',b.at(480,610)&&b.ground&&b.dir<0))b.put('bolt',351,b.y,.88,244);
+  if(b.once('cliff',b.x>748)){b.put('eyes',967,271,.3);b.put('eyes',803,271,.36,0,0,.33);}
+});
+scene('4-6','神殿的換位',(b,g)=>{
+  if(b.once('mirage',b.x>248)){b.put('cross',378,430,1.6);b.put('door',632,198,1.9);}
+  if(b.once('shift',g.gravityDir<0)){b.remove('door');b.put('cross',675,189,1.3,115);}
+  if(b.once('stop',b.seen.shift&&b.at(625,776)&&b.idle>.38))b.put('bolt',529,180,1,202);
+});
+scene('4-7','矮洞的高額報酬',b=>{
+  if(b.once('low',b.x>290))for(let j=0;j<3;j++)b.put('coin',483+35*j,339-18*j,1.8);
+  if(b.once('reach',b.at(436,587)&&b.y<348&&b.air)){b.remove('coin');b.put('bolt',669,261,.83,-273);}
+  if(b.once('safe',b.x>680&&b.ground))b.put('chalk',845,450,.64,0,79);
+});
+scene('4-8','返程單行道',(b,g)=>{
+  if(b.once('out',b.x>384))b.put('right',591,351,2.1);
+  if(b.once('return',g.exitPos.x<180)){b.put('right',944,392,4);b.put('door',1164,450,2.1);}
+  if(b.once('argue',b.seen.return&&b.at(807,999)&&b.turn&&b.dir>0)){b.remove('right');b.put('saw',1082,450,1.12,-176);}
+});
+// Distortion never consumes a real pause or remaps the actual touch UI.
+scene('5-1','反方向的救援',b=>{
+  if(b.once('pull',b.x>238))b.put('left',405,333,1.6,52);
+  if(b.once('double',b.at(329,510)&&b.turns>1&&b.turn))b.put('echo',501,390,.78,-214);
+  if(b.once('third',b.seen.double&&b.turns>3&&b.at(343,508)))b.put('fang',476,390,.55);
+});
+scene('5-2','稜鏡的錯讀',b=>{
+  if(b.once('pair',b.x>262)){b.put('up',444,379,1.2);b.put('shade',488,449,1.6,0,-98);}
+  if(b.once('rub',b.since('pair')>.6&&b.at(300,450)&&b.idle>.32))b.put('bolt',534,450,.83,-253);
+  if(b.once('clear',b.x>852))b.put('brick',935,402,.69,0,-105);
+});
+scene('5-3','借走的秒針',b=>{
+  if(b.once('lag',b.x>222))for(let i=0;i<3;i++)b.put('wheel',413,430,1.42-i*.37,57+i*80,-60,i*.3);
+  if(b.once('wait',b.since('lag')>1.9&&b.at(318,513)&&b.idle>.28))b.put('left',348,362,.6,-105);
+  if(b.once('chase',b.seen.wait&&b.at(298,389)&&b.v< -47))b.put('saw',207,450,.88,190);
+  if(b.once('fast',b.x>679))b.put('coin',767,342,.42,327);
+});
+scene('5-4','身高刻痕',(b,g)=>{
+  if(b.once('measure',b.x>172))b.put('up',268,388,.64,0,75);
+  if(b.once('scale',g.playerScale<.9)){b.put('brick',500,413,1.8);b.put('eyes',500,397,1.8);}
+  if(b.once('test',b.seen.scale&&b.at(411,512)&&b.air)){b.remove('brick');b.put('bolt',633,345,.7,-309);}
+  if(b.once('restore',b.seen.scale&&g.playerScale>=1))b.put('shade',927,450,.64,0,-135);
+});
+scene('5-5','影子超車',b=>{
+  if(b.once('shadow',b.x>225))b.put('shade',95,510,2,330);
+  if(b.once('stop',b.at(414,666)&&b.turn&&b.dir<0))b.put('echo',684,510,.96,-240,-39);
+  if(b.once('follow',b.seen.stop&&b.v< -120&&b.x<437))b.put('saw',305,510,.91,187);
+});
+scene('5-6','延遲的證人',b=>{
+  if(b.once('first',b.x>303&&b.jump)){b.mx=b.x;b.my=b.y;}
+  if(b.once('repeat',b.since('first')>.36))b.put('echo',b.mx,b.my,.64,158,-132);
+  if(b.once('panic',b.since('repeat')>0&&b.since('repeat')<.33&&b.air))b.put('bolt',b.mx+238,b.my-142,.99,-215);
+});
+scene('5-7','跑出框的磚頭',b=>{
+  if(b.once('window',b.x>273)){b.put('brick',483,352,1.7,17,81);b.put('crack',540,352,1.7,17,81);}
+  if(b.once('look',b.at(542,741)&&b.idle>.23))b.put('curtain',684,510,.56,-123);
+  if(b.once('fall',b.seen.look&&b.turn&&b.x<753))b.put('saw',480,510,1,237);
+});
+scene('5-8','錯位讀檔',b=>{
+  if(b.once('mark',b.at(207,365)&&b.ground)){b.sx=b.x;b.sy=b.y;b.put('flag',b.x,b.y,1.32);}
+  if(b.once('load',b.seen.mark&&b.x>628)){b.put('echo',b.x+119,b.sy,1,-216);b.put('flag',b.x+114,b.sy,1.41);}
+  if(b.once('rollback',b.seen.load&&b.x<b.sx+233))b.put('bolt',b.sx,b.sy,1.1,299);
+});
+// Finale: the apparent reward is a new decision.
+scene('6-1','頒獎台後門',b=>{
+  if(b.once('win',b.x>421)){b.put('door',573,450,1.6);b.put('flag',555,389,1.4);}
+  if(b.once('wait',b.at(501,609)&&b.idle>.4)){b.remove('door');b.put('fang',560,450,.52,0,0,.26);}
+  if(b.once('escape',b.x>639))b.put('shut',577,450,.75);
+});
+scene('6-2','假死後的第二具屍體',b=>{
+  if(b.once('death',b.x>337))b.put('shade',390,369,1.54,-39,94);
+  if(b.once('corpse',b.x>557&&b.land))b.put('echo',b.x+126,b.y,.82,0,167);
+  if(b.once('rescue',b.seen.corpse&&b.turn&&b.at(597,793)))b.put('saw',813,450,.97,-222);
+});
+scene('6-3','開場字幕的退路',b=>{
+  if(b.once('intro',b.t>.17))b.put('door',100,450,2);
+  if(b.once('leave',b.x>221)){b.remove('door');b.put('left',330,365,1.4);}
+  if(b.once('menu',b.seen.leave&&b.x<172&&b.dir<0))b.put('bolt',63,450,.7,240);
+});
+scene('6-4','第二次折返收費',(b,g)=>{
+  if(b.once('mark',b.x>392))b.put('brick',717,510,1.9);
+  if(b.once('cut',g.exitPos.x<910)){b.put('flag',847,510,2);b.put('crack',722,510,3);}
+  if(b.once('again',b.seen.cut&&b.at(691,822)&&b.turn&&b.dir>0))b.put('saw',899,510,.97,-178);
+});
+scene('6-5','滑行的替身',b=>{
+  if(b.once('slide',b.at(184,331)&&b.v>177))b.put('echo',255,450,2,241);
+  if(b.once('split',b.at(391,580)&&b.dir*b.v< -58)){b.put('shade',574,450,1.3,-213);b.put('right',527,369,.72);}
+  if(b.once('brake',b.seen.split&&b.turns>=4&&b.x<654&&b.ground))b.put('fang',516,450,.54);
+});
+scene('6-6','火線的倒影',(b,g)=>{
+  if(b.once('shot',g.gravityDir<0&&b.x>310))b.put('wheel',681,488,1.3,-273,-131);
+  if(b.once('cover',b.at(492,681)&&g.gravityDir<0&&b.dir<0))b.put('curtain',527,263,.6,99);
+  if(b.once('hide',b.seen.cover&&b.idle>.21&&b.x<716))b.put('bolt',398,182,.88,308);
+});
+scene('6-7','少一塊的連鎖',b=>{
+  if(b.once('line',b.x>241))for(let i of [0,1,3])b.put('crack',358+96*i,450,.59,0,146,i*.17);
+  if(b.once('gap',b.at(487,576)&&b.land))b.put('coin',548,397,.8,0,-125);
+  if(b.once('lift',b.seen.gap&&b.x<665&&b.air))b.put('bolt',729,302,.73,-284);
+});
+scene('6-8','靜室點名',b=>{
+  if(b.once('hush',b.at(357,553)))b.put('eyes',538,465,.61,-108);
+  if(b.once('mirror',b.at(633,804)&&b.idle>.27)){b.put('left',703,401,.55);b.put('shade',683,510,1,-164);}
+  if(b.once('answer',b.seen.mirror&&b.turn&&b.dir<0&&b.x<806))b.put('saw',552,510,.91,219);
+});
+scene('6-9','錯算半格',b=>{
+  if(b.once('pins',b.x>304))for(let i=0;i<4;i++)b.put('coin',484+60*i,388,1.5,0,0,i*.11);
+  if(b.once('odd',b.x>623)){b.remove('coin');b.put('key',732,402,.97,-119);}
+  if(b.once('greed',b.at(645,768)&&b.seen.odd&&b.turn&&b.v>36))b.put('bolt',508,423,1,251);
+  if(b.once('extra',b.x>1037))b.put('brick',1194,469,.42,0,-115);
+});
+scene('6-10','錯誤的謝幕順序',(b,g)=>{
+  if(b.once('prologue',b.x>242)){b.put('flag',502,510,1.7);b.put('door',659,510,2);}
+  if(b.once('accept',b.x>524&&g.exitLocked&&b.idle>.32)){b.remove('door');b.put('saw',699,510,1.1,-195);}
+  if(b.once('reward',!g.exitLocked)){b.put('shut',1134,510,1.4);b.put('echo',1045,510,1.55,-232);}
+  if(b.once('epilogue',b.seen.reward&&b.x>1209)){b.remove('shut');b.put('door',1210,510,2.2,-121);b.put('left',1335,411,1.25);}
+  if(b.once('vote',b.seen.epilogue&&b.x<1156&&b.turns>3))b.put('bolt',997,497,.78,275);
+});
+
+// === MODULE: src/levels/archive-gambits.js ===
+// Archive cell centres: 240, 360, 480, 600, 720, 840, 960, 1080, 1200.
+// Each exhibit uses its own layout; there is no "nth room => attack" fallback.
+scene('X1-1','秒針偷跑',b=>{
+  if(b.once('tick',b.x>126))b.put('wheel',225,430,1.7,163,-32);
+  if(b.once('skip',b.at(300,450)&&b.air))b.put('bolt',555,315,.79,-253);
+  if(b.once('pit',b.x>369))b.put('brick',451,450,.74,0,76);
+});
+scene('X1-2','鋸輪會合',b=>{
+  if(b.once('partner',b.x>291))b.put('wheel',673,450,1.3,-151);
+  if(b.once('go',b.at(362,444)&&b.idle>.31))b.put('right',433,387,.28);
+  if(b.once('clock',b.seen.go&&b.dir<0&&b.x<478))b.put('saw',268,390,.84,180);
+});
+scene('X1-3','滯空接力',b=>{
+  if(b.once('aim',b.at(193,363)))b.put('up',362,375,.84);
+  if(b.once('cloud',b.at(351,519)&&b.up))b.put('brick',520,322,.77,64,-52);
+  if(b.once('tap',b.seen.cloud&&b.air&&b.x<581))b.put('fang',538,246,.49);
+});
+scene('X1-4','自動補橋',b=>{
+  if(b.once('patch',b.x>116))b.put('brick',209,450,.88);
+  if(b.once('seal',b.x>263)){b.remove('brick');b.put('crack',483,450,1.3);}
+  if(b.once('check',b.seen.seal&&b.at(382,508)&&b.turn))b.put('bolt',286,444,.95,204);
+});
+scene('X1-5','水底的鐘',b=>{
+  if(b.once('float',b.at(297,472)))b.put('coin',477,469,1.24,42,-95);
+  if(b.once('bubble',b.x>418&&b.y>440))b.put('eyes',592,431,.6,0,-85);
+  if(b.once('dive',b.seen.bubble&&b.fall&&b.y>462&&b.x<594))b.put('bolt',694,481,.9,-270);
+});
+scene('X1-6','提早落下的影子',b=>{
+  if(b.once('copy',b.x>168))b.put('shade',350,214,.6,0,387);
+  if(b.once('rebound',b.at(310,440)&&b.air&&b.fall))b.put('saw',445,331,.6,-183);
+  if(b.once('residue',b.x>492))b.put('crack',640,390,.72);
+});
+scene('X1-7','緩慢退票',b=>{
+  if(b.once('stamp',b.at(183,284)&&b.ground))b.put('flag',205,450,2);
+  if(b.once('echo',b.x>331))b.put('left',384,384,.94,-88);
+  if(b.once('stamp2',b.seen.stamp&&b.seen.echo&&b.x<296))b.put('fang',208,450,.96);
+});
+scene('X1-8','兩種弧線',b=>{
+  if(b.once('start',b.x>217)){b.put('coin',351,374,1.3,94,-58);b.put('key',536,301,1.5,92,61);}
+  if(b.once('double',b.at(459,623)&&b.air&&b.y<383))b.put('bolt',750,273,.92,-294);
+  if(b.once('end',b.x>638))b.put('shade',798,432,.6,-141,-88);
+});
+scene('X1-9','遲到的碎片',b=>{
+  if(b.once('wheel',b.x>121))b.put('wheel',311,393,.73,140);
+  if(b.once('bridge',b.at(416,523)&&b.land))b.put('crack',688,450,.97);
+  if(b.once('reverse',b.seen.bridge&&b.turn&&b.x>519&&b.x<694))b.put('saw',464,450,.89,220);
+});
+scene('X1-10','時間的終點',b=>{
+  if(b.once('trap',b.x>317))b.put('door',570,390,1.4,0,37);
+  if(b.once('slow',b.x>691&&b.jump))b.put('echo',838,406,1,103,-61);
+  if(b.once('hurry',b.seen.slow&&b.x>841&&b.x<1010&&b.run>1.7&&b.air))b.put('bolt',777,317,.92,320);
+});
+scene('X2-1','影子開門',b=>{
+  if(b.once('knock',b.x>95))b.put('shut',209,450,.72,0,-157);
+  if(b.once('guide',b.x>197))b.put('echo',311,450,1.87,169);
+  if(b.once('panic',b.at(300,451)&&b.turns>1&&b.turn))b.put('fang',314,450,.68);
+});
+scene('X2-2','出口在牆內',b=>{
+  if(b.once('gap',b.x>130))b.put('door',327,450,1.14);
+  if(b.once('vanish',b.x>281)){b.remove('door');b.put('eyes',363,418,.88);}
+  if(b.once('knock',b.at(293,362)&&b.idle>.34))b.put('bolt',458,444,.76,-204);
+});
+scene('X2-3','先落下的是路牌',b=>{
+  if(b.once('sign',b.x>119))b.put('right',306,325,.67,0,202);
+  if(b.once('dash',b.at(351,458)&&b.v>164))b.put('brick',461,450,.31,0,259);
+  if(b.once('spin',b.seen.dash&&b.at(422,532)&&b.air))b.put('saw',612,309,.85,-194);
+});
+scene('X2-4','走廊的回信',b=>{
+  if(b.once('mail',b.at(204,333)&&b.jump))b.put('key',446,394,1,-43);
+  if(b.once('reply',b.x>525)){b.put('left',660,394,1.3);b.put('echo',571,450,1.12,-201);}
+  if(b.once('read',b.seen.mail&&b.seen.reply&&b.x<477))b.put('fang',396,450,.67);
+});
+scene('X2-5','倒映的窗戶',b=>{
+  if(b.once('glass',b.x>183))b.put('curtain',358,450,.77);
+  if(b.once('street',b.x>374)){b.put('brick',468,450,.88);b.put('door',611,495,1,-4,-71);}
+  if(b.once('swim',b.at(555,673)&&b.idle>.23))b.put('coin',515,426,1.2,0,54);
+  if(b.once('dip',b.seen.swim&&b.at(501,634)&&b.dir<0&&b.fall))b.put('bolt',408,450,.8,225);
+});
+scene('X2-6','半面牆',b=>{
+  if(b.once('half',b.x>184))b.put('brick',362,381,1.26,0,-64);
+  if(b.once('lunge',b.at(371,496)&&b.run>.68))b.put('shade',486,450,.84,-176);
+  if(b.once('bait',b.seen.lunge&&b.turn&&b.x<569))b.put('bolt',300,439,.91,213);
+});
+scene('X2-7','鑽過去之後',b=>{
+  if(b.once('wait',b.x>227))b.put('flag',446,450,1);
+  if(b.once('floor',b.x>367))b.put('chalk',468,450,.76,80);
+  if(b.once('extra',b.at(372,516)&&b.air&&b.up&&b.dir<0))b.put('fang',346,321,.68);
+});
+scene('X2-8','複製巷口',b=>{
+  if(b.once('wall',b.x>146))b.put('eyes',336,418,1.45);
+  if(b.once('return',b.x>569)){b.put('eyes',828,418,2.1);b.put('door',674,390,1.05);}
+  if(b.once('wait',b.at(730,848)&&b.idle>.26))b.put('saw',932,450,.84,-203);
+});
+scene('X2-9','水溝蓋',b=>{
+  if(b.once('deck',b.x>283))b.put('crack',457,450,.83,59);
+  if(b.once('drain',b.x>458))b.put('brick',568,450,.72,129);
+  if(b.once('ride',b.at(489,655)&&b.land&&b.turns>=2))b.put('bolt',371,448,1,170);
+});
+scene('X2-10','一堵牆還是兩堵',b=>{
+  if(b.once('line',b.x>128))b.put('curtain',263,450,.84,66);
+  if(b.once('end',b.x>652))b.put('shut',848,450,1.72);
+  if(b.once('open',b.x>772)){b.remove('shut');b.put('left',882,390,.8);}
+  if(b.once('believe',b.seen.open&&b.x<753))b.put('saw',634,450,.95,173);
+});
+scene('X3-1','存取失敗',b=>{
+  if(b.once('read',b.x>183))b.put('echo',238,450,1.3,121);
+  if(b.once('coin',b.at(333,465)&&b.up))b.put('coin',460,356,1,-122);
+  if(b.once('erase',b.seen.coin&&b.dir<0&&b.x<390))b.put('fang',293,450,.63);
+});
+scene('X3-2','金幣入庫',b=>{
+  if(b.once('take',b.at(155,308)&&b.y<408))b.put('coin',351,396,1.44,105);
+  if(b.once('bank',b.x>315))b.put('door',470,450,1.25);
+  if(b.once('cash',b.seen.take&&b.at(398,493)&&b.idle>.19))b.put('bolt',579,449,.82,-202);
+});
+scene('X3-3','先行備份',b=>{
+  if(b.once('save',b.x>205&&b.ground)){b.put('flag',b.x,b.y,1.3);b.h=b.y;}
+  if(b.once('ghost',b.x>361))b.put('echo',569,b.h||390,1.62,-173);
+  if(b.once('undo',b.seen.save&&b.seen.ghost&&b.x<332&&b.turns>1))b.put('saw',204,390,1,162);
+});
+scene('X3-4','漏掉一步',b=>{
+  if(b.once('jump',b.x>205&&b.jump))b.put('shade',b.x+110,450,.72,160);
+  if(b.once('touch',b.seen.jump&&b.land&&b.x>363))b.put('crack',624,450,1.07);
+  if(b.once('hop',b.at(456,620)&&b.air&&b.turns>0))b.put('saw',674,328,.68,-211);
+});
+scene('X3-5','讀取第三筆',b=>{
+  if(b.once('list',b.x>155)){b.put('coin',303,395,.88);b.put('coin',443,338,1.35);b.put('key',585,355,2.2);}
+  if(b.once('pick',b.at(516,616)&&b.y<371)){b.remove('key');b.put('shade',603,390,1,-149);}
+  if(b.once('check',b.seen.pick&&b.turn&&b.x<707))b.put('bolt',461,385,.68,222);
+});
+scene('X3-6','刪除自己的腳印',b=>{
+  if(b.once('cut',b.at(331,519)&&b.land)){b.put('crack',b.x,b.y,.92,-49,48);b.cut=b.x;}
+  if(b.once('fill',b.x>464))b.put('brick',458,450,1.2);
+  if(b.once('roll',b.cut&&b.x<b.cut-33&&b.seen.fill))b.put('saw',b.cut-120,450,.7,168);
+});
+scene('X3-7','橋對面的我',b=>{
+  if(b.once('meet',b.x>167))b.put('echo',543,450,1.26,-186);
+  if(b.once('avoid',b.at(274,429)&&b.air))b.put('shade',562,351,.59,-250);
+  if(b.once('again',b.seen.avoid&&b.x>508&&b.idle>.31))b.put('fang',b.x-43,b.y,.62);
+});
+scene('X3-8','把影子當錢花',b=>{
+  if(b.once('pay',b.at(212,382)&&b.jump))b.put('coin',307,376,1.1,122);
+  if(b.once('cost',b.x>447)){b.remove('coin');b.put('echo',618,390,1.04,108);}
+  if(b.once('over',b.seen.pay&&b.at(545,738)&&b.air))b.put('bolt',801,257,.83,-236);
+});
+scene('X3-9','最後存取時間',b=>{
+  if(b.once('stamp',b.at(178,309)&&b.ground))b.put('cross',233,450,1.55);
+  if(b.once('late',b.since('stamp')>1.41&&b.x<478))b.put('wheel',441,398,.84,-233);
+  if(b.once('fault',b.seen.late&&b.dir<0&&b.x<426))b.put('saw',269,450,.74,163);
+});
+scene('X3-10','替身投票',b=>{
+  if(b.once('voters',b.x>319)){b.put('echo',426,450,1.52,161);b.put('shade',629,450,1.48,-163);}
+  if(b.once('vote',b.at(419,619)&&b.turn))b.put(b.dir>0?'left':'right',570,365,.87);
+  if(b.once('tie',b.seen.vote&&b.turns>=3&&b.x<721))b.put('bolt',794,443,1.31,-250);
+});
+scene('X4-1','鑰匙的鑰匙',(b,g)=>{
+  if(b.once('unlock',!g.exitLocked)){b.put('key',428,391,1.92,0,24);b.put('shut',703,390,2.3);}
+  if(b.once('copy',b.seen.unlock&&b.at(366,470)&&b.idle>.31))b.put('bolt',334,450,.79,222);
+  if(b.once('pass',b.x>656))b.remove('shut');
+});
+scene('X4-2','隔岸的鎖孔',b=>{
+  if(b.once('bait',b.x>128))b.put('door',227,450,1.25);
+  if(b.once('exit',b.x>332)){b.remove('door');b.put('left',403,381,.83);}
+  if(b.once('return',b.seen.exit&&b.x<318&&b.fall))b.put('fang',288,450,.73);
+});
+scene('X4-3','反向驗票',(b,g)=>{
+  if(b.once('sham',b.x>104))b.put('flag',228,389,1.4);
+  if(b.once('valid',!g.exitLocked))b.put('door',452,450,2.4);
+  if(b.once('turn',b.seen.valid&&b.x<535&&b.dir<0))b.put('bolt',386,434,.86,256);
+});
+scene('X4-4','開門的聲音',(b,g)=>{
+  if(b.once('gear',b.at(142,311)))b.put('wheel',365,412,.83,-141);
+  if(b.once('key',!g.exitLocked)){b.put('shut',550,450,.56,0,-240);b.put('coin',483,445,1.4,61);}
+  if(b.once('head',b.seen.key&&b.at(377,529)&&b.air&&b.y<382))b.put('fang',495,307,.61);
+});
+scene('X4-5','分期付款',(b,g)=>{
+  if(b.once('deposit',b.at(241,391)&&b.land))b.put('coin',458,398,.87);
+  if(b.once('balance',!g.exitLocked))b.put('key',628,373,1.57,-106);
+  if(b.once('debt',b.seen.deposit&&b.seen.balance&&b.x<431))b.put('saw',307,450,.78,199);
+});
+scene('X4-6','門上方的門',b=>{
+  if(b.once('stack',b.at(252,417)))b.put('door',476,339,1.7);
+  if(b.once('high',b.at(358,532)&&b.y<361)){b.put('up',544,266,.95);b.remove('door');}
+  if(b.once('higher',b.seen.high&&b.air&&b.x<593))b.put('bolt',653,230,.88,-223);
+});
+scene('X4-7','鎖在身後',(b,g)=>{
+  if(b.once('rush',b.x>113))b.put('echo',207,450,1.05,181,-123);
+  if(b.once('trap',!g.exitLocked)){b.put('shut',329,450,2.5);b.put('left',503,337,1.4);}
+  if(b.once('rollback',b.seen.trap&&b.at(278,345)&&b.v< -35))b.put('bolt',183,450,.77,213);
+});
+scene('X4-8','三扇都像真的',b=>{
+  if(b.once('doors',b.x>226)){b.put('door',401,390,1.7);b.put('shut',581,450,2.3);}
+  if(b.once('open',b.at(385,491)&&b.jump)){b.remove('shut');b.put('door',581,450,1.39);}
+  if(b.once('wrong',b.seen.open&&b.at(533,625)&&b.idle>.28))b.put('fang',566,450,.53,0,0,.23);
+});
+scene('X4-9','浮空通行證',b=>{
+  if(b.once('float',b.x>191))b.put('key',329,348,1.5,92,-59);
+  if(b.once('grab',b.at(292,452)&&b.air&&b.y<355)){b.remove('key');b.put('bolt',541,272,.94,-241);}
+  if(b.once('floor',b.x>466))b.put('flag',618,450,.8,0,125);
+});
+scene('X4-10','清除權限',(b,g)=>{
+  if(b.once('right',b.x>184))b.put('right',381,350,1.7);
+  if(b.once('wipe',!g.exitLocked)){b.remove('right');b.put('cross',770,450,1.1);b.put('key',481,371,2.4);}
+  if(b.once('back',b.seen.wipe&&b.dir<0&&b.x<642))b.put('saw',519,450,.91,190);
+});
+scene('X5-1','冰上的起跳線',b=>{
+  if(b.once('mark',b.x>135))b.put('up',326,392,1,84);
+  if(b.once('late',b.at(298,426)&&b.v>203&&b.jump))b.put('crack',515,450,.96);
+  if(b.once('jump',b.seen.late&&b.air&&b.at(402,552)))b.put('bolt',674,254,.91,-273);
+});
+scene('X5-2','水鐘逆擺',b=>{
+  if(b.once('slow',b.x>257))b.put('wheel',528,434,1.32,-127,-42);
+  if(b.once('pool',b.at(405,527)&&b.fall))b.put('brick',573,450,.67,0,-102);
+  if(b.once('sink',b.seen.pool&&b.at(442,577)&&b.dir<0&&b.y>439))b.put('bolt',347,462,.72,219);
+});
+scene('X5-3','穿牆交棒',b=>{
+  if(b.once('wall',b.x>160))b.put('shade',303,450,1.41,171);
+  if(b.once('swap',b.x>383)){b.remove('shade');b.put('echo',498,450,.95,-161);}
+  if(b.once('save',b.seen.swap&&b.at(377,492)&&b.turns>1&&b.turn))b.put('fang',343,450,.64);
+});
+scene('X5-4','落下的獎品',b=>{
+  if(b.once('gold',b.x>142))b.put('coin',416,257,1.32,66,163);
+  if(b.once('dip',b.at(308,468)&&b.up))b.put('eyes',552,370,.64,-91);
+  if(b.once('rescue',b.seen.dip&&b.at(434,568)&&b.air&&b.fall))b.put('bolt',691,348,.91,-267);
+});
+scene('X5-5','冰上鎖匠',(b,g)=>{
+  if(b.once('brake',b.at(325,446)&&b.v*b.dir<0))b.put('crack',576,450,1.3);
+  if(b.once('key',!g.exitLocked)){b.put('flag',729,450,1.12,-144);b.put('door',837,450,.59);}
+  if(b.once('turn',b.seen.brake&&b.seen.key&&b.dir<0&&b.x<617))b.put('saw',477,450,1,190);
+});
+scene('X5-6','只有半座橋',b=>{
+  if(b.once('show',b.x>126))b.put('brick',203,450,.82);
+  if(b.once('fold',b.at(303,398)&&b.ground))b.put('brick',516,450,1.1,-64);
+  if(b.once('hesitate',b.seen.fold&&b.at(398,482)&&b.idle>.28))b.put('bolt',305,437,.84,227);
+});
+scene('X5-7','借跳還跳',b=>{
+  if(b.once('jump',b.x>215&&b.jump)){b.y1=b.y;b.put('echo',b.x+87,b.y,.96,199,-124);}
+  if(b.once('repay',b.seen.jump&&b.at(491,687)&&b.land))b.put('wheel',723,b.y1,.95,-155,-74);
+  if(b.once('twice',b.seen.repay&&b.air&&b.x<801))b.put('fang',775,317,.48);
+});
+scene('X5-8','門縫的收據',(b,g)=>{
+  if(b.once('first',b.x>125))b.put('key',245,425,1.21,110);
+  if(b.once('last',!g.exitLocked)){b.put('door',388,450,2.6);b.put('right',701,369,.68,-84);}
+  if(b.once('inspect',b.seen.last&&b.x<526&&b.dir<0))b.put('bolt',372,450,1,241);
+});
+scene('X5-9','追逐消失點',b=>{
+  if(b.once('beam',b.x>159))for(let i=0;i<3;i++)b.put('coin',340+81*i,370,1.12-i*.18,66,-39);
+  if(b.once('gap',b.x>361&&b.y<386))b.put('brick',603,392,.68,72);
+  if(b.once('reach',b.seen.gap&&b.at(425,633)&&b.air&&b.up))b.put('saw',709,293,.78,-203);
+});
+scene('X5-10','檔案關閉',(b,g)=>{
+  if(b.once('copy',b.x>203))b.put('echo',276,450,2.21,167);
+  if(b.once('close',!g.exitLocked)){b.put('shut',822,450,1);b.put('key',501,390,3);b.put('shade',711,450,1.46,-187);}
+  if(b.once('back',b.seen.close&&b.x<666))b.put('saw',533,450,.98,195);
+  if(b.once('seal',b.x>883)){b.remove('shut');b.put('flag',1076,390,.9,0,61);}
+});
+
+// === MODULE: src/levels/passage-gambits.js ===
+// A stage chooses its own pressure rooms. Checkpoint bays never inherit an earlier shot.
+function passage(id,title,actions,pressure){
+  scene(id,title,(b,g)=>{
+    if(b.stop!==g.mid.stop){b.stop=g.mid.stop;b.props=[];b.seen={};}
+    const r=g.mid.rooms.find(o=>b.x>=o.x&&b.x<o.end);
+    if(r)actions(b,r,b.x-r.x,r.x,r.y,g);
+  },pressure);
+}
+passage('M1-1','磚縫邊有呼吸',(b,r,d,x,y)=>{
+  if(r.n===0&&b.once('breath',d>34)){b.put('brick',x+190,y,.48,0,-17);b.put('crack',x+190,y-8,.35,0,25,.48);}
+  if(r.n===5&&b.once('skip',d>82&&b.up))b.put('brick',x+188,y,.83);
+  if(r.n===10&&b.once('cap',r.jumped))b.put('chalk',x+244,y-115,.87,0,128);
+  if(r.n===12&&b.once('turn',b.v< -31&&d>115))b.put('saw',x+24,y,.87,175);
+},[1,7,11]);
+passage('M1-2','驗票後走回頭路',(b,r,d,x,y)=>{
+  if(r.n===1&&b.once('ticket',b.jump))b.put('key',x+189,y-72,1.14,81);
+  if(r.n===6&&b.once('stamp',d>17))b.put('left',x+213,y-83,1.4,-56);
+  if(r.n===6&&b.once('refund',d>77&&b.turn&&b.dir<0))b.put('bolt',x+6,y,.89,255);
+  if(r.n===10&&b.once('hole',r.time>.48))b.put('shut',x+299,y,.73,0,-164);
+},[8,11]);
+passage('M1-3','邀請函會撤回',(b,r,d,x,y)=>{
+  if(r.n===1&&b.once('roof',d>38)){b.put('up',x+138,y-124,1.2);b.put('coin',x+235,y-179,1.6);}
+  if(r.n===5&&b.once('ceiling',b.air&&d>69))b.put('bolt',x+319,y-131,.94,-267);
+  if(r.n===10&&b.once('rain',b.land))for(let i=0;i<3;i++)b.put('coin',x+170+35*i,y-149,.93,0,164,.08*i);
+  if(r.n===12&&b.once('reject',b.y<y-30))b.put('door',x+292,y-60,.74,0,-226);
+},[8,11]);
+passage('M1-4','錯過的第二聲',(b,r,d,x,y)=>{
+  if(r.n===1&&b.once('echo',r.time>0))b.put('shade',x+246,y,1.11,-173);
+  if(r.n===6&&b.once('first',d>31)){b.put('eyes',x+120,y-63,.37);b.put('eyes',x+78,y-38,.35,0,0,.53);}
+  if(r.n===6&&b.once('panic',b.since('first')>.49&&b.turn&&b.dir<0))b.put('saw',x-7,y,.65,207);
+  if(r.n===11&&b.once('door',d>45))b.put('flag',x+171,y-58,.82,111);
+},[0,3,9,12]);
+passage('M2-1','布幕只跟觀眾',(b,r,d,x,y)=>{
+  if(r.n===3&&b.once('audience',b.jump))b.put('curtain',x+167,y,.93,110);
+  if(r.n===5&&b.once('dark',d>72))b.put('eyes',x+277,y-48,.64,-155);
+  if(r.n===8&&b.once('part',d>50)){b.put('curtain',x+191,y,.73,124);b.put('curtain',x+185,y,.73,-125);}
+  if(r.n===8&&b.once('bow',d>137&&b.idle>.32))b.put('bolt',x+321,y,.91,-219);
+  if(r.n===13&&b.once('cast',r.time>0))b.put('echo',x+259,y,.65,-123);
+},[0,4,11]);
+passage('M2-2','視差測距',(b,r,d,x,y)=>{
+  if(r.n===0&&b.once('shift',d>32)){b.put('brick',x+242,y-63,1.05,-75);b.put('brick',x+242,y,.98,49);}
+  if(r.n===3&&b.once('wall',d>91&&b.v<0))b.put('saw',x+21,y,.83,165);
+  if(r.n===9&&b.once('match',d>23)){b.put('curtain',x+224,y,.73,-87);b.put('key',x+187,y-44,1.14,87);}
+  if(r.n===11&&b.once('slip',b.jump))b.put('shade',x+203,y-44,.9,132,68);
+},[1,6,13]);
+passage('M2-3','與自己搶跑',(b,r,d,x,y)=>{
+  if(r.n===0&&b.once('race',d>14))b.put('shade',x+158,y,1.8,119,-24);
+  if(r.n===2&&b.once('pass',d>120&&b.v>140))b.put('echo',x+19,y,1.08,300);
+  if(r.n===9&&b.once('steal',d>55))b.put('shade',x+280,y,.91,-222);
+  if(r.n===11&&b.once('tag',b.turn&&d>98&&b.dir<0))b.put('bolt',x,y-8,.96,230);
+  if(r.n===13&&b.once('fake',d>38))b.put('flag',x+155,y-48,.8,0,155);
+},[0,6,9]);
+passage('M2-4','門票的背面',(b,r,d,x,y)=>{
+  if(r.n===0&&b.once('one',d>8))b.put('flag',x+166,y-61,1);
+  if(r.n===4&&b.once('two',d>8))b.put('cross',x+166,y-61,.55,0,113);
+  if(r.n===8&&b.once('fake',d>55))b.put('door',x+195,y,1.22,111);
+  if(r.n===12&&b.once('key',r.armed))b.put('key',x+327,y-64,1.17,-203);
+  if(r.n===12&&b.once('relock',r.opened&&d>188&&b.dir<0))b.put('shut',x+243,y,.63);
+  if(r.n===13&&b.once('owe',d>111&&b.air))b.put('bolt',x+315,y-163,.83,-222);
+},[2,7,13]);
+passage('M3-1','倒帶只退半格',(b,r,d,x,y)=>{
+  if(r.n===2&&b.once('record',b.jump)){b.takeoff=d;b.put('echo',x+d,y,1.04,187,-39);}
+  if(r.n===4&&b.once('replay',d>28))b.put('shade',x+Math.min(b.takeoff||145,242),y,1.15,-116);
+  if(r.n===7&&b.once('reverse',d>44))b.put('right',x+275,y-72,1,-141);
+  if(r.n===10&&b.once('again',b.turn&&b.dir<0&&d>170))b.put('saw',x+68,y,.94,170);
+  if(r.n===12&&b.once('tape',r.time>.34))b.put('curtain',x+153,y,.58,0,-212);
+},[3,5,9,13]);
+passage('M3-2','選左選右都算數',(b,r,d,x,y)=>{
+  if(r.n===2&&b.once('pick',d>44)){b.side=b.ground;b.put(b.side?'left':'right',x+191,y-66,1.01);}
+  if(r.n===5&&b.once('flip',d>34))b.put(b.side?'right':'left',x+190,y-65,.84);
+  if(r.n===10&&b.once('mouth',d>21)){b.put('chalk',x+63,y,.77,137);b.put('chalk',x+299,y,.77,-136);}
+  if(r.n===11&&b.once('mouth2',b.air&&d>46))b.put('bolt',x+36,y-151,.91,248);
+  if(r.n===15&&b.once('none',d>62))b.put('up',x+195,y-94,.56,0,93);
+},[1,7,10,14]);
+passage('M3-3','用掉唯一缺口',(b,r,d,x,y)=>{
+  if(r.n===0&&b.once('slot',r.time>.2))b.put('key',x+224,y-21,1.3,0,-138);
+  if(r.n===5&&b.once('lock',r.jumped))b.put('shut',x+279,y,.54,0,-236);
+  if(r.n===10&&b.once('offer',d>5))b.put('crack',x+187,y,.83);
+  if(r.n===13&&b.once('window',r.time>.64&&d>111))b.put('echo',x+105,y,1,217);
+  if(r.n===15&&b.once('regret',b.turn&&b.v>65&&d>163))b.put('saw',x+61,y,1.03,202);
+},[0,6,8,13,16]);
+passage('M3-4','謝幕之後還有演員',(b,r,d,x,y)=>{
+  if(r.n===0&&b.once('bill',d>5))b.put('door',x+301,y,1.32);
+  if(r.n===8&&b.once('actors',d>51))for(let i=0;i<3;i++)b.put('echo',x+289,y,1.1,-230,-31*i,.16*i);
+  if(r.n===11&&b.once('fade',r.opened))b.put('curtain',x+243,y,1.33,82);
+  if(r.n===14&&b.once('final',b.jump))b.put('flag',x+249,y,1.4);
+  if(r.n===18&&b.once('toll',d>163&&b.idle>.49))b.put('bolt',x+16,y,1.15,288);
+  if(r.n===20&&b.once('bows',d>28))b.put('shade',x+158,y,.71,48,145);
+},[2,4,9,12,17,20]);
+// The three acts of each expedition use a different vocabulary.
+passage('L1-1','逆風的旗手',(b,r,d,x,y)=>{
+  if(r.n===0&&b.once('wind',d>4))b.put('right',x+227,y-94,1.31,-113);
+  if(r.n===5&&b.once('drift',b.up))b.put('flag',x+247,y,1.4,103,-55);
+  if(r.n===11&&b.once('sign',d>47)){b.put('left',x+148,y-87,1.37,134);b.put('brick',x+204,y,1.03,-75);}
+  if(r.n===14&&b.once('reverse',b.air&&b.dir<0))b.put('bolt',x,y-139,.83,242);
+  if(r.n===21&&b.once('signal',d>45))for(let i=0;i<3;i++)b.put('flag',x+151+72*i,y,1.2+i*.19,-61,0,i*.22);
+  if(r.n===26&&b.once('last',d>30))b.put('shade',x+307,y,.83,-256,88);
+},[3,10,17,22]);
+passage('L1-2','借橋要還利息',(b,r,d,x,y)=>{
+  if(r.n===0&&b.once('loan',d>74))b.put('brick',x+419,y,.93,-79);
+  if(r.n===4&&b.once('interest',d>190&&b.y>y+40))b.put('key',x+372,y+70,1.44,147,-22);
+  if(r.n===10&&b.once('pay',d>89))b.put('door',x+429,y+47,1.2,0,101);
+  if(r.n===15&&b.once('old',d>144&&b.turn&&b.dir<0))b.put('saw',x+40,y,.82,181);
+  if(r.n===20&&b.once('deck',d>50))b.put('echo',x+246,y,1.53,160,83);
+  if(r.n===24&&b.once('short',d>112)){b.put('brick',x+299,y,.9);b.put('brick',x+359,y,.56);b.put('brick',x+419,y,.26);}
+},[5,13,14,25]);
+passage('L2-1','雨點從下往上',(b,r,d,x,y)=>{
+  if(r.n===1&&b.once('drip',d>45))b.put('coin',x+197,y-201,1,0,203);
+  if(r.n===5&&b.once('reverse',d>47))b.put('coin',x+194,y,1.16,0,-168);
+  if(r.n===9&&b.once('third',b.air))b.put('bolt',x+306,y-184,.84,-237);
+  if(r.n===12&&b.once('mirror',d>31))b.put('shade',x+183,y,1.18,103,-187);
+  if(r.n===16&&b.once('pool',d>60))b.put('curtain',x+249,y,.79,-54,-115);
+  if(r.n===22&&b.once('after',d>76&&b.ground))b.put('wheel',x+122,y,1.35,159,-63);
+  if(r.n===29&&b.once('storm',d>69))for(let i=0;i<3;i++)b.put('eyes',x+89*i+90,y,.6,0,-139,i*.29);
+},[4,9,15,21,26,30]);
+passage('L2-2','載錯樓層的鐘',(b,r,d,x,y)=>{
+  if(r.n===1&&b.once('lobby',d>51))b.put('door',x+311,y-60,1.61,0,-62);
+  if(r.n===5&&b.once('chime',d>45))b.put('wheel',x+247,y-154,1,-96,128);
+  if(r.n===10&&b.once('rise',d>115&&b.y<y-29))b.put('flag',x+342,y-60,1,0,95);
+  if(r.n===15&&b.once('lock',r.armed))b.put('shut',x+67,y,.73,0,-165);
+  if(r.n===18&&b.once('retreat',d>140&&b.dir<0&&b.v< -41))b.put('bolt',x+3,y,.77,260);
+  if(r.n===24&&b.once('depart',d>41))b.put('echo',x+204,y-119,1.25,173,90);
+  if(r.n===31&&b.once('close',r.time>.74))b.put('door',x+293,y,.71,0,-213);
+},[0,6,12,21,27,31]);
+passage('L3-1','末班車的乘客',(b,r,d,x,y)=>{
+  if(r.n===0&&b.once('train',d>38))b.put('echo',x+388,y,1.46,-188);
+  if(r.n===5&&b.once('chase',d>110&&b.jump))b.put('shade',x+227,y,1,274,-40);
+  if(r.n===10&&b.once('car',d>44))b.put('door',x+303,y,1.26,157);
+  if(r.n===15&&b.once('ticket',d>53))b.put('key',x+176,y-65,.89,-137);
+  if(r.n===20&&b.once('fare',d>90&&b.air&&b.dir<0))b.put('saw',x+45,y-123,.83,195);
+  if(r.n===24&&b.once('train2',d>62))for(let i=0;i<4;i++)b.put('shade',x+340+48*i,y,1.39,-227);
+  if(r.n===28&&b.once('alone',d>75))b.put('eyes',x+158,y-31,.87,151);
+  if(r.n===34&&b.once('exit',d>85))b.put('door',x+311,y,.96,-292);
+},[2,6,14,18,25,32]);
+passage('L3-2','每道門都少了點什麼',(b,r,d,x,y)=>{
+  if(r.n===0&&b.once('seat',d>14))b.put('flag',x+158,y-55,1.4);
+  if(r.n===9&&b.once('missing',d>52))b.put('key',x+240,y-70,.88,76);
+  if(r.n===11&&b.once('gate',d>62))b.put('shut',x+285,y,1.04,0,-119);
+  if(r.n===13&&b.once('extra',d>91))b.put('echo',x+266,y,.88,-220);
+  if(r.n===18&&b.once('copy',d>86)){b.put('door',x+354,y,1.41,-71);b.put('cross',x+350,y-62,.83);}
+  if(r.n===25&&b.once('wrong',r.armed))b.put('right',x+173,y-61,.9);
+  if(r.n===27&&b.once('bill',d>144&&b.turn&&b.dir<0))b.put('saw',x+28,y,.94,238);
+  if(r.n===32&&b.once('paid',d>38))b.put('door',x+307,y,1.43,161);
+  if(r.n===37&&b.once('empty',d>39)){b.put('flag',x+251,y,.79,0,152);b.put('shade',x+287,y,.78,-214);}
+},[1,4,10,15,20,23,30,33,37]);
+
+scene('K','燒窯的替班工人',(b,g)=>{
+  if(b.once('worker',b.at(546,802)))b.put('echo',884,450,1.28,-185);
+  if(b.once('shift',g.gravityDir<0))b.put('cross',2175,355,1.63,0,110);
+  if(b.once('heat',b.at(2511,2834)&&b.turn&&b.dir<0))b.put('saw',2433,540,1.14,240);
+  if(b.once('retire',b.at(3870,4168)))b.put('door',4233,450,1.13,-154);
+});
+scene('∞','信標的海市蜃樓',(b,g)=>{
+  const f=g.level.rift,m=f.mirror?-1:1,u=m<0?2940-b.x:b.x;
+  if(b.once('mirage',u>846&&u<1120))b.put('flag',b.x+221*m,b.y,1.08,-41*m,f.sky?-97:89);
+  if(b.once('twin',u>1880&&u<2050))b.put('echo',b.x+233*m,b.y,1.25,-182*m,f.biome===3?0:-77);
+  if(b.once('lose',b.seen.twin&&u<1810&&b.dir===-m))b.put('eyes',b.x-100*m,b.y-45,1.2,60*m);
+});
+// Boss telegraphs remain authoritative. These props never paint fake red hit lanes.
+scene('B1','守衛先放人',(b,g)=>{if(b.once('door',g.boss?.round===1))b.put('door',565,390,1.36,-86);});
+scene('B2','多出的第三人',(b,g)=>{if(b.once('third',g.boss?.round===2&&b.turn))b.put('shade',720-b.x,390,1,98);});
+scene('B3','熔爐的假砝碼',(b,g)=>{if(b.once('weight',g.boss?.round===3))b.put('wheel',b.x+103,148,1.12,0,214);});
+scene('B4','織歪的冰階',(b,g)=>{if(b.once('step',g.boss?.round===1&&b.jump))for(let i=0;i<3;i++)b.put('brick',291+i*60,329-i*18,1,24,72,i*.17);});
+scene('B5','反射裡的慢半拍',(b,g)=>{if(b.once('mirror',g.boss?.round===3)){b.put('echo',720-b.x,390,1.24,b.v);b.put('shade',b.x,390,1,-b.v,0,.34);}});
+scene('B6','未經同意的散場',(b,g)=>{if(b.once('end',g.boss?.round===6)){b.put('flag',583,390,1.7);b.put('door',118,390,2.2);}if(b.once('lock',g.boss?.round===7))b.put('shut',582,390,.74,0,-92);});
 
 // === MODULE: src/physics/engine.js ===
 // V3 Deterministic 60 FPS Fixed-Timestep Platformer Physics Engine
@@ -8482,6 +9465,7 @@ class GameEngine {
     copy.dominoQueue=this.dominoQueue.map(e=>({...e}));
     copy.retryDeath=this.retryDeath?{...this.retryDeath}:null;
     copy.pincers=this.pincers.map(z=>({...z}));
+    copy.gambit=this.gambit?.clone();
     copy.scareCount=this.scareCount;
     copy.chainCount=this.chainCount;
     copy.airUsed=this.airUsed;
@@ -8683,6 +9667,7 @@ class GameEngine {
     this.player.x = lv.spawn.x;
     if(lv.rift)resetRift(this);
     this.player.y = lv.spawn.y;
+    this.gambit=lv[GAMBIT] ? new Gambit(lv[GAMBIT]) : null;
     this.pincers=(lv[PINCERS]||[]).map(z=>({...z,age:0,flight:0,furthest:0,fired:false}));
     if(lv[KILN])resetKiln(this);
     if(lv[MIDWAY])resetMid(this);
@@ -8753,7 +9738,7 @@ class GameEngine {
 
   fireRemoteTrap(trapId, byName = '', byColor = '#facc15') {
     const t = this.traps.find((x) => x.id === trapId && x.active && !x.triggered);
-    if (!t) return;
+    if (!t || t.type==='patience_gate' || t.type==='true_key' || t.type==='flee_item') return;
     this._applyingRemoteTrap = true;
     try {
       if (t.type === 'flee_exit') {
@@ -9142,6 +10127,7 @@ class GameEngine {
     if(this.player.alive&&this.pincers.length)stepPincers(this,dt);
     if(this.level[FRONTS])tickFront(this,dt);
     if (this.boss) tickBoss(this);
+    if(this.gambit && this.player.alive)this.gambit.tick(this,dt,rawInput);
     if (!this.player.alive) return;
     this.narrator?.observe?.(this,dt);
     if (this.player.emotionTimer > 0) {
@@ -11068,6 +12054,7 @@ const TRIP_STRIPS={
   '6-7':[900,420,90], '6-9':[855,450,60]
 };
 for(const lv of ALL_LEVELS){
+  scoreGambit(lv);
   lv[FRONTS]=storyFront(lv);
   // Story ambushes read the current body, never predicted movement.
   for(const t of lv.traps){
@@ -11175,9 +12162,9 @@ function archiveStage(index) {
       case 'e': put('trap_exit',402,36,48);break;
     }
   }
-  return makeLevel({id:'X'+(pack+1)+'-'+(n+1),chapter,index:n+1,
+  return scoreGambit(makeLevel({id:'X'+(pack+1)+'-'+(n+1),chapter,index:n+1,
     nameZh:zh+' '+(n+1), nameEn:en+' '+(n+1), hintZh,hintEn,
-    width,height:18,tiles,traps,spawn:{x:64,y:390},exit:{x:(width-4)*30,y:402,w:36,h:48}});
+    width,height:18,tiles,traps,spawn:{x:64,y:390},exit:{x:(width-4)*30,y:402,w:36,h:48}}));
 }
 
 // === MODULE: src/levels/endless.js ===
@@ -11256,7 +12243,7 @@ function riftRegion(anchor) {
   lv.rift={n,biome,cycle,sky,mirror,mid,sensors,skyTop,skyBot,accent,checked:!!(anchor%2),
     fuse:Math.max(.72,.88-cycle*.025)};
   lv[RIFT_NATIVE]=true;
-  return lv;
+  return scoreGambit(lv);
 }
 function resetRift(g){
   g.scanners=g.level.rift.sensors.map(s=>({...s,phase:0,time:0}));
@@ -11480,7 +12467,7 @@ function kilnStage(){
     hintEn:'Bait the cracked bricks. Walk under low teeth. Blue arrows flip gravity, red switches save. Chase the runaway door!',
     width:w,height:h,tiles,traps:[scareAt('hatch',2175,252,1),scareAt('bite',4125,356,2)],spawn:{x:280,y:424},exit:{x:4330,y:402,w:38,h:48}});
   lv[KILN]=true;
-  return lv;
+  return scoreGambit(lv);
 }
 function resetKiln(g){
   const stop=g.kiln?.stop||0;
@@ -11730,9 +12717,10 @@ function midStage(i,long=false){
   const lv=makeLevel({id:long?longId(i):midId(i),chapter:(long?[1,2,6]:[3,5,6])[pack],index:i%(long?2:4)+1,nameZh,nameEn,
     hintZh:hints[0],hintEn:hints[1],width,height,tiles,traps,spawn:{x:72,y:454},exit:{x:(width-4)*30,y:floor*30-48,w:36,h:48}});
   lv[MIDWAY]={rooms,save:stops[0],stops,pack,long,route:i};
-  lv[PINCERS]=passagePincers(rooms);
+  const ambushes=GAMBITS[lv.id].pressure;
+  lv[PINCERS]=passagePincers(rooms.filter(r=>r.kind==='!'||ambushes.includes(r.n)));
   lv[FRONTS]=passageFronts(lv,stops,pack,long,i);
-  return lv;
+  return scoreGambit(lv);
 }
 function resetMid(g){
   const plan=g.level[MIDWAY],stop=g.mid?.stop||0;
@@ -12047,6 +13035,8 @@ function skyTick(g,dt,box){
     }
   }
   // A door painted on the far face of the corner peels off as you arrive.
+  // The apparent beacon changes face only if the runner turns back to check.
+  if(!e.lookBack&&x>2960&&x<3100&&p.vx< -48){e.lookBack=dt;g.emitSfx('switch');}
   if(!e.paint&&x>=4500){
     e.paint=dt;g.emitSfx('fake_clear');g.emitNarrator('boo_jump');
     tell('門呢？','Where did the door go?');
@@ -12401,6 +13391,10 @@ function drawSkyway(c,g,W,H,settings,quality){
     plaque(d,y-52,z-4,()=>{
       c.font='bold 13px monospace';c.textAlign='center';c.fillStyle=cream;c.fillText(label,0,0);
     });
+  }
+  if(at>2470&&at<3240){
+    if(!s.events.lookBack)door(2870,360,true,'SAVE');
+    else if(s.events.lookBack<1.25)door(2870,360-s.events.lookBack*210,true,'?');
   }
   if(!s.events.paint||s.events.paint<.65)door(4650,390-(s.events.paint||0)**2*1300,true);
   if(s.stop<3&&!(s.events.fold>.28))door(5610,360-(s.events.fold||0)**2*1600,false);
@@ -13774,6 +14768,7 @@ class GameRenderer {
     if(lv.rift)drawRift(ctx,engine);
     if(engine.mid)drawMid(ctx,engine,activeMasonry,visWorldW,reduceMotion,activeTheme);
     if(engine.pincers?.length)drawPincers(ctx,engine,reduceMotion);
+    if(engine.gambit)paintGambit(ctx,engine.gambit,reduceMotion);
     if (engine.eye) drawEye(ctx, engine, reduceMotion || antiFlash);
     if (engine.boss) drawWarden(ctx, engine, reduceMotion || antiFlash);
 
@@ -17072,6 +18067,40 @@ function applyPlatformAttributes(doc, appEl, gameRootEl, state) {
   }
 }
 
+// Size the interactive boxes, not transformed copies of their hit areas.
+function thumbFit(w,h,portrait,settings) {
+  const scale=settings.touchSize||1;
+  const compact=!portrait && h<410;
+  const wing=portrait ? Math.min(203,Math.floor(w/2)-12) :
+    Math.round(Math.max(111,Math.min(w*.195,Math.max(116,w*.146)*scale,176)));
+  const key=Math.min(wing-18,Math.round(Math.max(72,Math.min(109,(compact?82:92)*scale))));
+  const lift=Math.min(settings.touchLift||0,portrait?38:Math.max(0,h-334));
+  return {wing,key,lift,compact};
+}
+
+function bindThumbLab(body,settings,zh) {
+  const pad=body.querySelector('#thumb-lab');
+  if(!pad)return;
+  const test=new InputManager(settings),out=pad.querySelector('output');
+  const stick=pad.querySelector('.lab-stick'),base=stick.firstElementChild;
+  const arrows=pad.querySelector('.lab-arrows'),jump=pad.querySelector('.lab-jump');
+  test.bindFloatingJoystick(stick,base,base.firstElementChild);
+  test.bindDpad(arrows,arrows.firstElementChild,arrows.lastElementChild);
+  test.bindActionButton(jump,'jump');
+  const paint=()=>{
+    const p=test.touchState;
+    const move=p.left?'◀':p.right?'▶':(zh?'停止':'Idle');
+    out.textContent=move+(test.touchAutoSprint?(zh?' 衝刺':' Sprint'):'')+(p.jump?(zh?' ＋ 跳':' + Jump'):'');
+    pad.dataset.moving=p.left?'left':p.right?'right':'idle';
+    pad.classList.toggle('swapped',settings.swapTouchSides);
+    stick.classList.toggle('hidden',settings.touchControlMode==='dpad');
+    arrows.classList.toggle('hidden',settings.touchControlMode!=='dpad');
+  };
+  for(const type of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture'])pad.addEventListener(type,paint);
+  body.addEventListener('change',()=>{test.clearAll();paint();});
+  paint();
+}
+
 // === MODULE: src/ui/app.js ===
 // V3 Complete UI & Game Loop Controller for Trust Nothing
 class TrustNothingApp {
@@ -17094,8 +18123,8 @@ class TrustNothingApp {
       onSecret: (lvId) => this._onSecretFound(lvId),
       onFakeStarDeath: () => this.save.recordFakeStarDeath(),
       onPatienceGate: () => this.save.recordPatienceGate(),
-      onTrapTrigger: (trapId) => {
-        if (this.mp.isConnected() && this.engine.level) {
+      onTrapTrigger: (trapId, type) => {
+        if (CUP_HAZARDS.has(type) && this.mp.isConnected() && this.engine.level) {
           this.mp.sendTrapTrigger(this.engine.level.id, trapId);
         }
       },
@@ -17133,8 +18162,15 @@ class TrustNothingApp {
         this._updateMpInGameBar();
       },
       onRoster: () => {
-        if (this.screen === 'multiplayer') this._renderMultiplayer();
+        if (this.screen === 'multiplayer') this._renderMultiplayer(true);
+        if (this.screen === 'play' && this.engine.cleared) this._roundActions();
         this._updateMpInGameBar();
+      },
+      onDirectorResult: msg => {
+        const zh=this.lang()==='zh-TW';
+        this.showToast(msg.count ? (zh?'已攻擊 '+msg.count+' 名跑者':'Hit '+msg.count+' runners') :
+          msg.reason==='start' ? (zh?'請先開始競速':'Start a race first') :
+          msg.reason==='wait' ? (zh?'機關重裝中':'Reloading') : this.t('mpNoTarget'));
       },
       onDirectorPromotion: () => {
         this.directorStage = this.mp.roomLevelId;
@@ -17182,6 +18218,8 @@ class TrustNothingApp {
         else this.showToast(zh ? '未發射，次數未扣除。' : 'Not fired. No charge spent.');
       },
       onTournamentEnd: (standings) => {
+        this.root.querySelector('#overlay-clear').classList.add('hidden');
+        this.showScreen('multiplayer');
         const medals = ['🥇', '🥈', '🥉'];
         const lines = (standings || []).map((p, i) =>
           `${medals[i] || `#${i + 1}`} ${p.name}  ·  ${p.score || 0} ${this.t('mpScoreLabel')}  ·  💀${p.deaths || 0}`
@@ -17208,6 +18246,7 @@ class TrustNothingApp {
       },
       onRemoteTrap: (msg) => {
         if (this.screen === 'play' && this.engine.level?.id === msg.levelId) {
+          if (!CUP_HAZARDS.has(this.engine.traps.find(t=>t.id===msg.trapId)?.type)) return;
           const peer = this.mp.players.find((pl) => pl.id === msg.byId);
           this.engine.fireRemoteTrap(msg.trapId, msg.byName || peer?.name || '', peer?.color || '#facc15');
         }
@@ -17334,6 +18373,18 @@ class TrustNothingApp {
     const appEl = this.root?.querySelector?.('#tn-app') || null;
     const gameRoot = this.root?.querySelector?.('#game-root') || null;
     applyPlatformAttributes(document, appEl, gameRoot, state);
+    if(gameRoot && state.touchActive){
+      const fit=thumbFit(vv?.width||window.innerWidth,vv?.height||window.innerHeight,state.orientation==='portrait',s);
+      for(const key of ['wing','key','lift'])gameRoot.style.setProperty('--thumb-'+key,fit[key]+'px');
+      gameRoot.dataset.smallWing=String(fit.compact);
+    }
+    const padKey=[state.touchActive,state.orientation,state.touchLayout,state.swapped,s.touchControlMode].join(':');
+    if(this._padKey && this._padKey!==padKey){
+      this.input.clearAll();
+      this.mpEmoteOpen=this.mpPrankOpen=false;
+      if(this.mp.isConnected())this._updateMpInGameBar();
+    }
+    this._padKey=padKey;
     if (this.input) this.input.isTouchDevice = state.isTouchDevice;
     if (this.engine) this.engine.isTouchDevice = state.isTouchDevice;
     return state.isTouchDevice;
@@ -17536,7 +18587,7 @@ class TrustNothingApp {
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
             <div class="tn-menu-brand">
-              <div class="tn-badge">V4.9.1 • 118 STAGES + 2.5D • 6 BOSSES • ∞</div>
+              <div class="tn-badge">V4.10.0 • 118 STAGES + 2.5D • 6 BOSSES • ∞</div>
               <div class="tn-logo-row">
                 <canvas id="arcade-miner" class="tn-arcade-art" width="18" height="18" aria-hidden="true"></canvas>
                 <h1 id="menu-title" class="tn-title"></h1>
@@ -17693,8 +18744,8 @@ class TrustNothingApp {
                   <button id="tc-mini-emote" class="action-btn btn-context btn-sub-top" aria-label="Emote">😀</button>
                   <button id="tc-mini-prank" class="action-btn btn-context btn-sub-prank" aria-label="Prank Attack" aria-expanded="false">😈<span id="tc-prank-badge" class="tc-badge">1</span></button>
                 </div>
-                <button id="tc-mini-restart" class="action-btn btn-sub-left" aria-label="Restart">↻</button>
-                <button id="tc-jump" class="action-btn btn-primary primary air-ready" aria-label="Jump"><span class="jump-glyph">▲</span><span class="air-dot" aria-hidden="true"></span></button>
+                <button id="tc-mini-restart" class="action-btn btn-sub-left" aria-label="Restart">↻<small></small></button>
+                <button id="tc-jump" class="action-btn btn-primary primary air-ready" aria-label="Jump"><span class="jump-glyph">▲</span><small>JUMP</small><span class="air-dot" aria-hidden="true"></span></button>
               </div>
             </div>
 
@@ -18129,7 +19180,7 @@ class TrustNothingApp {
       g.fillStyle=pal.tileMain;g.fillRect(0,555,1200,75);
       g.fillStyle=pal.tileTop;g.fillRect(0,555,1200,12);
       g.fillStyle='rgba(248,250,252,0.88)';g.font='bold 20px monospace';
-      g.fillText('TRUST NOTHING V4.9.1  ·  liu11-21.github.io/trust-nothing',60,602,1080);
+      g.fillText('TRUST NOTHING V4.10.0  ·  liu11-21.github.io/trust-nothing',60,602,1080);
       if(cart)g.drawImage(this.root.querySelector('#arcade-miner'),896,205,216,216);
       else this.renderer._drawPipo(g,904,252,1,1,'run1',9,1,1,0,this.save.data.settings.skin||false);
       const link=document.createElement('a');
@@ -18137,6 +19188,10 @@ class TrustNothingApp {
       link.href=c.toDataURL('image/png'); link.click();
     });
     $('#btn-next-level').addEventListener('click', () => {
+      if (this.mp.isConnected() && this.mp.tournament?.active) {
+        if (this.mp.you?.isHost) this._advanceRound();
+        return;
+      }
       this.root.querySelector('#overlay-clear').classList.add('hidden');
       if (this.playMode === 'daily') {
         if (this.daily.index < 2) {
@@ -18228,10 +19283,10 @@ class TrustNothingApp {
       this._triggerHaptic('ui');
       openHint();
     });
-    $('#tc-mini-restart')?.addEventListener('click', () => {
+    this.input.bindRestart($('#tc-mini-restart'), () => {
       this._triggerHaptic('ui');
-      if (!this.paused && !this.modalPaused) this._handleManualRestart();
-    });
+      if (this.screen==='play' && !this.paused && !this.modalPaused && !this.engine.cleared) this._handleManualRestart();
+    },()=>this.showToast(this.lang()==='en'?'Hold to restart':'長按重來，滑開取消'));
     $('#tc-mini-emote')?.addEventListener('click', () => {
       this._triggerHaptic('ui');
       this.mpEmoteOpen = !this.mpEmoteOpen;
@@ -18360,6 +19415,7 @@ class TrustNothingApp {
   }
 
   showScreen(name) {
+    if(name!==this.screen)this.input.clearAll();
     if (this.screen === 'play' && name !== 'play' && this.mp.isConnected()) this.mp.leavePlay();
     if(name==='menu'||name==='chapters'||name==='modes')this.allowPortraitRun=false;
     if(name!=='play'||(this.screen==='settings'&&this.paused))this.sound.stopVoice();
@@ -18419,7 +19475,8 @@ class TrustNothingApp {
       : false;
     const isFloating = !!this.root?.querySelector('#game-root')?.classList.contains('layout-floating');
     this.renderer.safeTopLogical = 0;
-    const safeBottomLogical = (isFloating && vp.isPortrait && touchVisible) ? (152 / Math.max(0.25, vp.scale)) : 0;
+    const safeBottomLogical = (isFloating && vp.isPortrait && touchVisible)
+      ? (Math.min(vp.cssHeight*.36,Math.max(144,vp.canvas.getBoundingClientRect().bottom-this.root.querySelector('#thumb-arc').getBoundingClientRect().top)) / Math.max(0.25, vp.scale)) : 0;
     this.engine.setViewport(vp.worldWidth, vp.worldHeight, safeBottomLogical);
     const zb = this.root?.querySelector('#btn-zoom');
     if (zb && this.engine.getEffectiveZoom) zb.textContent = `🔍 ${this.engine.getEffectiveZoom().toFixed(1)}x`;
@@ -18596,6 +19653,11 @@ class TrustNothingApp {
     const lblRest = $('#lbl-quick-restart');
     if (lblRest) lblRest.textContent = ' ' + this.t('restart');
     const ctxHintBtn = $('#tc-context-hint');
+    const hold=this.save.data.settings.guardRestart!==false,zhPad=this.lang()==='zh-TW';
+    $('#tc-mini-restart small').textContent=hold?(zhPad?'長按':'HOLD'):(zhPad?'重來':'RESET');
+    $('#tc-mini-restart').setAttribute('aria-label',hold?(zhPad?'長按重來':'Hold to restart'):this.t('restart'));
+    $('#tc-jump').setAttribute('aria-label',zhPad?'跳躍':'Jump');
+    $('#tc-jump small').textContent=zhPad?'跳躍':'JUMP';
     if (ctxHintBtn) ctxHintBtn.setAttribute('aria-label', this.t('contextHintLabel'));
     $('#btn-stop-test').textContent = this.t('stopTest');
     $('#pause-title').textContent = this.t('paused');
@@ -18980,6 +20042,26 @@ class TrustNothingApp {
             <input id="set-topac" type="range" min="0.2" max="1.0" step="0.05" value="${s.touchOpacity}" />
           </div>
         </div>
+        <div class="tn-set-grid-2">
+          <div class="tn-set-group">
+            <label for="set-sensitivity">${zh?'搖桿靈敏度':'Stick response'} · <span id="lbl-sensitivity">${Math.round(s.touchSensitivity*100)}%</span></label>
+            <input id="set-sensitivity" type="range" min=".7" max="1.6" step=".05" value="${s.touchSensitivity}">
+          </div>
+          <div class="tn-set-group">
+            <label for="set-lift">${zh?'按區上移':'Raise controls'} · <span id="lbl-lift">${s.touchLift}px</span></label>
+            <input id="set-lift" type="range" min="0" max="44" step="2" value="${s.touchLift}">
+          </div>
+        </div>
+        <div class="tn-set-row">
+          <label><input id="set-sprint" type="checkbox" ${s.touchSprint?'checked':''}> ${zh?'搖桿推到底衝刺':'Sprint at full tilt'}</label>
+          <label><input id="set-guard" type="checkbox" ${s.guardRestart?'checked':''}> ${zh?'長按重來防誤觸':'Hold to restart'}</label>
+        </div>
+        <div id="thumb-lab">
+          <div class="lab-status"><span>${zh?'雙指試按 · 不計成績':'Test both thumbs'}</span><output></output></div>
+          <div class="lab-stick"><div class="joystick-base"><div class="joystick-knob"></div></div></div>
+          <div class="lab-arrows"><button>◀</button><button>▶</button></div>
+          <button class="lab-jump">▲ ${zh?'跳躍':'Jump'}</button>
+        </div>
         <div class="tn-set-row">
           <label for="set-dock"><input id="set-dock" type="checkbox" ${s.showTouchDock !== false ? 'checked' : ''} /> ${this.t('showTouchDock')}</label>
           <label for="set-swap-touch"><input id="set-swap-touch" type="checkbox" ${s.swapTouchSides ? 'checked' : ''} /> ${this.t('swapTouchSides')}</label>
@@ -19158,6 +20240,11 @@ class TrustNothingApp {
       this.root.querySelector('#set-arcade')?.focus({preventScroll:true});
     });
     bind('#set-flash', (e) => { s.antiFlash = e.target.checked; this.save.save();this._refreshTexts(); });
+    bindThumbLab(body,s,zh);
+    bind('#set-sprint',e=>{s.touchSprint=e.target.checked;this.save.save();});
+    bind('#set-guard',e=>{s.guardRestart=e.target.checked;this.save.save();this._refreshTexts();});
+    bindRange('#set-sensitivity','#lbl-sensitivity',v=>Math.round(v*100)+'%',(v,end)=>{s.touchSensitivity=v;if(end)this.save.save();});
+    bindRange('#set-lift','#lbl-lift',v=>v+'px',(v,end)=>{s.touchLift=v;this._syncDeviceClass();if(end)this.save.save();});
     bind('#set-dock', (e) => { s.showTouchDock = e.target.checked; this.save.save(); this._refreshTexts(); syncViewportLater(); });
     bind('#set-dmarkers', (e) => { s.deathMarkers = e.target.checked; this.save.save(); });
     bind('#set-ghost', (e) => { s.ghostReplay = e.target.checked; this.save.save(); });
@@ -19664,7 +20751,8 @@ class TrustNothingApp {
 
   togglePause(force) {
     this.paused = force !== undefined ? force : !this.paused;
-    if (this.paused && this.mp.isConnected() && this.mp.mode === 'chaos') this.mp.leavePlay();
+    this.input.clearAll();
+    if (this.paused && this.mp.isConnected()) this.mp.leavePlay();
     if(this.paused)this.sound.stopVoice();
     this.root.querySelector('#overlay-pause').classList.toggle('hidden', !this.paused);
     if (this.paused) {
@@ -19894,6 +20982,7 @@ class TrustNothingApp {
     const talk=this.save.data.settings.narratorOn&&this.save.data.settings.chatter;
     this.root.querySelector('#clear-comment').textContent=talk?this.narrator.currentText:'';
     this.root.querySelector('#overlay-clear').classList.remove('hidden');
+    this._roundActions();
   }
 
   _updateHUD() {
@@ -19989,6 +21078,12 @@ class TrustNothingApp {
       const dt = Math.min(0.05, rawDt);
       this.lastTime = now;
 
+      if(this.screen==='multiplayer' && this.mp.mode==='director' && this.mp.you?.isHost){
+        const status=this.root.querySelector('#mp-direct-status');
+        const sec=Math.ceil(((this.mp.directorReadyAt||0)-Date.now())/1000);
+        const label=sec>0?(this.lang()==='en'?'Reloading ':'重裝中 ')+sec+'s':this.mp.directorReadyAt?(this.lang()==='en'?'Ready':'可出手'):'';
+        if(status&&status.textContent!==label)status.textContent=label;
+      }
       if (this.screen === 'menu' && this.menuBgCanvas && !this.save.data.settings.reduceMotion) {
         this.menuAnimTime += dt;
         renderMenuBackground(this.menuBgCanvas,this.menuAnimTime,this.save.data.settings.arcadeStyle);
@@ -20206,7 +21301,46 @@ class TrustNothingApp {
     });
   }
 
-  _renderMultiplayer() {
+  _roundActions() {
+    const next=this.root.querySelector('#btn-next-level');
+    const active=this.mp.isConnected() && this.mp.tournament?.active;
+    if(active){
+      const host=this.mp.you?.isHost;
+      next.disabled=!host;
+      next.textContent=host?this._roundLabel():(this.lang()==='en'?'Waiting for host':'等房主換回合');
+      next.dataset.round='1';
+    }else if(next.dataset?.round){
+      next.disabled=false;
+      next.textContent=this.t('nextLevel');
+      delete next.dataset.round;
+    }
+    this.root.querySelector('#btn-replay-level').disabled=!!active;
+  }
+
+  _roundLabel(){
+    return this.mp.tournament?.idx===2 ? (this.lang()==='en'?'Final standings':'結算排名') : this.t('mpTourneyNext');
+  }
+
+  _advanceRound(){
+    if(!this.mp.you?.isHost || !this.mp.tournament?.active)return;
+    const go=()=>this.mp.sendTournamentNext();
+    if(this.mp.players.some(p=>p.playing && p.id!==this.mp.you.id)){
+      this.openModal(this._roundLabel(),this.lang()==='en'?'Finish now? Unfinished runners get no points.':'仍有跑者在場。現在結束，未完賽者本回合不計分。',{onConfirm:go});
+    }else go();
+  }
+
+  _modeRules(mode){
+    const rules={
+      coop_ghost:['看見同關對手與進度，各自闖關。沒有道具、連坐或共享機關。','See same-stage ghosts and progress. No attacks, shared deaths or shared traps.'],
+      chaos:['地圖陷阱各自觸發。六種道具各 1 發，死亡或過關各補 1，最多各 3 發。同種重裝 1.5 秒，攻擊同關領先者或全員。','Personal traps. Six separate shots, +1 each on death or finish, max 3 each. 1.5 s per type. Hit the same-stage leader or all.'],
+      shared_fate:['一人死亡，同關在場的隊友一起重生。只記發起者一次連坐，沒有攻擊道具。','One death resets active teammates on that stage. Only the first player takes blame. No attacks.'],
+      tournament:['房主選三關並換回合。部分攻擊機關會連動，解謎各自完成。六種道具共用個人能量。完賽得 3／2／1 分（第四名起 1 分），零死加 1 分。同分比總死亡數。','Host picks three stages and advances rounds. Linked hazards, personal puzzles. Pranks draw on your own shared pool. Finish for 3/2/1 points (1 thereafter), +1 clean. Fewer deaths break ties.'],
+      director:['房主在大廳選關並開跑，4 秒後可發動第一擊。每 5 秒選一招，攻擊同關在場的所有跑者。跑者不能反擊。','Host starts a stage from the lobby. First strike after 4 s, then every 5 s against active runners on that stage. Runners cannot attack.']
+    };
+    return rules[mode]?.[this.lang()==='en'?1:0]||'';
+  }
+
+  _renderMultiplayer(rosterOnly=false) {
     const s = this.save.data.settings;
     const body = this.root.querySelector('#mp-body');
     const pill = this.root.querySelector('#mp-status-pill');
@@ -20233,6 +21367,8 @@ class TrustNothingApp {
     const isHost = !!this.mp.you?.isHost;
     const curRoom = connected ? this.mp.roomCode : this.mpDraftRoom;
     const curMode = connected ? this.mp.mode : this.mpDraftMode;
+    const tourMode = curMode==='tournament', running=tourMode&&this.mp.tournament?.active;
+    const lobbyKey=JSON.stringify([curMode,curRoom,this.mp.status,isHost,this.mp.ready,this.mp.tournament,this.mp.players.map(p=>p.id),this.mp.records.length,this.mp.budget?.spent,this.lang()]);
 
     const rosterHtml = this.mp.players.length
       ? this.mp.players.map((p) => {
@@ -20250,7 +21386,8 @@ class TrustNothingApp {
       : `<div class="tn-help-line">${this.t('mpStatusDisconnected')}</div>`;
 
     const recHtml = this.mp.records.length
-      ? this.mp.records.slice(0, 8).map((r) =>
+      ? [...this.mp.records].sort((a,b)=>Number(b.level_id===this.mp.roomLevelId)-Number(a.level_id===this.mp.roomLevelId) ||
+          a.level_id.localeCompare(b.level_id) || a.best_time-b.best_time || a.deaths-b.deaths).slice(0,8).map((r) =>
           `<div class="tn-mp-player"><span><b>${this._escHtml(r.player_name)}</b> · ${this._escHtml(r.level_id)}</span><span>⏱ ${Number(r.best_time).toFixed(2)}s · 💀${r.deaths}</span></div>`
         ).join('')
       : `<div class="tn-help-line">${this.t('mpNoRecords')}</div>`;
@@ -20261,8 +21398,13 @@ class TrustNothingApp {
         ).join('')
       : `<div class="tn-help-line" style="margin:0">—</div>`;
 
+    if(rosterOnly && this._lobbyKey===lobbyKey && body.querySelector('#mp-roster')){
+      body.querySelector('#mp-roster').innerHTML=rosterHtml;
+      return;
+    }
+    this._lobbyKey=lobbyKey;
     body.innerHTML = `
-      <p class="tn-ch-desc" style="text-align:center">${this.t('mpSubtitle')}</p>
+      <p class="tn-ch-desc" id="mp-rules" aria-live="polite">${this._modeRules(curMode)}</p>
       ${connected && this.mp.budget ? '<p class="tn-ch-desc">' +
         (this.lang()==='en'?'Game budget reserved (estimate, UTC): ':'遊戲已預留預算（估算，台灣 08:00 重置）：') +
         Math.ceil(100*this.mp.budget.spent/this.mp.budget.limit)+'%'+
@@ -20312,27 +21454,27 @@ class TrustNothingApp {
               ? `<button id="mp-disconnect" class="tn-btn tn-btn-sm tn-btn-danger">${this.t('mpDisconnect')}</button>
                  <button id="mp-invite" class="tn-btn tn-btn-sm">${this.t('mpCopyInvite')}</button>
                  <button id="mp-ready" class="tn-btn tn-btn-sm ${this.mp.ready ? 'tn-btn-good' : ''}">${this.mp.ready ? this.t('mpReadyOn') : this.t('mpReady')}</button>
-                 <button id="mp-play" class="tn-btn tn-btn-sm tn-btn-primary" ${curMode==='director' && isHost?'disabled':''}>${this.t('mpStartPlay')}</button>`
+                 ${(curMode==='director' && isHost)||(tourMode&&!running)?'':`<button id="mp-play" class="tn-btn tn-btn-sm tn-btn-primary">${this.t('mpStartPlay')}</button>`}`
               : `<button id="mp-connect" class="tn-btn tn-btn-sm tn-btn-primary" style="flex:1">${this.t('mpConnect')}</button>`}
           </div>
           ${connected && isHost ? `
             <div class="tn-mp-row">
-              <button id="mp-race-start" class="tn-btn tn-btn-xs tn-btn-warn" style="flex:1">${this.t('mpRaceStart')}</button>
+              ${tourMode?'':`<button id="mp-race-start" class="tn-btn tn-btn-xs tn-btn-warn" style="flex:1">${this.t('mpRaceStart')}</button>`}
               ${curMode === 'director' ? '<select id="mp-direct-stage" class="tn-select" aria-label="Race stage" style="min-width:0;flex:1">'+ALL_LEVELS.map(l=>'<option '+(l.id===this.directorStage?'selected':'')+'>'+l.id+'</option>').join('')+'</select>' :
-                '<button id="mp-tourney-start" class="tn-btn tn-btn-xs tn-btn-primary" style="flex:1">'+this.t('mpTourneyStart')+'</button>'}
+                tourMode?'<button id="mp-tourney-start" class="tn-btn tn-btn-xs tn-btn-primary" style="flex:1">'+(running?this._roundLabel():this.t('mpTourneyStart'))+'</button>':''}
             </div>
-            <div class="tn-mp-row" ${curMode==='director'?'style="display:none"':''}>
+            ${tourMode&&!running?`<div class="tn-mp-row">
               ${this.tournamentOrder.map((id,i)=>'<select class="tn-select" style="min-width:0;flex:1" aria-label="Stage '+(i+1)+'" data-stage="'+i+'">'+ALL_LEVELS.map(l=>'<option '+(l.id===id?'selected':'')+'>'+l.id+'</option>').join('')+'</select>').join('')}
-            </div>` : ''}
+            </div>`:''}` : ''}
           ${connected && curMode==='director' ? `
-            <p class="tn-help-line">${this.lang()==='en'?'Host stays in the lobby. Start the race, then attack all runners every 5 seconds.':'房主留在大廳，先開始競速，再每 5 秒對同關跑者發動一次攻擊。'}</p>
+            <div id="mp-direct-status"></div>
             ${isHost ? '<div class="tn-mp-row" style="flex-wrap:wrap">'+['missile','ice_feet','fake_countdown','hud_scramble'].map(k=>'<button class="tn-btn tn-btn-xs" data-direct="'+k+'">'+this._prankLabel(k)+'</button>').join('')+'</div>' : ''}` : ''}
           <div class="tn-help-line">${this.t('mpSetupHint')}</div>
         </div>
 
         <div class="tn-mp-card tn-mp-pane-social">
           <h3>👥 ${this.t('mpPlayersHeading')} (${this.mp.players.length}/10)</h3>
-          <div class="tn-mp-roster">${rosterHtml}</div>
+          <div id="mp-roster" class="tn-mp-roster">${rosterHtml}</div>
           ${connected ? `
             <div class="tn-mp-chat-log">${chatHtml}</div>
             <div class="tn-mp-bar-group">
@@ -20379,6 +21521,7 @@ class TrustNothingApp {
     codeInp?.addEventListener('input', () => { this.mpDraftRoom = codeInp.value.toUpperCase(); });
     modeSel?.addEventListener('change', () => {
       this.mpDraftMode = modeSel.value;
+      body.querySelector('#mp-rules').textContent=this._modeRules(modeSel.value);
       if (connected && isHost) this.mp.sendModeChange(modeSel.value);
     });
     body.querySelectorAll('[data-mpcol]').forEach((b) => {
@@ -20462,6 +21605,7 @@ class TrustNothingApp {
       this.tournamentOrder[Number(el.dataset.stage)] = el.value;
     }));
     body.querySelector('#mp-tourney-start')?.addEventListener('click', () => {
+      if (running) return this._advanceRound();
       this.mp.sendTournamentStart(this.tournamentOrder.slice());
     });
     body.querySelectorAll('[data-lobby-em]').forEach((b) => {
@@ -20487,7 +21631,7 @@ class TrustNothingApp {
   _resolvePrankTargetInfo() {
     const myId = this.mp.you?.id;
     const others = (this.mp.players || []).filter(p => p.id !== myId &&
-      (this.mp.mode !== 'chaos' || (p.playing && p.levelId === this.engine.level?.id)));
+      p.playing && p.levelId === this.engine.level?.id);
     if (!others.length) {
       return {
         count: 0,
@@ -20624,10 +21768,10 @@ class TrustNothingApp {
       const tourChip = tour?.active
         ? `<span class="tn-rank-badge tn-rank-S">🏆 ${(tour.idx || 0) + 1}/${tour.stages.length}</span>`
         : '';
-      const hostBtns = isHost ? `
+      const hostBtns = isHost && tour?.active ? `<button id="mp-bar-tnext" class="tn-btn tn-btn-xs tn-btn-primary">${this._roundLabel()}</button>` : isHost && this.mp.mode!=='tournament' ? `
         <button id="mp-bar-sync" class="tn-btn tn-btn-xs">${this.t('mpSyncStage')}</button>
         <button id="mp-bar-race" class="tn-btn tn-btn-xs tn-btn-warn">3-2-1</button>
-        ${tour?.active ? `<button id="mp-bar-tnext" class="tn-btn tn-btn-xs tn-btn-primary">${this.t('mpTourneyNext')}</button>` : ''}` : '';
+        ` : '';
 
       const prankToggle = canPrank
         ? `<button id="mp-bar-prank-tog" class="tn-btn tn-btn-xs tn-btn-danger" aria-expanded="${this.mpPrankOpen}">${this.t('mpPrankBtn')} (${charges}/${capacity})</button>`
@@ -20669,7 +21813,7 @@ class TrustNothingApp {
         if (this.engine.level) this.mp.sendRaceStart(this.engine.level.id);
       });
       bar.querySelector('#mp-bar-tnext')?.addEventListener('click', () => {
-        this.mp.sendTournamentNext();
+        this._advanceRound();
       });
       bar.querySelector('#mp-bar-emote-tog')?.addEventListener('click', () => {
         this.mpEmoteOpen = !this.mpEmoteOpen;

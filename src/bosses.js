@@ -17,7 +17,7 @@ function bossStage(index) {
     spawn:{x:342,y:330},exit:{x:626,y:342,w:36,h:48}
   });
   lv.warden = index;
-  return lv;
+  return scoreGambit(lv);
 }
 function bossZones(type,x,vx,round) {
   const lane = (cx,w=84) => ({x:cx-w/2,y:30,w,h:360});

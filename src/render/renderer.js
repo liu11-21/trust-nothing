@@ -372,6 +372,7 @@ class GameRenderer {
     if(lv.rift)drawRift(ctx,engine);
     if(engine.mid)drawMid(ctx,engine,activeMasonry,visWorldW,reduceMotion,activeTheme);
     if(engine.pincers?.length)drawPincers(ctx,engine,reduceMotion);
+    if(engine.gambit)paintGambit(ctx,engine.gambit,reduceMotion);
     if (engine.eye) drawEye(ctx, engine, reduceMotion || antiFlash);
     if (engine.boss) drawWarden(ctx, engine, reduceMotion || antiFlash);
 

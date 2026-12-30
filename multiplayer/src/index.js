@@ -41,7 +41,7 @@ function refillPranks(ws, meta) {
   for (const kind of VALID_PRANKS) meta.stock[kind] = Math.min(3, meta.stock[kind] + 1);
   ws.send(JSON.stringify({ t: 'prank_stock', stock: meta.stock }));
 }
-const STAGE_ID_RE = /^[1-6]-([1-9]|10)$/;
+const STAGE_ID_RE = /^(?:[1-5]-[1-8]|6-(?:[1-9]|10))$/;
 const PLAYER_COLORS = [
   '#38bdf8', '#f43f5e', '#22c55e', '#facc15', '#c084fc',
   '#fb923c', '#2dd4bf', '#f472b6', '#a3e635', '#60a5fa'
@@ -314,6 +314,8 @@ export class TrustRoom extends DurableObject {
 
     const isFirst = current.length === 0;
     if (isFirst) {
+      this._setMeta('tourney','');
+      this._setMeta('round_finishers','');
       this._setMeta('directorReady','0');
       if (VALID_MODES.has(reqMode)) this._setMeta('mode', reqMode);
       this._setMeta('levelId', STAGE_ID_RE.test(reqLevel) ? reqLevel : '1-1');
@@ -487,6 +489,8 @@ export class TrustRoom extends DurableObject {
       }
       case 'mode': {
         if (!meta.isHost || !VALID_MODES.has(msg.mode)) return;
+        this._setMeta('tourney','');
+        this._setMeta('round_finishers','');
         this._setMeta('directorReady','0');
         this._setMeta('mode', msg.mode);
         this._broadcast({ t: 'mode', mode: msg.mode, by: meta.name });
@@ -495,6 +499,7 @@ export class TrustRoom extends DurableObject {
       }
       case 'race_start': {
         if (!meta.isHost) return;
+        if (this._getMeta('mode','chaos') === 'tournament') return;
         const directing = this._getMeta('mode', 'chaos') === 'director';
         if (directing) this._setMeta('directorReady',String(Date.now()+4000));
         const lvId = STAGE_ID_RE.test(msg.levelId || '') ? msg.levelId : this._getMeta('levelId', '1-1');
@@ -504,6 +509,7 @@ export class TrustRoom extends DurableObject {
           const m = s.deserializeAttachment();
           if (m) {
             m.ready = false;
+            m.playing = false;
             m.progress = 0;
             m.levelId = lvId;
             s.serializeAttachment(m);
@@ -514,10 +520,10 @@ export class TrustRoom extends DurableObject {
         break;
       }
       case 'tournament_start': {
-        if (!meta.isHost) return;
+        if (!meta.isHost || this._getMeta('mode','chaos') !== 'tournament' || this._getTourney()?.active) return;
         const rawStages = Array.isArray(msg.stages) ? msg.stages : [];
-        const stages = rawStages.filter((id) => typeof id === 'string' && STAGE_ID_RE.test(id)).slice(0, 10);
-        const finalStages = stages.length > 0 ? stages : ['1-2', '2-5', '3-7'];
+        const stages = rawStages.filter((id) => typeof id === 'string' && STAGE_ID_RE.test(id)).slice(0, 3);
+        const finalStages = stages.length === 3 ? stages : ['1-2', '2-5', '3-7'];
         const tourney = { active: true, stages: finalStages, idx: 0 };
         this._setMeta('mode', 'tournament');
         this._setMeta('tourney', JSON.stringify(tourney));
@@ -529,7 +535,10 @@ export class TrustRoom extends DurableObject {
             m.ready = false;
             m.progress = 0;
             m.deaths = 0;
+            if (this.msgRates.has(s)) this.msgRates.get(s).lastClearAt = 0;
             m.score = 0;
+            m.playing = false;
+            m.lastPrankAt = 0;
             m.blame = 0;
             m.levelId = finalStages[0];
             s.serializeAttachment(m);
@@ -541,7 +550,7 @@ export class TrustRoom extends DurableObject {
         break;
       }
       case 'tournament_next': {
-        if (!meta.isHost) return;
+        if (!meta.isHost || this._getMeta('mode','chaos') !== 'tournament') return;
         const tourney = this._getTourney();
         if (!tourney || !tourney.active) return;
         const nextIdx = (tourney.idx || 0) + 1;
@@ -565,6 +574,9 @@ export class TrustRoom extends DurableObject {
           if (m) {
             m.progress = 0;
             m.levelId = nextLv;
+            if (this.msgRates.has(s)) this.msgRates.get(s).lastClearAt = 0;
+            m.playing = false;
+            m.lastPrankAt = 0;
             s.serializeAttachment(m);
           }
         }
@@ -575,15 +587,14 @@ export class TrustRoom extends DurableObject {
       }
       case 'death': {
         const cause = String(msg.cause || 'generic').slice(0, 20);
+        const wasPlaying = meta.playing;
         meta.deaths = (meta.deaths || 0) + 1;
         meta.progress = 0;
         const mode = this._getMeta('mode', 'chaos');
         meta.playing = false;
         if (mode === 'chaos') refillPranks(ws, meta);
-        const now = Date.now();
         let shouldWipe = false;
-        if (mode === 'shared_fate' && cause !== 'team_wipe' && now - (this.lastWipeAt || 0) >= 1500) {
-          this.lastWipeAt = now;
+        if (mode === 'shared_fate' && cause !== 'team_wipe' && wasPlaying) {
           meta.blame = (meta.blame || 0) + 1;
           shouldWipe = true;
         }
@@ -599,10 +610,13 @@ export class TrustRoom extends DurableObject {
           y: Math.round(Number(msg.y) || 0)
         });
         if (shouldWipe) {
+          const affected = [];
           for (const s of this._getActiveSockets()) {
             try {
               const m = s.deserializeAttachment();
-              if (m) {
+              if (m?.playing && m.levelId === meta.levelId) {
+                affected.push(m.id);
+                m.playing = false;
                 m.progress = 0;
                 s.serializeAttachment(m);
               }
@@ -610,6 +624,7 @@ export class TrustRoom extends DurableObject {
           }
           this._broadcast({
             t: 'team_wipe',
+            affected,
             byId: meta.id,
             byName: meta.name,
             levelId: meta.levelId,
@@ -635,14 +650,14 @@ export class TrustRoom extends DurableObject {
           const parsed = JSON.parse(this._getMeta('round_finishers', '{}'));
           if (parsed && parsed.levelId === lvId && Array.isArray(parsed.ids)) round = parsed;
         } catch {}
-        if (roomMode === 'tournament' && (round.ids.includes(meta.id) || lvId !== this._getMeta('levelId',''))) return;
+        if (roomMode === 'tournament' && (!this._getTourney()?.active || round.ids.includes(meta.id) || lvId !== this._getMeta('levelId',''))) return;
         if (!round.ids.includes(meta.id)) {
           round.ids.push(meta.id);
           this._setMeta('round_finishers', JSON.stringify(round));
         }
         const place = Math.max(1, round.ids.indexOf(meta.id) + 1);
         const basePts = place === 1 ? 3 : place === 2 ? 2 : 1;
-        const points = basePts + (deaths === 0 ? 1 : 0);
+        const points = roomMode === 'tournament' ? basePts + (deaths === 0 ? 1 : 0) : 0;
         if (this._getMeta('mode', 'chaos') === 'tournament') {
           meta.score = (meta.score || 0) + points;
         }
@@ -652,10 +667,11 @@ export class TrustRoom extends DurableObject {
           `INSERT INTO room_clears (player_name, level_id, best_time, deaths, updated_at)
            VALUES (?, ?, ?, ?, ?)
            ON CONFLICT(player_name, level_id) DO UPDATE SET
-             best_time = MIN(room_clears.best_time, excluded.best_time),
-             deaths = MIN(room_clears.deaths, excluded.deaths),
+             best_time = excluded.best_time,
+             deaths = excluded.deaths,
              updated_at = excluded.updated_at
-           WHERE excluded.best_time < room_clears.best_time OR excluded.deaths < room_clears.deaths`,
+           WHERE excluded.best_time < room_clears.best_time OR
+             (excluded.best_time = room_clears.best_time AND excluded.deaths < room_clears.deaths)`,
           meta.name,
           lvId,
           timeSec,
@@ -689,18 +705,24 @@ export class TrustRoom extends DurableObject {
         if (!meta.isHost || this._getMeta('mode','chaos') !== 'director') return;
         if (!['missile','ice_feet','fake_countdown','hud_scramble'].includes(msg.kind)) return;
         const ready = Number(this._getMeta('directorReady','0'));
-        if (!ready || Date.now() < ready) return;
+        if (!ready || Date.now() < ready) {
+          if (msg.feedback) ws.send(JSON.stringify({t:'director_wait',ms:Math.max(0,ready-Date.now()),reason:ready?'wait':'start'}));
+          return;
+        }
         const levelId = this._getMeta('levelId','1-1');
         const runners = this.ctx.getWebSockets().filter(s => {
           const peer = s.deserializeAttachment();
-          return peer && !peer.isHost && peer.levelId === levelId;
+          return peer?.playing && !peer.isHost && peer.levelId === levelId;
         });
-        if (!runners.length) return;
+        if (!runners.length) {
+          ws.send(JSON.stringify({t:'director_wait',reason:'target'}));
+          return;
+        }
         this._setMeta('directorReady',String(Date.now()+5000));
         for (const runner of runners) {
           try { runner.send(JSON.stringify({ t:'prank',kind:msg.kind,fromName:meta.name,fromColor:meta.color,levelId })); } catch {}
         }
-        ws.send(JSON.stringify({t:'director_ack',kind:msg.kind}));
+        ws.send(JSON.stringify({t:'director_ack',kind:msg.kind,count:runners.length}));
         break;
       }
       case 'prank': {
@@ -717,7 +739,7 @@ export class TrustRoom extends DurableObject {
         if (msg.mode && msg.mode !== mode) return ack('mode');
         const now = Date.now();
         const last = chaos ? meta.lastShot[kind] : meta.lastPrankAt;
-        if (chaos && (!meta.playing || (msg.levelId && msg.levelId !== meta.levelId))) return ack('inactive');
+        if (!meta.playing || (msg.levelId && msg.levelId !== meta.levelId)) return ack('inactive');
         if (chaos && !meta.stock[kind]) return ack('empty');
         if (now - (last || 0) < 1500) return ack('cooldown');
 
@@ -727,7 +749,7 @@ export class TrustRoom extends DurableObject {
         const allOthers = [];
         for (const peer of this._getActiveSockets(ws)) {
           const pMeta = peer.deserializeAttachment();
-          if (chaos && (!pMeta?.playing || pMeta.levelId !== meta.levelId)) continue;
+          if (!pMeta?.playing || pMeta.levelId !== meta.levelId) continue;
           if (pMeta) allOthers.push({ ws: peer, meta: pMeta });
         }
         if (allOthers.length === 0) return ack('target');
@@ -751,7 +773,7 @@ export class TrustRoom extends DurableObject {
         for (const r of recipients) {
           try {
             r.ws.send(JSON.stringify({ t: 'prank', kind, fromName: meta.name, fromColor: meta.color,
-              levelId: chaos ? meta.levelId : undefined }));
+              levelId: meta.levelId }));
             sent++;
           } catch {}
         }
@@ -853,7 +875,7 @@ export default {
         JSON.stringify({
           ok: true,
           service: 'trust-nothing-mp',
-          version: '3.7.0',
+          version: '3.8.0',
           freeTier: 'SQLite-DO-Hibernation',
           originWhitelist: true,
           rateLimit: true

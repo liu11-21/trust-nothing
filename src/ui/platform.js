@@ -77,3 +77,37 @@ function applyPlatformAttributes(doc, appEl, gameRootEl, state) {
     gameRootEl.classList?.toggle('touch-forced', state.touchForced);
   }
 }
+
+// Size the interactive boxes, not transformed copies of their hit areas.
+function thumbFit(w,h,portrait,settings) {
+  const scale=settings.touchSize||1;
+  const compact=!portrait && h<410;
+  const wing=portrait ? Math.min(203,Math.floor(w/2)-12) :
+    Math.round(Math.max(111,Math.min(w*.195,Math.max(116,w*.146)*scale,176)));
+  const key=Math.min(wing-18,Math.round(Math.max(72,Math.min(109,(compact?82:92)*scale))));
+  const lift=Math.min(settings.touchLift||0,portrait?38:Math.max(0,h-334));
+  return {wing,key,lift,compact};
+}
+
+function bindThumbLab(body,settings,zh) {
+  const pad=body.querySelector('#thumb-lab');
+  if(!pad)return;
+  const test=new InputManager(settings),out=pad.querySelector('output');
+  const stick=pad.querySelector('.lab-stick'),base=stick.firstElementChild;
+  const arrows=pad.querySelector('.lab-arrows'),jump=pad.querySelector('.lab-jump');
+  test.bindFloatingJoystick(stick,base,base.firstElementChild);
+  test.bindDpad(arrows,arrows.firstElementChild,arrows.lastElementChild);
+  test.bindActionButton(jump,'jump');
+  const paint=()=>{
+    const p=test.touchState;
+    const move=p.left?'◀':p.right?'▶':(zh?'停止':'Idle');
+    out.textContent=move+(test.touchAutoSprint?(zh?' 衝刺':' Sprint'):'')+(p.jump?(zh?' ＋ 跳':' + Jump'):'');
+    pad.dataset.moving=p.left?'left':p.right?'right':'idle';
+    pad.classList.toggle('swapped',settings.swapTouchSides);
+    stick.classList.toggle('hidden',settings.touchControlMode==='dpad');
+    arrows.classList.toggle('hidden',settings.touchControlMode!=='dpad');
+  };
+  for(const type of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture'])pad.addEventListener(type,paint);
+  body.addEventListener('change',()=>{test.clearAll();paint();});
+  paint();
+}

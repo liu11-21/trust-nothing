@@ -1,0 +1,255 @@
+// Archive cell centres: 240, 360, 480, 600, 720, 840, 960, 1080, 1200.
+// Each exhibit uses its own layout; there is no "nth room => attack" fallback.
+scene('X1-1','秒針偷跑',b=>{
+  if(b.once('tick',b.x>126))b.put('wheel',225,430,1.7,163,-32);
+  if(b.once('skip',b.at(300,450)&&b.air))b.put('bolt',555,315,.79,-253);
+  if(b.once('pit',b.x>369))b.put('brick',451,450,.74,0,76);
+});
+scene('X1-2','鋸輪會合',b=>{
+  if(b.once('partner',b.x>291))b.put('wheel',673,450,1.3,-151);
+  if(b.once('go',b.at(362,444)&&b.idle>.31))b.put('right',433,387,.28);
+  if(b.once('clock',b.seen.go&&b.dir<0&&b.x<478))b.put('saw',268,390,.84,180);
+});
+scene('X1-3','滯空接力',b=>{
+  if(b.once('aim',b.at(193,363)))b.put('up',362,375,.84);
+  if(b.once('cloud',b.at(351,519)&&b.up))b.put('brick',520,322,.77,64,-52);
+  if(b.once('tap',b.seen.cloud&&b.air&&b.x<581))b.put('fang',538,246,.49);
+});
+scene('X1-4','自動補橋',b=>{
+  if(b.once('patch',b.x>116))b.put('brick',209,450,.88);
+  if(b.once('seal',b.x>263)){b.remove('brick');b.put('crack',483,450,1.3);}
+  if(b.once('check',b.seen.seal&&b.at(382,508)&&b.turn))b.put('bolt',286,444,.95,204);
+});
+scene('X1-5','水底的鐘',b=>{
+  if(b.once('float',b.at(297,472)))b.put('coin',477,469,1.24,42,-95);
+  if(b.once('bubble',b.x>418&&b.y>440))b.put('eyes',592,431,.6,0,-85);
+  if(b.once('dive',b.seen.bubble&&b.fall&&b.y>462&&b.x<594))b.put('bolt',694,481,.9,-270);
+});
+scene('X1-6','提早落下的影子',b=>{
+  if(b.once('copy',b.x>168))b.put('shade',350,214,.6,0,387);
+  if(b.once('rebound',b.at(310,440)&&b.air&&b.fall))b.put('saw',445,331,.6,-183);
+  if(b.once('residue',b.x>492))b.put('crack',640,390,.72);
+});
+scene('X1-7','緩慢退票',b=>{
+  if(b.once('stamp',b.at(183,284)&&b.ground))b.put('flag',205,450,2);
+  if(b.once('echo',b.x>331))b.put('left',384,384,.94,-88);
+  if(b.once('stamp2',b.seen.stamp&&b.seen.echo&&b.x<296))b.put('fang',208,450,.96);
+});
+scene('X1-8','兩種弧線',b=>{
+  if(b.once('start',b.x>217)){b.put('coin',351,374,1.3,94,-58);b.put('key',536,301,1.5,92,61);}
+  if(b.once('double',b.at(459,623)&&b.air&&b.y<383))b.put('bolt',750,273,.92,-294);
+  if(b.once('end',b.x>638))b.put('shade',798,432,.6,-141,-88);
+});
+scene('X1-9','遲到的碎片',b=>{
+  if(b.once('wheel',b.x>121))b.put('wheel',311,393,.73,140);
+  if(b.once('bridge',b.at(416,523)&&b.land))b.put('crack',688,450,.97);
+  if(b.once('reverse',b.seen.bridge&&b.turn&&b.x>519&&b.x<694))b.put('saw',464,450,.89,220);
+});
+scene('X1-10','時間的終點',b=>{
+  if(b.once('trap',b.x>317))b.put('door',570,390,1.4,0,37);
+  if(b.once('slow',b.x>691&&b.jump))b.put('echo',838,406,1,103,-61);
+  if(b.once('hurry',b.seen.slow&&b.x>841&&b.x<1010&&b.run>1.7&&b.air))b.put('bolt',777,317,.92,320);
+});
+scene('X2-1','影子開門',b=>{
+  if(b.once('knock',b.x>95))b.put('shut',209,450,.72,0,-157);
+  if(b.once('guide',b.x>197))b.put('echo',311,450,1.87,169);
+  if(b.once('panic',b.at(300,451)&&b.turns>1&&b.turn))b.put('fang',314,450,.68);
+});
+scene('X2-2','出口在牆內',b=>{
+  if(b.once('gap',b.x>130))b.put('door',327,450,1.14);
+  if(b.once('vanish',b.x>281)){b.remove('door');b.put('eyes',363,418,.88);}
+  if(b.once('knock',b.at(293,362)&&b.idle>.34))b.put('bolt',458,444,.76,-204);
+});
+scene('X2-3','先落下的是路牌',b=>{
+  if(b.once('sign',b.x>119))b.put('right',306,325,.67,0,202);
+  if(b.once('dash',b.at(351,458)&&b.v>164))b.put('brick',461,450,.31,0,259);
+  if(b.once('spin',b.seen.dash&&b.at(422,532)&&b.air))b.put('saw',612,309,.85,-194);
+});
+scene('X2-4','走廊的回信',b=>{
+  if(b.once('mail',b.at(204,333)&&b.jump))b.put('key',446,394,1,-43);
+  if(b.once('reply',b.x>525)){b.put('left',660,394,1.3);b.put('echo',571,450,1.12,-201);}
+  if(b.once('read',b.seen.mail&&b.seen.reply&&b.x<477))b.put('fang',396,450,.67);
+});
+scene('X2-5','倒映的窗戶',b=>{
+  if(b.once('glass',b.x>183))b.put('curtain',358,450,.77);
+  if(b.once('street',b.x>374)){b.put('brick',468,450,.88);b.put('door',611,495,1,-4,-71);}
+  if(b.once('swim',b.at(555,673)&&b.idle>.23))b.put('coin',515,426,1.2,0,54);
+  if(b.once('dip',b.seen.swim&&b.at(501,634)&&b.dir<0&&b.fall))b.put('bolt',408,450,.8,225);
+});
+scene('X2-6','半面牆',b=>{
+  if(b.once('half',b.x>184))b.put('brick',362,381,1.26,0,-64);
+  if(b.once('lunge',b.at(371,496)&&b.run>.68))b.put('shade',486,450,.84,-176);
+  if(b.once('bait',b.seen.lunge&&b.turn&&b.x<569))b.put('bolt',300,439,.91,213);
+});
+scene('X2-7','鑽過去之後',b=>{
+  if(b.once('wait',b.x>227))b.put('flag',446,450,1);
+  if(b.once('floor',b.x>367))b.put('chalk',468,450,.76,80);
+  if(b.once('extra',b.at(372,516)&&b.air&&b.up&&b.dir<0))b.put('fang',346,321,.68);
+});
+scene('X2-8','複製巷口',b=>{
+  if(b.once('wall',b.x>146))b.put('eyes',336,418,1.45);
+  if(b.once('return',b.x>569)){b.put('eyes',828,418,2.1);b.put('door',674,390,1.05);}
+  if(b.once('wait',b.at(730,848)&&b.idle>.26))b.put('saw',932,450,.84,-203);
+});
+scene('X2-9','水溝蓋',b=>{
+  if(b.once('deck',b.x>283))b.put('crack',457,450,.83,59);
+  if(b.once('drain',b.x>458))b.put('brick',568,450,.72,129);
+  if(b.once('ride',b.at(489,655)&&b.land&&b.turns>=2))b.put('bolt',371,448,1,170);
+});
+scene('X2-10','一堵牆還是兩堵',b=>{
+  if(b.once('line',b.x>128))b.put('curtain',263,450,.84,66);
+  if(b.once('end',b.x>652))b.put('shut',848,450,1.72);
+  if(b.once('open',b.x>772)){b.remove('shut');b.put('left',882,390,.8);}
+  if(b.once('believe',b.seen.open&&b.x<753))b.put('saw',634,450,.95,173);
+});
+scene('X3-1','存取失敗',b=>{
+  if(b.once('read',b.x>183))b.put('echo',238,450,1.3,121);
+  if(b.once('coin',b.at(333,465)&&b.up))b.put('coin',460,356,1,-122);
+  if(b.once('erase',b.seen.coin&&b.dir<0&&b.x<390))b.put('fang',293,450,.63);
+});
+scene('X3-2','金幣入庫',b=>{
+  if(b.once('take',b.at(155,308)&&b.y<408))b.put('coin',351,396,1.44,105);
+  if(b.once('bank',b.x>315))b.put('door',470,450,1.25);
+  if(b.once('cash',b.seen.take&&b.at(398,493)&&b.idle>.19))b.put('bolt',579,449,.82,-202);
+});
+scene('X3-3','先行備份',b=>{
+  if(b.once('save',b.x>205&&b.ground)){b.put('flag',b.x,b.y,1.3);b.h=b.y;}
+  if(b.once('ghost',b.x>361))b.put('echo',569,b.h||390,1.62,-173);
+  if(b.once('undo',b.seen.save&&b.seen.ghost&&b.x<332&&b.turns>1))b.put('saw',204,390,1,162);
+});
+scene('X3-4','漏掉一步',b=>{
+  if(b.once('jump',b.x>205&&b.jump))b.put('shade',b.x+110,450,.72,160);
+  if(b.once('touch',b.seen.jump&&b.land&&b.x>363))b.put('crack',624,450,1.07);
+  if(b.once('hop',b.at(456,620)&&b.air&&b.turns>0))b.put('saw',674,328,.68,-211);
+});
+scene('X3-5','讀取第三筆',b=>{
+  if(b.once('list',b.x>155)){b.put('coin',303,395,.88);b.put('coin',443,338,1.35);b.put('key',585,355,2.2);}
+  if(b.once('pick',b.at(516,616)&&b.y<371)){b.remove('key');b.put('shade',603,390,1,-149);}
+  if(b.once('check',b.seen.pick&&b.turn&&b.x<707))b.put('bolt',461,385,.68,222);
+});
+scene('X3-6','刪除自己的腳印',b=>{
+  if(b.once('cut',b.at(331,519)&&b.land)){b.put('crack',b.x,b.y,.92,-49,48);b.cut=b.x;}
+  if(b.once('fill',b.x>464))b.put('brick',458,450,1.2);
+  if(b.once('roll',b.cut&&b.x<b.cut-33&&b.seen.fill))b.put('saw',b.cut-120,450,.7,168);
+});
+scene('X3-7','橋對面的我',b=>{
+  if(b.once('meet',b.x>167))b.put('echo',543,450,1.26,-186);
+  if(b.once('avoid',b.at(274,429)&&b.air))b.put('shade',562,351,.59,-250);
+  if(b.once('again',b.seen.avoid&&b.x>508&&b.idle>.31))b.put('fang',b.x-43,b.y,.62);
+});
+scene('X3-8','把影子當錢花',b=>{
+  if(b.once('pay',b.at(212,382)&&b.jump))b.put('coin',307,376,1.1,122);
+  if(b.once('cost',b.x>447)){b.remove('coin');b.put('echo',618,390,1.04,108);}
+  if(b.once('over',b.seen.pay&&b.at(545,738)&&b.air))b.put('bolt',801,257,.83,-236);
+});
+scene('X3-9','最後存取時間',b=>{
+  if(b.once('stamp',b.at(178,309)&&b.ground))b.put('cross',233,450,1.55);
+  if(b.once('late',b.since('stamp')>1.41&&b.x<478))b.put('wheel',441,398,.84,-233);
+  if(b.once('fault',b.seen.late&&b.dir<0&&b.x<426))b.put('saw',269,450,.74,163);
+});
+scene('X3-10','替身投票',b=>{
+  if(b.once('voters',b.x>319)){b.put('echo',426,450,1.52,161);b.put('shade',629,450,1.48,-163);}
+  if(b.once('vote',b.at(419,619)&&b.turn))b.put(b.dir>0?'left':'right',570,365,.87);
+  if(b.once('tie',b.seen.vote&&b.turns>=3&&b.x<721))b.put('bolt',794,443,1.31,-250);
+});
+scene('X4-1','鑰匙的鑰匙',(b,g)=>{
+  if(b.once('unlock',!g.exitLocked)){b.put('key',428,391,1.92,0,24);b.put('shut',703,390,2.3);}
+  if(b.once('copy',b.seen.unlock&&b.at(366,470)&&b.idle>.31))b.put('bolt',334,450,.79,222);
+  if(b.once('pass',b.x>656))b.remove('shut');
+});
+scene('X4-2','隔岸的鎖孔',b=>{
+  if(b.once('bait',b.x>128))b.put('door',227,450,1.25);
+  if(b.once('exit',b.x>332)){b.remove('door');b.put('left',403,381,.83);}
+  if(b.once('return',b.seen.exit&&b.x<318&&b.fall))b.put('fang',288,450,.73);
+});
+scene('X4-3','反向驗票',(b,g)=>{
+  if(b.once('sham',b.x>104))b.put('flag',228,389,1.4);
+  if(b.once('valid',!g.exitLocked))b.put('door',452,450,2.4);
+  if(b.once('turn',b.seen.valid&&b.x<535&&b.dir<0))b.put('bolt',386,434,.86,256);
+});
+scene('X4-4','開門的聲音',(b,g)=>{
+  if(b.once('gear',b.at(142,311)))b.put('wheel',365,412,.83,-141);
+  if(b.once('key',!g.exitLocked)){b.put('shut',550,450,.56,0,-240);b.put('coin',483,445,1.4,61);}
+  if(b.once('head',b.seen.key&&b.at(377,529)&&b.air&&b.y<382))b.put('fang',495,307,.61);
+});
+scene('X4-5','分期付款',(b,g)=>{
+  if(b.once('deposit',b.at(241,391)&&b.land))b.put('coin',458,398,.87);
+  if(b.once('balance',!g.exitLocked))b.put('key',628,373,1.57,-106);
+  if(b.once('debt',b.seen.deposit&&b.seen.balance&&b.x<431))b.put('saw',307,450,.78,199);
+});
+scene('X4-6','門上方的門',b=>{
+  if(b.once('stack',b.at(252,417)))b.put('door',476,339,1.7);
+  if(b.once('high',b.at(358,532)&&b.y<361)){b.put('up',544,266,.95);b.remove('door');}
+  if(b.once('higher',b.seen.high&&b.air&&b.x<593))b.put('bolt',653,230,.88,-223);
+});
+scene('X4-7','鎖在身後',(b,g)=>{
+  if(b.once('rush',b.x>113))b.put('echo',207,450,1.05,181,-123);
+  if(b.once('trap',!g.exitLocked)){b.put('shut',329,450,2.5);b.put('left',503,337,1.4);}
+  if(b.once('rollback',b.seen.trap&&b.at(278,345)&&b.v< -35))b.put('bolt',183,450,.77,213);
+});
+scene('X4-8','三扇都像真的',b=>{
+  if(b.once('doors',b.x>226)){b.put('door',401,390,1.7);b.put('shut',581,450,2.3);}
+  if(b.once('open',b.at(385,491)&&b.jump)){b.remove('shut');b.put('door',581,450,1.39);}
+  if(b.once('wrong',b.seen.open&&b.at(533,625)&&b.idle>.28))b.put('fang',566,450,.53,0,0,.23);
+});
+scene('X4-9','浮空通行證',b=>{
+  if(b.once('float',b.x>191))b.put('key',329,348,1.5,92,-59);
+  if(b.once('grab',b.at(292,452)&&b.air&&b.y<355)){b.remove('key');b.put('bolt',541,272,.94,-241);}
+  if(b.once('floor',b.x>466))b.put('flag',618,450,.8,0,125);
+});
+scene('X4-10','清除權限',(b,g)=>{
+  if(b.once('right',b.x>184))b.put('right',381,350,1.7);
+  if(b.once('wipe',!g.exitLocked)){b.remove('right');b.put('cross',770,450,1.1);b.put('key',481,371,2.4);}
+  if(b.once('back',b.seen.wipe&&b.dir<0&&b.x<642))b.put('saw',519,450,.91,190);
+});
+scene('X5-1','冰上的起跳線',b=>{
+  if(b.once('mark',b.x>135))b.put('up',326,392,1,84);
+  if(b.once('late',b.at(298,426)&&b.v>203&&b.jump))b.put('crack',515,450,.96);
+  if(b.once('jump',b.seen.late&&b.air&&b.at(402,552)))b.put('bolt',674,254,.91,-273);
+});
+scene('X5-2','水鐘逆擺',b=>{
+  if(b.once('slow',b.x>257))b.put('wheel',528,434,1.32,-127,-42);
+  if(b.once('pool',b.at(405,527)&&b.fall))b.put('brick',573,450,.67,0,-102);
+  if(b.once('sink',b.seen.pool&&b.at(442,577)&&b.dir<0&&b.y>439))b.put('bolt',347,462,.72,219);
+});
+scene('X5-3','穿牆交棒',b=>{
+  if(b.once('wall',b.x>160))b.put('shade',303,450,1.41,171);
+  if(b.once('swap',b.x>383)){b.remove('shade');b.put('echo',498,450,.95,-161);}
+  if(b.once('save',b.seen.swap&&b.at(377,492)&&b.turns>1&&b.turn))b.put('fang',343,450,.64);
+});
+scene('X5-4','落下的獎品',b=>{
+  if(b.once('gold',b.x>142))b.put('coin',416,257,1.32,66,163);
+  if(b.once('dip',b.at(308,468)&&b.up))b.put('eyes',552,370,.64,-91);
+  if(b.once('rescue',b.seen.dip&&b.at(434,568)&&b.air&&b.fall))b.put('bolt',691,348,.91,-267);
+});
+scene('X5-5','冰上鎖匠',(b,g)=>{
+  if(b.once('brake',b.at(325,446)&&b.v*b.dir<0))b.put('crack',576,450,1.3);
+  if(b.once('key',!g.exitLocked)){b.put('flag',729,450,1.12,-144);b.put('door',837,450,.59);}
+  if(b.once('turn',b.seen.brake&&b.seen.key&&b.dir<0&&b.x<617))b.put('saw',477,450,1,190);
+});
+scene('X5-6','只有半座橋',b=>{
+  if(b.once('show',b.x>126))b.put('brick',203,450,.82);
+  if(b.once('fold',b.at(303,398)&&b.ground))b.put('brick',516,450,1.1,-64);
+  if(b.once('hesitate',b.seen.fold&&b.at(398,482)&&b.idle>.28))b.put('bolt',305,437,.84,227);
+});
+scene('X5-7','借跳還跳',b=>{
+  if(b.once('jump',b.x>215&&b.jump)){b.y1=b.y;b.put('echo',b.x+87,b.y,.96,199,-124);}
+  if(b.once('repay',b.seen.jump&&b.at(491,687)&&b.land))b.put('wheel',723,b.y1,.95,-155,-74);
+  if(b.once('twice',b.seen.repay&&b.air&&b.x<801))b.put('fang',775,317,.48);
+});
+scene('X5-8','門縫的收據',(b,g)=>{
+  if(b.once('first',b.x>125))b.put('key',245,425,1.21,110);
+  if(b.once('last',!g.exitLocked)){b.put('door',388,450,2.6);b.put('right',701,369,.68,-84);}
+  if(b.once('inspect',b.seen.last&&b.x<526&&b.dir<0))b.put('bolt',372,450,1,241);
+});
+scene('X5-9','追逐消失點',b=>{
+  if(b.once('beam',b.x>159))for(let i=0;i<3;i++)b.put('coin',340+81*i,370,1.12-i*.18,66,-39);
+  if(b.once('gap',b.x>361&&b.y<386))b.put('brick',603,392,.68,72);
+  if(b.once('reach',b.seen.gap&&b.at(425,633)&&b.air&&b.up))b.put('saw',709,293,.78,-203);
+});
+scene('X5-10','檔案關閉',(b,g)=>{
+  if(b.once('copy',b.x>203))b.put('echo',276,450,2.21,167);
+  if(b.once('close',!g.exitLocked)){b.put('shut',822,450,1);b.put('key',501,390,3);b.put('shade',711,450,1.46,-187);}
+  if(b.once('back',b.seen.close&&b.x<666))b.put('saw',533,450,.98,195);
+  if(b.once('seal',b.x>883)){b.remove('shut');b.put('flag',1076,390,.9,0,61);}
+});

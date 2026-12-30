@@ -85,6 +85,8 @@ function skyTick(g,dt,box){
     }
   }
   // A door painted on the far face of the corner peels off as you arrive.
+  // The apparent beacon changes face only if the runner turns back to check.
+  if(!e.lookBack&&x>2960&&x<3100&&p.vx< -48){e.lookBack=dt;g.emitSfx('switch');}
   if(!e.paint&&x>=4500){
     e.paint=dt;g.emitSfx('fake_clear');g.emitNarrator('boo_jump');
     tell('門呢？','Where did the door go?');

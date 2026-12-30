@@ -50,6 +50,7 @@ class InputManager {
     this._dpadPointerId = null;
     for (const set of this._btnPointers.values()) set.clear();
     this.pendingJumpPress = false;
+    this.prevJump = false;
     for (const reset of this._touchResetters) {
       try { reset(); } catch {}
     }
@@ -205,56 +206,28 @@ class InputManager {
 
     const updateFromEvent = (e) => {
       const baseW = getBaseDim();
-      const maxR = Math.max(24, baseW * 0.4);
+      // Use a horizontal travel radius, not the distance of a diagonal swipe.
+      // The virtual pivot follows the thumb even at a screen edge; only the
+      // painted base is clamped. A press at either edge must begin neutral.
+      const maxR = Math.max(22,baseW*.4/(this.settings.touchSensitivity||1));
       let dx = e.clientX - this._joyOriginX;
-      let dy = e.clientY - this._joyOriginY;
-      let dist = Math.hypot(dx, dy);
-      if (followCenter && dist > maxR) {
-        const shift = dist - maxR;
-        let nextOx = this._joyOriginX + (dx / dist) * shift;
-        let nextOy = this._joyOriginY + (dy / dist) * shift;
-        const rect = zoneEl.getBoundingClientRect?.();
-        if (clampToZone && rect && rect.width > 0 && rect.height > 0) {
-          const half = baseW * 0.5;
-          const minX = rect.left + Math.min(half, rect.width * 0.5);
-          const maxX = rect.left + Math.max(rect.width - half, rect.width * 0.5);
-          const minY = rect.top + Math.min(half, rect.height * 0.5);
-          const maxY = rect.top + Math.max(rect.height - half, rect.height * 0.5);
-          nextOx = Math.max(minX, Math.min(maxX, nextOx));
-          nextOy = Math.max(minY, Math.min(maxY, nextOy));
-          baseEl.style.left = `${nextOx - rect.left}px`;
-          baseEl.style.top = `${nextOy - rect.top}px`;
-        }
-        this._joyOriginX = nextOx;
-        this._joyOriginY = nextOy;
-        dx = e.clientX - this._joyOriginX;
-        dy = e.clientY - this._joyOriginY;
-        dist = Math.hypot(dx, dy);
+      if (followCenter && Math.abs(dx)>maxR) {
+        dx=Math.sign(dx)*maxR;
+        this._joyOriginX=e.clientX-dx;
+        const rect=zoneEl.getBoundingClientRect();
+        const half=Math.min(rect.width,baseW)/2;
+        baseEl.style.left=Math.max(half,Math.min(rect.width-half,this._joyOriginX-rect.left))+'px';
       }
-      if (dist > maxR) {
-        dx = (dx / dist) * maxR;
-        dy = (dy / dist) * maxR;
-      }
-
-      knobEl.style.transform = `translate3d(calc(-50% + ${dx.toFixed(1)}px), calc(-50% + ${dy.toFixed(1)}px), 0)`;
-
-      const nx = dx / maxR;
-      const ny = dy / maxR;
-      const mag = Math.hypot(nx, ny);
-      let moveX = 0;
-      let moveY = 0;
-      let sprint = false;
-      if (mag >= deadzone) {
-        const scaled = (mag - deadzone) / (1 - deadzone);
-        moveX = (nx / mag) * scaled;
-        moveY = (ny / mag) * scaled;
-        sprint = mag >= sprintThreshold;
-      }
+      const nx=Math.max(-1,Math.min(1,dx/maxR));
+      const moveX=Math.sign(nx)*Math.max(0,(Math.abs(nx)-deadzone)/(1-deadzone));
+      const moveY=Math.max(-1,Math.min(1,(e.clientY-this._joyOriginY)/maxR));
+      const sprint=this.settings.touchSprint!==false && Math.abs(nx)>=sprintThreshold-(this.touchAutoSprint?.1:0);
+      knobEl.style.transform='translate3d(calc(-50% + '+(nx*baseW*.27).toFixed(1)+'px),calc(-50% + '+(moveY*baseW*.07).toFixed(1)+'px),0)';
       this.touchAxis.x = moveX;
       this.touchAxis.y = moveY;
       this.touchAutoSprint = sprint;
-      const isLeft = moveX < -axisThreshold;
-      const isRight = moveX > axisThreshold;
+      const isLeft = moveX < -axisThreshold*(this.touchState.left?.55:1);
+      const isRight = moveX > axisThreshold*(this.touchState.right?.55:1);
       const nextDir = isRight ? 1 : isLeft ? -1 : 0;
       if (nextDir !== 0 && prevDir !== 0 && nextDir !== prevDir && onDirectionChange) {
         onDirectionChange(nextDir);
@@ -289,8 +262,8 @@ class InputManager {
         lx = Math.max(minX, Math.min(maxX, lx));
         ly = Math.max(minY, Math.min(maxY, ly));
       }
-      this._joyOriginX = rect.left + lx;
-      this._joyOriginY = rect.top + ly;
+      this._joyOriginX = e.clientX;
+      this._joyOriginY = e.clientY;
       baseEl.classList.remove('is-idle');
       baseEl.classList.add('is-active');
       baseEl.style.left = `${lx}px`;
@@ -421,6 +394,36 @@ class InputManager {
     btnEl.addEventListener('pointerup', release);
     btnEl.addEventListener('pointercancel', release);
     btnEl.addEventListener('lostpointercapture', release);
+  }
+
+  bindRestart(btn, fire, hint) {
+    let id=null, timer=null, done=false;
+    const cancel=()=>{
+      clearTimeout(timer);timer=null;id=null;
+      btn.classList.remove('is-holding');
+    };
+    this._touchResetters.push(cancel);
+    btn.addEventListener('contextmenu',e=>e.preventDefault());
+    btn.addEventListener('pointerdown',e=>{
+      if(id!==null||e.button>0)return;
+      e.preventDefault();id=e.pointerId;done=false;
+      try{btn.setPointerCapture(id);}catch{}
+      if(this.settings.guardRestart===false)return;
+      btn.classList.add('is-holding');
+      timer=setTimeout(()=>{done=true;btn.classList.remove('is-holding');fire();},380);
+    });
+    btn.addEventListener('pointermove',e=>{
+      if(id!==e.pointerId)return;
+      const r=btn.getBoundingClientRect();
+      if(e.clientX<r.left-6||e.clientX>r.right+6||e.clientY<r.top-6||e.clientY>r.bottom+6)cancel();
+    });
+    btn.addEventListener('pointerup',e=>{
+      if(e.pointerId!==id)return;
+      cancel();
+      if(!done)(this.settings.guardRestart===false?fire:hint)();
+    });
+    for(const ev of ['pointercancel','lostpointercapture'])btn.addEventListener(ev,e=>{if(id===e.pointerId)cancel();});
+    btn.addEventListener('click',e=>{if(e.detail===0)fire();});
   }
 
   startRebind(action, cb) {
