@@ -480,6 +480,7 @@ class GameEngine {
     const col = fromColor || '#f43f5e';
     const zh = this.lang === 'zh-TW';
     const metaMap = {
+      spike_parcel: { icon:'▲', label:zh?'地刺包裹！':'Spike parcel!' },
       fake_countdown: { icon: '💣', label: zh ? '假倒數!' : 'Fake Countdown!' },
       fake_death: { icon: '💀', label: zh ? '假死亡畫面!' : 'Fake Death!' },
       hud_scramble: { icon: '🎭', label: zh ? '介面亂碼干擾!' : 'HUD Scrambled!' },
@@ -497,7 +498,9 @@ class GameEngine {
       timer: 1.65,
       maxTimer: 1.65
     };
-    if (kind === 'fake_countdown') {
+    if (kind === 'spike_parcel') {
+      landParcel(this);
+    } else if (kind === 'fake_countdown') {
       this.fakeCountdownVal = 4.0;
       this.emitSfx('countdown');
     } else if (kind === 'fake_death') {

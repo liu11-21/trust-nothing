@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
+import { NET_TRACKS, netTrack } from './tracks.js';
 import {
   HTTP_LIMIT,
   HTTP_WINDOW_MS,
@@ -32,16 +33,15 @@ function allocate(previous, day, initial) {
 function messageCost(type) {
   if (type === 'tournament_start' || type === 'tournament_next') return 240;
   if (['clear','race_start','mode'].includes(type)) return 140;
-  if (['direct','level'].includes(type)) return 60;
+  if (['direct','level','course'].includes(type)) return 60;
   return 1;
 }
 const VALID_MODES = new Set(['coop_ghost', 'chaos', 'shared_fate', 'tournament','director']);
-const VALID_PRANKS = new Set(['fake_countdown', 'fake_death', 'hud_scramble', 'missile', 'reverse_brief', 'ice_feet']);
+const VALID_PRANKS = new Set(['fake_countdown', 'fake_death', 'hud_scramble', 'missile', 'reverse_brief', 'ice_feet','spike_parcel']);
 function refillPranks(ws, meta) {
   for (const kind of VALID_PRANKS) meta.stock[kind] = Math.min(3, meta.stock[kind] + 1);
   ws.send(JSON.stringify({ t: 'prank_stock', stock: meta.stock }));
 }
-const STAGE_ID_RE = /^(?:[1-5]-[1-8]|6-(?:[1-9]|10))$/;
 const PLAYER_COLORS = [
   '#38bdf8', '#f43f5e', '#22c55e', '#facc15', '#c084fc',
   '#fb923c', '#2dd4bf', '#f472b6', '#a3e635', '#60a5fa'
@@ -167,12 +167,13 @@ export class TrustRoom extends DurableObject {
           name: att.name,
           color: att.color,
           isHost: !!att.isHost,
-          levelId: att.levelId || '1-1',
+          levelId: att.levelId,
           deaths: att.deaths || 0,
           clears: att.clears || 0,
           ready: !!att.ready,
           playing: !!att.playing,
           progress: att.progress || 0,
+          place: att.progress===100 ? att.place : undefined,
           score: att.score || 0,
           blame: att.blame || 0
         });
@@ -194,7 +195,7 @@ export class TrustRoom extends DurableObject {
 
   _broadcastRoster(excludeWs = null) {
     const mode = this._getMeta('mode', 'chaos');
-    const levelId = this._getMeta('levelId', '1-1');
+    const levelId = this._getMeta('levelId', netTrack(mode));
     const tourney = this._getTourney();
     const activeSockets = this._getActiveSockets(excludeWs);
     const players = this._getPlayersSnapshot(excludeWs);
@@ -309,7 +310,7 @@ export class TrustRoom extends DurableObject {
     const reqName = sanitizeName(url.searchParams.get('name'));
     const reqColor = url.searchParams.get('color');
     const reqMode = url.searchParams.get('mode');
-    const reqLevel = url.searchParams.get('level') || '1-1';
+    const reqLevel = url.searchParams.get('level');
     const roomCode = sanitizeCode(url.searchParams.get('code') || 'ROOM');
 
     const isFirst = current.length === 0;
@@ -317,8 +318,9 @@ export class TrustRoom extends DurableObject {
       this._setMeta('tourney','');
       this._setMeta('round_finishers','');
       this._setMeta('directorReady','0');
-      if (VALID_MODES.has(reqMode)) this._setMeta('mode', reqMode);
-      this._setMeta('levelId', STAGE_ID_RE.test(reqLevel) ? reqLevel : '1-1');
+      const mode=VALID_MODES.has(reqMode)?reqMode:'chaos';
+      this._setMeta('mode',mode);
+      this._setMeta('levelId',netTrack(mode,reqLevel));
     }
 
     const playerId = 'p_' + Math.random().toString(36).slice(2, 9);
@@ -331,7 +333,7 @@ export class TrustRoom extends DurableObject {
       name: reqName,
       color,
       isHost: isFirst,
-      levelId: STAGE_ID_RE.test(reqLevel) ? reqLevel : '1-1',
+      levelId: this._getMeta('levelId','NET-C1'),
       deaths: 0,
       clears: 0,
       ready: false,
@@ -359,7 +361,8 @@ export class TrustRoom extends DurableObject {
         you: publicYou,
         roomCode,
         mode: this._getMeta('mode', 'chaos'),
-        levelId: this._getMeta('levelId', '1-1'),
+        levelId: meta.levelId,
+        circuit: 5,
         tourney: this._getTourney(),
         players: this._getPlayersSnapshot(),
         budget: {spent:grant.spent,limit:grant.limit,slow:grant.slow,day:grant.day},
@@ -406,6 +409,9 @@ export class TrustRoom extends DurableObject {
 
   _dispatch(ws, msg, meta) {
     if (!meta || !meta.id) return;
+    // The server owns stage selection. A delayed position must not move a
+    // runner to a previous round or to a solo map. No SQL on the position path.
+    if (['pos','death','clear','level','trap'].includes(msg.t) && msg.levelId && msg.levelId!==meta.levelId) return;
 
     let rateState = this.msgRates.get(ws);
     if (!rateState) {
@@ -431,18 +437,18 @@ export class TrustRoom extends DurableObject {
       }
       case 'pos': {
         // High-frequency 10Hz state relay: memory-only, zero SQLite writes!
-        const nextProg = Math.max(0, Math.min(100, Math.round(Number(msg.progress) || 0)));
+        const nextProg = Math.max(0, Math.min(99, Math.round(Number(msg.progress) || 0)));
         let changed = meta.playing !== (msg.alive !== false);
         meta.playing = msg.alive !== false;
-        if (msg.levelId && msg.levelId !== meta.levelId) {
-          meta.levelId = String(msg.levelId).slice(0, 24);
-          changed = true;
-        }
         if (nextProg !== meta.progress) {
           meta.progress = nextProg;
           changed = true;
         }
         if (changed) ws.serializeAttachment(meta);
+        if(NET_TRACKS.chaos.includes(meta.levelId)){
+          if(changed)this._broadcast({t:'lane',id:meta.id,levelId:meta.levelId,progress:nextProg,alive:meta.playing},ws);
+          break;
+        }
         this._broadcast(
           {
             t: 'pos',
@@ -476,7 +482,7 @@ export class TrustRoom extends DurableObject {
         break;
       }
       case 'level': {
-        const nextLv = String(msg.levelId || '1-1').slice(0, 24);
+        const nextLv = meta.levelId;
         meta.levelId = nextLv;
         meta.progress = 0;
         ws.serializeAttachment(meta);
@@ -487,13 +493,23 @@ export class TrustRoom extends DurableObject {
         this._broadcastRoster();
         break;
       }
+      case 'course':
       case 'mode': {
-        if (!meta.isHost || !VALID_MODES.has(msg.mode)) return;
+        if (!meta.isHost) return;
+        const mode=msg.t==='mode'?msg.mode:this._getMeta('mode','chaos');
+        if(!VALID_MODES.has(mode) || (msg.t==='course' && (mode==='tournament'||!NET_TRACKS[mode].includes(msg.levelId))))return;
+        const levelId=netTrack(mode,msg.levelId);
         this._setMeta('tourney','');
         this._setMeta('round_finishers','');
         this._setMeta('directorReady','0');
-        this._setMeta('mode', msg.mode);
-        this._broadcast({ t: 'mode', mode: msg.mode, by: meta.name });
+        this._setMeta('mode',mode);
+        this._setMeta('levelId',levelId);
+        for(const peer of this._getActiveSockets()){
+          const m=peer.deserializeAttachment();
+          Object.assign(m,{levelId,progress:0,playing:false,ready:false});
+          peer.serializeAttachment(m);
+        }
+        this._broadcast({ t:'mode',mode,levelId,by:meta.name });
         this._broadcastRoster();
         break;
       }
@@ -502,7 +518,7 @@ export class TrustRoom extends DurableObject {
         if (this._getMeta('mode','chaos') === 'tournament') return;
         const directing = this._getMeta('mode', 'chaos') === 'director';
         if (directing) this._setMeta('directorReady',String(Date.now()+4000));
-        const lvId = STAGE_ID_RE.test(msg.levelId || '') ? msg.levelId : this._getMeta('levelId', '1-1');
+        const lvId = netTrack(this._getMeta('mode','chaos'),msg.levelId || meta.levelId);
         this._setMeta('levelId', lvId);
         this._setMeta('round_finishers', JSON.stringify({ levelId: lvId, ids: [] }));
         for (const s of this.ctx.getWebSockets()) {
@@ -515,15 +531,17 @@ export class TrustRoom extends DurableObject {
             s.serializeAttachment(m);
           }
         }
-        this._broadcast({ t: 'race_start', levelId: lvId, countdownMs: 3000, by: meta.name }, directing ? ws : undefined);
+        // Publish the reset first; otherwise the stale lobby snapshot overwrites
+        // each client's initial progress until the next position change.
         this._broadcastRoster();
+        this._broadcast({ t: 'race_start', levelId: lvId, countdownMs: 3000, by: meta.name }, directing ? ws : undefined);
         break;
       }
       case 'tournament_start': {
         if (!meta.isHost || this._getMeta('mode','chaos') !== 'tournament' || this._getTourney()?.active) return;
         const rawStages = Array.isArray(msg.stages) ? msg.stages : [];
-        const stages = rawStages.filter((id) => typeof id === 'string' && STAGE_ID_RE.test(id)).slice(0, 3);
-        const finalStages = stages.length === 3 ? stages : ['1-2', '2-5', '3-7'];
+        const stages = rawStages.filter(id=>NET_TRACKS.tournament.includes(id)).slice(0,3);
+        const finalStages = new Set(stages).size===3 ? stages : NET_TRACKS.tournament;
         const tourney = { active: true, stages: finalStages, idx: 0 };
         this._setMeta('mode', 'tournament');
         this._setMeta('tourney', JSON.stringify(tourney));
@@ -545,8 +563,8 @@ export class TrustRoom extends DurableObject {
           }
         }
         this._broadcast({ t: 'tournament_start', stages: finalStages, idx: 0, levelId: finalStages[0], by: meta.name });
-        this._broadcast({ t: 'race_start', levelId: finalStages[0], countdownMs: 3000, by: meta.name });
         this._broadcastRoster();
+        this._broadcast({ t: 'race_start', levelId: finalStages[0], countdownMs: 3000, by: meta.name });
         break;
       }
       case 'tournament_next': {
@@ -581,8 +599,8 @@ export class TrustRoom extends DurableObject {
           }
         }
         this._broadcast({ t: 'tournament_start', stages: tourney.stages, idx: nextIdx, levelId: nextLv, by: meta.name });
-        this._broadcast({ t: 'race_start', levelId: nextLv, countdownMs: 3000, by: meta.name });
         this._broadcastRoster();
+        this._broadcast({ t: 'race_start', levelId: nextLv, countdownMs: 3000, by: meta.name });
         break;
       }
       case 'death': {
@@ -606,8 +624,7 @@ export class TrustRoom extends DurableObject {
           color: meta.color,
           levelId: meta.levelId,
           cause,
-          x: Math.round(Number(msg.x) || 0),
-          y: Math.round(Number(msg.y) || 0)
+          ...(mode==='chaos'?{}:{x:Math.round(Number(msg.x)||0),y:Math.round(Number(msg.y)||0)})
         });
         if (shouldWipe) {
           const affected = [];
@@ -656,6 +673,7 @@ export class TrustRoom extends DurableObject {
           this._setMeta('round_finishers', JSON.stringify(round));
         }
         const place = Math.max(1, round.ids.indexOf(meta.id) + 1);
+        meta.place=place;
         const basePts = place === 1 ? 3 : place === 2 ? 2 : 1;
         const points = roomMode === 'tournament' ? basePts + (deaths === 0 ? 1 : 0) : 0;
         if (this._getMeta('mode', 'chaos') === 'tournament') {
@@ -709,7 +727,7 @@ export class TrustRoom extends DurableObject {
           if (msg.feedback) ws.send(JSON.stringify({t:'director_wait',ms:Math.max(0,ready-Date.now()),reason:ready?'wait':'start'}));
           return;
         }
-        const levelId = this._getMeta('levelId','1-1');
+        const levelId = this._getMeta('levelId','NET-D1');
         const runners = this.ctx.getWebSockets().filter(s => {
           const peer = s.deserializeAttachment();
           return peer?.playing && !peer.isHost && peer.levelId === levelId;
@@ -735,7 +753,7 @@ export class TrustRoom extends DurableObject {
             ws.send(JSON.stringify({t:'prank_ack',seq:msg.seq,reason,stock:meta.stock}));
           }
         };
-        if (!chaos && mode !== 'tournament') return ack('mode');
+        if (!chaos && (mode !== 'tournament'||kind==='spike_parcel')) return ack('mode');
         if (msg.mode && msg.mode !== mode) return ack('mode');
         const now = Date.now();
         const last = chaos ? meta.lastShot[kind] : meta.lastPrankAt;
@@ -875,7 +893,7 @@ export default {
         JSON.stringify({
           ok: true,
           service: 'trust-nothing-mp',
-          version: '3.8.0',
+          version: '5.0.0',
           freeTier: 'SQLite-DO-Hibernation',
           originWhitelist: true,
           rateLimit: true
@@ -904,7 +922,8 @@ export default {
         });
       }
       const code = sanitizeCode(m[1]);
-      const id = env.ROOMS.idFromName(code);
+      // Keep pre-circuit room records out of the new leaderboard.
+      const id = env.ROOMS.idFromName('circuit5:'+code);
       const stub = env.ROOMS.get(id);
       const nextUrl = new URL(request.url);
       nextUrl.searchParams.set('code', code);

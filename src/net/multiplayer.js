@@ -6,7 +6,7 @@ const MP_COLORS = [
 ];
 
 const MP_MODES = ['coop_ghost', 'chaos', 'shared_fate', 'tournament','director'];
-const MP_PRANKS = ['missile','reverse_brief','ice_feet','fake_countdown','fake_death','hud_scramble'];
+const MP_PRANKS = ['missile','reverse_brief','ice_feet','fake_countdown','fake_death','hud_scramble','spike_parcel'];
 
 const MP_EMOTES = ['😂 笑死', '💀 救命', '👀 陷阱!', '🔥 衝啊', '😈 接招', '👏 太神'];
 
@@ -41,7 +41,7 @@ class MultiplayerClient {
     this.serverUrl = '';
     this.roomCode = '';
     this.mode = 'chaos';
-    this.roomLevelId = '1-1';
+    this.roomLevelId = netTrack(this.mode);
     this.tournament = null;
     this.prankTarget = 'leader'; // 'leader' | 'all'
     this.ready = false;
@@ -72,6 +72,7 @@ class MultiplayerClient {
     this.onRoster = opts.onRoster || (() => {});
     this.onSyncLevel = opts.onSyncLevel || (() => {});
     this.onRaceStart = opts.onRaceStart || (() => {});
+    this.onCourseChange = opts.onCourseChange || (() => {});
     this.onTeamWipe = opts.onTeamWipe || (() => {});
     this.onDirectorPromotion = opts.onDirectorPromotion || (() => {});
     this.onDirectorResult = opts.onDirectorResult || (() => {});
@@ -150,7 +151,7 @@ class MultiplayerClient {
       name: String(name || 'Pipo').trim().slice(0, 16) || 'Pipo',
       color: color || MP_COLORS[0],
       mode: MP_MODES.includes(mode) ? mode : 'chaos',
-      levelId: levelId || '1-1'
+      levelId: netTrack(MP_MODES.includes(mode)?mode:'chaos',levelId)
     };
     this._openSocket();
   }
@@ -288,6 +289,9 @@ class MultiplayerClient {
         break;
       }
       case 'welcome': {
+        if(this._connectParams && msg.circuit!==5){
+          this.disconnect(true);this._setStatus('version');return;
+        }
         this.lastPosPayload = '';
         this.budget = msg.budget || null;
         this.reconnectAttempts = 0;
@@ -323,7 +327,17 @@ class MultiplayerClient {
         this.onRoster(this);
         break;
       }
+      case 'lane': {
+        if(this.mode!=='chaos'||msg.levelId!==this.roomLevelId)return;
+        const p=this.players.find(v=>v.id===msg.id);
+        if(p){
+          Object.assign(p,{progress:msg.progress,levelId:msg.levelId,playing:!!msg.alive});
+          this.onRoster(this);
+        }
+        break;
+      }
       case 'pos': {
+        if(this.mode==='chaos' && NET_TRACKS.chaos.includes(this.roomLevelId))return;
         if (this.you && msg.id === this.you.id) return;
         if (this.mode === 'director' && this.players.some(p=>p.id===msg.id && p.isHost)) return;
         const prog = typeof msg.progress === 'number' ? msg.progress : 0;
@@ -382,6 +396,8 @@ class MultiplayerClient {
         break;
       }
       case 'race_start': {
+        this.remoteStates.clear();
+        this.lastPosPayload='';
         this.roomLevelId = msg.levelId || this.roomLevelId;
         this.ready = false;
         this.onRaceStart(msg);
@@ -420,6 +436,10 @@ class MultiplayerClient {
         this.tournament = null;
         this.directorReadyAt = 0;
         this.mode = msg.mode;
+        this.roomLevelId=netTrack(msg.mode,msg.levelId);
+        this.remoteStates.clear();
+        this.lastPosPayload='';
+        this.onCourseChange(this.roomLevelId);
         this.onRoster(this);
         break;
       }
@@ -528,14 +548,15 @@ class MultiplayerClient {
     const p = engine.player;
     const lv = engine.level;
     const span = Math.max(30, Math.abs(lv.exit.x - lv.spawn.x));
-    const progress = Math.max(0, Math.min(100, Math.round((1 - Math.abs(lv.exit.x - p.x) / span) * 100)));
+    const lane=this.mode==='chaos' && !!lv[CIRCUIT];
+    const progress = Math.max(0, Math.min(99, Math.round((1 - Math.abs(lv.exit.x - p.x) / span) * 100)));
     const resetDrop = progress === 0 && this._lastSentProgress > 0;
     const mustForce = force || resetDrop;
     const elapsed = now - this.lastPosSentAt;
     const burst = Math.abs(p.vx || 0)>235 || Math.abs(p.vy || 0)>30 || p.facing !== this.lastFacing;
-    const interval = this.budget?.slow ? 500 : burst ? 125 : 200;
+    const interval = this.budget?.slow ? 500 : lane ? 300 : burst ? 125 : 200;
     if (!mustForce && (elapsed < interval || !p.alive)) return;
-    const payload = {
+    const payload = lane ? {t:'pos',levelId:lv.id,alive:p.alive,progress} : {
       t: 'pos',
       levelId: lv.id,
       x: Math.round(p.x),
@@ -546,7 +567,7 @@ class MultiplayerClient {
       alive: p.alive,
       progress
     };
-    const key = `${payload.levelId}|${payload.x}|${payload.y}|${payload.facing}|${payload.gravDir}|${payload.anim}|${payload.alive}|${Math.floor(progress / 2)}`;
+    const key = lane ? lv.id+':'+progress+':'+p.alive : `${payload.levelId}|${payload.x}|${payload.y}|${payload.facing}|${payload.gravDir}|${payload.anim}|${payload.alive}|${Math.floor(progress / 2)}`;
     if (!mustForce && key === this.lastPosPayload && elapsed < (this.budget?.slow ? 10000 : 5000)) return;
     if (mustForce && key === this.lastPosPayload && elapsed < 50 && !resetDrop) return;
     if (key !== this.lastPosPayload) this.lastActivity = Date.now();
@@ -559,8 +580,8 @@ class MultiplayerClient {
       this.you.progress = progress;
       this.you.levelId = lv.id;
       const self = this.players.find((pl) => pl.id === this.you.id);
-      if (self) self.progress = progress;
-      if (resetDrop || (progress === 0 && prevLocalProg > 0)) {
+      if (self) Object.assign(self,{progress,playing:p.alive,levelId:lv.id});
+      if (lane || resetDrop || (progress === 0 && prevLocalProg > 0)) {
         this.onRoster(this);
       }
     }
@@ -583,6 +604,12 @@ class MultiplayerClient {
     this._send({ t: 'mode', mode });
   }
 
+  chooseCourse(levelId){
+    if(this.isConnected()&&this.you?.isHost&&NET_TRACKS[this.mode]?.includes(levelId))
+      return this._send({t:'course',levelId});
+    return false;
+  }
+
   sendReady(val) {
     if (!this.isConnected()) return false;
     this.ready = !!val;
@@ -600,7 +627,7 @@ class MultiplayerClient {
     return this._send({t:'direct',kind,feedback:true});
   }
 
-  sendTournamentStart(stages = ['1-2', '2-5', '3-7']) {
+  sendTournamentStart(stages = NET_TRACKS.tournament) {
     if (!this.isConnected()) return false;
     return this._send({ t: 'tournament_start', stages });
   }
@@ -614,7 +641,7 @@ class MultiplayerClient {
     if (!this.isConnected()) return;
     this.lastPosPayload = '';
     if (this.mode === 'tournament') this.tournamentCharges = Math.min(3, this.tournamentCharges + 1);
-    this._send({ t: 'death', levelId, cause, x, y });
+    this._send({ t: 'death', levelId, cause, ...(this.mode==='chaos'?{}:{x,y}) });
   }
 
   sendClear(levelId, timeSec, deaths) {
@@ -629,6 +656,7 @@ class MultiplayerClient {
   }
 
   sendPrank(kind, targetMode = null) {
+    if(kind==='spike_parcel'&&this.mode!=='chaos')return false;
     if (!this.isConnected() || !this.canPrankMode() || !MP_PRANKS.includes(kind) || !this.chargesFor(kind)) return false;
     for (const shot of this.pendingShots.values()) {
       if (shot.kind === kind || this.mode === 'tournament') return false;
@@ -654,6 +682,7 @@ class MultiplayerClient {
   }
 
   getSameLevelPeers(levelId) {
+    if(this.mode==='chaos')return [];
     const list = [];
     for (const rs of this.remoteStates.values()) {
       if (rs.levelId === levelId) list.push(rs);

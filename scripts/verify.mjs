@@ -4,6 +4,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { assembleJS } from './build.mjs';
+import {circuitMoves,runCircuit} from './circuit-check.mjs';
 import * as MpSec from '../multiplayer/src/security.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -64,7 +65,7 @@ const testJs = js.replace(
     SoundEngine, AUDIO_BANK, AUDIO_BASE, AUDIO_VOICE_IDS, DUB_PAIRS, DUB_CLIPS, TRAP_AUDIO, CHAPTER_ARCS,
     CHAPTER_BRICK_THEMES, kilnPattern,
     MultiplayerClient, MP_COLORS, normalizeServerHttpUrl, toWebSocketBaseUrl, generateRoomCode,
-    GAMBIT, GAMBITS, thumbFit, CUP_HAZARDS,
+    GAMBIT, GAMBITS, thumbFit, CUP_HAZARDS, NET_TRACKS, netTrack, CIRCUIT, CIRCUIT_BOOK, circuitLevel,
     Viewport2D, InputManager, GameEngine, GameRenderer, PIPO_FRAMES, PIPO_SPANS, FIXED_DT, TILE_SIZE, ALL_LEVELS,
     buildArena, makeLevel, quickSolvabilityCheck, validateLevel, updateTraps,
     riftRegion, riftHit, editorStarter, LevelEditor,
@@ -89,13 +90,95 @@ function check(name, fn) {
   console.log(`  PASS  ${name}`);
 }
 
-console.log('Running Trust Nothing V4 verification suite...\n');
+console.log('Running Trust Nothing V5 verification suite...\n');
+
+check('V5: five separate playlists, fifteen authored profiles and 30 grounded clears',()=>{
+  const layouts=new Set(T.ALL_LEVELS.map(l=>JSON.stringify(l.tiles)));
+  const plays=new Set();
+  assert.equal(Object.keys(T.NET_TRACKS).length,5);
+  assert.equal(T.CIRCUIT_BOOK.size,15);
+  for(const [mode,ids] of Object.entries(T.NET_TRACKS)){
+    assert.equal(ids.length,3);
+    assert.equal(T.netTrack(mode,'1-1'),ids[0]);
+    for(const id of ids){
+      const lv=T.circuitLevel(id),layout=JSON.stringify(lv.tiles);
+      assert.equal(lv[T.CIRCUIT].mode,mode);
+      assert.ok(!layouts.has(layout),id);layouts.add(layout);
+      assert.ok(!plays.has(lv[T.GAMBIT].play));plays.add(lv[T.GAMBIT].play);
+      const valid=T.validateLevel(lv);assert.ok(valid.valid,id+': '+JSON.stringify(valid.errors));
+      for(const touch of [false,true]){
+        const g=new T.GameEngine({isTouchDevice:touch});g.loadLevel(lv);
+        const r=runCircuit(g,circuitMoves[id.slice(-2)],touch);
+        assert.ok(r.clear&&!g.airUsed&&g.levelDeathCount===0,JSON.stringify(r));
+        assert.equal(JSON.stringify(lv.tiles),layout);
+      }
+    }
+  }
+  assert.equal(plays.size,15);
+});
+
+check('V5: private lanes exchange progress, never avatars or death coordinates',()=>{
+  const mp=new T.MultiplayerClient(),sent=[],g=new T.GameEngine();
+  g.loadLevel(T.circuitLevel('NET-C1'));
+  Object.assign(mp,{mode:'chaos',roomLevelId:g.level.id,you:{id:'me'},players:[{id:'them'}],
+    isConnected:()=>true,_send:p=>sent.push(p)});
+  mp.sendPosition(g,true);mp.sendDeath(g.level.id,'pit',110,450);
+  assert.equal(sent.length,2);
+  for(const p of sent)for(const key of ['x','y','anim','facing'])assert.ok(!(key in p));
+  const msg={id:'them',levelId:g.level.id,alive:true,progress:69};
+  mp._handleMessage(JSON.stringify({...msg,t:'lane'}));
+  mp._handleMessage(JSON.stringify({...msg,t:'pos',x:4,y:9}));
+  assert.equal(mp.players[0].progress,69);assert.equal(mp.remoteStates.size,0);
+  assert.equal(mp.getSameLevelPeers(g.level.id).length,0);
+});
+
+check('V5: parcel stays put, punishes a rush and permits a grounded jump',()=>{
+  for(const jump of [false,true]){
+    const g=new T.GameEngine();g.loadLevel(T.circuitLevel('NET-C1'));
+    g.receiveRemotePrank('spike_parcel');
+    const parcel=g.gambit.props.find(o=>o.kind==='fang'),x=parcel.x;
+    assert.ok(x>g.player.x+135&&parcel.age<0);
+    for(let i=0;i<100&&g.player.alive&&g.player.x<x+34;i++){
+      const d=x-g.player.x;
+      g.step({right:true,jumpPressed:jump&&d<68&&g.player.onGround,jumpHeld:jump&&d<68});
+      assert.equal(parcel.x,x);
+    }
+    assert.equal(g.player.alive,jump);
+    if(jump)assert.ok(g.player.x>=x+34&&!g.airUsed);
+    else assert.equal(g.player.deathCause,'spike');
+  }
+});
+
+check('V5: circuit results and retries bypass solo records',()=>{
+  const app=Object.create(T.TrustNothingApp.prototype),lv=T.circuitLevel('NET-C3'),nodes={},sent=[];
+  const data=T.createDefaultSave(),before=JSON.stringify(data);
+  Object.assign(app,{save:{data},engine:{level:lv,player:{x:80,y:424}},sessionDeaths:0,playMode:'circuit',
+    root:{querySelector:id=>nodes[id]??={classList:{remove(){}},dataset:{}}},
+    mp:{isConnected:()=>true,sendDeath:id=>sent.push(id),sendClear:id=>sent.push(id)},_updateMpInGameBar(){}});
+  app._onPlayerDeath('pit');app._onLevelClear(19);
+  assert.deepEqual(sent,[lv.id,lv.id]);assert.equal(JSON.stringify(data),before);
+});
+
+check('V5: same-chapter deaths, overlapped retries and distinct circuit intros',()=>{
+  const heard=[],s={speak:t=>heard.push(t)},n=new T.NarratorSystem(T.createDefaultSettings(),s);
+  const enter=levelId=>n.emit('level_enter',{levelId,chapter:1});
+  enter('1-1');enter('1-2');
+  const die=()=>n.emit('death_at_spot',{levelId:'1-2',cause:'spike',x:290,y:420});
+  die();assert.ok(T.EVENT_LINES.death_spike.some(l=>l.zh===heard.at(-1)));
+  s.talking=true;die();die();s.talking=false;
+  n.update(99);assert.equal(heard.length,2);
+  die();assert.ok(T.EVENT_LINES.same_spot.some(l=>l.zh===heard.at(-1)));
+  die();assert.equal(heard.length,3);
+  enter('NET-C1');enter('NET-C1');enter('NET-C2');
+  assert.equal(heard.length,5);assert.notEqual(heard[3],heard[4]);
+  for(const text of heard)assert.ok(T.DUB_CLIPS.has(text));
+});
 
 // 1. HTML build & syntax integrity
 check('Single-file HTML contains script, zero unclosed </script> & lean bundle (< 2 MB)', () => {
   const html = fs.readFileSync(path.join(ROOT, 'v2_trust_nothing.html'), 'utf8');
   const idxHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.ok(html.includes('<title>別相信任何東西 V4.10.0 | Trust Nothing</title>'), 'Title should be V4.10.0');
+  assert.ok(html.includes('<title>別相信任何東西 V5.0.0 | Trust Nothing</title>'), 'Title should be V5.0.0');
   assert.equal((html.match(/<\/script>/gi) || []).length, 1, 'Exactly one closing script tag');
   assert.ok(Buffer.byteLength(html, 'utf8') < 2_000_000, `v2_trust_nothing.html too large: ${Buffer.byteLength(html, 'utf8')}`);
   assert.ok(Buffer.byteLength(idxHtml, 'utf8') < 2_000_000, `index.html too large: ${Buffer.byteLength(idxHtml, 'utf8')}`);
@@ -325,6 +408,7 @@ check('MultiplayerClient interpolates peer positions, filters same-level peers, 
   assert.equal(code.length, 4);
 
   const mp = new T.MultiplayerClient();
+  mp.mode='coop_ghost';
   mp.serverUrl = 'https://mp.example.workers.dev';
   mp.roomCode = 'ABCD';
   mp.you = { id: 'me', name: 'Me' };
@@ -369,11 +453,11 @@ check('Chaos keeps map triggers local and charges each kind only on matching ser
   assert.equal(mp.chargesFor('ice_feet'),1);
   assert.equal(mp.chargesFor('missile'),0);
   assert.ok(!mp.sendPrank('missile'));
-  assert.equal(mp.prankCharges,5);
+  assert.equal(mp.prankCharges,6);
   assert.equal(reasons.at(-1),'target');
   receive({t:'prank_stock',stock:{...mp.stock,missile:1,ice_feet:2}});
   assert.equal(mp.chargesFor('ice_feet'),2);
-  assert.equal(mp.prankCharges,6);
+  assert.equal(mp.prankCharges,7);
   receive({t:'mode',mode:'tournament'});
   mp.sendTrapTrigger('1-1','t1');
   assert.equal(out.at(-1).t,'trap');
@@ -887,7 +971,7 @@ check('MultiplayerClient roster updates all mp.you fields and sendPosition flush
 
 check('Cloudflare Worker excludes closing socket on host migration and resets tournament deaths', () => {
   const worker = fs.readFileSync(path.join(ROOT, 'multiplayer/src/index.js'), 'utf8');
-  assert.ok(worker.includes("version: '3.8.0'"), 'Worker health version should be 3.8.0');
+  assert.ok(worker.includes("version: '5.0.0'"), 'Worker health version should be 5.0.0');
   assert.ok(worker.includes('_getActiveSockets(excludeWs = null)'), 'Worker must filter closing sockets');
   assert.ok(worker.includes('this._broadcastRoster(ws)'), 'webSocketClose/Error must exclude closing socket');
   assert.ok(worker.includes('m.deaths = 0;'), 'tournament_start must reset player deaths');
@@ -1666,7 +1750,7 @@ check('Director race keeps host in lobby and sends one attack per cooldown to ru
   const fixture = code.slice(0,code.indexOf('export default'));
   const cls = worker.slice(worker.indexOf('export class TrustRoom')).split('export default')[0].replace('export class','class');
   const defs = fixture.slice(0,fixture.indexOf('const isolateLimiter'));
-  const Room=vm.runInNewContext(defs+cls+'\nTrustRoom',{DurableObject:class {},checkSocketMessageRate:MpSec.checkSocketMessageRate});
+  const Room=vm.runInNewContext(defs+cls+'\nTrustRoom',{NET_TRACKS:T.NET_TRACKS,netTrack:T.netTrack,DurableObject:class {},checkSocketMessageRate:MpSec.checkSocketMessageRate});
   const room=Object.create(Room.prototype);
   const data={mode:'director'};
   const socket=(id,isHost)=>({readyState:1,meta:{id,isHost,name:id,grant:{day:Math.floor(Date.now()/86400000),credits:2000}},inbox:[],
@@ -1675,7 +1759,7 @@ check('Director race keeps host in lobby and sends one attack per cooldown to ru
   const host=socket('A',true),runner=socket('B',false);
   Object.assign(room,{ctx:{getWebSockets:()=>[host,runner]},msgRates:new Map(),_initRoomDb(){},
     _broadcastRoster(){},_getMeta:(k,d)=>data[k]??d,_setMeta:(k,v)=>{data[k]=v}});
-  const send=(s,t)=>room.webSocketMessage(s,JSON.stringify({t,kind:'missile',levelId:'1-1'}));
+  const send=(s,t)=>room.webSocketMessage(s,JSON.stringify({t,kind:'missile',levelId:'NET-D1'}));
   send(host,'race_start');
   assert.equal(host.inbox.length,0);
   assert.equal(runner.inbox[0].t,'race_start');
@@ -3447,7 +3531,7 @@ check('V4.1.2: SoundEngine bus/limiter graph, on-demand voice fetch retry, chapt
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8'));
   assert.ok(manifest.description.includes('82'), 'manifest description should mention 82 traps');
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  assert.ok(sw.includes("trust-nothing-v4-10-0"), 'sw.js should bump cache to trust-nothing-v4-10-0');
+  assert.ok(sw.includes("trust-nothing-v5-0-0"), 'sw.js should bump cache to trust-nothing-v5-0-0');
   assert.ok(sw.includes('.mp3'), 'sw.js should cache .mp3 audio bank clips');
 });
 

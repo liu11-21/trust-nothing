@@ -15,6 +15,7 @@ export const MODULE_ORDER = [
   'src/traps/registry.js',
   'src/traps/domino.js',
   'src/traps/behaviors.js',
+  'multiplayer/src/tracks.js',
   'src/net/multiplayer.js',
   'src/physics/fronts.js',
   'src/physics/pincer.js',
@@ -23,6 +24,7 @@ export const MODULE_ORDER = [
   'src/levels/passage-gambits.js',
   'src/physics/engine.js',
   'src/levels/builder.js',
+  'src/levels/circuit.js',
   'src/levels/ch1.js',
   'src/levels/ch2.js',
   'src/levels/ch3.js',
@@ -61,11 +63,12 @@ export function assembleJS({ inlineVoices = false } = {}) {
   chunks.push("const AUDIO_BASE = './src/audio/bank/';");
   chunks.push('const AUDIO_VOICE_IDS = '+JSON.stringify({ zh: zhVoiceIds, en: enVoiceIds })+';');
   const clips = mp3Files
-    .filter(n=>inlineVoices || !VOICE_CLIP_RE.test(n))
+    .filter(n=>inlineVoices || !VOICE_CLIP_RE.test(n) || /^(v|en)(0|150|157)\.mp3$/.test(n))
     .map(n=>[n.slice(0,-4),fs.readFileSync(path.join(bank,n),'base64')]);
   chunks.push('const AUDIO_BANK = '+JSON.stringify(Object.fromEntries(clips))+';');
   for (const rel of MODULE_ORDER) {
-    const content = fs.readFileSync(path.join(ROOT, rel), 'utf8').trimEnd();
+    const source = fs.readFileSync(path.join(ROOT, rel), 'utf8').trimEnd();
+    const content = rel==='multiplayer/src/tracks.js' ? source.replace(/^export /gm,'') : source;
     chunks.push(`// === MODULE: ${rel} ===`);
     chunks.push(content);
     chunks.push("");

@@ -11,10 +11,13 @@ function boot() {
   if((long||mode==='midway')&&!location.hash&&!app.mp.isConnected()){
     const i=(long?LONG_ROUTES:MID_ROUTES).findIndex((_,idx)=>(long?longId(idx):midId(idx))===params.get('stage'));
     app.startLevel(Math.max(0,i),mode);
+  }
+  if(app.screen==='play' && !app.sound.ctx){
+    const initial=app.engine.level;
     const greet=()=>{
       window.removeEventListener('pointerdown',greet);
       window.removeEventListener('keydown',greet);
-      if(app.screen==='play'&&app.playMode===mode&&app.narrator.timer>0&&!app.sound.talking){
+      if(app.screen==='play'&&app.engine.level===initial&&app.narrator.timer>0&&!app.narrator.busy()){
         app.sound.unlock();app.sound.speak(app.narrator.currentText);
       }
     };
