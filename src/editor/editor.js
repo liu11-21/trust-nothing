@@ -1,5 +1,16 @@
 // V2 Production-Grade Local Level Editor: Multi-select, Copy/Paste, Property Inspector, Layers, Map Resize, Presets, Thumbnail & Full Validator
+const newComboTag=()=> 'act_'+Math.random().toString(36).slice(2,9)+'_';
 const EDITOR_PRESETS = [
+  {id:'three_beat',nameZh:'三段落點刺',nameEn:'Three landing spikes',
+    build:(x,y)=>dominoSet(newComboTag(),x,y+30,false)},
+  {id:'double_bluff',nameZh:'兩假一真',nameEn:'Double bluff',
+    build:(x,y)=>dominoSet(newComboTag(),x,y+30,true)},
+  {id:'four_ways',nameZh:'四態分岔',nameEn:'Four reactions',
+    build:(x,y)=>reactionSet(newComboTag(),x,y+30,'onRetreat')},
+  {id:'bait_window',nameZh:'騙招壓牆',nameEn:'Bait the press',
+    build:(x,y)=>[baitTrap(newComboTag()+'press',x+120,y+30,'drop_ceiling')]},
+  {id:'counter_jump',nameZh:'跨命反跳刺',nameEn:'Retry counter',
+    build:(x,y)=>[grudgeSpike(newComboTag()+'revenge',x,y+30)]},
   {id:'jump_fork',nameZh:'分岔：跳出落刺，不跳鬼臉',nameEn:'Jump: drop / stay: mask',
     build:(x,y)=>{
       const tag='fork_'+Math.random().toString(36).slice(2,9);
@@ -155,6 +166,28 @@ function quickSolvabilityCheck(level, maxNodes = 520) {
     return false;
   }
 }
+function editorLinks(t){
+  const refs=[t.chainTo,t.props?.jumpTo,t.onRetryCounter?.target];
+  for(const key of RELAY_ACTIONS)refs.push(t[key]??t.props?.[key]);
+  return [...dominoEdges(t.chain),...refs.flatMap(dominoEdges)];
+}
+function shiftCombo(t,dx,dy){
+  t.x+=dx;t.y+=dy;
+  if(t.props?.baitWindow?.floor!=null)t.props.baitWindow.floor+=dy;
+  if(t.onRetryCounter?.x!=null)t.onRetryCounter.x+=dx;
+  if(t.onRetryCounter?.y!=null)t.onRetryCounter.y+=dy;
+}
+function remapCombo(t,ids){
+  const map=v=>ids.has(v)?ids.get(v):v;
+  const change=v=>Array.isArray(v)?v.map(e=>({...e,target:map(e.target)})).filter(e=>e.target):map(v);
+  if(t.chainTo)t.chainTo=map(t.chainTo);
+  if(t.chain)t.chain=change(t.chain);
+  if(t.onRetryCounter?.target)t.onRetryCounter.target=map(t.onRetryCounter.target);
+  for(const key of [...RELAY_ACTIONS,'jumpTo']){
+    if(t[key])t[key]=change(t[key]);
+    if(t.props?.[key])t.props[key]=change(t.props[key]);
+  }
+}
 function validateLevel(level, runSolvability = false) {
   const errors = [];
   const warnings = [];
@@ -191,7 +224,11 @@ function validateLevel(level, runSolvability = false) {
 
   const ids = new Set((level.traps || []).map((t) => t.id));
   for (const t of level.traps || []) {
-    if (t.chainTo && (!ids.has(t.chainTo) || t.chainTo === t.id)) {
+    if(t.chain!=null&&(!Array.isArray(t.chain)||dominoEdges(t.chain).length!==t.chain.length||
+      new Set(t.chain.map(e=>e.target)).size!==t.chain.length)){
+      errors.push('valBadChain');continue;
+    }
+    if (editorLinks(t).some(e=>!ids.has(e.target)||e.target===t.id)) {
       warnings.push('valBadChain');
       break;
     }
@@ -305,10 +342,12 @@ class LevelEditor {
     if (!this.clipboard.length) return false;
     this._snapshot();
     const pasted = [];
+    const mapping=new Map(this.clipboard.map(item=>[item.id,newComboTag()+'copy']));
     for (const item of this.clipboard) {
       const clone = JSON.parse(JSON.stringify(item));
-      clone.id = 't_' + Math.random().toString(36).slice(2, 7);
-      clone.x = Math.min((this.level.width - 2) * TILE_SIZE, clone.x + TILE_SIZE);
+      clone.id=mapping.get(item.id);
+      remapCombo(clone,mapping);
+      shiftCombo(clone,Math.min(TILE_SIZE,this.level.width*TILE_SIZE-clone.x-clone.w),0);
       this.level.traps.push(clone);
       pasted.push(clone);
     }
@@ -332,6 +371,8 @@ class LevelEditor {
     this._snapshot();
     const rem = new Set(this.selectedObjs.map((o) => o.id));
     this.level.traps = this.level.traps.filter((t) => !rem.has(t.id));
+    const removed=new Map([...rem].map(id=>[id,null]));
+    for(const t of this.level.traps)remapCombo(t,removed);
     this.selectedObjs = [];
     this.onChange();
     this.render();
@@ -345,8 +386,8 @@ class LevelEditor {
     const minX=Math.min(...objs.map(o=>o.x)),maxX=Math.max(...objs.map(o=>o.x+o.w));
     const minY=Math.min(...objs.map(o=>o.y)),maxY=Math.max(...objs.map(o=>o.y+o.h));
     for(const o of objs){
-      o.x+=Math.max(-minX,Math.min(0,this.level.width*30-maxX));
-      o.y+=Math.max(-minY,Math.min(0,this.level.height*30-maxY));
+      shiftCombo(o,Math.max(-minX,Math.min(0,this.level.width*30-maxX)),
+        Math.max(-minY,Math.min(0,this.level.height*30-maxY)));
     }
     this.selectedTrigger=null;
     this.level.traps.push(...objs);
@@ -380,7 +421,24 @@ class LevelEditor {
     if (!obj) return;
     if (typeof val === 'number' && !Number.isFinite(val)) return;
     this._snapshot();
-    if (key === 'delay') {
+    if(/^beat[0-2](Target|Delay)$/.test(key)){
+      const idx=Number(key[4]),beats=dominoEdges(obj.chain);
+      const edge=beats[idx]||{target:'',delay:Math.round(idx*30)/100};
+      if(key.endsWith('Target'))edge.target=String(val);
+      else edge.delay=Math.max(0,Math.min(10,Number(val)||0));
+      beats[idx]=edge;
+      obj.chain=beats.filter(e=>e?.target);
+    }else if(RELAY_ACTIONS.includes(key)){
+      obj.props||={};delete obj[key];obj.props[key]=String(val||'');
+      if(key==='onJump')delete obj.props.jumpTo;
+    }else if(key==='onRetryCounter'){
+      if(val)obj.onRetryCounter={radius:115,range:78};
+      else delete obj.onRetryCounter;
+    }else if(key==='baitWindow'){
+      obj.props||={};
+      if(val)obj.props.baitWindow={floor:obj.y+obj.h+(obj.type==='offscreen_missile'?0:150),outer:76,inner:24,fuse:.34};
+      else delete obj.props.baitWindow;
+    }else if(key==='delay') {
       obj.delay = Number(val) || 0;
     } else if (key === 'w' || key === 'h') {
       obj[key] = Math.max(8, Number(val) || 30);
@@ -390,7 +448,7 @@ class LevelEditor {
       obj.props = obj.props || {};
       if (key === 'textZh' || key === 'textEn' || key === 'breakId' || key === 'removeId' || key==='jumpTo') {
         obj.props[key] = String(val ?? '');
-      } else if (key === 'unlockExit' || key === 'flipGravity' || key === 'explode' || key==='linkOnly') {
+      } else if (key === 'unlockExit' || key === 'flipGravity' || key === 'explode' || key==='linkOnly'||key==='instant') {
         obj.props[key] = !!val;
       } else {
         obj.props[key] = Number(val) || 0;
@@ -651,8 +709,7 @@ class LevelEditor {
       if(!this.moved)this._snapshot();
       this.moved=true;this.dragOrigin={tx,ty};
       for (const o of this.selectedObjs) {
-        o.x += dx;
-        o.y += dy;
+        shiftCombo(o,dx,dy);
         for(const pt of o.path||[]){pt.x+=dx;pt.y+=dy;}
       }
       this.render();
@@ -766,7 +823,7 @@ class LevelEditor {
 
     // Traps layer
     if (this.layers.traps) {
-      for (const t of this.level.traps) {
+      for (const [trapIndex,t] of this.level.traps.entries()) {
         const def = TRAP_MAP[t.type];
         ctx.fillStyle = def ? def.color : '#f43f5e';
         ctx.globalAlpha = 0.85;
@@ -779,7 +836,13 @@ class LevelEditor {
           ctx.save();
           ctx.strokeStyle = '#67e8f9';
           ctx.setLineDash([5,4]);
-          if (p.range > 0 && ['homing_spike','flee_item','flee_exit','exit_to_start'].includes(t.type)) {
+          if(p.baitWindow){
+            const b=p.baitWindow;
+            for(const [dist,color] of [[b.outer,'#67e8f9'],[b.inner,'#ff715d']]){
+              ctx.strokeStyle=color;
+              ctx.strokeRect(t.x-dist,b.floor-128,dist,128);
+            }
+          }else if (p.range > 0 && ['homing_spike','flee_item','flee_exit','exit_to_start'].includes(t.type)) {
             ctx.beginPath(); ctx.arc(x,y,p.range,0,Math.PI*2);ctx.stroke();
           } else if (p.range > 0 && ['falling_spike','drop_ceiling'].includes(t.type)) {
             ctx.strokeRect(x-p.range,t.y,p.range*2,worldH-t.y);
@@ -798,10 +861,10 @@ class LevelEditor {
         ctx.lineWidth = 1;
         ctx.fillStyle = '#fff';
         ctx.font = '9px monospace';
-        ctx.fillText(t.type.slice(0, 8), t.x + 2, t.y + 11);
+        ctx.fillText((trapIndex+1)+' '+t.type.slice(0, 8), t.x + 2, t.y + 11);
 
-        if (this.layers.chains && t.chainTo) {
-          const target = this.level.traps.find((x) => x.id === t.chainTo);
+        if (this.layers.chains)for(const edge of editorLinks(t)) {
+          const target = this.level.traps.find((x) => x.id === edge.target);
           if (target) {
             ctx.strokeStyle = '#facc15';
             ctx.lineWidth = 2;
@@ -809,6 +872,10 @@ class LevelEditor {
             ctx.moveTo(t.x + t.w / 2, t.y + t.h / 2);
             ctx.lineTo(target.x + target.w / 2, target.y + target.h / 2);
             ctx.stroke();
+            if(edge.delay){
+              ctx.fillStyle='#ffe796';ctx.font='bold 11px monospace';
+              ctx.fillText(edge.delay+'s',target.x,target.y-4);
+            }
             ctx.lineWidth = 1;
           }
         }

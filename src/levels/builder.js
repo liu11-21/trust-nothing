@@ -41,6 +41,50 @@ function scareAt(id,x,y,variant=0,linkOnly=false){
 function relayAt(id,x,y,chainTo,fuse=.55,linkOnly=false){
   return {id,type:'trick_relay',x,y,w:60,h:24,chainTo,props:{fuse,linkOnly}};
 }
+function grudgeSpike(id,x,floor){
+  return {id,type:'chain_spike',x,y:floor-112,w:151,h:52,
+    props:{down:true,retract:.42},onRetryCounter:{x:x+82,y:floor-15,radius:121,range:82}};
+}
+function baitTrap(id,x,floor,type){
+  const missile=type==='offscreen_missile';
+  return {id,type,x,y:floor-(missile?24:190),w:missile?56:142,h:missile?24:40,
+    props:{reload:1.85,baitWindow:{floor,outer:76,inner:24,fuse:.34}}};
+}
+function reactionSet(tag,x,y,safe){
+  const plate=relayAt(tag+'plate',x+60,y-150,null,.86);
+  plate.h=150;plate.props.silent=true;
+  const items=[plate,scareAt(tag+'pass',x+150,y-74,1,true)];
+  const strikes={onJump:[34,116,190,58],onRetreat:[-4,32,74,32],
+    onStop:[40,33,110,33],onRush:[155,38,80,38]};
+  for(const key of RELAY_ACTIONS){
+    const [offset,top,w,h]=strikes[key],id=tag+key;
+    if(safe===key){plate.props[key]=tag+'pass';continue;}
+    plate.props[key]=id;
+    items.push({id,type:'chain_spike',x:x+offset,y:y-top,w,h,props:{down:key==='onJump',retract:.83}});
+  }
+  // Walking a few pixels repeatedly without committing isn't a fifth exit.
+  plate.chainTo=tag+'stall';
+  items.push({id:plate.chainTo,type:'chain_spike',x:x+8,y:y-34,w:200,h:34,props:{retract:.65}});
+  return items;
+}
+function dominoSet(tag,x,y,bluff){
+  const plate=relayAt(tag+'plate',x+39,y-158,null,.25);
+  plate.h=158;plate.props.silent=true;plate.props.instant=true;
+  const items=[plate];
+  const times=bluff?[0,.36,.66]:[.27,.99,1.86];
+  plate.chain=times.map((delay,i)=>{
+    const target=tag+i;
+    if(bluff&&i<2){
+      const mask=scareAt(target,x+73+i*99,y-87,i,true);
+      mask.props.doubleAct=true;items.push(mask);
+    }else{
+      const offset=bluff?237:[145,325,530][i];
+      items.push({id:target,type:'chain_spike',x:x+offset,y:y-29,w:40,h:29,props:{retract:1.15}});
+    }
+    return {target,delay};
+  });
+  return items;
+}
 function makeLevel(cfg) {
   const w = cfg.width || 32;
   const h = cfg.height || 18;

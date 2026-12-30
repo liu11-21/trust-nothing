@@ -58,6 +58,9 @@ function initTrapState(spec) {
   const def = TRAP_MAP[spec.type] || { solid: false, lethal: false };
   const p = spec.props || {};
   const propOnly=spec.type==='scare_pop'||spec.type==='trick_relay';
+  const bait=!!p.baitWindow&&['drop_ceiling','falling_spike','offscreen_missile'].includes(spec.type);
+  const router=spec.type==='trick_relay'&&RELAY_ACTIONS.some(k=>spec[k]||p[k]);
+  const counter=spec.onRetryCounter||p.onRetryCounter;
   return {
     id: spec.id,
     type: spec.type,
@@ -71,10 +74,10 @@ function initTrapState(spec) {
     oh: spec.h,
     vx: 0,
     vy: 0,
-    solid: !propOnly && (p.solid !== undefined ? p.solid : !!def.solid),
-    lethal: !propOnly && (p.lethal !== undefined ? p.lethal : !!def.lethal),
+    solid: !propOnly&&!bait && (p.solid !== undefined ? p.solid : !!def.solid),
+    lethal: !propOnly&&!bait&&spec.type!=='chain_spike' && (p.lethal !== undefined ? p.lethal : !!def.lethal),
     active: true,
-    visible: !['invisible_platform','chain_spike','hidden_spike'].includes(spec.type),
+    visible: !bait&&!['invisible_platform','chain_spike','hidden_spike'].includes(spec.type),
     triggered: false,
     outsmarted: false,
     phase: 0,
@@ -87,6 +90,10 @@ function initTrapState(spec) {
     props: { ...p },
     triggerId: spec.triggerId || null,
     chainTo: spec.type==='scare_pop'?null:spec.chainTo || null,
+    chain:spec.type==='scare_pop'?[]:dominoEdges(spec.chain),
+    router,bait,
+    routes:router?Object.fromEntries(RELAY_ACTIONS.map(k=>[k,spec[k]??p[k]])):null,
+    onRetryCounter:spec.type!=='scare_pop'&&counter?(counter===true?{}:counter):null,
     delay: spec.delay || 0,
     path: spec.path ? spec.path.map((pt) => ({ ...pt })) : null
   };
@@ -105,7 +112,7 @@ function triggerTrap(trap, engine) {
       trap.timer=.74;
       trap.props._startX=engine.player.x;
       trap.props._jump=false;
-      if(engine.scareQuiet>0||engine.narrator?.settings?.scares===false){
+      if((engine.scareQuiet>0&&!trap.props.doubleAct)||engine.narrator?.settings?.scares===false){
         trap.phase=2;trap.timer=0;
       }else{
         engine.scareQuiet=1.6;
@@ -113,8 +120,9 @@ function triggerTrap(trap, engine) {
         if(!engine.narrator?.settings?.reduceMotion && !engine.narrator?.settings?.antiFlash)engine.emitSfx('boo');
       }
     }else if(trap.type==='trick_relay'){
-      trap.timer=Math.max(.25,Math.min(4,Number(trap.props.fuse)||.55));
-      engine.emitSfx('relay');
+      trap.timer=trap.props.instant&&!trap.router?0:Math.max(.25,Math.min(4,Number(trap.props.fuse)||.55));
+      trap.startX=engine.player.x;trap.hesitation=0;
+      if(!trap.props.silent)engine.emitSfx('relay');
     }else if (trap.type === 'chain_spike' || trap.type === 'hidden_spike' || trap.type === 'jump_triggered_spike') {
       trap.visible = true;
       trap.lethal = true;
@@ -148,13 +156,18 @@ function triggerTrap(trap, engine) {
     }
   }
 }
-function fireChain(trap, engine) {
-  if (trap.chainTo && !trap.chained) {
-    trap.chained = true;
-    engine.chainCount++;
-    if(engine.chainCount===2)engine.emitNarrator('domino');
-    engine.fireTarget(trap.chainTo);
+function fireChain(trap,engine,override){
+  if(trap.chained||trap.type==='scare_pop')return;
+  const edges=override!==undefined?dominoEdges(override):
+    trap.chain?.length?trap.chain:dominoEdges(trap.chainTo);
+  if(!edges.length)return;
+  trap.chained=true;
+  for(const e of edges){
+    if(e.target===trap.id)continue;
+    if(!e.delay)dispatchDomino(engine,e.target);
+    else engine.dominoQueue.push({target:e.target,due:engine.dominoTime+e.delay});
   }
+  if(engine.dominoQueue.length>1)engine.dominoQueue.sort((a,b)=>a.due-b.due);
 }
 
 // V2 FIX: Evaluate passive zone modifiers BEFORE computing simDt so time_warp truly affects physics!
@@ -174,11 +187,13 @@ function evaluatePassiveZones(engine) {
   }
 }
 function updateTraps(engine, dt, rawInput = {}) {
+  tickDomino(engine,dt);
   engine.scareQuiet=Math.max(0,engine.scareQuiet-dt);
   const player = engine.player;
   const pBox = engine.getPlayerHitbox();
 
   for (const t of engine.traps) {
+    if(t.counterReady)retryCounter(engine,t,rawInput);
     if (t.delayTimer > 0) {
       t.delayTimer -= dt;
       if (t.delayTimer <= 0) {
@@ -233,6 +248,7 @@ function updateTraps(engine, dt, rawInput = {}) {
     }
 
     const wasTriggeredBeforeStep = t.triggered;
+    if(t.bait){tickBait(t,engine,dt);continue;}
     switch (t.type) {
       case 'scare_pop': {
         // A terminal effect. It cannot alter the player, terrain or another trap.
@@ -252,6 +268,12 @@ function updateTraps(engine, dt, rawInput = {}) {
       case 'trick_relay': {
         if(!t.triggered&&!p.linkOnly&&rectsOverlap(pBox,t))triggerTrap(t,engine);
         if(t.phase===1){
+          const response=relayDecision(t,engine,rawInput,dt);
+          if(response){
+            t.reaction=response;t.phase=2;t.timer=0;
+            fireChain(t,engine,t.routes[response]??(response==='onJump'?p.jumpTo:undefined));
+            break;
+          }
           if(p.jumpTo && rawInput.jumpPressed)p._jumped=true;
           t.timer-=dt;
           if(t.timer<=0){
@@ -987,7 +1009,10 @@ function updateTraps(engine, dt, rawInput = {}) {
         break;
       }
 
-      case 'chain_spike': {
+        case 'chain_spike': {
+        if(t.triggered&&p.retract>0&&(t.timer-=dt)<=0){
+          t.visible=false;t.lethal=false;t.active=false;break;
+        }
         if (!t.triggered) {
           t.lethal = false;
           t.visible = false;
@@ -1866,7 +1891,7 @@ function updateTraps(engine, dt, rawInput = {}) {
     }
 
     // Repeat cycles are local. Never amplify prank traffic or sync lane timing.
-    if (!wasTriggeredBeforeStep && t.triggered && !t.sentThisLife && !p.highWire && !p.trip &&
+    if (!wasTriggeredBeforeStep && t.triggered && !t.sentThisLife && !p.highWire && !p.trip && !t.onRetryCounter &&
         t.type!=='scare_pop' && t.type!=='trick_relay' &&
         !engine._applyingRemoteTrap && engine.onTrapTrigger) {
       t.sentThisLife=true;
@@ -1875,6 +1900,6 @@ function updateTraps(engine, dt, rawInput = {}) {
   }
   // Propagate externally activated nodes without recursion. Each edge fires once.
   for(const t of engine.traps){
-    if(t.triggered && t.chainTo && !t.chained && t.type!=='trick_relay' && !t.props.contactStrip)fireChain(t,engine);
+    if(t.triggered && (t.chainTo||t.chain?.length) && !t.chained && t.type!=='trick_relay' && !t.props.contactStrip)fireChain(t,engine);
   }
 }

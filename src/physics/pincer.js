@@ -27,10 +27,10 @@ function storyPincers(lv){
   return pairs;
 }
 function passagePincers(rooms){
-  return rooms.filter(r=>'KSPWRBCHDGEQOZ'.includes(r.kind)).map(r=>{
+  return rooms.filter(r=>'KSPWRBCHDGEQOZ!'.includes(r.kind)).map(r=>{
     // Presses must leave a real opening before the back jaw arrives.
     const last=r.echo?r.echo+1.36:r.canopy||({P:1.89,W:2.09,R:1.96,B:2.18,C:2.29,Q:r.late?2.74:2,G:2.47}[r.kind]||0);
-    const delay=Math.max(2.3+r.flare*4,last/r.rate+1.04+r.flare);
+    const delay=r.kind==='!'?2.12+r.flare:Math.max(2.3+r.flare*4,last/r.rate+1.04+r.flare);
     return pincer(r.x,r.end-20,r.y,delay,(r.trick+r.mask+r.n)%3,r.n);
   });
 }

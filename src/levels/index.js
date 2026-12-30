@@ -105,5 +105,13 @@ for(const lv of ALL_LEVELS){
     case '6-7': link('ch4','boo');add(scareAt('boo',685,348,1,true));break;
     case '6-9': add(scareAt('boo',993,398));break;
   }
+  if(['1-1','1-7','2-4','3-4','4-1','5-6','6-1'].includes(lv.id)){
+    const spike=lv.traps.find(t=>t.type==='hidden_spike');
+    if(spike){
+      const counter=grudgeSpike('retort',spike.x-126,spike.y+spike.h);
+      counter.onRetryCounter.range=48;
+      add(counter);
+    }
+  }
   lv[PINCERS]=storyPincers(lv);
 }
