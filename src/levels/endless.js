@@ -71,7 +71,7 @@ function riftRegion(anchor) {
     hintZh:'攻擊沿固定路徑，不會追你。裂橋快走，低刺跳過，懸刺下用走的。紫門要跳過，雙錘等第二下。裂底座是假的。',
     hintEn:'No homing shots. Run across cracks, walk under teeth, jump purple doors and wait for both hammer blows. Broken plates are decoys.'});
   lv.rift={n,biome,cycle,sky,mirror,mid,sensors,skyTop,skyBot,accent,checked:!!(anchor%2),
-    warning:Math.max(.72,.88-cycle*.025)};
+    fuse:Math.max(.72,.88-cycle*.025)};
   lv[RIFT_NATIVE]=true;
   return lv;
 }
@@ -113,17 +113,13 @@ function stepRift(g,dt){
     if(!s.phase){
       if(ahead<0)continue;
       s.phase=1;s.time=0;
-      g.emitSfx('countdown');
     }
     s.time+=dt;
-    if(s.phase===1 && s.time>=r.warning){
+    if(s.phase===1 && s.time>=r.fuse){
       s.phase=2;s.time=0;g.emitSfx('spike');
     }else if(s.phase===2){
       if(s.kind==='echo' && s.time>=.78 && s.time-dt<.78)g.emitSfx('crumble');
       if(s.kind!=='jump'&&s.kind!=='duck'&&s.time>=riftDuration(s.kind)){s.phase=3;s.time=0;}
-    }else if(s.phase===3 && s.time>1.75){
-      // Do not restart a cycle beneath someone waiting on the far edge.
-      if(ahead>140){s.phase=0;s.time=0;}
     }
     if(s.phase===2){
       const hit=riftHit(s);
@@ -182,10 +178,8 @@ function drawRiftHazard(ctx,s,r,zh,g){
   }
   ctx.translate(s.x,s.y);
   if(s.up)ctx.scale(1,-1);
-  const active=s.phase===2,ready=s.phase===1,off=s.phase===3;
-  const color=active?'#ff5264':ready?'#ffca4b':off?'#44edbe':'#b1c8e0';
-  ctx.fillStyle='#101b32';ctx.fillRect(-19,-7,38,7);
-  ctx.fillStyle=color;ctx.fillRect(-12,-5,24,3);
+  const active=s.phase===2,off=s.phase===3;
+  const color='#ff5264';
   if(k==='mimic'){
     if(!off){
       ctx.fillStyle='#4c1d95';ctx.fillRect(-17,-42,34,42);
@@ -194,24 +188,12 @@ function drawRiftHazard(ctx,s,r,zh,g){
     }
     ctx.restore();return;
   }
-  if(ready){
-    // Dashed brackets cover the complete path, not a prediction of the runner.
-    let lo=-24,hi=24;
-    if(k==='log'||k==='bloom'){lo=-123;hi=65;}
-    if(k==='duck'){lo=-53;hi=53;}
-    if(k==='slam'||k==='echo'){lo=-32;hi=32;}
-    ctx.strokeStyle=color;ctx.lineWidth=2;ctx.setLineDash([5,4]);
-    ctx.beginPath();ctx.moveTo(lo*s.dir,-14);ctx.lineTo(lo*s.dir,-2);ctx.lineTo(hi*s.dir,-2);ctx.lineTo(hi*s.dir,-14);ctx.stroke();ctx.setLineDash([]);
-    ctx.fillStyle='#101b32';ctx.fillRect(-27,-72,54,9);ctx.fillStyle=color;ctx.fillRect(-25,-70,50*s.time/r.warning,5);
-  }
-  if(off){ctx.restore();return;}
+  if(!active){ctx.restore();return;}
   const b=riftHit(s);
   const rect=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h);};
   const dot=(x,y,rad,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,rad,0,Math.PI*2);ctx.fill();};
   if(k==='echo'){
-    const beats=active&&s.time>=.38?1:2;
-    for(let i=0;i<beats;i++)dot(i*14-7,-218,5,'#ffcd59');
-    if(!b){rect(-32,-204,64,22,'#ffb340');ctx.fillStyle='#151b28';ctx.fillText('II',0,-188);ctx.restore();return;}
+    if(!b){ctx.restore();return;}
   }
   const x=b.x-s.x,y=s.up?s.y-b.y-b.h:b.y-s.y;
   if(k==='log'){
@@ -226,7 +208,6 @@ function drawRiftHazard(ctx,s,r,zh,g){
     const top=y;
     rect(x,top,b.w,b.h,'#29374d');rect(x+5,top+5,b.w-10,b.h-10,'#52637b');
     for(let i=0;i<b.w-6;i+=12)rect(x+i,top+b.h-10,7,10,color);
-    if(k==='gate'&&ready){ctx.strokeStyle=color;ctx.setLineDash([4,4]);ctx.strokeRect(x,-106,b.w,105);ctx.setLineDash([]);}
   }else if(k==='ice'){
     ctx.fillStyle=active?'#fff':'#87dffa';ctx.beginPath();ctx.moveTo(-16,y);ctx.lineTo(16,y);ctx.lineTo(0,y+56);ctx.fill();
     rect(-5,y+3,3,24,'#1474ab');

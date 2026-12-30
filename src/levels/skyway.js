@@ -81,7 +81,7 @@ function skyTick(g,dt,box){
       if(id==='bell')delete e.encore;
     }
     if(!e[id]&&x>=at&&x<at+90){
-      e[id]=dt;g.emitSfx('relay');g.chainCount++;
+      e[id]=dt;g.chainCount++;
     }
   }
   // A door painted on the far face of the corner peels off as you arrive.

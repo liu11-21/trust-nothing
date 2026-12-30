@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>別相信任何東西 V4.7.0 | Trust Nothing</title>
+  <title>別相信任何東西 V4.8.0 | Trust Nothing</title>
   <style>
     :root {
       color-scheme: dark;
@@ -2485,7 +2485,7 @@ function drawWarden(ctx,g,reduced) {
 const TRANSLATIONS = {
   'zh-TW': {
     title: '別相信任何東西',
-    subtitle: 'TRUST NOTHING · V4.7.0',
+    subtitle: 'TRUST NOTHING · V4.8.0',
     tagline: '每一塊地板都在說謊，連旁白也在等你犯錯',
     play: '開始遊戲',
     continue: '繼續遊戲',
@@ -2787,7 +2787,7 @@ const TRANSLATIONS = {
   },
   en: {
     title: 'Trust Nothing',
-    subtitle: '別相信任何東西 · V4.7.0',
+    subtitle: '別相信任何東西 · V4.8.0',
     tagline: 'Every floor lies — and the narrator is rooting against you.',
     play: 'Play Game',
     continue: 'Continue',
@@ -5563,7 +5563,7 @@ function initTrapState(spec) {
     solid: !propOnly && (p.solid !== undefined ? p.solid : !!def.solid),
     lethal: !propOnly && (p.lethal !== undefined ? p.lethal : !!def.lethal),
     active: true,
-    visible: spec.type !== 'invisible_platform' && spec.type !== 'chain_spike',
+    visible: !['invisible_platform','chain_spike','hidden_spike'].includes(spec.type),
     triggered: false,
     outsmarted: false,
     phase: 0,
@@ -5681,6 +5681,7 @@ function updateTraps(engine, dt, rawInput = {}) {
   for (const t of engine.traps) {
     // Rearm the original instance, never append traps or use wall-clock timers.
     if (t.props._reload > 0) {
+      if(t.props.ambush&&t.type==='falling_spike'&&Math.abs(player.x+10-t.ox-t.w/2)<62)continue;
       t.props._reload = Math.max(0,t.props._reload-dt);
       if (t.props._reload > 0) continue;
       Object.assign(t,{active:true,triggered:false,x:t.ox,y:t.oy,vx:0,vy:0,timer:0,phase:0});
@@ -5753,7 +5754,7 @@ function updateTraps(engine, dt, rawInput = {}) {
       // === TERRAIN ===
       case 'disappear_floor': {
         const range = p.range ?? 58;
-        if (!t.triggered && (standingOn || ((Math.abs(dx) < range || (range > 10 && Math.abs(leadDx(0.08)) < range)) && Math.abs(dy) < 55))) {
+        if (!t.triggered && (standingOn || (!p.ambush&&(Math.abs(dx) < range || (range > 10 && Math.abs(leadDx(0.08)) < range)) && Math.abs(dy) < 55))) {
           t.triggered = true;
           t.timer = p.delay ?? 0;
           engine.emitSfx('crumble');
@@ -5927,7 +5928,7 @@ function updateTraps(engine, dt, rawInput = {}) {
 
       case 'drop_ceiling': {
         const range = p.range ?? 85;
-        if (!t.triggered && (Math.abs(dx) < range || (range > 10 && Math.abs(leadDx(0.12)) < range)) && py > ty) {
+        if (!t.triggered && (p.ambush?Math.abs(dx)<Math.min(range,t.w*.26):(Math.abs(dx) < range || (range > 10 && Math.abs(leadDx(0.12)) < range))) && py > ty) {
           t.triggered = true;
           engine.emitSfx('crumble');
           fireChain(t, engine);
@@ -6067,7 +6068,9 @@ function updateTraps(engine, dt, rawInput = {}) {
         if (!t.triggered) {
           t.lethal = false;
           t.visible = false;
-          if ((Math.abs(dx) < range || (range > 10 && Math.abs(leadDx(0.10)) < range)) && Math.abs(dy) < 60) {
+          const close=p.ambush?Math.abs(dx)<Math.min(range,t.w/2+14)&&Math.abs(dy)<39:
+            (Math.abs(dx) < range || (range > 10 && Math.abs(leadDx(0.10)) < range))&&Math.abs(dy)<60;
+          if (close) {
             t.triggered = true;
             t.visible = true;
             t.lethal = true;
@@ -6486,12 +6489,13 @@ function updateTraps(engine, dt, rawInput = {}) {
 
       case 'falling_spike': {
         const range = p.range ?? 56;
-        if (!t.triggered && (Math.abs(dx) < range || (range > 10 && Math.abs(leadDx(0.26)) < range)) && py > ty && py - ty < 520) {
+        if (!t.triggered && (p.ambush?Math.abs(dx)<Math.min(range,t.w/2+7):(Math.abs(dx) < range || (range > 10 && Math.abs(leadDx(0.26)) < range))) && py > ty && py - ty < 520) {
           t.triggered = true;
           engine.emitSfx('spike');
           engine.spawnParticles(tx, t.y + 4, '#bae6fd', 4);
           fireChain(t, engine);
         }
+        if(p.ambush||range===0)t.lethal=!!t.triggered;
         if (t.triggered) {
           p._vy = Math.min(840, (p._vy || 380) + 2400 * dt);
           t.vy = p._vy;
@@ -6585,7 +6589,7 @@ function updateTraps(engine, dt, rawInput = {}) {
       case 'laser_beam': {
         const prevPhase = t.phase;
         if (p.trip) {
-          // Trigger on approach, then repeat: warning, shot, generous safe gap.
+          // Silent windup. Sound and artwork begin with the live beam.
           if (!t.triggered && Math.abs(dx)<p.trip) {
             t.triggered=true;
             t.timer=0;
@@ -6594,24 +6598,25 @@ function updateTraps(engine, dt, rawInput = {}) {
           t.timer=(t.timer+dt)%(p.period||2.65);
           t.phase=t.timer<0.42?1:t.timer<1.22?2:0;
           t.lethal=t.phase===2;
-          if (prevPhase!==t.phase && t.phase===1) engine.emitSfx('laser');
+          if (prevPhase!==t.phase && t.phase===2) engine.emitSfx('laser');
           break;
         }
         if (p.highWire) {
           // Grounded players pass underneath. A new approach arms it again.
-          t.triggered=px>t.x-165 && px<t.x+t.w+90;
+          const margin=p.catchAt??30;
+          t.triggered=px>t.x-margin&&px<t.x+t.w+margin;
           if(p.contactStrip){
-            // Approach from either side gets a visible pre-charge; the
-            // warning itself is harmless and resets after leaving.
-            t.triggered=px>t.x-195&&px<t.x+t.w+195;
-            t.timer=t.triggered?Math.min(.28,t.timer+dt):0;
-            t.phase=t.timer>=.28?2:1;t.lethal=t.phase===2;
-            if(prevPhase!==2&&t.phase===2){engine.emitSfx('relay');fireChain(t,engine);}
+            // Crossing arms the branch silently. Only reveal a live beam
+            // inside the jump lane, not every time somebody walks underneath.
+            if(t.triggered&&!p._crossed){p._crossed=true;fireChain(t,engine);}
+            t.lethal=t.triggered&&Math.abs(dy)<20;
+            t.phase=t.lethal?2:0;
+            if(prevPhase!==2&&t.lethal)engine.emitSfx('laser');
             break;
           }
-          t.phase=t.triggered?2:1;
-          t.lethal=t.triggered;
-          if (prevPhase!==2 && t.triggered) engine.emitSfx('laser');
+          t.lethal=t.triggered&&Math.abs(dy)<20;
+          t.phase=t.lethal?2:0;
+          if (prevPhase!==2 && t.lethal) engine.emitSfx('laser');
           break;
         }
         t.timer += dt;
@@ -8061,6 +8066,95 @@ function exposedGround(g,input){
   return f.strength;
 }
 
+// === MODULE: src/physics/pincer.js ===
+// Each pair uses the local encounter as its front jaw. The rear one has
+// its own clock: baiting the front, braking or bouncing on the entry seam
+// must not disarm it. No wall timers or aiming at the player's location.
+const PINCERS=Symbol('pincers');
+function pincer(x,end,floor,delay,style,front){
+  return {x,end,floor,delay,style,front,dir:Math.sign(end-x)};
+}
+function storyPincers(lv){
+  // Use an actual landing strip, not an arbitrary rectangle over a chasm.
+  if(lv.id==='1-1')return [pincer(492,648,450,3.25,0,'t4')];
+  const dir=lv.exit.x<lv.spawn.x?-1:1;
+  const pairs=[];
+  for(const t of lv.traps){
+    if(!['hidden_spike','falling_spike','drop_ceiling','jump_triggered_spike','laser_beam'].includes(t.type))continue;
+    if(t.props?.range===0||t.type==='laser_beam'&&!t.props?.highWire)continue;
+    const center=t.x+t.w/2;
+    if((center-lv.spawn.x)*dir<244||(lv.exit.x-center)*dir<68)continue;
+    if(pairs.some(z=>Math.abs(center-z.end)<360))continue;
+    const col=Math.floor((center-dir*61)/30);
+    const row=lv.tiles.findIndex((line,j)=>j>2&&line[col]===1&&
+      !lv.tiles[j-1][col]&&!lv.tiles[j-2][col]&&
+      [-2,-1,1,2].every(o=>line[col+o]===1&&!lv.tiles[j-1][col+o]));
+    if(row<0||Math.abs(t.y+t.h-row*30)>105&&t.type!=='falling_spike'&&t.type!=='drop_ceiling')continue;
+    const style=(lv.chapter+lv.index+pairs.length)%3;
+    pairs.push(pincer(center-dir*135,center+dir*47,row*30,2.7+style*.36,style,t.id));
+  }
+  return pairs;
+}
+function passagePincers(rooms){
+  return rooms.filter(r=>'KSPWRBCHDGEQOZ'.includes(r.kind)).map(r=>{
+    // Presses must leave a real opening before the back jaw arrives.
+    const last=r.echo?r.echo+1.36:r.canopy||({P:1.89,W:2.09,R:1.96,B:2.18,C:2.29,Q:r.late?2.74:2,G:2.47}[r.kind]||0);
+    const delay=Math.max(2.3+r.flare*4,last/r.rate+1.04+r.flare);
+    return pincer(r.x,r.end-20,r.y,delay,(r.trick+r.mask+r.n)%3,r.n);
+  });
+}
+function pincerShape(z){
+  if(!z.fired)return null;
+  // Saw rolls evenly, teeth travel in short waves, cinder accelerates.
+  const u=z.style===0?z.flight*261:z.style===1?
+    z.flight*213+11*Math.sin(z.flight*16):160*z.flight+113*z.flight*z.flight;
+  if(u>Math.abs(z.end-z.x)+92)return null;
+  const x=z.x+z.dir*(u-80);
+  return {x:x-15,y:z.floor-30,w:30,h:30,style:z.style};
+}
+function stepPincers(g,dt){
+  const cx=g.player.x+10;
+  for(const z of g.pincers){
+    const d=(cx-z.x)*z.dir;
+    if(d< -54||d>Math.abs(z.end-z.x)){
+      z.age=0;z.flight=0;z.fired=false;z.furthest=0;
+      continue;
+    }
+    if(!z.age&&d<0)continue;
+    z.age+=dt;z.furthest=Math.max(z.furthest,d);
+    if(!z.fired){
+      // The campaign includes mandatory reversals such as the runaway exit.
+      const retreat=g.mid&&z.furthest>110&&z.furthest-d>72;
+      if(!retreat&&z.age<z.delay)continue;
+      z.fired=true;z.flight=0;g.emitSfx('spike');g.chainCount++;
+    }
+    z.flight+=dt;
+    const b=pincerShape(z);
+    if(!b)continue;
+    const hb=g.getPlayerHitbox();
+    if(rectsOverlap(hb,{x:b.x+4,y:b.y+5,w:22,h:25})){
+      g.killPlayer('spike');return;
+    }
+  }
+}
+function drawPincers(ctx,g,quiet){
+  for(const z of g.pincers){
+    const b=pincerShape(z);
+    if(!b)continue;
+    const {x,y,style}=b;
+    if(style===1){kilnSpike(ctx,{x,y:y+30,w:30,h:30});continue;}
+    ctx.save();ctx.translate(x+15,y+15);
+    if(style===0&&!quiet)ctx.rotate(z.flight*8*z.dir);
+    ctx.fillStyle='#26192f';ctx.fillRect(-12,-12,24,24);
+    for(let i=0;i<4;i++){
+      ctx.rotate(Math.PI/2);
+      ctx.fillStyle=style===2?'#e55233':'#fbead0';ctx.fillRect(-9,-15,15,7);
+    }
+    ctx.fillStyle=style===2?'#ffbf3a':'#db3340';ctx.fillRect(-6,-6,12,12);
+    ctx.restore();
+  }
+}
+
 // === MODULE: src/physics/engine.js ===
 // V3 Deterministic 60 FPS Fixed-Timestep Platformer Physics Engine
 // Upgrades:
@@ -8116,6 +8210,7 @@ class GameEngine {
   }
 
   resetInternalState() {
+    this.pincers=[];
     this.scareCount=0;
     this.chainCount=0;
     this.airUsed=false;
@@ -8212,6 +8307,7 @@ class GameEngine {
   cloneState() {
     const copy = new GameEngine({ lang: this.lang, extraMode: this.extraMode });
     copy.level = this.level;
+    copy.pincers=this.pincers.map(z=>({...z}));
     copy.scareCount=this.scareCount;
     copy.chainCount=this.chainCount;
     copy.airUsed=this.airUsed;
@@ -8412,6 +8508,7 @@ class GameEngine {
     this.player.x = lv.spawn.x;
     if(lv.rift)resetRift(this);
     this.player.y = lv.spawn.y;
+    this.pincers=(lv[PINCERS]||[]).map(z=>({...z,age:0,flight:0,furthest:0,fired:false}));
     if(lv[KILN])resetKiln(this);
     if(lv[MIDWAY])resetMid(this);
     if(lv[SKYWAY])resetSky(this);
@@ -8857,6 +8954,7 @@ class GameEngine {
     if(this.level.rift)stepRift(this,dt);
     if(this.kiln)stepKiln(this,dt);
     if(this.mid)stepMid(this,dt,rawInput);
+    if(this.player.alive&&this.pincers.length)stepPincers(this,dt);
     if(this.level[FRONTS])tickFront(this,dt);
     if (this.boss) tickBoss(this);
     if (!this.player.alive) return;
@@ -9342,7 +9440,7 @@ function buildChapter1() {
         { id: 't1', type: 'disappear_floor', x: 13 * 30, y: 15 * 30, w: 90, h: 30, props: { range: 54 } },
         { id: 't2', type: 'crumble_floor', x: 22 * 30, y: 15 * 30, w: 90, h: 30, props: { fallDelay: 0.20 } },
         { id: 't3', type: 'hidden_spike', x: 27 * 30, y: 14 * 30, w: 30, h: 30, props: { range: 48 } },
-        { id: 't4', type: 'falling_spike', x: 20 * 30, y: 2 * 30, w: 26, h: 34, props: { reload: 1.45, range: 52 } },
+        { id: 't4', type: 'falling_spike', x: 18 * 30, y: 2 * 30, w: 26, h: 34, props: { reload: 1.45, range: 52 } },
         { id: 't5', type: 'jump_triggered_spike', x: 10 * 30, y: 14 * 30, w: 30, h: 30, props: { retract: 0.55, range: 65 } },
         { id: 'ft_11', type: 'falling_text', x: 16 * 30, y: 8 * 30, w: 120, h: 28, props: { textZh: '前方安全 ↓', textEn: 'SAFE AHEAD ↓', range: 64 } }
       ]
@@ -9372,7 +9470,7 @@ function buildChapter1() {
         { id: 'f1', type: 'fake_solid', x: 15 * 30, y: 14 * 30, w: 90, h: 30 },
         { id: 'inv1', type: 'invisible_platform', x: 15 * 30 + 10, y: 12 * 30, w: 80, h: 24 },
         { id: 'fl1', type: 'safe_looking_trap', x: 27 * 30 + 15, y: 14 * 30 + 2, w: 28, h: 28 },
-        { id: 'fs_12', type: 'falling_spike', x: 23 * 30, y: 2 * 30, w: 26, h: 34, props: { reload: 1.45, range: 50 } }
+        { id: 'fs_12', type: 'falling_spike', x: 675, y: 2 * 30, w: 26, h: 34, props: { reload: 1.45, range: 50 } }
       ]
     }));
   }
@@ -9536,7 +9634,7 @@ function buildChapter1() {
         { id: 'mc1', type: 'memory_corpse_trap', x: 11 * 30, y: 13 * 30, w: 72, h: 22, props: { fixed: true } },
         { id: 'fe1', type: 'flee_exit', x: 39 * 30, y: 13 * 30 + 12, w: 36, h: 48, props: { range: 85, destX: 17 * 30, destY: 10 * 30 + 12 } }
         ,{ id: 'df_18', type: 'disappear_floor', x: 10 * 30, y: 15 * 30, w: 90, h: 30, props: { range: 60 } },
-        { id: 'fs_18', type: 'falling_spike', x: 31 * 30, y: 2 * 30, w: 26, h: 34, props: { reload: 1.45, range: 55 } },
+        { id: 'fs_18', type: 'falling_spike', x: 920, y: 2 * 30, w: 26, h: 34, props: { reload: 1.45, range: 55 } },
         { id: 'hs_18', type: 'hidden_spike', x: 19 * 30, y: 14 * 30, w: 30, h: 30, props: { range: 52 } }
       ]
     }));
@@ -10577,7 +10675,7 @@ function buildChapter6() {
         { id: 'ch1', type: 'crumble_floor', x: 11 * 30, y: 15 * 30, w: 90, h: 30, chainTo: 'ch2' },
         { id: 'ch2', type: 'chain_spike', x: 15 * 30, y: 14 * 30, w: 30, h: 30, delay: 0.25, chainTo: 'ch3' },
         { id: 'ch3', type: 'falling_spike', x: 24 * 30, y: 2 * 30, w: 26, h: 34, delay: 0.45, chainTo: 'ch4', props: { reload: 1.45, range: 45 } },
-        { id: 'ch4', type: 'offscreen_missile', x: 43 * 30, y: 14 * 30 + 6, w: 32, h: 16, delay: 0.6, props: { triggerX: 9999, telegraph: 0.42, vx: -390 } },
+        { id: 'ch4', type: 'offscreen_missile', x: 43 * 30, y: 14 * 30 + 6, w: 32, h: 16, delay: 0.46, props: { triggerX: 9999, telegraph: 0.42, vx: -390 } },
         { id: 'cr2', type: 'crumble_floor', x: 22 * 30, y: 15 * 30, w: 90, h: 30 }
       ]
     }));
@@ -10741,12 +10839,19 @@ const TRIP_STRIPS={
 };
 for(const lv of ALL_LEVELS){
   lv[FRONTS]=storyFront(lv);
+  // Story ambushes read the current body, never predicted movement.
+  for(const t of lv.traps){
+    if(['hidden_spike','disappear_floor','falling_spike','drop_ceiling'].includes(t.type)){
+      t.props={...t.props,ambush:true};
+    }
+  }
   const add=(...items)=>lv.traps.push(...items);
   if(TRIP_STRIPS[lv.id]){
     const [x,y,w]=TRIP_STRIPS[lv.id];
     const wire=jumpWire(x,y+42,w);
     wire.id='overhead';
     wire.props.contactStrip=true;
+    wire.props.catchAt=[13,24,33,16,27][(lv.chapter+lv.index)%5];
     add(wire);
     if(['2-7','3-8','5-4','6-9'].includes(lv.id)){
       // The next jump edge, not the player's position, selects the branch.
@@ -10783,6 +10888,7 @@ for(const lv of ALL_LEVELS){
     case '6-7': link('ch4','boo');add(scareAt('boo',685,348,1,true));break;
     case '6-9': add(scareAt('boo',993,398));break;
   }
+  lv[PINCERS]=storyPincers(lv);
 }
 
 // === MODULE: src/levels/archives.js ===
@@ -10910,7 +11016,7 @@ function riftRegion(anchor) {
     hintZh:'攻擊沿固定路徑，不會追你。裂橋快走，低刺跳過，懸刺下用走的。紫門要跳過，雙錘等第二下。裂底座是假的。',
     hintEn:'No homing shots. Run across cracks, walk under teeth, jump purple doors and wait for both hammer blows. Broken plates are decoys.'});
   lv.rift={n,biome,cycle,sky,mirror,mid,sensors,skyTop,skyBot,accent,checked:!!(anchor%2),
-    warning:Math.max(.72,.88-cycle*.025)};
+    fuse:Math.max(.72,.88-cycle*.025)};
   lv[RIFT_NATIVE]=true;
   return lv;
 }
@@ -10952,17 +11058,13 @@ function stepRift(g,dt){
     if(!s.phase){
       if(ahead<0)continue;
       s.phase=1;s.time=0;
-      g.emitSfx('countdown');
     }
     s.time+=dt;
-    if(s.phase===1 && s.time>=r.warning){
+    if(s.phase===1 && s.time>=r.fuse){
       s.phase=2;s.time=0;g.emitSfx('spike');
     }else if(s.phase===2){
       if(s.kind==='echo' && s.time>=.78 && s.time-dt<.78)g.emitSfx('crumble');
       if(s.kind!=='jump'&&s.kind!=='duck'&&s.time>=riftDuration(s.kind)){s.phase=3;s.time=0;}
-    }else if(s.phase===3 && s.time>1.75){
-      // Do not restart a cycle beneath someone waiting on the far edge.
-      if(ahead>140){s.phase=0;s.time=0;}
     }
     if(s.phase===2){
       const hit=riftHit(s);
@@ -11021,10 +11123,8 @@ function drawRiftHazard(ctx,s,r,zh,g){
   }
   ctx.translate(s.x,s.y);
   if(s.up)ctx.scale(1,-1);
-  const active=s.phase===2,ready=s.phase===1,off=s.phase===3;
-  const color=active?'#ff5264':ready?'#ffca4b':off?'#44edbe':'#b1c8e0';
-  ctx.fillStyle='#101b32';ctx.fillRect(-19,-7,38,7);
-  ctx.fillStyle=color;ctx.fillRect(-12,-5,24,3);
+  const active=s.phase===2,off=s.phase===3;
+  const color='#ff5264';
   if(k==='mimic'){
     if(!off){
       ctx.fillStyle='#4c1d95';ctx.fillRect(-17,-42,34,42);
@@ -11033,24 +11133,12 @@ function drawRiftHazard(ctx,s,r,zh,g){
     }
     ctx.restore();return;
   }
-  if(ready){
-    // Dashed brackets cover the complete path, not a prediction of the runner.
-    let lo=-24,hi=24;
-    if(k==='log'||k==='bloom'){lo=-123;hi=65;}
-    if(k==='duck'){lo=-53;hi=53;}
-    if(k==='slam'||k==='echo'){lo=-32;hi=32;}
-    ctx.strokeStyle=color;ctx.lineWidth=2;ctx.setLineDash([5,4]);
-    ctx.beginPath();ctx.moveTo(lo*s.dir,-14);ctx.lineTo(lo*s.dir,-2);ctx.lineTo(hi*s.dir,-2);ctx.lineTo(hi*s.dir,-14);ctx.stroke();ctx.setLineDash([]);
-    ctx.fillStyle='#101b32';ctx.fillRect(-27,-72,54,9);ctx.fillStyle=color;ctx.fillRect(-25,-70,50*s.time/r.warning,5);
-  }
-  if(off){ctx.restore();return;}
+  if(!active){ctx.restore();return;}
   const b=riftHit(s);
   const rect=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h);};
   const dot=(x,y,rad,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,rad,0,Math.PI*2);ctx.fill();};
   if(k==='echo'){
-    const beats=active&&s.time>=.38?1:2;
-    for(let i=0;i<beats;i++)dot(i*14-7,-218,5,'#ffcd59');
-    if(!b){rect(-32,-204,64,22,'#ffb340');ctx.fillStyle='#151b28';ctx.fillText('II',0,-188);ctx.restore();return;}
+    if(!b){ctx.restore();return;}
   }
   const x=b.x-s.x,y=s.up?s.y-b.y-b.h:b.y-s.y;
   if(k==='log'){
@@ -11065,7 +11153,6 @@ function drawRiftHazard(ctx,s,r,zh,g){
     const top=y;
     rect(x,top,b.w,b.h,'#29374d');rect(x+5,top+5,b.w-10,b.h-10,'#52637b');
     for(let i=0;i<b.w-6;i+=12)rect(x+i,top+b.h-10,7,10,color);
-    if(k==='gate'&&ready){ctx.strokeStyle=color;ctx.setLineDash([4,4]);ctx.strokeRect(x,-106,b.w,105);ctx.setLineDash([]);}
   }else if(k==='ice'){
     ctx.fillStyle=active?'#fff':'#87dffa';ctx.beginPath();ctx.moveTo(-16,y);ctx.lineTo(16,y);ctx.lineTo(0,y+56);ctx.fill();
     rect(-5,y+3,3,24,'#1474ab');
@@ -11285,7 +11372,7 @@ const LONG_ROUTES=[
 const LONG_TIPS=[
   ['風向標不一定指向落腳處，先看浮島的邊緣。','Trust the island edges, not the arrows.'],
   ['橋面可能縮回去。走下層水道也能從另一端跳出。','The deck can retract. Follow the canal and jump out at the far end.'],
-  ['水底的光會先亮。等最後一股水柱退下再走。','Watch the reflection. Let the last jet drain before crossing.'],
+  ['別把第一股水退去當成安全。過了第一個排水口也可能回噴。','A dry drain can erupt again, even behind you.'],
   ['站上銅板搭升降梯。別數鐘聲，看齒輪是否真的收回。','Ride the brass lift. Watch the gears, not the bells.'],
   ['等車窗亮起、車頂與月台齊平再走。','Wait for lit windows and a roof level with the platform.'],
   ['別停在假終點。遇到橫閘，踩亮開關再退回箭頭。','Run past false exits. Trip the shutter switch and back up to the arrow.']
@@ -11301,7 +11388,7 @@ function passageDice(route,n,salt){
 function midStage(i,long=false){
   const [nameZh,nameEn,score,cues]=(long?LONG_ROUTES:MID_ROUTES)[i],pack=Math.floor(i/(long?2:4));
   const events=new Map(cues.split(' ').map(s=>[Number(s.slice(0,-1)),s.slice(-1)]));
-  const rooms=[],traps=[],stops=[],sections=[];
+  const rooms=[],traps=[],stops=[],sections=[],visits={};
   let floor=16,col=6;
   for(let n=0;n<score.length;n++){
     const kind=score[n],dice=s=>passageDice(i+(long?12:0),n,s);
@@ -11319,12 +11406,22 @@ function midStage(i,long=false){
     const veil=!open&&kind!=='A'&&dice(5)<[.24,.55,.41][pack];
     const sends=!!score[n+1]&&!'|.YAXZ'.includes(score[n+1])&&
       ((i===0&&!long&&n===0)||('FIUNBH'.includes(kind)&&dice(6)<.73));
-    const r={kind,x,y,start,end,roof:roof*30,rise:rise*30,veil,n,long,pack,sends,
-      rate:.84+dice(7)*.26,trip:Math.floor(dice(8)*39),mask:Math.floor(dice(9)*3),
+    // Deal distinct outcomes to successive copies of the same prop.
+    // This is an occurrence within the map, never a count of player deaths.
+    const turn=visits[kind]||0;
+    visits[kind]=turn+1;
+    const trick=(turn+(kind==='F'?0:i))%3;
+    const trip=({F:144,M:144,Y:112,E:144,'?':144,Z:172,K:110,S:118,D:108,O:48,
+      X:28,A:98,L:108,J:65}[kind]??(51+Math.floor(dice(8)*17)));
+    const r={kind,x,y,start,end,roof:roof*30,rise:rise*30,veil,n,long,pack,sends,trick,turn,trip,
+      rate:.84+dice(7)*.26,mask:Math.floor(dice(9)*3),
       wire:Math.floor(dice(10)*3),late:dice(11)>.48,open,
-      cover:Math.floor(dice(12)*114)+65,flare:.29+dice(13)*.33};
-    if(!long&&i===0&&n===1){r.wire=0;r.flare=.4;}
-    // A barred saw needs headroom before the jump. A visibly counterweighted
+      cover:Math.floor(dice(12)*114)+65,flare:.09+dice(13)*.13};
+    if(kind==='F'){
+      r.panel=traps.length;
+      traps.push({id:'plank'+n,type:'invisible_platform',x:x+150,y,w:90,h:30,props:{solid:true,passageDeck:true}});
+    }
+    // A barred saw needs headroom before the jump. A counterweighted
     // hammer can drop again after the apparent end of its ordinary stroke.
     if(kind==='H'&&(!long||r.late))r.canopy=1.09+dice(16)*.82;
     if(('BC'.includes(kind)&&!long)||(kind==='W'&&r.late&&pack===2))
@@ -11369,10 +11466,11 @@ function midStage(i,long=false){
       fillRect(tiles,base+7,f,6,1);
     }
   }
-  const hints=long?LONG_TIPS[i]:['看磚縫的鉚釘，注意燈號和腳下的接力線。停下來也可能觸發機關。','Check seam rivets and relay lights. Standing still can also trip a trap.'];
+  const hints=long?LONG_TIPS[i]:['同一塊磚，直接跑和跳過去可能是兩回事。碰到橫閘先踩開關再往回走。','Running and jumping can trip different traps. Back up after stepping on a shutter switch.'];
   const lv=makeLevel({id:long?longId(i):midId(i),chapter:(long?[1,2,6]:[3,5,6])[pack],index:i%(long?2:4)+1,nameZh,nameEn,
     hintZh:hints[0],hintEn:hints[1],width,height,tiles,traps,spawn:{x:72,y:454},exit:{x:(width-4)*30,y:floor*30-48,w:36,h:48}});
   lv[MIDWAY]={rooms,save:stops[0],stops,pack,long,route:i};
+  lv[PINCERS]=passagePincers(rooms);
   lv[FRONTS]=passageFronts(lv,stops,pack,long,i);
   return lv;
 }
@@ -11381,9 +11479,7 @@ function resetMid(g){
   g.mid={...plan,saved:stop>0,stop,rooms:plan.rooms.map(r=>({...r,time:0,stage:0,jumped:false,sent:false,signal:0,still:0,seen:false,ride:0}))};
   if(stop){const cp=plan.stops[stop-1];g.player.x=cp.x-10;g.player.y=cp.y-26;}
 }
-const MID_BEATS={P:[.31,.86],W:[.31,1.02],K:[.32],S:[.32,.58],D:[.42],R:[.34,1.15],
-  B:[.31,.84,1.17],H:[.23],C:[.24,.73,1.37],E:[.46],O:[.47],Q:[.44,1.28],G:[.5,1.45],Z:[.57]};
-// Drawing and damage consume the same moving geometry. Warning marks never collide.
+// Drawing, impact sounds and damage consume the same moving geometry.
 function midShapes(r){
   const {kind:k,x,y,roof,time:t}=r,shapes=[];
   const teeth=(u,v,count,down=false,h=31)=>{
@@ -11399,22 +11495,24 @@ function midShapes(r){
     teeth(u,roof+h,2,true,16*travel);
   };
   if(k==='P'||k==='W'){
-    press(150,.31,.55);
-    if(k==='W')press(228,r.pack===0 ? .78 : 1.02,.7);
+    const swap=k==='W'&&r.trick===2;
+    press(swap?228:150,.19,.55);
+    if(k==='W')press(swap?150:228,r.pack===0 ? .78 : 1.02,.7);
     else teeth(246,y,2,false,35*pulse(.86,.65));
   }
   if(k==='K'||k==='S'){
-    teeth(150,y,2,false,34*pulse(.32,1.3));
-    if(k==='S')teeth(30,y,2,false,33*pulse(r.pack===0 ? .76 : .58,.5));
+    teeth(r.trick===1?168:150,y,2,false,34*pulse(.035,1.3));
+    if(k==='S')teeth(30,y,2,false,33*pulse(.15,.5));
     else teeth(240,roof,2,true,46*pulse(.64,.7));
   }
   if(k==='D'){
-    if(r.jumped)press(150,.39,.72);
-    else teeth(180,y,2,false,35*pulse(.51,1.22));
+    if(r.jumped)press(150,.06,.72);
+    else teeth(180,y,2,false,35*pulse(.12,1.22));
   }
-  if(k==='R'&&t>.34&&t<1.95){
-    const q=Math.sin((t-.34)*Math.PI/1.61);
-    shapes.push({kind:'blade',x:x+310-201*q,y:y-32,w:32,h:32});
+  if(k==='R'&&t>.19&&t<1.95){
+    const q=Math.sin((t-.19)*Math.PI/1.76);
+    const sweep=r.trick===0?q:r.trick===1?1-q:Math.abs(Math.sin((t-.19)*Math.PI/.88));
+    shapes.push({kind:'blade',x:x+310-185*sweep,y:y-32,w:32,h:32});
   }
   if(k==='T')teeth(66,y-86,7,true,37);
   if(k==='B'){
@@ -11423,7 +11521,7 @@ function midShapes(r){
     teeth(257,y,2,false,36*pulse(1.17,.66));
   }
   if(r.echo)press(177,r.echo,1.04);
-  if(k==='H'){
+  if(k==='H'&&t>0){
     if(r.canopy&&t<r.canopy){
       const h=51*Math.min(1,(r.canopy-t)/.22);
       teeth(91,y-113,6,true,h);
@@ -11437,34 +11535,38 @@ function midShapes(r){
     if(r.jumped)teeth(60,y-113,8,true,64);
   }
   if(k==='C'){
-    press(126,.24,.35);press(236,.73,.44);
+    press(r.trick===1?236:126,.19,.35);press(r.trick===1?126:236,.73,.44);
     press(164,1.37,.53);
   }
   if(k==='L'&&r.landed)teeth(300,y-30,2,false,Math.min(30,r.landed*135));
   if(k==='O'&&r.bait)teeth(r.bait,y,2,false,32*pulse(.47,.68));
   if(k==='G'&&t>.5&&t<2.44){
-    const swing=Math.sin((t-.5)*Math.PI/1.94);
-    shapes.push({kind:'blade',x:x+166+66*Math.cos((t-.5)*Math.PI*2/1.94),y:y-152+119*swing,w:32,h:32});
+    const angle=(t-.5)*Math.PI/1.94,swing=Math.abs(Math.sin(angle*(r.trick===2?2:1)));
+    shapes.push({kind:'blade',x:x+180+(r.trick===1?-61:61)*Math.cos(angle*2),y:y-152+119*swing,w:32,h:32});
   }
   if(k==='Q'){
     const jet=(u,start)=>{
       const h=112*pulse(start,.34);
       if(h>1)shapes.push({kind:'jet',x:x+u,y:y-h,w:34,h});
     };
-    jet(143,.44);jet(231,1.28);
-    if(r.late)jet(165,2.04);
+    jet(r.trick===1?231:143,.23);jet(r.trick===1?143:231,r.trick===2?.58:1.28);
+    if(r.late)jet(r.trick===2?232:165,2.04);
   }
-  if(k==='Z'&&t>.57&&t<2.78){
-    shapes.push({kind:'blade',x:x+20+(t-.57)*185,y:y-32,w:32,h:32});
+  if(k==='Z'&&t>0&&t<2.3){
+    const u=t*(r.trick===0?184:201);
+    shapes.push({kind:'blade',x:x+20+(r.trick===1?Math.min(u,550-u):u),y:y-32,w:32,h:32});
+    if(r.trick===2&&u>111)teeth(u-96,y,2,false,24);
   }
-  if(k==='E')teeth(180,y,2,false,36*pulse(.46,1.35));
+  if(k==='E')teeth(180,y,2,false,36*pulse(.015,1.35));
+  if(k==='F'&&r.backbite)teeth(152,y,2,false,34*pulse(.02,.79));
   if(k==='U'||k==='I')teeth(30,roof,3,true);
   if(k==='N')teeth(238,y+60,1,false,26);
   if(r.signal){
     const age=r.signal-r.flare;
-    const lift=Math.max(0,Math.min(1,age/.14,(1.18-age)/.16));
-    teeth(88+r.wire*19,y,1,false,38*lift);
-    if(r.wire===1)teeth(151,y,1,false,29*Math.max(0,Math.min(1,(age-.41)/.14,(1.18-age)/.16)));
+    const lift=Math.max(0,Math.min(1,age/.1,(.81-age)/.16));
+    if(r.wire===0)teeth(108,y,2,false,38*lift);
+    if(r.wire===1)teeth(11,y,1,false,32*lift);
+    if(r.wire===2&&r.snap)teeth(90,y-117,4,true,64*lift);
   }
   return shapes;
 }
@@ -11519,21 +11621,35 @@ function stepMid(g,dt,input){
   }
   for(const [idx,r] of m.rooms.entries()){
     const d=cx-r.x,k=r.kind;
+    const inside=d>=0&&cx<r.end;
+    // The previous panel can latch a wire, not spend it off screen.
+    if(r.primed&&inside&&d>=39){
+      r.primed=false;r.signal=dt;r.snap=false;
+    }
     if(r.signal){
       const before=r.signal;r.signal+=dt;
-      if(before<r.flare&&r.signal>=r.flare){g.emitSfx('spike');g.chainCount++;}
-      if(r.signal>=r.flare+1.18)r.signal=0;
+      if(d<78&&(input.jumpPressed||p.y<r.y-42))r.snap=true;
+      if(before<r.flare&&r.signal>=r.flare)g.chainCount++;
+      if(r.signal>=r.flare+.81)r.signal=0;
     }
     if(r.sends&&!r.sent&&cx>=Math.min(r.end-46,r.x+241+r.mask*24)&&cx<r.end&&p.onGround){
-      r.sent=true;m.rooms[idx+1].signal=dt;g.chainCount++;g.emitSfx('relay');
+      r.sent=true;m.rooms[idx+1].primed=true;g.chainCount++;
     }
-    const inside=d>=0&&cx<r.end;
     r.still=inside&&p.onGround&&Math.abs(p.vx)<30?r.still+dt:0;
     if(r.cue)passageScare(g,r,d,input);
-    if(!r.time&&inside&&d>=r.trip&&(k!=='O'||r.still>.19||input.left)){
+    // Identical flooring: one breaks underfoot, one grabs at your heels,
+    // one holds for a runner but gives way on a landing or hesitation.
+    if(k==='F'&&!r.time&&inside&&d>=r.trip){
+      const panel=g.traps[r.panel];
+      if(r.trick===1&&d>=227){
+        r.time=dt;r.backbite=true;
+      }else if(r.trick===0||r.trick===2&&(r.still>.14||!p.onGround&&d>178)){
+        r.time=dt;panel.solid=false;g.emitSfx('crumble');
+      }
+    }
+    if(k!=='F'&&!r.time&&inside&&d>=r.trip&&(k!=='O'||r.still>.19||input.left)){
       r.stage=1;r.time=dt;
-      if('PWKSRDEBCHGQO'.includes(k))g.emitSfx('switch');
-      if(k==='F'||k==='Y')g.emitSfx('crumble');
+      if(k==='Y')g.emitSfx('crumble');
       if(k==='Z')g.emitSfx('fake_clear');
       if(k==='O')r.bait=Math.max(32,Math.min(d-24,r.end-r.x-76));
     }else if(r.time)r.time+=dt*r.rate;
@@ -11545,29 +11661,26 @@ function stepMid(g,dt,input){
       }
     }
     if(k==='L'&&inside){
-      if(!r.landed&&d>=113&&d<375&&p.onGround){r.landed=dt;g.emitSfx('switch');}
+      if(!r.landed&&d>=113&&d<375&&p.onGround)r.landed=dt;
       else if(r.landed)r.landed+=dt;
     }
     if(k==='D'&&r.time>0&&d<(r.late?118:89)&&input.jumpPressed)r.jumped=true;
     if((k==='J'||k==='M')&&d>=0&&d<292&&!r.jumped&&(input.jumpPressed||p.y<r.y-42)){
-      r.jumped=true;g.emitSfx('relay');
-    }
-    if(r.echo&&r.time>=r.echo&&!r.knock){
-      if(inside)g.emitSfx('relay');
-      g.chainCount++;r.knock=true;
+      r.jumped=true;
     }
     if(r.time>(r.echo?r.echo+1.36:2.9)&&(d< -24||cx>r.end+32)&&k!=='X'){
-      r.knock=false;r.bait=0;
+      if(k==='F'){g.traps[r.panel].solid=true;r.backbite=false;}
+      r.bait=0;r.activeShape=false;
       r.time=0;r.stage=0;r.jumped=false;r.sent=false;r.landed=0;
     }
     if(d< -30||cx>r.end+20)continue;
-    const beats=MID_BEATS[k];
-    if(beats&&r.stage&&r.time>=beats[r.stage-1]){
+    const shapes=midShapes(r);
+    if(shapes.length&&!r.activeShape&&!['T','U','I','N'].includes(k)){
       r.stage++;g.chainCount++;
-      g.emitSfx(k==='R'||k==='G'?'relay':k==='Q'?'crumble':k==='B'||k==='W'||k==='C'?'switch':'spike');
-      if(g.chainCount===2)g.emitNarrator('domino');
+      g.emitSfx(k==='Q'?'crumble':shapes[0].kind==='press'?'switch':'spike');
     }
-    for(const b of midShapes(r)){
+    r.activeShape=shapes.length>0;
+    for(const b of shapes){
       const dx=Math.max(0,Math.abs(cx-b.x-b.w/2)-6);
       if(dx>=b.w/2)continue;
       if(b.kind==='tooth'){
@@ -11667,7 +11780,7 @@ function skyTick(g,dt,box){
       if(id==='bell')delete e.encore;
     }
     if(!e[id]&&x>=at&&x<at+90){
-      e[id]=dt;g.emitSfx('relay');g.chainCount++;
+      e[id]=dt;g.chainCount++;
     }
   }
   // A door painted on the far face of the corner peels off as you arrive.
@@ -12075,8 +12188,7 @@ function drawSkyway(c,g,W,H,settings,quality){
       wall(a,b,base-6,6,-2,'#eb4934',ink);
       continue;
     }
-    roof(a,b,y,-16,16,h.warn?'#ff3c34':'#64333c',ink);
-    wall(a,b,y+2,6,-22,h.warn?'#ff463b':'#5f3246');
+    if(!h.live)continue;
     if(h.gate){
       wall(a+5,b-5,h.y,h.h,10,'#383451',ink);
       for(let n=0;n<5;n++)wall(a+10,b-10,h.y+n*30+5,18,9,'#554569');
@@ -12086,7 +12198,7 @@ function drawSkyway(c,g,W,H,settings,quality){
       if(h.bell){
         wall(a-3,b+3,y-142,23,14,ink);
         for(let j=0;j<2;j++){
-          const lit=j?h.bell.warn:h.bell.warn&&!h.bell.second;
+          const lit=h.bell.rise>0&&(!j||h.bell.second);
           wall(a+7+27*j,a+24+27*j,y-137,13,12,lit?'#ff644b':'#4af0bf');
         }
       }
@@ -12094,7 +12206,6 @@ function drawSkyway(c,g,W,H,settings,quality){
       const n=Math.round(h.w/12),w=h.w/n;
       for(let j=0;j<n;j++){
         const u=a+j*w;
-        if(!h.live){roof(u+2,u+w-2,y,-10,10,h.warn?cream:ink);continue;}
         polygon('#ff5841',[pt(u,y,-4),pt(u+w,y,-4),pt(u+w/2,h.y,-4)],ink);
         polygon('#ffebba',[pt(u+1,y-1,-5),pt(u+w/2,y-1,-5),pt(u+w/2,h.y+2,-5)]);
       }
@@ -12409,7 +12520,7 @@ function passageSky(ctx,g,w,h,time,quiet,arcade=false){
 }
 // All distances are world space. Foreground masks fade before the player reaches
 // the hazard, and are painted before Pipo. They never enter the collision grid.
-function drawMid(ctx,g,pattern,view,quiet){
+function drawMid(ctx,g,pattern,view,quiet,theme){
   const m=g.mid,px=g.player.x+10;
   const box=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(Math.floor(x),Math.floor(y),w,h);};
   const ink='#29181b',gold='#ffcf62',accent=['#ffca65','#57deca','#fa8291'][m.pack];
@@ -12422,71 +12533,16 @@ function drawMid(ctx,g,pattern,view,quiet){
     const {x,y,roof,kind:k,time:t}=r;
     if(r.end<g.cameraX||r.start>g.cameraX+view)continue;
     const d=px-x;
-    if(!r.open&&k!=='.'&&r.mask!==1){
-      box(x+16,roof,3,24,ink);lamp(x+17,roof+19,!!r.stage);
+    if(m.long)drawPassageSet(ctx,g,r,box,ink,gold,accent,quiet);
+    if(k==='F'&&g.traps[r.panel].solid){
+      box(x+150,y,90,300,pattern);
+      for(let j=0;j<3;j++)kilnCap(ctx,x+150+30*j,y,theme);
     }
-    if(m.long)drawPassageSet(ctx,g,r,box,lamp,ink,gold,accent,quiet);
-    if(r.canopy&&t<r.canopy){
+    if(k==='M'&&r.jumped||k==='H'&&t>0&&t<r.canopy){
       box(x+86,y-124,190,11,ink);
-      box(x+92,y-121,178*(1-t/r.canopy),4,gold);
-    }
-    if(r.echo){
-      const arm=t<r.echo+1.36;
-      box(x+184,roof,4,42,ink);box(x+210,roof,4,42,ink);
-      box(x+177,roof+34,44,14,ink);
-      box(x+181,roof+38,36,6,arm?gold:'#604852');
-      if(arm&&t>r.echo-.58)box(x+178,y,59,5,gold);
-    }
-    if(r.sends){
-      const v=y+(k==='U'?-60:k==='N'?60:0);
-      box(x+270,v+2,22,4,r.sent?accent:'#c58444');
-      for(let i=0;i<3;i++)box(x+310+16*i,v+5,6,3,r.sent?accent:'#703326');
-    }
-    if(r.signal){
-      box(x+84+r.wire*19,y+2,38,5,gold);
-      for(let j=0;j<4;j++)box(x+5+j*20,y+5,9,3,accent);
-      if(r.signal<r.flare)for(let j=0;j<3;j++)box(x+92+r.wire*19+10*j,y-6-j*3,3,3,ink);
-    }
-    if(k==='J'){
-      for(let j=0;j<5;j++){
-        const a=x+83+j*48;
-        box(a,roof,2,y-122-roof,ink);box(a-6,y-125,14,12,ink);
-        box(a-4,y-124,10,9,gold);box(a-8,y-115,18,3,ink);
-      }
-    }
-    if('BCH'.includes(k)){
-      const count=k==='C'?3:k==='B'?2:1;
-      for(let j=0;j<count;j++)lamp(x+135+j*30,roof+4,r.stage>j);
-      if(k==='H')box(x+165,y-18,90,3,ink);
-    }
-    if('WKSPDRBCHO'.includes(k)){
-      // An inset brass contact and two rivets are the only tells before release.
-      box(x+r.trip,y+2,24,4,r.stage?accent:'#aa6439');
-      for(let j=0;j<2;j++)box(x+r.trip+5+12*j,y+3,3,2,ink);
-      if(k==='O'&&r.bait&&t<.48)box(x+r.bait,y-3,60,5,gold);
-      const top='WPBC'.includes(k)||r.jumped;
-      box(x+156,top?roof-6:y+3,46,3,r.stage===1?gold:'#753620');
-      if(t>0&&t<.32)for(let j=0;j<4;j++)box(x+158+12*j,top?roof+4+j*3:y-5-j*2,3,3,'#854125');
-    }
-    if(k==='F'||k==='M'){
-      const u=k==='M'?0:quiet?(t>.34?1:0):Math.max(0,Math.min(1,(t-.23)*6));
-      const w=Math.round(45*(1-u));
-      for(const off of [150,240-w]){
-        box(x+off,y,w,300,pattern);box(x+off,y,w,10,ink);box(x+off,y+2,w,6,'#783521');
-        for(let j=0;j+6<w;j+=10)box(x+off+j,y+2,4,2,'#ae5832');
-      }
-      if(w>0)box(x+194,y,2,17,'#edac69');
-      if(k==='M'){
-        box(x+185,y+4,4,4,gold);box(x+202,y+4,4,4,gold);
-        for(let j=0;j<7;j++)box(x+70+j*31,y-114,9,4,ink);
-      }
     }
     if(k==='T'){
       box(x+63,roof,216,66,pattern);box(x+63,y-89,216,4,ink);
-    }
-    if(k==='L'){
-      box(x+285,y-29,90,5,r.landed?gold:ink);
-      for(let j=0;j<4;j++)box(x+303+15*j,y-30,6,3,'#ffc871');
     }
     if(k==='<'){
       const h=r.opened?20:y-roof;
@@ -12504,10 +12560,6 @@ function drawMid(ctx,g,pattern,view,quiet){
       box(x+189,v,42,54,ink);box(x+193,v+4,34,46,'#71352e');
       box(x+196,v+7,28,40,'#40212a');box(x+216,v+28,5,5,gold);
       box(x+198,v+8,23,11,accent);box(x+206,v+11,7,5,ink);
-    }
-    if(k==='R'){
-      box(x+110,y-18,212,4,'#9d6340');
-      for(let j=0;j<7;j++)box(x+112+j*34,y-21,5,10,'#713a2c');
     }
     for(const b of midShapes(r)){
       if(b.kind==='tooth')kilnSpike(ctx,b);
@@ -12558,7 +12610,7 @@ function drawMid(ctx,g,pattern,view,quiet){
   ctx.restore();
 }
 
-function drawPassageSet(ctx,g,r,box,lamp,ink,gold,accent,quiet){
+function drawPassageSet(ctx,g,r,box,ink,gold,accent,quiet){
   const {x,y,kind:k,time:t}=r;
   const label=(text,u,v,w)=>{
     box(u-3,v-3,w+6,32,ink);box(u,v,w,26,'#293554');
@@ -12585,20 +12637,15 @@ function drawPassageSet(ctx,g,r,box,lamp,ink,gold,accent,quiet){
     if(w>0){box(x+120,y,w,10,ink);box(x+120,y,w,4,gold);}
     box(x+610,y+24,15,4,gold);box(x+617,y+17,8,5,gold);
   }
-  if(k==='Q'){
-    box(x+107,y+5,190,48,'#174361');
-    for(const [u,when] of [[143,.44],[231,1.28],[165,2.04]]){
-      if(when===2.04&&!r.late)continue;
-      const warn=t>0&&t>=when-.55&&t<when;
-      box(x+u,y,35,6,ink);
-      for(let j=0;j<4;j++)box(x+u+2+j*9,y+8,4,warn?34:10,warn?'#b6faff':'#4c85ac');
-    }
+  if(k==='Q'&&t>0){
+    ctx.save();ctx.globalAlpha=.37;
+    for(const b of midShapes(r))if(b.kind==='jet')box(b.x,y+2,b.w,Math.min(36,b.h),'#74deef');
+    ctx.restore();
   }
   if(k==='G'){
     box(x+124,y-168,134,7,ink);
     const gear=midShapes(r).find(s=>s.kind==='blade');
     if(gear)box(gear.x+13,y-166,6,gear.y-y+170,ink);
-    lamp(x+193,y-179,t>.22&&t<1.5);
   }
   if(k==='A'){
     const cab=g.traps[r.deck];
@@ -12614,7 +12661,7 @@ function drawPassageSet(ctx,g,r,box,lamp,ink,gold,accent,quiet){
     const train=g.traps[r.deck],arrive=train.solid?1:Math.min(.97,t/(r.late?1.46:.94));
     const w=quiet&&!train.solid?165:130+110*arrive;
     const u=x+150+(240-w)/2+(quiet?0:(1-arrive)*150),v=y+Math.round(56*(1-arrive));
-    label(train.solid?'BOARD':'WAIT',x+40,y-96,76);
+    label('P'+(1+r.turn),x+40,y-96,76);
     ctx.save();ctx.globalAlpha=train.solid?1:.5;
     box(u,v,w,86,ink);box(u+3,v+4,w-6,76,'#683d66');
     box(u+3,v+3,w-6,6,train.solid?'#85ffd4':accent);
@@ -12625,7 +12672,7 @@ function drawPassageSet(ctx,g,r,box,lamp,ink,gold,accent,quiet){
     box(x+14,y-13,441,4,ink);
     for(let j=0;j<21;j++)box(x+21+j*21,y-17,4,10,ink);
     for(const u of [135,255])box(x+u,y-134,5,134,ink);
-    label(t>.57?'RUN >>>':'FINISH',x+130,y-142,136);
+    label('FINISH',x+130,y-142,136);
     for(let j=0;j<12;j++)box(x+138+j*10,y-113,10,9,j%2?ink:'#fff6cc');
   }
 }
@@ -13462,7 +13509,8 @@ class GameRenderer {
     // Traps (all 80 types!)
     this._drawTraps(ctx, engine, pal, antiFlash, visWorldW);
     if(lv.rift)drawRift(ctx,engine);
-    if(engine.mid)drawMid(ctx,engine,activeMasonry,visWorldW,reduceMotion);
+    if(engine.mid)drawMid(ctx,engine,activeMasonry,visWorldW,reduceMotion,activeTheme);
+    if(engine.pincers?.length)drawPincers(ctx,engine,reduceMotion);
     if (engine.eye) drawEye(ctx, engine, reduceMotion || antiFlash);
     if (engine.boss) drawWarden(ctx, engine, reduceMotion || antiFlash);
 
@@ -15031,6 +15079,7 @@ class GameRenderer {
           break;
         }
         case 'falling_spike': {
+          if((t.props.ambush||t.props.range===0)&&!t.triggered)break;
           ctx.beginPath();
           ctx.moveTo(t.x, t.y);
           ctx.lineTo(t.x + t.w, t.y);
@@ -15246,6 +15295,7 @@ class GameRenderer {
         }
         case 'laser_beam': {
           if(t.props.highWire){
+            if(!t.lethal)break;
             ctx.fillStyle='#334155';
             for(const x of [t.x-6,t.x+t.w]) ctx.fillRect(x,t.y-5,6,t.h+10);
             ctx.fillStyle=t.lethal?'#ef4444':'#fbbf24';
@@ -15258,7 +15308,7 @@ class GameRenderer {
           }
           ctx.fillStyle = '#334155';
           ctx.fillRect(t.x, t.y - 10, t.w, 12);
-          if (t.phase === 1) {
+          if (t.phase === 1 && !t.props.trip) {
             ctx.fillStyle = antiFlash ? 'rgba(248,113,113,0.4)' : 'rgba(248,113,113,0.6)';
             ctx.fillRect(t.x + t.w / 2 - 2, t.y, 4, t.h);
           } else if (t.phase === 2) {
@@ -17135,7 +17185,7 @@ class TrustNothingApp {
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
             <div class="tn-menu-brand">
-              <div class="tn-badge">V4.7.0 • 118 STAGES + 2.5D • 6 BOSSES • ∞</div>
+              <div class="tn-badge">V4.8.0 • 118 STAGES + 2.5D • 6 BOSSES • ∞</div>
               <div class="tn-logo-row">
                 <canvas id="arcade-miner" class="tn-arcade-art" width="18" height="18" aria-hidden="true"></canvas>
                 <h1 id="menu-title" class="tn-title"></h1>
@@ -17728,7 +17778,7 @@ class TrustNothingApp {
       g.fillStyle=pal.tileMain;g.fillRect(0,555,1200,75);
       g.fillStyle=pal.tileTop;g.fillRect(0,555,1200,12);
       g.fillStyle='rgba(248,250,252,0.88)';g.font='bold 20px monospace';
-      g.fillText('TRUST NOTHING V4.7.0  ·  liu11-21.github.io/trust-nothing',60,602,1080);
+      g.fillText('TRUST NOTHING V4.8.0  ·  liu11-21.github.io/trust-nothing',60,602,1080);
       if(cart)g.drawImage(this.root.querySelector('#arcade-miner'),896,205,216,216);
       else this.renderer._drawPipo(g,904,252,1,1,'run1',9,1,1,0,this.save.data.settings.skin||false);
       const link=document.createElement('a');
