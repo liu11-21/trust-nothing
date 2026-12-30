@@ -39,6 +39,7 @@ class GameEngine {
     this.levelElapsed = 0;
     this.pace=1;
     this.heads=[];
+    this.clutches=[];
     this.lastDeathPos = null;
     this.deathMarkers = [];
     this.levelDeathCount = 0;
@@ -159,6 +160,8 @@ class GameEngine {
     copy.pincers=this.pincers.map(z=>({...z}));
     copy.gambit=this.gambit?.clone();
     copy.heads=this.heads.map(a=>({...a}));
+    copy.clutches=this.clutches.map(s=>({...s}));
+    if(this.gallery)copy.gallery={...this.gallery,slots:this.gallery.slots.map(s=>({...s,box:s.box&&{...s.box}}))};
     copy.pace=this.pace;
     copy.scareCount=this.scareCount;
     copy.chainCount=this.chainCount;
@@ -303,6 +306,8 @@ class GameEngine {
       cy=center-visH*.5;
       cx=Math.max(0,Math.min(levelW-visW,x+10-visW*.435));
     }
+    if(this.gallery&&this.mid&&this.player.y<this.gallery.y+35)
+      cy=Math.min(cy,this.player.y-visH*.46);
     return { cx, cy, effZoom };
   }
 
@@ -365,6 +370,8 @@ class GameEngine {
     this.player.y = lv.spawn.y;
     this.gambit=lv[GAMBIT] ? new Gambit(lv[GAMBIT]) : null;
     this.heads=snapHeads(lv);
+    this.clutches=fitClutches(lv,this.heads);
+    this.gallery=makeGallery(lv);
     this.pincers=(lv[PINCERS]||[]).map(z=>({...z,age:0,flight:0,furthest:0,fired:false}));
     if(lv[KILN])resetKiln(this);
     if(lv[MIDWAY])resetMid(this);
@@ -833,6 +840,8 @@ class GameEngine {
     if (this.boss) tickBoss(this);
     if(this.gambit && this.player.alive)this.gambit.tick(this,dt,rawInput);
     if(this.heads.length&&this.player.alive)tickHeads(this,dt,rawInput);
+    if(this.gallery&&this.player.alive)stepGallery(this,dt,rawInput);
+    if(this.clutches.length&&this.player.alive)clutchStep(this,dt);
     if (!this.player.alive) return;
     this.narrator?.observe?.(this,dt);
     if (this.player.emotionTimer > 0) {
@@ -969,6 +978,7 @@ class GameEngine {
     }
     if (p.doubleJumpTimer > 0) p.doubleJumpTimer = Math.max(0, p.doubleJumpTimer - simDt);
 
+    if(this.gallery?.rising)input.jumpPressed=input.jumpReleased=false;
     if (input.jumpPressed) p.jumpBufferTimer = this.isTouchDevice ? 0.15 : 0.10;
     else p.jumpBufferTimer = Math.max(0, p.jumpBufferTimer - simDt);
 
@@ -1009,7 +1019,7 @@ class GameEngine {
     const apexFactor = (!p.onGround && Math.abs(p.vy) < 75) ? 0.78 : 1.0;
     const gravity = 1320 * apexFactor * this.gravityDir;
     p.vy += gravity * simDt;
-    if (Math.abs(p.vy) > 640) p.vy = Math.sign(p.vy) * 640;
+    if (Math.abs(p.vy) > 640&&!this.gallery?.rising) p.vy = Math.sign(p.vy) * 640;
 
     // Safe moving-platform carry (handles both normal & inverted gravity)
     if (p.onGround) {
@@ -1054,6 +1064,7 @@ class GameEngine {
       // Vertical movement with 6px ceiling corner-correction nudge
       const prevY = p.y;
       p.y += p.vy * subDt;
+      if(this.gallery)deckLand(this,prevY+p.h);
       hb = this.getPlayerHitbox();
       if (this.isSolidAt(hb.x, hb.y, hb.w, hb.h)) {
         const jumpingIntoCeiling = (this.gravityDir > 0 && p.vy < 0) || (this.gravityDir < 0 && p.vy > 0);
