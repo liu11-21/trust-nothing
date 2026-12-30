@@ -1,11 +1,11 @@
 // Six short survival arenas. Red lanes are locked at telegraph time.
 const WARDENS = [
-  ['偽門衛','Gatekeeper','#fb7185',['mark','mark','floor','mark']],
-  ['林中雙影','Twins','#34d399',['mirror','floor','mirror','mirror','mark']],
-  ['鑄鐵法官','Foundry','#fbbf24',['floor','row','mark','row','floor']],
-  ['極光織者','Aurora','#67e8f9',['row','mirror','floor','row','floor','mirror']],
-  ['折光稜鏡','Prism','#c4b5fd',['mirror','row','predict','mirror','predict','row']],
-  ['最後的旁白','Last Voice','#f472b6',['mark','mirror','floor','row','predict','floor','mirror','predict']]
+  ['偽門衛','Gatekeeper','#fb7185',['mark','mark','floor','mark','row']],
+  ['林中雙影','Twins','#34d399',['mirror','floor','mirror','mirror','mark','mirror']],
+  ['鑄鐵法官','Foundry','#fbbf24',['floor','row','mark','row','floor','predict']],
+  ['極光織者','Aurora','#67e8f9',['row','mirror','floor','row','floor','mirror','floor']],
+  ['折光稜鏡','Prism','#c4b5fd',['mirror','row','predict','mirror','predict','row','floor']],
+  ['最後的旁白','Last Voice','#f472b6',['mark','mirror','floor','row','predict','floor','mirror','predict','row']]
 ];
 function bossStage(index) {
   const [nameZh,nameEn] = WARDENS[index];
@@ -44,7 +44,7 @@ function tickBoss(g) {
     return;
   }
   b.zones = [];
-  b.next = g.elapsed + 0.7;
+  b.next = g.elapsed + (moves[b.round]==='floor'?.46:.34);
   if (++b.round === moves.length) {
     g.exitLocked = false;
     g.emitSfx('switch');

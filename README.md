@@ -1,10 +1,12 @@
-# 別相信任何東西 | Trust Nothing (V5.0.0)
+# 別相信任何東西 | Trust Nothing (V5.1.0)
 
-**[開啟正式版](https://liu11-21.github.io/trust-nothing/?v=5.0.0)**　V5.0.0「分線惡鬥」：主選單進入「多人聯機」，五種模式各有三條專屬賽道。命運大亂鬥只看見自己的角色，沿著排名列追蹤對手，再把地刺丟到別人的賽道。[玩法與四人驗收](docs/500-playtest.md)
+**[開啟正式版](https://liu11-21.github.io/trust-nothing/?v=5.1.0)**　V5.1.0「虛晃一招」。第一章維持原速，第二章起跑跳、追擊與機關接招加快。衝下來的壓錘可能在最後一刻卡死；你為了躲它而跳，才會撞上真正的旋刃。[速度、攻擊點與驗收](docs/510-playtest.md)
 
-**[開始遊戲：本能反制](https://liu11-21.github.io/trust-nothing/?v=5.0.0)**　同樣的起跳、退後、停步或硬衝，在不同關卡可能得到相反結果。記仇機關只讀上一條命的附近死亡，不改地圖。原本關閉「復古街機」的玩家，可在「設定 → 畫面與音效」開啟「全套復古街機」。原有進度與操作設定沿用。
+**[多人聯機](https://liu11-21.github.io/trust-nothing/?v=5.1.0)**　五種模式各有三條專屬賽道。命運大亂鬥只看見自己的角色，沿著排名列追蹤對手，再把地刺丟到別人的賽道。[玩法與四人驗收](docs/500-playtest.md)
 
-**[直接玩 2.5D・雲頂騙局](https://liu11-21.github.io/trust-nothing/?play=2.5d&v=5.0.0)**　從主選單第一排直接進入，不用先破主線，也不在挑戰模式裡。角色一直是側面跑跳，磚道沿著五座塔樓各拐一個直角。按住右鍵一路繞過去，按左鍵就能原路折返。
+**[開始遊戲：本能反制](https://liu11-21.github.io/trust-nothing/?v=5.1.0)**　同樣的起跳、退後、停步或硬衝，在不同關卡可能得到相反結果。記仇機關只讀上一條命的附近死亡，不改地圖。原本關閉「復古街機」的玩家，可在「設定 → 畫面與音效」開啟「全套復古街機」。原有進度與操作設定沿用。
+
+**[直接玩 2.5D・雲頂騙局](https://liu11-21.github.io/trust-nothing/?play=2.5d&v=5.1.0)**　從主選單第一排直接進入，不用先破主線，也不在挑戰模式裡。角色一直是側面跑跳，磚道沿著五座塔樓各拐一個直角。按住右鍵一路繞過去，按左鍵就能原路折返。
 
 - **電腦**：A / D 或左右方向鍵移動，空白鍵、W 或上方向鍵跳躍，空中再按一次可以二段跳。沿用主線自訂按鍵與手把操作，沒有前後軸，也不用控制鏡頭。
 - **手機**：原本的左右按鍵和搖桿都能用，另一指按跳躍。轉彎時不用改推搖桿的方向。
@@ -12,7 +14,7 @@
 - **暮鐘塔**：第四座塔之後還有路。夜幕降下時，留意磚縫、尖刺輪廓和吊閘上的兩盞燈。靜音遊玩也能靠畫面判斷時機。
 - **紀錄**：三座燈塔提供本局復活，R 回最近的燈塔。五塔版最佳時間獨立計算，保留四塔版和原始 3D 版成績，不混合排名。
 
-**[風雨干擾版](https://liu11-21.github.io/trust-nothing/?v=5.0.0)**　主線 50 關各有一段天氣，中程 12 關在中點前後各有一段，長程 6 關每關會遇上全部六種。選關卡可看預報；遊戲左下角提示「將至」、當前影響或「緩和」，可等強風或雨勢過去再動。
+**[風雨干擾版](https://liu11-21.github.io/trust-nothing/?v=5.1.0)**　主線 50 關各有一段天氣，中程 12 關在中點前後各有一段，長程 6 關每關會遇上全部六種。選關卡可看預報；遊戲左下角提示「將至」、當前影響或「緩和」，可等強風或雨勢過去再動。
 
 | 天氣 | 可觀察的變化 | 應對 |
 |---|---|---|
@@ -25,29 +27,29 @@
 
 風雨不會把靜止的角色吹走，也不直接修改空中速度或跳躍力。懸崖、階差和特殊地面不再疊加天氣移動效果。設定中的「減弱天氣遮擋」可降低畫面強度，不改物理或計時。
 
-**[長程篇：逆風遠征](https://liu11-21.github.io/trust-nothing/?play=longhaul&v=5.0.0)**　主選單 →「長程篇」，或「章節選擇」→「長程篇」。三章六關可自由選玩，不用先破主線，也不在挑戰模式內。
+**[長程篇：逆風遠征](https://liu11-21.github.io/trust-nothing/?play=longhaul&v=5.1.0)**　主選單 →「長程篇」，或「章節選擇」→「長程篇」。三章六關可自由選玩，不用先破主線，也不在挑戰模式內。
 
 | 章節 | 直達關卡 | 觀察重點 |
 |---|---|---|
-| 風塔渡口 | [L1-1 遠岸的信號](https://liu11-21.github.io/trust-nothing/?play=longhaul&stage=L1-1&v=5.0.0) · [L1-2 借來的橋](https://liu11-21.github.io/trust-nothing/?play=longhaul&stage=L1-2&v=5.0.0) | 看浮島邊緣而非箭頭；橋下有另一條路。 |
-| 雨幕鐘樓 | [L2-1 雨落三次](https://liu11-21.github.io/trust-nothing/?play=longhaul&stage=L2-1&v=5.0.0) · [L2-2 背面的鐘聲](https://liu11-21.github.io/trust-nothing/?play=longhaul&stage=L2-2&v=5.0.0) | 水柱可能反向回噴；升降梯與齒輪要分開觀察。 |
-| 極夜列車 | [L3-1 未停靠的月台](https://liu11-21.github.io/trust-nothing/?play=longhaul&stage=L3-1&v=5.0.0) · [L3-2 只剩一站](https://liu11-21.github.io/trust-nothing/?play=longhaul&stage=L3-2&v=5.0.0) | 車頂靠站才能踩；終點牌不保證安全。 |
+| 風塔渡口 | [L1-1 遠岸的信號](https://liu11-21.github.io/trust-nothing/?play=longhaul&stage=L1-1&v=5.1.0) · [L1-2 借來的橋](https://liu11-21.github.io/trust-nothing/?play=longhaul&stage=L1-2&v=5.1.0) | 看浮島邊緣而非箭頭；橋下有另一條路。 |
+| 雨幕鐘樓 | [L2-1 雨落三次](https://liu11-21.github.io/trust-nothing/?play=longhaul&stage=L2-1&v=5.1.0) · [L2-2 背面的鐘聲](https://liu11-21.github.io/trust-nothing/?play=longhaul&stage=L2-2&v=5.1.0) | 水柱可能反向回噴；升降梯與齒輪要分開觀察。 |
+| 極夜列車 | [L3-1 未停靠的月台](https://liu11-21.github.io/trust-nothing/?play=longhaul&stage=L3-1&v=5.1.0) · [L3-2 只剩一站](https://liu11-21.github.io/trust-nothing/?play=longhaul&stage=L3-2&v=5.1.0) | 車頂靠站才能踩；終點牌不保證安全。 |
 
 每關有 24 至 36 個長短不一的區段（含空白段），保留兩個中途復活點。底部進度條的兩個刻度對應復活燈塔。死亡或按 R 回到最近的綠燈，計時繼續；選「從關首重開」或離開重選則從頭開始。最佳時間獨立保存。
 
-**[直接玩中程篇：幕後磚廊](https://liu11-21.github.io/trust-nothing/?play=midway&v=5.0.0)**　主選單 →「中程篇 · 12 關」，或「章節選擇」→「中程篇」。三章共 12 關可直接選玩，不需先通過主線。挑戰模式獨立，不包含中程篇。
+**[直接玩中程篇：幕後磚廊](https://liu11-21.github.io/trust-nothing/?play=midway&v=5.1.0)**　主選單 →「中程篇 · 12 關」，或「章節選擇」→「中程篇」。三章共 12 關可直接選玩，不需先通過主線。挑戰模式獨立，不包含中程篇。
 
 | 章節 | 關卡 | 觀察重點 |
 |---|---|---|
-| [磚縫之間](https://liu11-21.github.io/trust-nothing/?play=midway&stage=M1-1&v=5.0.0) | M1-1 至 M1-4 | 相同的地板不一定一起塌；前面沒動靜時也要提防身後。 |
-| [盲區劇場](https://liu11-21.github.io/trust-nothing/?play=midway&stage=M2-1&v=5.0.0) | M2-1 至 M2-4 | 靠近前景柱會逐漸看穿它。回程鋸和冒牌出口考驗停步時機。 |
-| [機關謝幕](https://liu11-21.github.io/trust-nothing/?play=midway&stage=M3-1&v=5.0.0) | M3-1 至 M3-4 | 連續遮擋、背刺、雙重壓牆與跳躍分岔。落地也可能是下一段的起點。 |
+| [磚縫之間](https://liu11-21.github.io/trust-nothing/?play=midway&stage=M1-1&v=5.1.0) | M1-1 至 M1-4 | 相同的地板不一定一起塌；前面沒動靜時也要提防身後。 |
+| [盲區劇場](https://liu11-21.github.io/trust-nothing/?play=midway&stage=M2-1&v=5.1.0) | M2-1 至 M2-4 | 靠近前景柱會逐漸看穿它。回程鋸和冒牌出口考驗停步時機。 |
+| [機關謝幕](https://liu11-21.github.io/trust-nothing/?play=midway&stage=M3-1&v=5.1.0) | M3-1 至 M3-4 | 連續遮擋、背刺、雙重壓牆與跳躍分岔。落地也可能是下一段的起點。 |
 
 每關的 SAVE 燈變綠後，死亡或按 R 會從中點復活，計時不重設；暫停選單支援「回存檔點」與「從關首重開」雙重重試。離開重選從頭開始。最佳時間與死亡位置另存，不改主線解鎖和幽靈。開啟「減少動態效果」可降低前景遮擋；保留字幕、關閉「旁白配音」可靜音旁白。
 
 **聲音與離線快取**：設定裡按「試聽旁白」可測試當前語言。網頁內嵌試聽、部分開場與踩刺台詞、短笑及環境音，其餘 MP3 按需載入。離線前可預先快取當前語言，或用 `npm run build:standalone` 製作內含全部 322 段中英文配音的單檔。關閉「情境反應與短笑」可保留主要旁白；關閉「旁白配音」可只看字幕。
 
-[直接玩磚窟機關道](https://liu11-21.github.io/trust-nothing/?play=kiln&v=5.0.0) · [回到主選單](https://liu11-21.github.io/trust-nothing/?v=5.0.0) · [無盡裂旅與編輯器指南](docs/rift-guide.md) · [版本歷程](#版本歷程changelog)
+[直接玩磚窟機關道](https://liu11-21.github.io/trust-nothing/?play=kiln&v=5.1.0) · [回到主選單](https://liu11-21.github.io/trust-nothing/?v=5.1.0) · [無盡裂旅與編輯器指南](docs/rift-guide.md) · [版本歷程](#版本歷程changelog)
 
 **磚窟機關道**：主選單可直接進入的獨立單人關卡。杏色通道、深紅磚牆、銀色尖刺和戴礦燈的 Pipo。先觀察磚縫，別急著相信出口。四個紅色 SAVE 鈕經過後變綠，死亡或按 R 回到該處，暫停亦可查看死亡熱區或從關首重開；離開重進從頭開始，最佳通關時間另存，不改主線紀錄。
 
@@ -267,7 +269,7 @@ trust-nothing/
 
 ### 五種聯機模式
 
-房主先選模式，再按地形縮圖選賽道。錦標賽則調整三輪順序。每條賽道都有獨立地形、機關與事件腳本，不讀主線解鎖，也不寫入主線關卡進度、死亡紀錄或最佳幽靈。新舊房間紀錄分開；請房內所有人重新整理至 V5.0.0 再開房。
+房主先選模式，再按地形縮圖選賽道。錦標賽則調整三輪順序。每條賽道都有獨立地形、機關與事件腳本，不讀主線解鎖，也不寫入主線關卡進度、死亡紀錄或最佳幽靈。新舊房間紀錄分開；請房內所有人重新整理至 V5.1.0 再開房。
 
 - **陷阱管理員（director）**：房主選關開始競速後留在大廳，第一發等待 4 秒，之後每 5 秒可對同關在場跑者發出飛彈、結冰、假倒數或介面干擾。無有效目標不消耗出手機會。跑者不能反擊。
 - **即時幽靈競速 (`coop_ghost`)**：看見同關對手的幽靈與進度。各自闖關，沒有攻擊、共享陷阱或連坐。通關榜優先列出房間關卡，在同關內按完成時間排列。
@@ -282,12 +284,18 @@ trust-nothing/
 
 ## 本能反制試玩
 
-- [M2-4 門後還有門](https://liu11-21.github.io/trust-nothing/?play=midway&stage=M2-4&v=5.0.0)：M1-2 和 M1-3 的連續驚嚇都無傷。到了這裡，第二次嚇人後 0.30 秒會另起真刺。關閉驚嚇不影響真機關的繪製、時序或碰撞。
-- [M2-1 布幕後面](https://liu11-21.github.io/trust-nothing/?play=midway&stage=M2-1&v=5.0.0)、[M2-2 隧道視差](https://liu11-21.github.io/trust-nothing/?play=midway&stage=M2-2&v=5.0.0)、[M3-1 倒帶工廠](https://liu11-21.github.io/trust-nothing/?play=midway&stage=M3-1&v=5.0.0)、[M3-2 左右為難](https://liu11-21.github.io/trust-nothing/?play=midway&stage=M3-2&v=5.0.0)：四種反應各有當主角的機會，分岔只取第一個成立的動作。
-- [M2-3 被偷走的影子](https://liu11-21.github.io/trust-nothing/?play=midway&stage=M2-3&v=5.0.0)、[M3-3 最後一個破綻](https://liu11-21.github.io/trust-nothing/?play=midway&stage=M3-3&v=5.0.0)、[L3-1 未停靠的月台](https://liu11-21.github.io/trust-nothing/?play=longhaul&stage=L3-1&v=5.0.0)：壓牆、落刺或飛彈可先騙出空招。後兩關還會追打第一跳與第二跳的落點。
-- [M1-1 磚縫會呼吸](https://liu11-21.github.io/trust-nothing/?play=midway&stage=M1-1&v=5.0.0)：死在指定機關附近，下一條命在那裡起跳可能引出頭頂刺。它不會改寫地形或永久存入進度。
+- [M2-4 門後還有門](https://liu11-21.github.io/trust-nothing/?play=midway&stage=M2-4&v=5.1.0)：M1-2 和 M1-3 的連續驚嚇都無傷。到了這裡，第二次嚇人後 0.30 秒會另起真刺。關閉驚嚇不影響真機關的繪製、時序或碰撞。
+- [M2-1 布幕後面](https://liu11-21.github.io/trust-nothing/?play=midway&stage=M2-1&v=5.1.0)、[M2-2 隧道視差](https://liu11-21.github.io/trust-nothing/?play=midway&stage=M2-2&v=5.1.0)、[M3-1 倒帶工廠](https://liu11-21.github.io/trust-nothing/?play=midway&stage=M3-1&v=5.1.0)、[M3-2 左右為難](https://liu11-21.github.io/trust-nothing/?play=midway&stage=M3-2&v=5.1.0)：四種反應各有當主角的機會，分岔只取第一個成立的動作。
+- [M2-3 被偷走的影子](https://liu11-21.github.io/trust-nothing/?play=midway&stage=M2-3&v=5.1.0)、[M3-3 最後一個破綻](https://liu11-21.github.io/trust-nothing/?play=midway&stage=M3-3&v=5.1.0)、[L3-1 未停靠的月台](https://liu11-21.github.io/trust-nothing/?play=longhaul&stage=L3-1&v=5.1.0)：壓牆、落刺或飛彈可先騙出空招。後兩關還會追打第一跳與第二跳的落點。
+- [M1-1 磚縫會呼吸](https://liu11-21.github.io/trust-nothing/?play=midway&stage=M1-1&v=5.1.0)：死在指定機關附近，下一條命在那裡起跳可能引出頭頂刺。它不會改寫地形或永久存入進度。
 
 ## 版本歷程（Changelog）
+
+### V5.1.0（2026-12-30）虛晃一招
+
+- 第一章八關維持原速和原配置。主線其餘 42 關、外傳 50 關、中程 12 關、長程 6 關及聯機 15 關，合計新增 505 個[致命攻擊點](src/levels/snapline.js)。這是位置數，不是新增 505 種陷阱。
+- 旋磚、側剪、壓錘、彈齒與回斬會傳遞玩家在上一處的反應。假動作用卡住、閉合失敗或碎開表達，不靠讓玩家穿過無傷真刺造型。關掉驚嚇，真機關仍照常運作。
+- 4-1 重試時改抓冰面的過早起跳，保留第二道熔岩的補跳空間。雲頂騙局、磚窟、守關戰與無盡也加入新攻擊，未增加聯機傳送頻率。前端為 5.1.0，沿用相容的 Worker 5.0.0。
 
 ### V5.0.0（2026-12-30）分線惡鬥
 

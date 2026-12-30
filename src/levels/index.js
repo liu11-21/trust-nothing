@@ -111,6 +111,13 @@ for(const lv of ALL_LEVELS){
     if(spike){
       const counter=grudgeSpike('retort',spike.x-126,spike.y+spike.h);
       counter.onRetryCounter.range=48;
+      // Punish an early panic jump on the ice, not the necessary second
+      // jump over the lava. Keep the memory anchored to the landing spike.
+      if(lv.id==='4-1'){
+        counter.onRetryCounter.range=19;
+        counter.onRetryCounter.tripX=726;
+        counter.x=739;counter.w=62;
+      }
       add(counter);
     }
   }

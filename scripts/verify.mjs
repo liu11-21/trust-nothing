@@ -65,7 +65,7 @@ const testJs = js.replace(
     SoundEngine, AUDIO_BANK, AUDIO_BASE, AUDIO_VOICE_IDS, DUB_PAIRS, DUB_CLIPS, TRAP_AUDIO, CHAPTER_ARCS,
     CHAPTER_BRICK_THEMES, kilnPattern,
     MultiplayerClient, MP_COLORS, normalizeServerHttpUrl, toWebSocketBaseUrl, generateRoomCode,
-    GAMBIT, GAMBITS, thumbFit, CUP_HAZARDS, NET_TRACKS, netTrack, CIRCUIT, CIRCUIT_BOOK, circuitLevel,
+    GAMBIT, GAMBITS, thumbFit, CUP_HAZARDS, NET_TRACKS, netTrack, CIRCUIT, CIRCUIT_BOOK, circuitLevel, tickHeads, SNAP_BOOK,
     Viewport2D, InputManager, GameEngine, GameRenderer, PIPO_FRAMES, PIPO_SPANS, FIXED_DT, TILE_SIZE, ALL_LEVELS,
     buildArena, makeLevel, quickSolvabilityCheck, validateLevel, updateTraps,
     riftRegion, riftHit, editorStarter, LevelEditor,
@@ -91,6 +91,104 @@ function check(name, fn) {
 }
 
 console.log('Running Trust Nothing V5 verification suite...\n');
+
+const upgradedStages=()=>[...T.ALL_LEVELS.slice(8),...Array.from({length:50},(_,i)=>T.archiveStage(i)),
+  ...T.MID_ROUTES.map((_,i)=>T.midStage(i)),...T.LONG_ROUTES.map((_,i)=>T.longStage(i)),...T.CIRCUIT_BOOK.values()];
+
+check('5.1: preserve chapter one, fixed physics and real countdown; new scores cannot leak into imports',()=>{
+  const g=new T.GameEngine();
+  for(const lv of T.ALL_LEVELS.slice(0,8)){
+    g.loadLevel(lv);assert.equal(g.pace,1);assert.equal(g.heads.length,0);
+  }
+  const levels=upgradedStages();
+  assert.equal(levels.length,125);
+  const unique=new Set();
+  for(const lv of levels){
+    g.loadLevel(lv);
+    assert.ok(g.pace>=1.24&&g.pace<=1.42&&g.heads.length>=2,lv.id);
+    assert.ok(!lv.traps.some(t=>t.type==='fake_spike'),lv.id);
+    unique.add(T.SNAP_BOOK[lv.id]);
+    for(const h of g.heads){
+      assert.ok('rshfb'.includes(h.kind)&&h.x>0&&h.y>0&&!lv.tiles[Math.floor(h.y/30)]?.[Math.floor(h.x/30)],lv.id+':'+h.x);
+    }
+  }
+  assert.equal(unique.size,125);
+  g.loadLevel(JSON.parse(JSON.stringify(levels[0])));
+  assert.equal(g.pace,1);assert.equal(g.heads.length,0);
+  g.loadLevel(T.circuitLevel('NET-C1'));g.raceCountdownTimer=3;
+  for(let f=0;f<180;f++){assert.equal(g.wallStep(),T.FIXED_DT);g.step({right:true});}
+  assert.ok(g.raceCountdownTimer<1e-8&&g.levelElapsed===0);
+  for(let f=0;f<60;f++)g.step({});
+  assert.ok(Math.abs(g.levelElapsed-1/1.26)<.02);
+  for(const l of [T.kilnStage(),T.skyStage(),T.riftRegion(12),...Array.from({length:6},(_,i)=>T.bossStage(i))]){
+    g.loadLevel(l);assert.ok(g.pace>1,l.id);
+  }
+});
+
+check('5.1: 125 real trap deaths from spawn and no clears in 1,250 desktop/touch rushes',()=>{
+  // Keep a concrete counterexample for puzzles that stall on a simple rush.
+  const alternate={'3-3':[42,30],'6-10':[42,0],'X2-2':[57,22],'X2-7':[42,22],'X2-9':[42,0],
+    'X4-2':[42,10],'X4-8':[42,22],'X5-3':[57,22],'X5-6':[42,10],'L1-1':[42,0]};
+  const run=(lv,touch,n,start=0)=>{
+    const g=new T.GameEngine({isTouchDevice:touch});g.loadLevel(lv);
+    let prev=false;
+    for(let i=0;i<Math.min(10800,lv.width*15+500)&&g.player.alive&&!g.cleared;i++){
+      const down=!!n&&i>=start&&(i-start)%n<14;
+      g.step({right:true,autoSprint:touch,jumpHeld:down,jumpPressed:down&&!prev,jumpReleased:!down&&prev});
+      prev=down;
+    }
+    if(!start)assert.ok(!g.cleared,lv.id+' rush '+n+' touch='+touch);
+    return !g.player.alive&&['spike','crush','coin','trap_exit','shadow','projectile','falling_text','rebel_sign','mimic_cloud'].includes(g.player.deathCause);
+  };
+  for(const lv of upgradedStages()){
+    let hit=false;
+    for(const touch of [false,true])for(const n of [0,28,36,48,60])hit=run(lv,touch,n)||hit;
+    if(!hit&&alternate[lv.id])hit=run(lv,false,...alternate[lv.id]);
+    assert.ok(hit,'Missing direct death: '+lv.id);
+  }
+});
+
+check('5.1: strike geometry kills only when extended; rush and jump prime different receivers',()=>{
+  const lv=T.ALL_LEVELS.find(l=>l.id==='3-1');
+  for(const jump of [false,true]){
+    const g=new T.GameEngine();g.loadLevel(lv);
+    const [first,next]=g.heads;
+    Object.assign(g.player,{x:first.x-126,y:first.y+42,vx:235,onGround:true});
+    for(let i=0;i<37;i++){
+      T.tickHeads(g,1/60,{jumpPressed:i===1&&jump});g.player.x+=4;
+    }
+    assert.ok(g.player.alive&&first.passed);
+    assert.equal(next.link,jump?'air':'rush');
+    const copy=g.cloneState();assert.notEqual(copy.heads[0],first);
+    g.resetLevel();assert.ok(g.heads.every(a=>!a.armed&&!a.link));
+  }
+  for(const key of 'rshfb'){
+    const g=new T.GameEngine();g.loadLevel(lv);
+    const a=g.heads[0];a.kind=key;
+    Object.assign(g.player,{x:a.x-110,y:a.y-13});
+    T.tickHeads(g,1/60,{});assert.ok(!a.live&&g.player.alive);
+    for(let j=0;j<23;j++)T.tickHeads(g,1/60,{});
+    assert.ok(a.live);g.player.x=a.x-10;T.tickHeads(g,1/60,{});assert.ok(!g.player.alive,key);
+  }
+});
+
+check('5.1: 4-1 retry counter leaves the second-gap air jump open on both devices',()=>{
+  for(const touch of [false,true])for(const second of [750,760,770])for(const boost of [855,870,885]){
+    const g=new T.GameEngine({isTouchDevice:touch});g.loadLevel(T.ALL_LEVELS.find(l=>l.id==='4-1'));
+    const go=plan=>{
+      let j=0,hold=0,prev=false;
+      for(let i=0;i<400&&g.player.alive&&!g.cleared;i++){
+        if(g.player.x>=plan[j]){hold=18;j++;}
+        const down=hold-->0;
+        g.step({right:true,autoSprint:touch,jumpPressed:down&&!prev,jumpHeld:down,jumpReleased:!down&&prev});prev=down;
+      }
+    };
+    go([390,750]);assert.equal(g.player.deathCause,'spike');
+    for(let i=0;i<60&&!g.player.alive;i++)g.step({});
+    assert.ok(g.traps.find(t=>t.id==='retort').counterReady);
+    go([390,second,boost]);assert.ok(g.cleared,[touch,second,boost,g.player.x].join('/'));
+  }
+});
 
 check('V5: five separate playlists, fifteen authored profiles and 30 grounded clears',()=>{
   const layouts=new Set(T.ALL_LEVELS.map(l=>JSON.stringify(l.tiles)));
@@ -178,7 +276,7 @@ check('V5: same-chapter deaths, overlapped retries and distinct circuit intros',
 check('Single-file HTML contains script, zero unclosed </script> & lean bundle (< 2 MB)', () => {
   const html = fs.readFileSync(path.join(ROOT, 'v2_trust_nothing.html'), 'utf8');
   const idxHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.ok(html.includes('<title>別相信任何東西 V5.0.0 | Trust Nothing</title>'), 'Title should be V5.0.0');
+  assert.ok(html.includes('<title>別相信任何東西 V5.1.0 | Trust Nothing</title>'), 'Title should be V5.1.0');
   assert.equal((html.match(/<\/script>/gi) || []).length, 1, 'Exactly one closing script tag');
   assert.ok(Buffer.byteLength(html, 'utf8') < 2_000_000, `v2_trust_nothing.html too large: ${Buffer.byteLength(html, 'utf8')}`);
   assert.ok(Buffer.byteLength(idxHtml, 'utf8') < 2_000_000, `index.html too large: ${Buffer.byteLength(idxHtml, 'utf8')}`);
@@ -3531,7 +3629,7 @@ check('V4.1.2: SoundEngine bus/limiter graph, on-demand voice fetch retry, chapt
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8'));
   assert.ok(manifest.description.includes('82'), 'manifest description should mention 82 traps');
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  assert.ok(sw.includes("trust-nothing-v5-0-0"), 'sw.js should bump cache to trust-nothing-v5-0-0');
+  assert.ok(sw.includes("trust-nothing-v5-1-0"), 'sw.js should bump cache to trust-nothing-v5-1-0');
   assert.ok(sw.includes('.mp3'), 'sw.js should cache .mp3 audio bank clips');
 });
 

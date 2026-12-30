@@ -373,7 +373,8 @@ class GameRenderer {
     if(lv.rift)drawRift(ctx,engine);
     if(engine.mid)drawMid(ctx,engine,activeMasonry,visWorldW,reduceMotion,activeTheme);
     if(engine.pincers?.length)drawPincers(ctx,engine,reduceMotion);
-    if(engine.gambit)paintGambit(ctx,engine.gambit,reduceMotion);
+    if(engine.gambit)paintGambit(ctx,engine.gambit,reduceMotion,engine,this.settings);
+    if(engine.heads?.length)paintHeads(ctx,engine,this.settings);
     if (engine.eye) drawEye(ctx, engine, reduceMotion || antiFlash);
     if (engine.boss) drawWarden(ctx, engine, reduceMotion || antiFlash);
 
@@ -1750,6 +1751,10 @@ class GameRenderer {
           if(t.phase!==1||this.settings.scares===false||t.props.effect==='s')break;
           const calm=this.settings.reduceMotion||antiFlash;
           const age=1-t.timer/.74,variant=t.props.variant||0,p=engine.player;
+          if(engine.pace>1){
+            jammedTool(ctx,t.x+t.w/2,t.y+48,age*.48,variant,calm,p,t.props._side);
+            break;
+          }
           ctx.save();
           ctx.translate(t.x+t.w/2,engine.gravityDir>0?Math.min(t.y,p.y-52):Math.max(t.y,p.y+78));
           ctx.globalAlpha=Math.max(0,Math.min(1,t.timer*5))*(calm?.65:1);
@@ -2283,6 +2288,11 @@ class GameRenderer {
           break;
         }
         case 'decoy_danger': {
+          if(engine.pace>1){
+            if(t.triggered&&this.settings.scares!==false)
+              jammedTool(ctx,t.ox,t.oy+18,t.props.jamAge||0,1,this.settings.reduceMotion||antiFlash,engine.player);
+            break;
+          }
           ctx.fillStyle = '#dc2626';
           ctx.fillRect(t.x, t.y, t.w, t.h);
           ctx.fillStyle = '#fff';

@@ -115,6 +115,7 @@ function triggerTrap(trap, engine) {
     if(trap.type==='scare_pop'){
       trap.timer=.74;
       trap.props._startX=engine.player.x;
+      trap.props._side=trap.x+trap.w/2<engine.player.x+10?-1:1;
       trap.props._jump=false;
       if((engine.scareQuiet>0&&!trap.props.doubleAct)||engine.narrator?.settings?.scares===false){
         trap.phase=2;trap.timer=0;
@@ -1416,6 +1417,7 @@ function updateTraps(engine, dt, rawInput = {}) {
           engine.emitSfx('spike');
         }
         if (t.triggered) {
+          if(engine.pace>1)p.jamAge=(p.jamAge||0)+dt;
           const stopX = t.ox + (p.moveX ?? -90);
           const nextX = moveToward(t.x, stopX, 340 * dt);
           t.vx = dt > 0 ? (nextX - t.x) / dt : 0;

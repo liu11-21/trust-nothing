@@ -13,8 +13,8 @@ function buildChapter4() {
     levels.push(makeLevel({
       id: '4-1', chapter: 4, index: 1,
       nameZh: '黑冰斷橋', nameEn: 'Black Ice Bridge',
-      hintZh: '冰面煞車具慣性，提早收腳跳過熔岩缺口與墜落冰柱。',
-      hintEn: 'Tap opposite direction early on ice to brake cleanly before magma pits and icicles.',
+      hintZh: '冰面別急跳。第二道熔岩從岸邊起跳，開始下落時再補跳，越過對岸的埋伏。',
+      hintEn: 'Jump from the edge of the second lava gap. Jump again on the way down to clear the ambush.',
       intentZh: '寬幅冰火斷橋地形，結合黑冰慣性與冰柱墜落節奏。',
       width: 42, height: 18,
       tiles: g,
