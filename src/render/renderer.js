@@ -377,6 +377,7 @@ class GameRenderer {
     if(engine.heads?.length)paintHeads(ctx,engine,this.settings);
     if(engine.gallery)drawGallery(ctx,engine,this.settings);
     if(engine.clutches?.length)drawClutches(ctx,engine,this.settings);
+    if(engine.teeth?.length)paintTeeth(ctx,engine);
     if (engine.eye) drawEye(ctx, engine, reduceMotion || antiFlash);
     if (engine.boss) drawWarden(ctx, engine, reduceMotion || antiFlash);
 
