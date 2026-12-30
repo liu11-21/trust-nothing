@@ -351,18 +351,17 @@ function drawSkyway(c,g,W,H,settings,quality){
         pt(x-9,320),pt(x-9,313),pt(x+12,313)],ink);
     }
   }
-  // Dashed cyan outlines deliberately lack the solid red bases of real teeth.
+  // Loose masonry kicks up, jams, then folds flush before contact.
   for(const d of [bell.bait,bell.sham]){
     if(Math.abs(at-d)>far||!visible(d))continue;
     const y=skyFloor(d);
-    c.save();c.setLineDash([4*scale,3*scale]);c.lineWidth=1.5*scale;c.strokeStyle='#84fff6';
-    for(let j=-2;j<=2;j++){
-      const x=d+12*j;
-      c.beginPath();
-      for(const q of [pt(x-6,y),pt(x,y-21),pt(x+6,y)])c.lineTo(q[0],q[1]);
-      c.stroke();
+    const gap=d-at,lift=Math.max(0,Math.min(1,(156-gap)/52,(gap-50)/54));
+    if(lift&&settings.scares!==false){
+      const h=(settings.reduceMotion?8:34)*lift;
+      wall(d-29,d+29,y-h,h,0,'#873239',ink);
+      wall(d-29,d+29,y-h,6,0,brass,ink);
+      roof(d-29,d+29,y-h,-15,15,'#cf5438',ink);
     }
-    c.restore();
     const x=d-94;
     wall(x-2,x+2,y-47,47,15,ink);wall(x-16,x+16,y-64,32,14,brass,ink);
     polygon(ink,[[-10,0],[0,-11],[10,0],[4,0],[4,10],[-4,10],[-4,0]].map(([u,v])=>pt(x+u,y-48+v,13)));
@@ -384,7 +383,7 @@ function drawSkyway(c,g,W,H,settings,quality){
     if(!h.live)continue;
     if(h.gate){
       wall(a+5,b-5,h.y,h.h,10,'#383451',ink);
-      for(let n=0;n<5;n++)wall(a+10,b-10,h.y+n*30+5,18,9,'#554569');
+      for(let n=0;n*30+23<h.h-26;n++)wall(a+10,b-10,h.y+n*30+5,18,9,'#554569');
       wall(a,b,h.y+h.h-26,26,4,'#b73b35',ink);
       for(let j=0;j<4;j++)wall(a+4+j*13,a+10+j*13,h.y+h.h-22,14,3,brass);
       wall(a,b,h.y+h.h-5,5,0,ink);

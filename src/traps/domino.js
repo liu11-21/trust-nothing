@@ -37,7 +37,7 @@ function relayDecision(t,g,input,dt){
 function retryCounter(g,t,input){
   if(!t.counterReady||!input.jumpPressed)return;
   const cfg=t.onRetryCounter,px=g.player.x+10;
-  if(Math.abs(px-(cfg.x??(t.ox+t.w/2)))>(cfg.range??80)||
+  if(Math.abs(px-(cfg.tripX??cfg.x??(t.ox+t.w/2)))>(cfg.range??80)||
       Math.abs(g.player.y+13-(cfg.y??t.oy))>115)return;
   t.counterReady=false;
   if(cfg.target)g.fireTarget(cfg.target);

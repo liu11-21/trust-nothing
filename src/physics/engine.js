@@ -37,6 +37,8 @@ class GameEngine {
     this.viewH = VIEW_H;
     this.safeBottomOffset = 0;
     this.levelElapsed = 0;
+    this.pace=1;
+    this.heads=[];
     this.lastDeathPos = null;
     this.deathMarkers = [];
     this.levelDeathCount = 0;
@@ -156,6 +158,8 @@ class GameEngine {
     copy.retryDeath=this.retryDeath?{...this.retryDeath}:null;
     copy.pincers=this.pincers.map(z=>({...z}));
     copy.gambit=this.gambit?.clone();
+    copy.heads=this.heads.map(a=>({...a}));
+    copy.pace=this.pace;
     copy.scareCount=this.scareCount;
     copy.chainCount=this.chainCount;
     copy.airUsed=this.airUsed;
@@ -308,6 +312,7 @@ class GameEngine {
     this.mid=null;
     if(levelData?.rift&&!levelData[RIFT_NATIVE])levelData={...levelData,rift:null};
     this.level = levelData;
+    this.pace=stagePace(levelData);
     this.extraMode = extraMode;
     this.levelElapsed = 0;
     this.lastDeathPos = null;
@@ -339,6 +344,7 @@ class GameEngine {
     const g = new GameEngine({ lang: this.lang, extraMode: this.extraMode });
     g._isGhost = true;
     g.level = this.level;
+    g.pace=this.pace;
     g.resetLevel();
     this.ghostEngine = g;
     this.ghostFrameIdx = 0;
@@ -358,6 +364,7 @@ class GameEngine {
     if(lv.rift)resetRift(this);
     this.player.y = lv.spawn.y;
     this.gambit=lv[GAMBIT] ? new Gambit(lv[GAMBIT]) : null;
+    this.heads=snapHeads(lv);
     this.pincers=(lv[PINCERS]||[]).map(z=>({...z,age:0,flight:0,furthest:0,fired:false}));
     if(lv[KILN])resetKiln(this);
     if(lv[MIDWAY])resetMid(this);
@@ -684,12 +691,16 @@ class GameEngine {
     }
   }
 
+  wallStep(){
+    return FIXED_DT/(this.raceCountdownTimer>0||this.cleared?1:this.pace);
+  }
+
   step(rawInput, dt = FIXED_DT) {
     if (!this.level) return;
-
-    if (this.narrator) this.narrator.update(dt);
+    const wall=dt*this.wallStep()/FIXED_DT;
+    if (this.narrator) this.narrator.update(wall);
     if (this.shakeTimer > 0) this.shakeTimer = Math.max(0, this.shakeTimer - dt);
-    if (this.bannerTimer > 0) this.bannerTimer = Math.max(0, this.bannerTimer - dt);
+    if (this.bannerTimer > 0) this.bannerTimer = Math.max(0, this.bannerTimer - wall);
     if (this.fakeVictoryTimer > 0) this.fakeVictoryTimer = Math.max(0, this.fakeVictoryTimer - dt);
     if (this.fakeDeathTimer > 0) this.fakeDeathTimer = Math.max(0, this.fakeDeathTimer - dt);
     if (this.fakeInvincibleTimer > 0) this.fakeInvincibleTimer = Math.max(0, this.fakeInvincibleTimer - dt);
@@ -714,15 +725,15 @@ class GameEngine {
       if (this.localBubbleTimer === 0) this.localBubble = '';
     }
     if (this.tempReverseTimer > 0) {
-      this.tempReverseTimer = Math.max(0, this.tempReverseTimer - dt);
+      this.tempReverseTimer = Math.max(0, this.tempReverseTimer - wall);
       if (this.tempReverseTimer === 0) this.tempReverseBy = '';
     }
     if (this.tempIceTimer > 0) {
-      this.tempIceTimer = Math.max(0, this.tempIceTimer - dt);
+      this.tempIceTimer = Math.max(0, this.tempIceTimer - wall);
       if (this.tempIceTimer === 0) this.tempIceBy = '';
     }
     if (this.incomingAttack) {
-      this.incomingAttack.timer = Math.max(0, this.incomingAttack.timer - dt);
+      this.incomingAttack.timer = Math.max(0, this.incomingAttack.timer - wall);
       if (this.incomingAttack.timer === 0) this.incomingAttack = null;
     }
     for (let i = this.trapTags.length - 1; i >= 0; i--) {
@@ -760,7 +771,7 @@ class GameEngine {
     }
 
     if (this.cleared) return;
-    this.levelElapsed += dt;
+    this.levelElapsed += wall;
 
     if (!this.player.alive) {
       this.player.deathTimer -= dt;
@@ -821,6 +832,7 @@ class GameEngine {
     if(this.level[FRONTS])tickFront(this,dt);
     if (this.boss) tickBoss(this);
     if(this.gambit && this.player.alive)this.gambit.tick(this,dt,rawInput);
+    if(this.heads.length&&this.player.alive)tickHeads(this,dt,rawInput);
     if (!this.player.alive) return;
     this.narrator?.observe?.(this,dt);
     if (this.player.emotionTimer > 0) {

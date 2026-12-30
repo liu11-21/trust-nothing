@@ -56,9 +56,13 @@ class Gambit{
     }
   }
 }
-function paintGambit(c,b,quiet){
+function paintGambit(c,b,quiet,g,settings){
   for(const o of b.props){
     if(o.age<0)continue;
+    if(g?.pace>1&&(o.kind==='chalk'||o.kind==='wheel')){
+      if(settings.scares!==false)jammedTool(c,o.x,o.y-14,.48*o.age/o.life,o.kind==='chalk'?0:2,quiet||settings.antiFlash,g.player);
+      continue;
+    }
     c.save();c.translate(Math.round(o.x),Math.round(o.y));
     const box=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h);};
     const ink='#211935',light='#fff3cd',gold='#ffc647',red='#fd5860',aqua='#51f5c4';

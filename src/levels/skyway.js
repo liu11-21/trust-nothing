@@ -17,8 +17,8 @@ function skyStage(){
   for(const [a,b,y] of SKY_DECKS)fillRect(tiles,a,y,b-a,20-y,1);
   const lv=makeLevel({id:'2.5D-1',chapter:1,index:1,nameZh:'雲頂騙局',nameEn:'Skyward Bluff',
     width,height:20,tiles,spawn:{x:80,y:364},exit:{x:SKY_BELL.door-20,y:268,w:40,h:62},
-    hintZh:'左右跑就能過彎。地刺能跳，吊閘要等。暮鐘塔裡，虛線尖刺只是投影；聽完兩聲鐘，最後別忘了回頭。',
-    hintEn:'Run sideways around bends. Jump spikes and wait for gates. In the bell tower, dotted teeth are projections. Listen for two chimes, then look back.'});
+    hintZh:'左右跑就能過彎。地刺能跳，吊閘要等。暮鐘塔的地磚會鬆動，不一定要跳。聽完兩聲鐘，最後別忘了回頭。',
+    hintEn:'Run around bends. Jump spikes and wait for gates. Loose bricks can be a bluff. Listen for two chimes, then look back.'});
   lv[SKYWAY]=true;return lv;
 }
 function resetSky(g){
@@ -58,7 +58,13 @@ function skyHazards(s){
   const bell=skyBellGate(s.events.bell);
   out.push({x:SKY_BELL.gate-30,w:60,y:38+164*bell.rise,h:158,gate:true,
     floor:360,warn:bell.warn,live:true,bell});
-  // The clock's bronze clapper is real. The dashed teeth below it are not.
+  for(const [key,x,lag] of [['press',2570,1.28],['echo',4050,1.44],['last',5550,1.61]]){
+    const t=(s.events[key]||0)-lag;
+    if(t<0||t>1.38)continue;
+    const floor=skyFloor(x),h=64+25*Math.sin(Math.PI*t/1.38);
+    out.push({x:x-24,w:48,y:floor-138,h,gate:true,floor,live:true});
+  }
+  // The clock's bronze clapper is real. The loose brick below it jams.
   out.push({x:SKY_BELL.bait-39,y:185,w:78,h:101,floor:330,clapper:true,live:true});
   return out;
 }
