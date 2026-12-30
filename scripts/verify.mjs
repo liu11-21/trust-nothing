@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
@@ -65,7 +66,7 @@ const testJs = js.replace(
     SoundEngine, AUDIO_BANK, AUDIO_BASE, AUDIO_VOICE_IDS, DUB_PAIRS, DUB_CLIPS, TRAP_AUDIO, CHAPTER_ARCS,
     CHAPTER_BRICK_THEMES, kilnPattern,
     MultiplayerClient, MP_COLORS, normalizeServerHttpUrl, toWebSocketBaseUrl, generateRoomCode,
-    GAMBIT, GAMBITS, thumbFit, CUP_HAZARDS, NET_TRACKS, netTrack, CIRCUIT, CIRCUIT_BOOK, circuitLevel, tickHeads, SNAP_BOOK,
+    GAMBIT, GAMBITS, thumbFit, CUP_HAZARDS, NET_TRACKS, netTrack, CIRCUIT, CIRCUIT_BOOK, circuitLevel, tickHeads, SNAP_BOOK, GALLERIES, stepGallery,
     Viewport2D, InputManager, GameEngine, GameRenderer, PIPO_FRAMES, PIPO_SPANS, FIXED_DT, TILE_SIZE, ALL_LEVELS,
     buildArena, makeLevel, quickSolvabilityCheck, validateLevel, updateTraps,
     riftRegion, riftHit, editorStarter, LevelEditor,
@@ -92,8 +93,98 @@ function check(name, fn) {
 
 console.log('Running Trust Nothing V5 verification suite...\n');
 
-const upgradedStages=()=>[...T.ALL_LEVELS.slice(8),...Array.from({length:50},(_,i)=>T.archiveStage(i)),
-  ...T.MID_ROUTES.map((_,i)=>T.midStage(i)),...T.LONG_ROUTES.map((_,i)=>T.longStage(i)),...T.CIRCUIT_BOOK.values()];
+check('Chapter 1 lock: preserve all eight original maps, scripts, attacks, weather and pace',()=>{
+  // Baseline eaffe3c. Do not refresh this fingerprint without explicit approval for chapter one.
+  const rows=T.ALL_LEVELS.slice(0,8).map(l=>[l,T.GAMBITS[l.id].play.toString(),l[T.GAMBIT].title,l[T.FRONTS],l[T.PINCERS]]);
+  assert.equal(createHash('sha256').update(JSON.stringify(rows)).digest('hex'),
+    'af3b048f19cacc92e4a314133ddc911899258e86a1d14de4949048f14db3bb0b');
+  for(const [lv] of rows){
+    const g=new T.GameEngine();g.loadLevel(lv);
+    assert.ok(!g.gallery&&!g.heads.length&&!g.clutches.length&&g.pace===1);
+  }
+});
+
+// Recorded world-space inputs. The upper route always starts at the normal
+// spawn and rejoins the lower stage without skipping the original clear rule.
+const upperMoves={
+  '2-1':[300,634],'2-4':[307,621],'3-7':[632],'3-8':[308,816],
+  '4-1':[536,735],'4-2':[329,731],'5-2':[465],'5-5':[324,497,833],'5-6':[490,672],
+  '6-1':[643,787],'6-2':[264,684],'6-3':[312,497,805],'6-7':[313,732],
+  'X1-1':[248],'X1-3':[473],'X3-1':[385],'X3-2':[295],'X5-1':[148,464],
+  'NET-G1':[319,680],'NET-C1':[581],'NET-F1':[285],'NET-T1':[510,684],'NET-D1':[284,432],
+  'M1-1':[278,708,881],'M2-4':[564,733,1091],'M3-4':[250,461,828,1064],
+  'L1-1':[507,747],'L1-2':[585,900],'L3-2':[323,518,1120,1335]
+};
+function runUpper(g,touch){
+  const lv=g.level,d=g.gallery;
+  let hold=0,last=false,j=0,travel=0,footing=0;
+  for(let i=0;i<820&&g.player.alive&&!g.cleared;i++){
+    const x=g.player.x+10;
+    if(d.visited&&g.player.y+26<=d.y+2){
+      travel=Math.max(travel,x);if(g.player.onGround)footing++;
+    }
+    if(g.player.onGround&&d.visited&&hold<=0&&x>=upperMoves[lv.id][j]){hold=16;j++;}
+    const left=!d.launched||x>lv.exit.x+30,right=!left&&!d.rising&&x<lv.exit.x+16;
+    const down=hold-->0;
+    g.step({left,right,autoSprint:touch,jumpHeld:down,jumpPressed:down&&!last,jumpReleased:!down&&last});
+    last=down;
+    if((lv[T.CIRCUIT]||lv[T.MIDWAY])&&x>d.end+115)break;
+  }
+  assert.ok(d.visited&&travel>d.end-30&&footing>26&&!g.airUsed&&g.player.alive,
+    [lv.id,touch,travel,footing,g.player.x,g.player.deathCause].join('/'));
+}
+check('5.2: empty clicks, live twins, retreat strike, hinged descent and local resets',()=>{
+  for(const lv of upgradedStages()){
+    const g=new T.GameEngine();g.loadLevel(lv);
+    assert.ok(g.clutches.length,lv.id);
+    assert.notEqual(g.cloneState().clutches[0],g.clutches[0]);
+  }
+  for(const id of ['2-1','5-2','4-2','2-4']){
+    const g=new T.GameEngine();g.loadLevel(T.ALL_LEVELS.find(l=>l.id===id));
+    const d=g.gallery,seen=new Set();
+    let turn=false,drop=false;
+    for(let i=0;i<280&&g.player.alive;i++){
+      if(id==='4-2'&&g.player.x>280)turn=true;
+      const left=!d.launched||turn;
+      g.step({left,right:!left&&!d.rising});
+      for(const s of d.slots){
+        if(s.type==='j'&&s.age>0){assert.ok(!s.live);seen.add(s.x);}
+        if(s.type==='t'&&s.age>.16&&s.age<1&&g.player.y>d.y)drop=true;
+      }
+      if(drop)break;
+    }
+    if(id==='2-4')assert.ok(drop);
+    else{
+      assert.equal(seen.size,id==='4-2'?0:id==='5-2'?2:1);
+      assert.equal(g.player.deathCause,'spike');
+      assert.ok(d.slots.some(s=>s.live&&s.type===(turn?'r':'k')));
+    }
+    g.resetLevel();assert.ok(g.clutches.every(s=>s.age===-1&&!s.live)&&!g.gallery.visited);
+  }
+});
+check('5.2: 29 second decks, 58 complete runs, no warp or spare jumps',()=>{
+  assert.deepEqual(Object.keys(upperMoves).sort(),Object.keys(T.GALLERIES).sort());
+  const levels=upgradedStages().filter(l=>T.GALLERIES[l.id]);
+  assert.equal(levels.length,29);
+  for(const lv of levels)for(const touch of [false,true]){
+    if(lv[T.MIDWAY]){
+      const m=lv[T.MIDWAY],r=midRun(m.route,touch,0,false,m.long,false,true);
+      assert.ok(r.clear,JSON.stringify(r));continue;
+    }
+    const g=new T.GameEngine({isTouchDevice:touch});g.loadLevel(lv);
+    runUpper(g,touch);
+    if(lv[T.CIRCUIT]){
+      const plan=circuitMoves[lv.id.slice(-2)].filter(v=>(Array.isArray(v)?v[0]:v)>g.player.x);
+      runCircuit(g,plan,touch);
+    }
+    assert.ok(g.cleared&&!g.airUsed,[lv.id,touch,g.player.x,g.player.deathCause].join('/'));
+    const clone=g.cloneState();assert.notEqual(clone.gallery.slots[0],g.gallery.slots[0]);
+    g.resetLevel();assert.ok(!g.gallery.launched&&g.gallery.slots.every(s=>s.age===-1&&!s.live));
+  }
+});
+
+function upgradedStages(){return [...T.ALL_LEVELS.slice(8),...Array.from({length:50},(_,i)=>T.archiveStage(i)),
+  ...T.MID_ROUTES.map((_,i)=>T.midStage(i)),...T.LONG_ROUTES.map((_,i)=>T.longStage(i)),...T.CIRCUIT_BOOK.values()];}
 
 check('5.1: preserve chapter one, fixed physics and real countdown; new scores cannot leak into imports',()=>{
   const g=new T.GameEngine();
@@ -276,7 +367,7 @@ check('V5: same-chapter deaths, overlapped retries and distinct circuit intros',
 check('Single-file HTML contains script, zero unclosed </script> & lean bundle (< 2 MB)', () => {
   const html = fs.readFileSync(path.join(ROOT, 'v2_trust_nothing.html'), 'utf8');
   const idxHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.ok(html.includes('<title>別相信任何東西 V5.1.0 | Trust Nothing</title>'), 'Title should be V5.1.0');
+  assert.ok(html.includes('<title>別相信任何東西 V5.2.0 | Trust Nothing</title>'), 'Title should be V5.2.0');
   assert.equal((html.match(/<\/script>/gi) || []).length, 1, 'Exactly one closing script tag');
   assert.ok(Buffer.byteLength(html, 'utf8') < 2_000_000, `v2_trust_nothing.html too large: ${Buffer.byteLength(html, 'utf8')}`);
   assert.ok(Buffer.byteLength(idxHtml, 'utf8') < 2_000_000, `index.html too large: ${Buffer.byteLength(idxHtml, 'utf8')}`);
@@ -3310,11 +3401,12 @@ check('4.0 voice and ambience settings migrate independently; mute cancels pendi
 });
 
 // The runner only uses movement and ground jumps. No teleporting over hazards.
-function midRun(i,touch,spam=0,checkpoint=false,long=false,legacy=false){
+function midRun(i,touch,spam=0,checkpoint=false,long=false,legacy=false,upper=false){
   const g=new T.GameEngine({isTouchDevice:touch}),lv=long?T.longStage(i):T.midStage(i);
   g.loadLevel(lv);
   let prev=false,jumps=0,hold=0,reset=false;
   const done=new Set();
+  if(upper)runUpper(g,touch);
   for(let f=0;f<(long?10800:5400)&&g.player.alive&&!g.cleared;f++){
     if(checkpoint&&g.mid.stop>Number(reset)){reset=g.mid.stop;g.resetLevel();hold=0;prev=false;}
     const p=g.player,room=g.mid.rooms.find(r=>p.x+10>=r.x&&p.x+10<r.end);
@@ -3629,7 +3721,7 @@ check('V4.1.2: SoundEngine bus/limiter graph, on-demand voice fetch retry, chapt
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8'));
   assert.ok(manifest.description.includes('82'), 'manifest description should mention 82 traps');
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  assert.ok(sw.includes("trust-nothing-v5-1-0"), 'sw.js should bump cache to trust-nothing-v5-1-0');
+  assert.ok(sw.includes("trust-nothing-v5-2-0"), 'sw.js should bump cache to trust-nothing-v5-2-0');
   assert.ok(sw.includes('.mp3'), 'sw.js should cache .mp3 audio bank clips');
 });
 

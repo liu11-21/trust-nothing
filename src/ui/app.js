@@ -498,7 +498,7 @@ class TrustNothingApp {
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
             <div class="tn-menu-brand">
-              <div class="tn-badge">V5.1.0 • 118 STAGES + 2.5D • 6 BOSSES • ∞</div>
+              <div class="tn-badge">V5.2.0 • 118 STAGES + 2.5D • 6 BOSSES • ∞</div>
               <div class="tn-logo-row">
                 <canvas id="arcade-miner" class="tn-arcade-art" width="18" height="18" aria-hidden="true"></canvas>
                 <h1 id="menu-title" class="tn-title"></h1>
@@ -1091,7 +1091,7 @@ class TrustNothingApp {
       g.fillStyle=pal.tileMain;g.fillRect(0,555,1200,75);
       g.fillStyle=pal.tileTop;g.fillRect(0,555,1200,12);
       g.fillStyle='rgba(248,250,252,0.88)';g.font='bold 20px monospace';
-      g.fillText('TRUST NOTHING V5.1.0  ·  liu11-21.github.io/trust-nothing',60,602,1080);
+      g.fillText('TRUST NOTHING V5.2.0  ·  liu11-21.github.io/trust-nothing',60,602,1080);
       if(cart)g.drawImage(this.root.querySelector('#arcade-miner'),896,205,216,216);
       else this.renderer._drawPipo(g,904,252,1,1,'run1',9,1,1,0,this.save.data.settings.skin||false);
       const link=document.createElement('a');
@@ -1715,7 +1715,7 @@ class TrustNothingApp {
           const i=k*size+j,id=long?longId(i):midId(i),best=times[id],sGoal=stageGoals(id).s;
           return `<button class="tn-level-card ${best?'cleared':''}" data-mid="${i}" ${locked?'disabled':''}>
             ${label}
-            <div class="tn-lv-id">${id}${best?' ✓':''}</div><div class="tn-lv-name">${route[zh?0:1]}</div>
+            <div class="tn-lv-id">${id}${galleryBadge(id)}${best?' ✓':''}</div><div class="tn-lv-name">${route[zh?0:1]}</div>
             ${long?'<div class="tn-lv-meta">'+route[zh?4:5]+'</div>':''}
             ${forecastLabel(Array.from({length:long?6:2},(_,n)=>passageWeather(k,long,i,n)),zh)}
             <div class="tn-lv-meta">${long?(route[2].length-2)+(zh?' 區 · ':' rooms · '):''}${best?'PB '+best.toFixed(2)+'s · S '+sGoal+'s':'S '+sGoal+'s'}</div></button>`;
@@ -1741,7 +1741,7 @@ class TrustNothingApp {
           <button class="tn-level-card ${rec ? 'cleared' : ''} ${unlocked ? '' : 'locked'}" data-idx="${idx}" data-unlocked="${unlocked ? '1' : '0'}">
             ${label}
             <div class="tn-lv-id">${lv.id} ${rec?.zeroDeath ? (cart?cabinetIcon('trophy'):'⭐') : rec ? '✓' : unlocked ? '' : (cart?cabinetIcon('lock'):'🔒')}${rec?.rank ? `<span class="tn-rank-badge tn-rank-${rec.rank}">${rec.rank}</span>` : ''}</div>
-            <div class="tn-lv-name">${name}</div>
+            <div class="tn-lv-name">${name}${galleryBadge(lv.id)}</div>
             ${forecastLabel(lv[FRONTS].map(f=>f.kind),zh)}
             <div class="tn-lv-meta">S+ ${stageGoals(lv.id).plus}s · S ${stageGoals(lv.id).s}s</div>
             <div class="tn-lv-meta">${rec ? `⏱ ${rec.bestTime}s · 💀 ${rec.deaths}${rec.noHint ? ' · 🧠' : ''}` : (unlocked ? this.t('ready') : this.t('locked'))}</div>
@@ -1828,7 +1828,7 @@ class TrustNothingApp {
           ${m.id==='archive'?'<select class="tn-select" id="archive-pick" aria-label="Archives">'+
             ARCHIVES.map((pack,p)=>'<optgroup label="'+pack[zh?0:1]+'">'+pack[5].map((_,n)=>{
               const id='X'+(p+1)+'-'+(n+1);
-              return '<option value="'+(p*10+n)+'" '+(p===4&&!open?'disabled':'')+'>'+pack[zh?0:1]+' '+(n+1)+(archives[id]?' · '+archives[id].toFixed(2)+'s':'')+'</option>';
+              return '<option value="'+(p*10+n)+'" '+(p===4&&!open?'disabled':'')+'>'+pack[zh?0:1]+' '+(n+1)+galleryBadge(id)+(archives[id]?' · '+archives[id].toFixed(2)+'s':'')+'</option>';
             }).join('')+'</optgroup>').join('')+'</select>':''}
           <button class="tn-btn tn-btn-primary" data-mode="${m.id}" ${m.locked ? 'disabled' : ''}>${this.t('play')}</button>
         </div>
@@ -3312,7 +3312,7 @@ class TrustNothingApp {
     const tourMode = curMode==='tournament', running=tourMode&&this.mp.tournament?.active;
     const selected=netTrack(curMode,connected?this.mp.roomLevelId:this.draftCourse);
     const zh=this.lang()==='zh-TW';
-    const courseName=id=>zh?circuitLevel(id).nameZh:circuitLevel(id).nameEn;
+    const courseName=id=>(zh?circuitLevel(id).nameZh:circuitLevel(id).nameEn)+galleryBadge(id);
     const courses=NET_TRACKS[curMode];
     const lobbyKey=JSON.stringify([curMode,selected,curRoom,this.mp.status,isHost,this.mp.ready,this.mp.tournament,this.mp.players.map(p=>p.id),this.mp.records.length,this.mp.budget?.spent,this.lang()]);
 
