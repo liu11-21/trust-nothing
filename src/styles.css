@@ -1460,7 +1460,9 @@
     .tn-layer-chip { display: flex; align-items: center; gap: 3px; background: var(--surface-2); padding: 4px 7px; border-radius: 6px; cursor: pointer; }
     .tn-inspector { background: #0b0f19; border: 1px solid var(--border); border-radius: 8px; padding: 6px; font-size: 11px; }
     .tn-insp-title { margin-bottom: 4px; color: var(--primary); }
-    .tn-insp-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; }
+    .tn-insp-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 4px; }
+    .tn-insp-wide {grid-column:1/-1;color:#fbd479;line-height:1.45;margin:5px 0}
+    .tn-insp-grid :is(label,select,input) {min-width:0}
     .tn-insp-grid label { display: flex; flex-direction: column; gap: 2px; color: var(--muted); }
     .tn-insp-grid input, .tn-insp-grid select, .tn-insp-grid input[type="text"] { width: 100%; background: var(--surface-2); color: #fff; border: 1px solid var(--border); border-radius: 4px; padding: 3px 5px; font-size: 12px; user-select: text; -webkit-user-select: text; }
     .tn-insp-check { display: flex; align-items: center; gap: 4px; color: var(--muted); grid-column: span 2; }

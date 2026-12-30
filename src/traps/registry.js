@@ -1,7 +1,7 @@
 // V3.5 Registry of 80 distinct trap mechanisms across 6 categories (64 V1 + 6 V2 psych/meta + 4 V3.2 range-tracking + 6 V3.5 unexpected specials)
 const TRAP_REGISTRY = [
   {type:'scare_pop',category:'psych',nameZh:'無傷驚嚇',nameEn:'Harmless Scare',descZh:'突然竄出的幽靈、蝙蝠或假尖牙。無碰撞，不觸發傷害。',descEn:'A ghost, bats or false jaws. No contact or outgoing chain.',color:'#d8b4fe',defaultW:42,defaultH:42,lethal:false,solid:false},
-  {type:'trick_relay',category:'psych',nameZh:'整人接力鈕',nameEn:'Trick Relay',descZh:'踩入或由前一機關啟動，倒數後喚醒連鎖目標。',descEn:'Enter or chain into this pad. It wakes the linked target after a short fuse.',color:'#facc15',defaultW:60,defaultH:24,lethal:false,solid:false},
+  {type:'trick_relay',category:'psych',nameZh:'整人接力鈕',nameEn:'Trick Relay',descZh:'可排三段時序，或依起跳、左退、停步、衝刺分流。',descEn:'Schedule three hits or branch on jump, retreat, stop or rush.',color:'#facc15',defaultW:60,defaultH:24,lethal:false,solid:false},
   // === 1. TERRAIN DECEPTION (15) ===
   { type: 'disappear_floor', category: 'terrain', nameZh: '消失地板', nameEn: 'Vanishing Floor', descZh: '角色靠近或踩上時瞬間消失', descEn: 'Vanishes when stepped on or approached', color: '#8d6e63', defaultW: 60, defaultH: 30, lethal: false, solid: true },
   { type: 'crumble_floor', category: 'terrain', nameZh: '塌陷裂磚', nameEn: 'Crumble Brick', descZh: '踩踏後震動並在短暫延遲後墜落', descEn: 'Shakes and collapses shortly after contact', color: '#a1887f', defaultW: 60, defaultH: 30, lethal: false, solid: true },

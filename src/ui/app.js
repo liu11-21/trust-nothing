@@ -452,7 +452,7 @@ class TrustNothingApp {
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
             <div class="tn-menu-brand">
-              <div class="tn-badge">V4.8.0 • 118 STAGES + 2.5D • 6 BOSSES • ∞</div>
+              <div class="tn-badge">V4.9.0 • 118 STAGES + 2.5D • 6 BOSSES • ∞</div>
               <div class="tn-logo-row">
                 <canvas id="arcade-miner" class="tn-arcade-art" width="18" height="18" aria-hidden="true"></canvas>
                 <h1 id="menu-title" class="tn-title"></h1>
@@ -1045,7 +1045,7 @@ class TrustNothingApp {
       g.fillStyle=pal.tileMain;g.fillRect(0,555,1200,75);
       g.fillStyle=pal.tileTop;g.fillRect(0,555,1200,12);
       g.fillStyle='rgba(248,250,252,0.88)';g.font='bold 20px monospace';
-      g.fillText('TRUST NOTHING V4.8.0  ·  liu11-21.github.io/trust-nothing',60,602,1080);
+      g.fillText('TRUST NOTHING V4.9.0  ·  liu11-21.github.io/trust-nothing',60,602,1080);
       if(cart)g.drawImage(this.root.querySelector('#arcade-miner'),896,205,216,216);
       else this.renderer._drawPipo(g,904,252,1,1,'run1',9,1,1,0,this.save.data.settings.skin||false);
       const link=document.createElement('a');
@@ -2161,20 +2161,41 @@ class TrustNothingApp {
     }
 
     const p = obj.props || {};
-    const chainOpts = ['', ...this.editor.level.traps.filter((t) => t.id !== obj.id).map((t) => t.id)]
-      .map((id) => `<option value="${id}" ${obj.chainTo === id ? 'selected' : ''}>${id || '(none)'}</option>`).join('');
+    const zh=this.lang()==='zh-TW';
+    const options=this.editor.level.traps.map((t,i)=>({t,i})).filter(({t})=>t!==obj);
+    const choices=selected=>{
+      const empty='<option value="">'+(zh?'未指定':'None')+'</option>';
+      return empty+options.map(({t,i})=>{
+        const id=String(t.id).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;');
+        const name=TRAP_MAP[t.type]?.[zh?'nameZh':'nameEn']||'';
+        return `<option value="${id}" ${selected===t.id?'selected':''}>${i+1} · ${name} (${id})</option>`;
+      }).join('');
+    };
+    const chainOpts=choices(obj.chainTo);
     const extras = [];
+    if(obj.type!=='scare_pop'){
+      extras.push('<div class="tn-insp-wide">'+(zh?'時序骨牌 · 從啟動起算，優先於單一連鎖':'Timed chain · seconds from release, replaces single link')+'</div>');
+      const beats=dominoEdges(obj.chain);
+      for(let i=0;i<Math.min(3,beats.length+1);i++){
+        extras.push(`<label>${zh?'目標':'Target'} ${i+1}<select data-prop="beat${i}Target">${choices(beats[i]?.target)}</select></label>`,
+          `<label>${zh?'第幾秒':'At second'}<input type="number" min="0" max="10" step=".01" data-prop="beat${i}Delay" value="${beats[i]?.delay??i*.3}" ${beats[i]?'':'disabled'}></label>`);
+      }
+    }
     if(obj.type==='scare_pop'){
       const zh=this.lang()==='zh-TW';
       extras.push(`<label>${zh?'驚嚇造型':'Scare'}<select data-prop="variant">${(zh?['鬼臉','蝙蝠群','假尖牙']:['Mask','Bats','Jaws']).map((n,i)=>'<option value="'+i+'" '+((p.variant||0)===i?'selected':'')+'>'+n+'</option>').join('')}</select></label>`);
     }
     if(obj.type==='trick_relay')extras.push(`<label>${this.lang()==='zh-TW'?'接力秒數':'Fuse (s)'}<input type="number" min=".25" max="4" step=".05" data-prop="fuse" value="${p.fuse??.55}"></label>`);
     if(obj.type==='trick_relay'){
-      const options=['',...this.editor.level.traps.filter(t=>t.id!==obj.id).map(t=>t.id)];
-      extras.push(`<label>${this.lang()==='zh-TW'?'倒數時按跳改連':'On jump'}<select data-prop="jumpTo">${options.map(id=>`<option value="${id}" ${p.jumpTo===id?'selected':''}>${id||'(none)'}</option>`).join('')}</select></label>`);
+      const labels=zh?['起跳','左退','停步 > 0.35 秒','向前衝']:['Jump','Retreat','Stop > 0.35 s','Rush'];
+      RELAY_ACTIONS.forEach((key,i)=>extras.push(`<label>${labels[i]}<select data-prop="${key}">${choices(obj[key]||p[key]||(i===0?p.jumpTo:''))}</select></label>`));
+      extras.push(`<label class="tn-insp-check"><input type="checkbox" data-prop="instant" ${p.instant?'checked':''}>${zh?'直接啟動（無分岔時）':'Instant without branches'}</label>`);
     }
+    if(obj.type==='chain_spike')extras.push(`<label class="tn-insp-check"><input type="checkbox" data-prop="onRetryCounter" ${obj.onRetryCounter?'checked':''}>${zh?'記仇：下條命反跳':'Counter retry jump'}</label>`);
+    if(['offscreen_missile','falling_spike','drop_ceiling'].includes(obj.type))
+      extras.push(`<label class="tn-insp-check"><input type="checkbox" data-prop="baitWindow" ${p.baitWindow?'checked':''}>${zh?'雙圈騙招':'Bait window'}</label>`);
     if(['scare_pop','trick_relay'].includes(obj.type))extras.push(`<label class="tn-insp-check"><input type="checkbox" data-prop="linkOnly" ${p.linkOnly?'checked':''}>${this.lang()==='zh-TW'?'僅連動啟動':'Chain only'}</label>`);
-    if(['offscreen_missile','falling_spike','jump_triggered_spike'].includes(obj.type)){
+    if(['offscreen_missile','falling_spike','jump_triggered_spike'].includes(obj.type)||obj.type==='drop_ceiling'&&p.baitWindow){
       const key=obj.type==='jump_triggered_spike'?'retract':'reload';
       extras.push(`<label>${this.lang()==='zh-TW'?'再觸發秒數（0 關）':'Rearm s (0 off)'}<input type="number" min="0" step="0.1" data-prop="${key}" value="${p[key]||0}"></label>`);
     }

@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>別相信任何東西 V4.8.0 | Trust Nothing</title>
+  <title>別相信任何東西 V4.9.0 | Trust Nothing</title>
   <style>
     :root {
       color-scheme: dark;
@@ -1475,7 +1475,9 @@
     .tn-layer-chip { display: flex; align-items: center; gap: 3px; background: var(--surface-2); padding: 4px 7px; border-radius: 6px; cursor: pointer; }
     .tn-inspector { background: #0b0f19; border: 1px solid var(--border); border-radius: 8px; padding: 6px; font-size: 11px; }
     .tn-insp-title { margin-bottom: 4px; color: var(--primary); }
-    .tn-insp-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; }
+    .tn-insp-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 4px; }
+    .tn-insp-wide {grid-column:1/-1;color:#fbd479;line-height:1.45;margin:5px 0}
+    .tn-insp-grid :is(label,select,input) {min-width:0}
     .tn-insp-grid label { display: flex; flex-direction: column; gap: 2px; color: var(--muted); }
     .tn-insp-grid input, .tn-insp-grid select, .tn-insp-grid input[type="text"] { width: 100%; background: var(--surface-2); color: #fff; border: 1px solid var(--border); border-radius: 4px; padding: 3px 5px; font-size: 12px; user-select: text; -webkit-user-select: text; }
     .tn-insp-check { display: flex; align-items: center; gap: 4px; color: var(--muted); grid-column: span 2; }
@@ -2485,7 +2487,7 @@ function drawWarden(ctx,g,reduced) {
 const TRANSLATIONS = {
   'zh-TW': {
     title: '別相信任何東西',
-    subtitle: 'TRUST NOTHING · V4.8.0',
+    subtitle: 'TRUST NOTHING · V4.9.0',
     tagline: '每一塊地板都在說謊，連旁白也在等你犯錯',
     play: '開始遊戲',
     continue: '繼續遊戲',
@@ -2787,7 +2789,7 @@ const TRANSLATIONS = {
   },
   en: {
     title: 'Trust Nothing',
-    subtitle: '別相信任何東西 · V4.8.0',
+    subtitle: '別相信任何東西 · V4.9.0',
     tagline: 'Every floor lies — and the narrator is rooting against you.',
     play: 'Play Game',
     continue: 'Continue',
@@ -5391,7 +5393,7 @@ class NarratorSystem {
 // V3.5 Registry of 80 distinct trap mechanisms across 6 categories (64 V1 + 6 V2 psych/meta + 4 V3.2 range-tracking + 6 V3.5 unexpected specials)
 const TRAP_REGISTRY = [
   {type:'scare_pop',category:'psych',nameZh:'無傷驚嚇',nameEn:'Harmless Scare',descZh:'突然竄出的幽靈、蝙蝠或假尖牙。無碰撞，不觸發傷害。',descEn:'A ghost, bats or false jaws. No contact or outgoing chain.',color:'#d8b4fe',defaultW:42,defaultH:42,lethal:false,solid:false},
-  {type:'trick_relay',category:'psych',nameZh:'整人接力鈕',nameEn:'Trick Relay',descZh:'踩入或由前一機關啟動，倒數後喚醒連鎖目標。',descEn:'Enter or chain into this pad. It wakes the linked target after a short fuse.',color:'#facc15',defaultW:60,defaultH:24,lethal:false,solid:false},
+  {type:'trick_relay',category:'psych',nameZh:'整人接力鈕',nameEn:'Trick Relay',descZh:'可排三段時序，或依起跳、左退、停步、衝刺分流。',descEn:'Schedule three hits or branch on jump, retreat, stop or rush.',color:'#facc15',defaultW:60,defaultH:24,lethal:false,solid:false},
   // === 1. TERRAIN DECEPTION (15) ===
   { type: 'disappear_floor', category: 'terrain', nameZh: '消失地板', nameEn: 'Vanishing Floor', descZh: '角色靠近或踩上時瞬間消失', descEn: 'Vanishes when stepped on or approached', color: '#8d6e63', defaultW: 60, defaultH: 30, lethal: false, solid: true },
   { type: 'crumble_floor', category: 'terrain', nameZh: '塌陷裂磚', nameEn: 'Crumble Brick', descZh: '踩踏後震動並在短暫延遲後墜落', descEn: 'Shakes and collapses shortly after contact', color: '#a1887f', defaultW: 60, defaultH: 30, lethal: false, solid: true },
@@ -5486,6 +5488,92 @@ const TRAP_REGISTRY = [
 ];
 const TRAP_MAP = Object.fromEntries(TRAP_REGISTRY.map((t) => [t.type, t]));
 
+// === MODULE: src/traps/domino.js ===
+// Seconds on the simulation clock, relative to a single release (not the
+// preceding target). Ties preserve the order in the author's array.
+const RELAY_ACTIONS=['onJump','onRetreat','onStop','onRush'];
+function dominoEdges(value){
+  if(typeof value==='string')return value?[{target:value,delay:0}]:[];
+  if(!Array.isArray(value))return [];
+  return value.slice(0,3).filter(e=>typeof e?.target==='string'&&e.target&&
+    Number.isFinite(e.delay)&&e.delay>=0&&e.delay<=10).map(e=>({target:e.target,delay:e.delay}));
+}
+function dispatchDomino(engine,id){
+  engine.chainCount++;
+  if(engine.chainCount===2)engine.emitNarrator('domino');
+  engine.fireTarget(id);
+}
+function tickDomino(engine,dt){
+  engine.dominoTime+=dt;
+  const queue=engine.dominoQueue;
+  if(!queue.length)return;
+  // Drain before updating any trap, including targets earlier in the array.
+  while(queue.length&&queue[0].due<=engine.dominoTime+1e-8){
+    dispatchDomino(engine,queue.shift().target);
+  }
+}
+function relayDecision(t,g,input,dt){
+  const p=t.props,b=g.player;
+  if(!t.router)return;
+  const dx=b.x-t.startX;
+  const stopped=!input.left&&!input.right&&!input.jumpPressed&&b.onGround&&Math.abs(b.vx)<12;
+  t.hesitation=stopped?t.hesitation+dt:0;
+  // First committed response wins. A single frame of forward input when
+  // crossing a sensor is not a rush; allow time to brake or change direction.
+  if(input.jumpPressed)return 'onJump';
+  if(input.left&&!input.right)return 'onRetreat';
+  if(t.hesitation>.35+1e-8)return 'onStop';
+  if(input.right&&!input.left&&dx>=(p.rushDistance||72)&&b.vx>135)return 'onRush';
+}
+function retryCounter(g,t,input){
+  if(!t.counterReady||!input.jumpPressed)return;
+  const cfg=t.onRetryCounter,px=g.player.x+10;
+  if(Math.abs(px-(cfg.x??(t.ox+t.w/2)))>(cfg.range??80)||
+      Math.abs(g.player.y+13-(cfg.y??t.oy))>115)return;
+  t.counterReady=false;
+  if(cfg.target)g.fireTarget(cfg.target);
+  else if(t.type==='chain_spike')triggerTrap(t,g);
+}
+// The trap's x is the front edge of its strike. A fixed shot misses a player
+// who backs away after crossing the outer ring. No tracking or teleporting.
+function tickBait(t,g,dt){
+  const p=t.props,b=p.baitWindow,px=g.player.x+10;
+  const floor=b.floor??(t.oy+t.h),d=t.ox-px;
+  const outer=b.outer??72,inner=b.inner??24;
+  if(t.phase===3){
+    t.timer=Math.max(0,t.timer-dt);
+    if(!t.timer){
+      t.phase=0;t.triggered=false;t.x=t.ox;t.y=t.oy;t.baited=false;
+    }
+    return;
+  }
+  if(!t.phase){
+    if(d>outer||d< -t.w-12||Math.abs(g.player.y+26-floor)>135)return;
+    t.phase=1;t.timer=0;t.triggered=true;t.baited=false;
+    fireChain(t,g);
+  }
+  t.timer+=dt;
+  if(t.phase===1){
+    if(d>outer+12)t.baited=true;
+    if(d>inner&&t.timer<(b.fuse??.32))return;
+    t.phase=2;t.timer=0;t.visible=true;t.lethal=true;
+    g.emitSfx(t.type==='offscreen_missile'?'laser':t.type==='drop_ceiling'?'crumble':'spike');
+  }
+  const missile=t.type==='offscreen_missile';
+  const u=Math.min(1,t.timer/(missile?.42:.24));
+  if(missile){
+    t.x=t.ox+112-192*u;t.y=floor-t.h;
+  }else{
+    t.x=t.ox-80;
+    t.y=t.oy+(floor-t.h-t.oy)*u;
+  }
+  if(t.timer+1e-8>=(missile?.48:.59)){
+    t.phase=3;t.timer=Math.max(.5,p.reload??1.7);
+    if(p.reload===0)t.active=false;
+    t.lethal=false;t.visible=false;t.x=t.ox;t.y=t.oy;
+  }
+}
+
 // === MODULE: src/traps/behaviors.js ===
 // V3.5 Deterministic runtime simulation for all 80 trap types, range-tracking helpers, passive zone pre-pass, and event chaining
 function rectsOverlap(a, b) {
@@ -5547,6 +5635,9 @@ function initTrapState(spec) {
   const def = TRAP_MAP[spec.type] || { solid: false, lethal: false };
   const p = spec.props || {};
   const propOnly=spec.type==='scare_pop'||spec.type==='trick_relay';
+  const bait=!!p.baitWindow&&['drop_ceiling','falling_spike','offscreen_missile'].includes(spec.type);
+  const router=spec.type==='trick_relay'&&RELAY_ACTIONS.some(k=>spec[k]||p[k]);
+  const counter=spec.onRetryCounter||p.onRetryCounter;
   return {
     id: spec.id,
     type: spec.type,
@@ -5560,10 +5651,10 @@ function initTrapState(spec) {
     oh: spec.h,
     vx: 0,
     vy: 0,
-    solid: !propOnly && (p.solid !== undefined ? p.solid : !!def.solid),
-    lethal: !propOnly && (p.lethal !== undefined ? p.lethal : !!def.lethal),
+    solid: !propOnly&&!bait && (p.solid !== undefined ? p.solid : !!def.solid),
+    lethal: !propOnly&&!bait&&spec.type!=='chain_spike' && (p.lethal !== undefined ? p.lethal : !!def.lethal),
     active: true,
-    visible: !['invisible_platform','chain_spike','hidden_spike'].includes(spec.type),
+    visible: !bait&&!['invisible_platform','chain_spike','hidden_spike'].includes(spec.type),
     triggered: false,
     outsmarted: false,
     phase: 0,
@@ -5576,6 +5667,10 @@ function initTrapState(spec) {
     props: { ...p },
     triggerId: spec.triggerId || null,
     chainTo: spec.type==='scare_pop'?null:spec.chainTo || null,
+    chain:spec.type==='scare_pop'?[]:dominoEdges(spec.chain),
+    router,bait,
+    routes:router?Object.fromEntries(RELAY_ACTIONS.map(k=>[k,spec[k]??p[k]])):null,
+    onRetryCounter:spec.type!=='scare_pop'&&counter?(counter===true?{}:counter):null,
     delay: spec.delay || 0,
     path: spec.path ? spec.path.map((pt) => ({ ...pt })) : null
   };
@@ -5594,7 +5689,7 @@ function triggerTrap(trap, engine) {
       trap.timer=.74;
       trap.props._startX=engine.player.x;
       trap.props._jump=false;
-      if(engine.scareQuiet>0||engine.narrator?.settings?.scares===false){
+      if((engine.scareQuiet>0&&!trap.props.doubleAct)||engine.narrator?.settings?.scares===false){
         trap.phase=2;trap.timer=0;
       }else{
         engine.scareQuiet=1.6;
@@ -5602,8 +5697,9 @@ function triggerTrap(trap, engine) {
         if(!engine.narrator?.settings?.reduceMotion && !engine.narrator?.settings?.antiFlash)engine.emitSfx('boo');
       }
     }else if(trap.type==='trick_relay'){
-      trap.timer=Math.max(.25,Math.min(4,Number(trap.props.fuse)||.55));
-      engine.emitSfx('relay');
+      trap.timer=trap.props.instant&&!trap.router?0:Math.max(.25,Math.min(4,Number(trap.props.fuse)||.55));
+      trap.startX=engine.player.x;trap.hesitation=0;
+      if(!trap.props.silent)engine.emitSfx('relay');
     }else if (trap.type === 'chain_spike' || trap.type === 'hidden_spike' || trap.type === 'jump_triggered_spike') {
       trap.visible = true;
       trap.lethal = true;
@@ -5637,13 +5733,18 @@ function triggerTrap(trap, engine) {
     }
   }
 }
-function fireChain(trap, engine) {
-  if (trap.chainTo && !trap.chained) {
-    trap.chained = true;
-    engine.chainCount++;
-    if(engine.chainCount===2)engine.emitNarrator('domino');
-    engine.fireTarget(trap.chainTo);
+function fireChain(trap,engine,override){
+  if(trap.chained||trap.type==='scare_pop')return;
+  const edges=override!==undefined?dominoEdges(override):
+    trap.chain?.length?trap.chain:dominoEdges(trap.chainTo);
+  if(!edges.length)return;
+  trap.chained=true;
+  for(const e of edges){
+    if(e.target===trap.id)continue;
+    if(!e.delay)dispatchDomino(engine,e.target);
+    else engine.dominoQueue.push({target:e.target,due:engine.dominoTime+e.delay});
   }
+  if(engine.dominoQueue.length>1)engine.dominoQueue.sort((a,b)=>a.due-b.due);
 }
 
 // V2 FIX: Evaluate passive zone modifiers BEFORE computing simDt so time_warp truly affects physics!
@@ -5663,11 +5764,13 @@ function evaluatePassiveZones(engine) {
   }
 }
 function updateTraps(engine, dt, rawInput = {}) {
+  tickDomino(engine,dt);
   engine.scareQuiet=Math.max(0,engine.scareQuiet-dt);
   const player = engine.player;
   const pBox = engine.getPlayerHitbox();
 
   for (const t of engine.traps) {
+    if(t.counterReady)retryCounter(engine,t,rawInput);
     if (t.delayTimer > 0) {
       t.delayTimer -= dt;
       if (t.delayTimer <= 0) {
@@ -5722,6 +5825,7 @@ function updateTraps(engine, dt, rawInput = {}) {
     }
 
     const wasTriggeredBeforeStep = t.triggered;
+    if(t.bait){tickBait(t,engine,dt);continue;}
     switch (t.type) {
       case 'scare_pop': {
         // A terminal effect. It cannot alter the player, terrain or another trap.
@@ -5741,6 +5845,12 @@ function updateTraps(engine, dt, rawInput = {}) {
       case 'trick_relay': {
         if(!t.triggered&&!p.linkOnly&&rectsOverlap(pBox,t))triggerTrap(t,engine);
         if(t.phase===1){
+          const response=relayDecision(t,engine,rawInput,dt);
+          if(response){
+            t.reaction=response;t.phase=2;t.timer=0;
+            fireChain(t,engine,t.routes[response]??(response==='onJump'?p.jumpTo:undefined));
+            break;
+          }
           if(p.jumpTo && rawInput.jumpPressed)p._jumped=true;
           t.timer-=dt;
           if(t.timer<=0){
@@ -6476,7 +6586,10 @@ function updateTraps(engine, dt, rawInput = {}) {
         break;
       }
 
-      case 'chain_spike': {
+        case 'chain_spike': {
+        if(t.triggered&&p.retract>0&&(t.timer-=dt)<=0){
+          t.visible=false;t.lethal=false;t.active=false;break;
+        }
         if (!t.triggered) {
           t.lethal = false;
           t.visible = false;
@@ -7355,7 +7468,7 @@ function updateTraps(engine, dt, rawInput = {}) {
     }
 
     // Repeat cycles are local. Never amplify prank traffic or sync lane timing.
-    if (!wasTriggeredBeforeStep && t.triggered && !t.sentThisLife && !p.highWire && !p.trip &&
+    if (!wasTriggeredBeforeStep && t.triggered && !t.sentThisLife && !p.highWire && !p.trip && !t.onRetryCounter &&
         t.type!=='scare_pop' && t.type!=='trick_relay' &&
         !engine._applyingRemoteTrap && engine.onTrapTrigger) {
       t.sentThisLife=true;
@@ -7364,7 +7477,7 @@ function updateTraps(engine, dt, rawInput = {}) {
   }
   // Propagate externally activated nodes without recursion. Each edge fires once.
   for(const t of engine.traps){
-    if(t.triggered && t.chainTo && !t.chained && t.type!=='trick_relay' && !t.props.contactStrip)fireChain(t,engine);
+    if(t.triggered && (t.chainTo||t.chain?.length) && !t.chained && t.type!=='trick_relay' && !t.props.contactStrip)fireChain(t,engine);
   }
 }
 
@@ -8096,10 +8209,10 @@ function storyPincers(lv){
   return pairs;
 }
 function passagePincers(rooms){
-  return rooms.filter(r=>'KSPWRBCHDGEQOZ'.includes(r.kind)).map(r=>{
+  return rooms.filter(r=>'KSPWRBCHDGEQOZ!'.includes(r.kind)).map(r=>{
     // Presses must leave a real opening before the back jaw arrives.
     const last=r.echo?r.echo+1.36:r.canopy||({P:1.89,W:2.09,R:1.96,B:2.18,C:2.29,Q:r.late?2.74:2,G:2.47}[r.kind]||0);
-    const delay=Math.max(2.3+r.flare*4,last/r.rate+1.04+r.flare);
+    const delay=r.kind==='!'?2.12+r.flare:Math.max(2.3+r.flare*4,last/r.rate+1.04+r.flare);
     return pincer(r.x,r.end-20,r.y,delay,(r.trick+r.mask+r.n)%3,r.n);
   });
 }
@@ -8210,6 +8323,8 @@ class GameEngine {
   }
 
   resetInternalState() {
+    this.dominoTime=0;
+    this.dominoQueue=[];
     this.pincers=[];
     this.scareCount=0;
     this.chainCount=0;
@@ -8307,6 +8422,9 @@ class GameEngine {
   cloneState() {
     const copy = new GameEngine({ lang: this.lang, extraMode: this.extraMode });
     copy.level = this.level;
+    copy.dominoTime=this.dominoTime;
+    copy.dominoQueue=this.dominoQueue.map(e=>({...e}));
+    copy.retryDeath=this.retryDeath?{...this.retryDeath}:null;
     copy.pincers=this.pincers.map(z=>({...z}));
     copy.scareCount=this.scareCount;
     copy.chainCount=this.chainCount;
@@ -8466,6 +8584,7 @@ class GameEngine {
     this.deathMarkers = [];
     this.levelDeathCount = 0;
     this.ghostReplayInputs = !levelData[SKYWAY]&&Array.isArray(ghostInputs) ? ghostInputs : [];
+    this.retryDeath=null;
     this.resetLevel();
     this.emitNarrator('level_enter', {
       chapter: levelData?.chapter || 1,
@@ -8519,6 +8638,14 @@ class GameEngine {
       h: lv.exit.h || 48
     };
     this.traps = (lv.traps || []).map((t) => initTrapState(t));
+    if(this.retryDeath&&!this._isGhost){
+      for(const t of this.traps){
+        const c=t.onRetryCounter;
+        if(c)t.counterReady=Math.hypot(this.retryDeath.x-(c.x??t.ox+t.w/2),
+          this.retryDeath.y-(c.y??t.oy))<=(c.radius??115);
+      }
+    }
+    this.retryDeath=null;
     this.triggers = (lv.triggers || []).map((tr) => ({ ...tr, fired: false }));
     this.exitLocked = !!this.sky || this.traps.some(
       (t) => t.type === 'true_key' || t.type === 'flee_item' || t.props?.unlockExit
@@ -8767,6 +8894,8 @@ class GameEngine {
     this.player.deathCause = cause;
     this.player.deathTimer = 0.28;
     this.lastDeathPos = { x: this.player.x, y: this.player.y };
+    this.retryDeath=cause==='team_wipe'?null:{x:this.player.x+10,y:this.player.y+13};
+    this.dominoQueue.length=0;
 
     // Record translucent death echo marker (capped at MAX_DEATH_MARKERS)
     if (!this._isGhost) {
@@ -9289,6 +9418,7 @@ class GameEngine {
                       : t.type === 'rebel_sign' ? 'rebel_sign'
                         : 'spike';
         this.killPlayer(cause);
+        if(t.onRetryCounter)this.retryDeath=null;
         return;
       }
     }
@@ -9390,6 +9520,50 @@ function scareAt(id,x,y,variant=0,linkOnly=false){
 }
 function relayAt(id,x,y,chainTo,fuse=.55,linkOnly=false){
   return {id,type:'trick_relay',x,y,w:60,h:24,chainTo,props:{fuse,linkOnly}};
+}
+function grudgeSpike(id,x,floor){
+  return {id,type:'chain_spike',x,y:floor-112,w:151,h:52,
+    props:{down:true,retract:.42},onRetryCounter:{x:x+82,y:floor-15,radius:121,range:82}};
+}
+function baitTrap(id,x,floor,type){
+  const missile=type==='offscreen_missile';
+  return {id,type,x,y:floor-(missile?24:190),w:missile?56:142,h:missile?24:40,
+    props:{reload:1.85,baitWindow:{floor,outer:76,inner:24,fuse:.34}}};
+}
+function reactionSet(tag,x,y,safe){
+  const plate=relayAt(tag+'plate',x+60,y-150,null,.86);
+  plate.h=150;plate.props.silent=true;
+  const items=[plate,scareAt(tag+'pass',x+150,y-74,1,true)];
+  const strikes={onJump:[34,116,190,58],onRetreat:[-4,32,74,32],
+    onStop:[40,33,110,33],onRush:[155,38,80,38]};
+  for(const key of RELAY_ACTIONS){
+    const [offset,top,w,h]=strikes[key],id=tag+key;
+    if(safe===key){plate.props[key]=tag+'pass';continue;}
+    plate.props[key]=id;
+    items.push({id,type:'chain_spike',x:x+offset,y:y-top,w,h,props:{down:key==='onJump',retract:.83}});
+  }
+  // Walking a few pixels repeatedly without committing isn't a fifth exit.
+  plate.chainTo=tag+'stall';
+  items.push({id:plate.chainTo,type:'chain_spike',x:x+8,y:y-34,w:200,h:34,props:{retract:.65}});
+  return items;
+}
+function dominoSet(tag,x,y,bluff){
+  const plate=relayAt(tag+'plate',x+39,y-158,null,.25);
+  plate.h=158;plate.props.silent=true;plate.props.instant=true;
+  const items=[plate];
+  const times=bluff?[0,.36,.66]:[.27,.99,1.86];
+  plate.chain=times.map((delay,i)=>{
+    const target=tag+i;
+    if(bluff&&i<2){
+      const mask=scareAt(target,x+73+i*99,y-87,i,true);
+      mask.props.doubleAct=true;items.push(mask);
+    }else{
+      const offset=bluff?237:[145,325,530][i];
+      items.push({id:target,type:'chain_spike',x:x+offset,y:y-29,w:40,h:29,props:{retract:1.15}});
+    }
+    return {target,delay};
+  });
+  return items;
 }
 function makeLevel(cfg) {
   const w = cfg.width || 32;
@@ -10888,6 +11062,14 @@ for(const lv of ALL_LEVELS){
     case '6-7': link('ch4','boo');add(scareAt('boo',685,348,1,true));break;
     case '6-9': add(scareAt('boo',993,398));break;
   }
+  if(['1-1','1-7','2-4','3-4','4-1','5-6','6-1'].includes(lv.id)){
+    const spike=lv.traps.find(t=>t.type==='hidden_spike');
+    if(spike){
+      const counter=grudgeSpike('retort',spike.x-126,spike.y+spike.h);
+      counter.onRetryCounter.range=48;
+      add(counter);
+    }
+  }
   lv[PINCERS]=storyPincers(lv);
 }
 
@@ -11347,27 +11529,27 @@ const MIDWAY=Symbol('midway');
 const MID_BOOK=[['磚縫之間','Hairline Cracks'],['盲區劇場','Blind Theatre'],['機關謝幕','Curtain Call']];
 const MID_ROUTES=[
   ['磚縫會呼吸','Breathing Bricks','FK.MUF|PNTMLF','1b 3e 7h 11l'],
-  ['回程車票','Return Ticket','TRU.F|RNDKHS','0s 1h 4j 7b 10r'],
-  ['屋頂的邀請','Roof Party','IUTM.JF|SNIHU','0l 3r 5d 8b'],
+  ['回程車票','Return Ticket','TRU~F|RNDKHS','0s 1h 4j 7b 10r'],
+  ['屋頂的邀請','Roof Party','IUTM~JF|SNIHU','0l 3r 5d 8b'],
   ['第二聲才算','Second Click','WOFDS|.IKCNEP','1r 2j 6s 8h 10e'],
-  ['布幕後面','Behind the Drapes','RFUMCTD|IN.KSF','0h 3e 5b 9l 12d'],
-  ['隧道視差','Tunnel Parallax','LSNTF|P.UTMDNR','0j 3s 6e 9r 11b'],
-  ['被偷走的影子','Stolen Shadow','DFRU.OSH|WNMFE','0d 2h 4e 6l 11b'],
-  ['門後還有門','Door after Door','?MK.?N|SFUTE<W','0s 4b 7l 9r 11e'],
-  ['倒帶工廠','Rewind Works','RUFDRK|.NPRLOWE','0h 3l 7d 9b 11r 13e'],
-  ['左右為難','Between Teeth','DSIUR.WPF|KJNDHE','0j 3b 5s 7h 11r 14d'],
-  ['最後一個破綻','The Last Tell','PFM.UDR|STIKOBNWE','0e 2b 4l 8r 11s 14h'],
-  ['謝幕也別信','Never Trust the Bow','EMDUWRF|KST<PNDSRWKFE','1d 4h 6j 10e 12b 15r 18l']
+  ['布幕後面','Behind the Drapes','RFUMCTD|INjKSF','0h 3e 5b 9l 12d'],
+  ['隧道視差','Tunnel Parallax','LSNTF|PhUTMDNR','0j 3s 6e 9r 11b'],
+  ['被偷走的影子','Stolen Shadow','DFRU!OSK|WNMFE','0d 2h 4e 6l 11b'],
+  ['門後還有門','Door after Door','?MK.?N|SFUT*<W','0s 4b 7l 9r 13e'],
+  ['倒帶工廠','Rewind Works','RUFDRK|tNPRLOWE','0h 3l 7d 9b 11r 13e'],
+  ['左右為難','Between Teeth','DSIURrWPF|KJNDHE','0j 3b 5s 7h 11r 14d'],
+  ['最後一個破綻','The Last Tell','PFM!UDR|STI=OBNWE','0e 2b 4l 8r 11s 14h'],
+  ['謝幕也別信','Never Trust the Bow','EMDUWRF|KST<PNDS*WKFE','1d 4h 6j 10e 12b 15r 18l']
 ];
 const midId=i=>'M'+(1+Math.floor(i/4))+'-'+(1+i%4);
 const LONG_BOOK=[['風塔渡口','Windward Crossing'],['雨幕鐘樓','Bells in the Rain'],['極夜列車','Midnight Express']];
 const LONG_ROUTES=[
-  ['遠岸的信號','The Far Signal','VUFK.VNT|UKVIMVNFDU|.VKSNFV','0j 3b 4e 9l 11r 15s 20d 22b','浮島與逆向路標','Islands & false arrows'],
-  ['借來的橋','Borrowed Bridge','YMTFYR|DN.YFMSKYUNT|YIMFYRKU','0b 2s 5h 8e 11l 15r 20d 23j','雙層斷橋','Split-level bridges'],
-  ['雨落三次','Third Raindrop','NQIFDQ.SNQU|QTMRQFU|.SQNHFQUTQD','1h 4j 6e 10b 14s 20r 23l 25d','水鏡與逆流','Mirror drains'],
-  ['背面的鐘聲','After the Bell','GATJNGCFN|AJGWN<TNGJNC|GAFNGWJNC','0h 1e 4b 7j 10s 15d 18r 23h 25l','升降鐘樓與齒輪','Clockwork lifts'],
-  ['未停靠的月台','Passing Station','XTHUFXR.MKXN|SBXFTKHX|.UXRNBXTKSDHX','0h 3l 5s 7d 10r 13b 18e 22j 26h 31b','列車進站與車頂','Arriving trains'],
-  ['只剩一站','One Last Stop','EZUKD.RNFZCE|ZFSBUZTHWNR|<DZKRCBEZWFDS','0e 3l 5s 9r 11b 14j 18d 21h 25e 28b 33r','假終點與追鋸','False exits & pursuit']
+  ['遠岸的信號','The Far Signal','VUFKrVNT|UKVIMVNFDU|.VKSNFV','0j 3b 4e 9l 11r 15s 20d 22b','浮島與逆向路標','Islands & false arrows'],
+  ['借來的橋','Borrowed Bridge','YMTFYR|DN!YFMSKYUNT|YIMFYRKU','0b 2s 5h 8e 11l 15r 20d 23j','雙層斷橋','Split-level bridges'],
+  ['雨落三次','Third Raindrop','NQIFDQ.SNQU|QTMRQFU|hSQNHFQUTQD','1h 4j 6e 10b 14s 20r 23l 25d','水鏡與逆流','Mirror drains'],
+  ['背面的鐘聲','After the Bell','GATJNGCFN|AJGWN<TNGJNC|GAFNGWjNC','0h 1e 4b 7j 10s 15d 18r 23h 25l','升降鐘樓與齒輪','Clockwork lifts'],
+  ['未停靠的月台','Passing Station','XTHUFXR!MKXN|SBXFTKHX|=UXRNBXTKSDHX','0h 3l 5s 7d 10r 13b 18e 22j 26h 31b','列車進站與車頂','Arriving trains'],
+  ['只剩一站','One Last Stop','EZUKD*RNFZCE|ZFSBUZTHWNR|<DZK!CBEZWFDS','0e 3l 7s 9r 11b 14j 18d 21h 25e 28b 33r','假終點與追鋸','False exits & pursuit']
 ];
 const LONG_TIPS=[
   ['風向標不一定指向落腳處，先看浮島的邊緣。','Trust the island edges, not the arrows.'],
@@ -11392,7 +11574,7 @@ function midStage(i,long=false){
   let floor=16,col=6;
   for(let n=0;n<score.length;n++){
     const kind=score[n],dice=s=>passageDice(i+(long?12:0),n,s);
-    const lead=Math.floor(dice(1)*4),wide={Y:25,X:17,A:15,Z:17,L:16,'.':6}[kind];
+    const lead=Math.floor(dice(1)*4),wide={Y:25,X:17,A:15,Z:17,L:16,'.':6,'~':7,'=':23,'!':15,'*':14}[kind];
     const span=kind==='|'?13:(wide||('UTNIMFV'.includes(kind)?10:12))+lead+Math.floor(dice(2)*5);
     const start=col*30,x=start+lead*30,y=floor*30,end=start+span*30;
     const rise=kind==='A'?-4:kind==='U'?-2:kind==='N'?2:0;
@@ -11404,7 +11586,7 @@ function midStage(i,long=false){
     if(kind==='|'){stops.push({x:start+180,y});continue;}
     floor+=rise;
     const veil=!open&&kind!=='A'&&dice(5)<[.24,.55,.41][pack];
-    const sends=!!score[n+1]&&!'|.YAXZ'.includes(score[n+1])&&
+    const sends=!!score[n+1]&&!'|.YAXZ!*=jhtr'.includes(score[n+1])&&
       ((i===0&&!long&&n===0)||('FIUNBH'.includes(kind)&&dice(6)<.73));
     // Deal distinct outcomes to successive copies of the same prop.
     // This is an occurrence within the map, never a count of player deaths.
@@ -11434,6 +11616,28 @@ function midStage(i,long=false){
       r.deck=traps.length;
       traps.push({id:'ride'+n,type:'invisible_platform',x:x+(kind==='X'?150:90),y,
         w:kind==='X'?240:210,h:24,props:{solid:kind==='A',passageDeck:true}});
+    }
+    const tag='act'+n+'_';
+    if('jhtr'.includes(kind)){
+      r.safeReaction={j:'onJump',h:'onStop',t:'onRetreat',r:'onRush'}[kind];
+      r.act=traps.length;
+      traps.push(...reactionSet(tag,x,y,r.safeReaction));
+    }
+    if('*=~'.includes(kind)){
+      r.act=traps.length;
+      const set=dominoSet(tag,x,y,kind!=='=');
+      if(kind==='~'){set[0].chain.pop();set.pop();}
+      traps.push(...set);
+    }
+    if(kind==='!'){
+      r.act=traps.length;
+      const type=long?({1:'falling_spike',4:'offscreen_missile',5:'drop_ceiling'})[i]:
+        i===6?'drop_ceiling':'falling_spike';
+      traps.push(baitTrap(tag+'bait',x+212,y,type));
+    }
+    if((kind==='E'||kind==='K'||kind==='W')&&!rooms.some(o=>o.grudge!=null)){
+      r.grudge=traps.length;
+      traps.push(grudgeSpike(tag+'memory',x+40,y));
     }
     const cue=events.get(n);
     if(cue){
@@ -11625,6 +11829,9 @@ function stepMid(g,dt,input){
     // The previous panel can latch a wire, not spend it off screen.
     if(r.primed&&inside&&d>=39){
       r.primed=false;r.signal=dt;r.snap=false;
+      // Don't charge the unavoidable receiver hold against a closing press.
+      const sweep=g.pincers.find(z=>z.front===r.n);
+      if(sweep&&r.wire===0&&!sweep.credited){sweep.delay+=r.flare+.81;sweep.credited=true;}
     }
     if(r.signal){
       const before=r.signal;r.signal+=dt;
@@ -14125,7 +14332,7 @@ class GameRenderer {
 
     // Offscreen Missile / Homing Spike Edge Warnings (unified left/right telegraph + flight chevron)
     for (const t of engine.traps) {
-      if (!t.active || !t.triggered) continue;
+      if (!t.active || !t.triggered || t.bait) continue;
       if (t.type !== 'offscreen_missile' && t.type !== 'homing_spike') continue;
       const sx = (t.x - engine.cameraX) * zoom;
       const isTelegraphing = t.type === 'offscreen_missile' && t.timer > 0;
@@ -14936,6 +15143,7 @@ class GameRenderer {
           ctx.restore();break;
         }
         case 'trick_relay': {
+          if(t.props.silent)break;
           ctx.fillStyle='#221d2b';ctx.fillRect(t.x,t.y+t.h-10,t.w,10);
           ctx.fillStyle=t.phase===2?'#a8adb5':t.props._jumped?'#f43f5e':t.phase===1?'#ff7344':'#ffd75d';
           ctx.fillRect(t.x+3,t.y+t.h-8,t.w-6,4);
@@ -15070,6 +15278,11 @@ class GameRenderer {
         case 'chain_spike':
         case 'fake_spike':
         case 'zombie_trap': {
+          if(t.props.down){
+            ctx.save();ctx.translate(0,2*t.y+t.h);ctx.scale(1,-1);
+            this._drawSpikeSet(ctx,t.x,t.y,t.w,t.h,'#fda4af','#be123c');
+            ctx.restore();break;
+          }
           const muted = t.type === 'zombie_trap' && !t.triggered;
           this._drawSpikeSet(
             ctx, t.x, t.y, t.w, t.h,
@@ -15080,6 +15293,12 @@ class GameRenderer {
         }
         case 'falling_spike': {
           if((t.props.ambush||t.props.range===0)&&!t.triggered)break;
+          if(t.bait){
+            ctx.fillStyle='#33243f';ctx.fillRect(t.x,t.y,t.w,9);
+            ctx.save();ctx.translate(0,2*t.y+t.h+7);ctx.scale(1,-1);
+            this._drawSpikeSet(ctx,t.x,t.y+7,t.w,t.h-7,'#d4f7ff','#246392');
+            ctx.restore();break;
+          }
           ctx.beginPath();
           ctx.moveTo(t.x, t.y);
           ctx.lineTo(t.x + t.w, t.y);
@@ -15810,7 +16029,18 @@ class GameRenderer {
 
 // === MODULE: src/editor/editor.js ===
 // V2 Production-Grade Local Level Editor: Multi-select, Copy/Paste, Property Inspector, Layers, Map Resize, Presets, Thumbnail & Full Validator
+const newComboTag=()=> 'act_'+Math.random().toString(36).slice(2,9)+'_';
 const EDITOR_PRESETS = [
+  {id:'three_beat',nameZh:'三段落點刺',nameEn:'Three landing spikes',
+    build:(x,y)=>dominoSet(newComboTag(),x,y+30,false)},
+  {id:'double_bluff',nameZh:'兩假一真',nameEn:'Double bluff',
+    build:(x,y)=>dominoSet(newComboTag(),x,y+30,true)},
+  {id:'four_ways',nameZh:'四態分岔',nameEn:'Four reactions',
+    build:(x,y)=>reactionSet(newComboTag(),x,y+30,'onRetreat')},
+  {id:'bait_window',nameZh:'騙招壓牆',nameEn:'Bait the press',
+    build:(x,y)=>[baitTrap(newComboTag()+'press',x+120,y+30,'drop_ceiling')]},
+  {id:'counter_jump',nameZh:'跨命反跳刺',nameEn:'Retry counter',
+    build:(x,y)=>[grudgeSpike(newComboTag()+'revenge',x,y+30)]},
   {id:'jump_fork',nameZh:'分岔：跳出落刺，不跳鬼臉',nameEn:'Jump: drop / stay: mask',
     build:(x,y)=>{
       const tag='fork_'+Math.random().toString(36).slice(2,9);
@@ -15966,6 +16196,28 @@ function quickSolvabilityCheck(level, maxNodes = 520) {
     return false;
   }
 }
+function editorLinks(t){
+  const refs=[t.chainTo,t.props?.jumpTo,t.onRetryCounter?.target];
+  for(const key of RELAY_ACTIONS)refs.push(t[key]??t.props?.[key]);
+  return [...dominoEdges(t.chain),...refs.flatMap(dominoEdges)];
+}
+function shiftCombo(t,dx,dy){
+  t.x+=dx;t.y+=dy;
+  if(t.props?.baitWindow?.floor!=null)t.props.baitWindow.floor+=dy;
+  if(t.onRetryCounter?.x!=null)t.onRetryCounter.x+=dx;
+  if(t.onRetryCounter?.y!=null)t.onRetryCounter.y+=dy;
+}
+function remapCombo(t,ids){
+  const map=v=>ids.has(v)?ids.get(v):v;
+  const change=v=>Array.isArray(v)?v.map(e=>({...e,target:map(e.target)})).filter(e=>e.target):map(v);
+  if(t.chainTo)t.chainTo=map(t.chainTo);
+  if(t.chain)t.chain=change(t.chain);
+  if(t.onRetryCounter?.target)t.onRetryCounter.target=map(t.onRetryCounter.target);
+  for(const key of [...RELAY_ACTIONS,'jumpTo']){
+    if(t[key])t[key]=change(t[key]);
+    if(t.props?.[key])t.props[key]=change(t.props[key]);
+  }
+}
 function validateLevel(level, runSolvability = false) {
   const errors = [];
   const warnings = [];
@@ -16002,7 +16254,11 @@ function validateLevel(level, runSolvability = false) {
 
   const ids = new Set((level.traps || []).map((t) => t.id));
   for (const t of level.traps || []) {
-    if (t.chainTo && (!ids.has(t.chainTo) || t.chainTo === t.id)) {
+    if(t.chain!=null&&(!Array.isArray(t.chain)||dominoEdges(t.chain).length!==t.chain.length||
+      new Set(t.chain.map(e=>e.target)).size!==t.chain.length)){
+      errors.push('valBadChain');continue;
+    }
+    if (editorLinks(t).some(e=>!ids.has(e.target)||e.target===t.id)) {
       warnings.push('valBadChain');
       break;
     }
@@ -16116,10 +16372,12 @@ class LevelEditor {
     if (!this.clipboard.length) return false;
     this._snapshot();
     const pasted = [];
+    const mapping=new Map(this.clipboard.map(item=>[item.id,newComboTag()+'copy']));
     for (const item of this.clipboard) {
       const clone = JSON.parse(JSON.stringify(item));
-      clone.id = 't_' + Math.random().toString(36).slice(2, 7);
-      clone.x = Math.min((this.level.width - 2) * TILE_SIZE, clone.x + TILE_SIZE);
+      clone.id=mapping.get(item.id);
+      remapCombo(clone,mapping);
+      shiftCombo(clone,Math.min(TILE_SIZE,this.level.width*TILE_SIZE-clone.x-clone.w),0);
       this.level.traps.push(clone);
       pasted.push(clone);
     }
@@ -16143,6 +16401,8 @@ class LevelEditor {
     this._snapshot();
     const rem = new Set(this.selectedObjs.map((o) => o.id));
     this.level.traps = this.level.traps.filter((t) => !rem.has(t.id));
+    const removed=new Map([...rem].map(id=>[id,null]));
+    for(const t of this.level.traps)remapCombo(t,removed);
     this.selectedObjs = [];
     this.onChange();
     this.render();
@@ -16156,8 +16416,8 @@ class LevelEditor {
     const minX=Math.min(...objs.map(o=>o.x)),maxX=Math.max(...objs.map(o=>o.x+o.w));
     const minY=Math.min(...objs.map(o=>o.y)),maxY=Math.max(...objs.map(o=>o.y+o.h));
     for(const o of objs){
-      o.x+=Math.max(-minX,Math.min(0,this.level.width*30-maxX));
-      o.y+=Math.max(-minY,Math.min(0,this.level.height*30-maxY));
+      shiftCombo(o,Math.max(-minX,Math.min(0,this.level.width*30-maxX)),
+        Math.max(-minY,Math.min(0,this.level.height*30-maxY)));
     }
     this.selectedTrigger=null;
     this.level.traps.push(...objs);
@@ -16191,7 +16451,24 @@ class LevelEditor {
     if (!obj) return;
     if (typeof val === 'number' && !Number.isFinite(val)) return;
     this._snapshot();
-    if (key === 'delay') {
+    if(/^beat[0-2](Target|Delay)$/.test(key)){
+      const idx=Number(key[4]),beats=dominoEdges(obj.chain);
+      const edge=beats[idx]||{target:'',delay:Math.round(idx*30)/100};
+      if(key.endsWith('Target'))edge.target=String(val);
+      else edge.delay=Math.max(0,Math.min(10,Number(val)||0));
+      beats[idx]=edge;
+      obj.chain=beats.filter(e=>e?.target);
+    }else if(RELAY_ACTIONS.includes(key)){
+      obj.props||={};delete obj[key];obj.props[key]=String(val||'');
+      if(key==='onJump')delete obj.props.jumpTo;
+    }else if(key==='onRetryCounter'){
+      if(val)obj.onRetryCounter={radius:115,range:78};
+      else delete obj.onRetryCounter;
+    }else if(key==='baitWindow'){
+      obj.props||={};
+      if(val)obj.props.baitWindow={floor:obj.y+obj.h+(obj.type==='offscreen_missile'?0:150),outer:76,inner:24,fuse:.34};
+      else delete obj.props.baitWindow;
+    }else if(key==='delay') {
       obj.delay = Number(val) || 0;
     } else if (key === 'w' || key === 'h') {
       obj[key] = Math.max(8, Number(val) || 30);
@@ -16201,7 +16478,7 @@ class LevelEditor {
       obj.props = obj.props || {};
       if (key === 'textZh' || key === 'textEn' || key === 'breakId' || key === 'removeId' || key==='jumpTo') {
         obj.props[key] = String(val ?? '');
-      } else if (key === 'unlockExit' || key === 'flipGravity' || key === 'explode' || key==='linkOnly') {
+      } else if (key === 'unlockExit' || key === 'flipGravity' || key === 'explode' || key==='linkOnly'||key==='instant') {
         obj.props[key] = !!val;
       } else {
         obj.props[key] = Number(val) || 0;
@@ -16462,8 +16739,7 @@ class LevelEditor {
       if(!this.moved)this._snapshot();
       this.moved=true;this.dragOrigin={tx,ty};
       for (const o of this.selectedObjs) {
-        o.x += dx;
-        o.y += dy;
+        shiftCombo(o,dx,dy);
         for(const pt of o.path||[]){pt.x+=dx;pt.y+=dy;}
       }
       this.render();
@@ -16577,7 +16853,7 @@ class LevelEditor {
 
     // Traps layer
     if (this.layers.traps) {
-      for (const t of this.level.traps) {
+      for (const [trapIndex,t] of this.level.traps.entries()) {
         const def = TRAP_MAP[t.type];
         ctx.fillStyle = def ? def.color : '#f43f5e';
         ctx.globalAlpha = 0.85;
@@ -16590,7 +16866,13 @@ class LevelEditor {
           ctx.save();
           ctx.strokeStyle = '#67e8f9';
           ctx.setLineDash([5,4]);
-          if (p.range > 0 && ['homing_spike','flee_item','flee_exit','exit_to_start'].includes(t.type)) {
+          if(p.baitWindow){
+            const b=p.baitWindow;
+            for(const [dist,color] of [[b.outer,'#67e8f9'],[b.inner,'#ff715d']]){
+              ctx.strokeStyle=color;
+              ctx.strokeRect(t.x-dist,b.floor-128,dist,128);
+            }
+          }else if (p.range > 0 && ['homing_spike','flee_item','flee_exit','exit_to_start'].includes(t.type)) {
             ctx.beginPath(); ctx.arc(x,y,p.range,0,Math.PI*2);ctx.stroke();
           } else if (p.range > 0 && ['falling_spike','drop_ceiling'].includes(t.type)) {
             ctx.strokeRect(x-p.range,t.y,p.range*2,worldH-t.y);
@@ -16609,10 +16891,10 @@ class LevelEditor {
         ctx.lineWidth = 1;
         ctx.fillStyle = '#fff';
         ctx.font = '9px monospace';
-        ctx.fillText(t.type.slice(0, 8), t.x + 2, t.y + 11);
+        ctx.fillText((trapIndex+1)+' '+t.type.slice(0, 8), t.x + 2, t.y + 11);
 
-        if (this.layers.chains && t.chainTo) {
-          const target = this.level.traps.find((x) => x.id === t.chainTo);
+        if (this.layers.chains)for(const edge of editorLinks(t)) {
+          const target = this.level.traps.find((x) => x.id === edge.target);
           if (target) {
             ctx.strokeStyle = '#facc15';
             ctx.lineWidth = 2;
@@ -16620,6 +16902,10 @@ class LevelEditor {
             ctx.moveTo(t.x + t.w / 2, t.y + t.h / 2);
             ctx.lineTo(target.x + target.w / 2, target.y + target.h / 2);
             ctx.stroke();
+            if(edge.delay){
+              ctx.fillStyle='#ffe796';ctx.font='bold 11px monospace';
+              ctx.fillText(edge.delay+'s',target.x,target.y-4);
+            }
             ctx.lineWidth = 1;
           }
         }
@@ -17185,7 +17471,7 @@ class TrustNothingApp {
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
             <div class="tn-menu-brand">
-              <div class="tn-badge">V4.8.0 • 118 STAGES + 2.5D • 6 BOSSES • ∞</div>
+              <div class="tn-badge">V4.9.0 • 118 STAGES + 2.5D • 6 BOSSES • ∞</div>
               <div class="tn-logo-row">
                 <canvas id="arcade-miner" class="tn-arcade-art" width="18" height="18" aria-hidden="true"></canvas>
                 <h1 id="menu-title" class="tn-title"></h1>
@@ -17778,7 +18064,7 @@ class TrustNothingApp {
       g.fillStyle=pal.tileMain;g.fillRect(0,555,1200,75);
       g.fillStyle=pal.tileTop;g.fillRect(0,555,1200,12);
       g.fillStyle='rgba(248,250,252,0.88)';g.font='bold 20px monospace';
-      g.fillText('TRUST NOTHING V4.8.0  ·  liu11-21.github.io/trust-nothing',60,602,1080);
+      g.fillText('TRUST NOTHING V4.9.0  ·  liu11-21.github.io/trust-nothing',60,602,1080);
       if(cart)g.drawImage(this.root.querySelector('#arcade-miner'),896,205,216,216);
       else this.renderer._drawPipo(g,904,252,1,1,'run1',9,1,1,0,this.save.data.settings.skin||false);
       const link=document.createElement('a');
@@ -18894,20 +19180,41 @@ class TrustNothingApp {
     }
 
     const p = obj.props || {};
-    const chainOpts = ['', ...this.editor.level.traps.filter((t) => t.id !== obj.id).map((t) => t.id)]
-      .map((id) => `<option value="${id}" ${obj.chainTo === id ? 'selected' : ''}>${id || '(none)'}</option>`).join('');
+    const zh=this.lang()==='zh-TW';
+    const options=this.editor.level.traps.map((t,i)=>({t,i})).filter(({t})=>t!==obj);
+    const choices=selected=>{
+      const empty='<option value="">'+(zh?'未指定':'None')+'</option>';
+      return empty+options.map(({t,i})=>{
+        const id=String(t.id).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;');
+        const name=TRAP_MAP[t.type]?.[zh?'nameZh':'nameEn']||'';
+        return `<option value="${id}" ${selected===t.id?'selected':''}>${i+1} · ${name} (${id})</option>`;
+      }).join('');
+    };
+    const chainOpts=choices(obj.chainTo);
     const extras = [];
+    if(obj.type!=='scare_pop'){
+      extras.push('<div class="tn-insp-wide">'+(zh?'時序骨牌 · 從啟動起算，優先於單一連鎖':'Timed chain · seconds from release, replaces single link')+'</div>');
+      const beats=dominoEdges(obj.chain);
+      for(let i=0;i<Math.min(3,beats.length+1);i++){
+        extras.push(`<label>${zh?'目標':'Target'} ${i+1}<select data-prop="beat${i}Target">${choices(beats[i]?.target)}</select></label>`,
+          `<label>${zh?'第幾秒':'At second'}<input type="number" min="0" max="10" step=".01" data-prop="beat${i}Delay" value="${beats[i]?.delay??i*.3}" ${beats[i]?'':'disabled'}></label>`);
+      }
+    }
     if(obj.type==='scare_pop'){
       const zh=this.lang()==='zh-TW';
       extras.push(`<label>${zh?'驚嚇造型':'Scare'}<select data-prop="variant">${(zh?['鬼臉','蝙蝠群','假尖牙']:['Mask','Bats','Jaws']).map((n,i)=>'<option value="'+i+'" '+((p.variant||0)===i?'selected':'')+'>'+n+'</option>').join('')}</select></label>`);
     }
     if(obj.type==='trick_relay')extras.push(`<label>${this.lang()==='zh-TW'?'接力秒數':'Fuse (s)'}<input type="number" min=".25" max="4" step=".05" data-prop="fuse" value="${p.fuse??.55}"></label>`);
     if(obj.type==='trick_relay'){
-      const options=['',...this.editor.level.traps.filter(t=>t.id!==obj.id).map(t=>t.id)];
-      extras.push(`<label>${this.lang()==='zh-TW'?'倒數時按跳改連':'On jump'}<select data-prop="jumpTo">${options.map(id=>`<option value="${id}" ${p.jumpTo===id?'selected':''}>${id||'(none)'}</option>`).join('')}</select></label>`);
+      const labels=zh?['起跳','左退','停步 > 0.35 秒','向前衝']:['Jump','Retreat','Stop > 0.35 s','Rush'];
+      RELAY_ACTIONS.forEach((key,i)=>extras.push(`<label>${labels[i]}<select data-prop="${key}">${choices(obj[key]||p[key]||(i===0?p.jumpTo:''))}</select></label>`));
+      extras.push(`<label class="tn-insp-check"><input type="checkbox" data-prop="instant" ${p.instant?'checked':''}>${zh?'直接啟動（無分岔時）':'Instant without branches'}</label>`);
     }
+    if(obj.type==='chain_spike')extras.push(`<label class="tn-insp-check"><input type="checkbox" data-prop="onRetryCounter" ${obj.onRetryCounter?'checked':''}>${zh?'記仇：下條命反跳':'Counter retry jump'}</label>`);
+    if(['offscreen_missile','falling_spike','drop_ceiling'].includes(obj.type))
+      extras.push(`<label class="tn-insp-check"><input type="checkbox" data-prop="baitWindow" ${p.baitWindow?'checked':''}>${zh?'雙圈騙招':'Bait window'}</label>`);
     if(['scare_pop','trick_relay'].includes(obj.type))extras.push(`<label class="tn-insp-check"><input type="checkbox" data-prop="linkOnly" ${p.linkOnly?'checked':''}>${this.lang()==='zh-TW'?'僅連動啟動':'Chain only'}</label>`);
-    if(['offscreen_missile','falling_spike','jump_triggered_spike'].includes(obj.type)){
+    if(['offscreen_missile','falling_spike','jump_triggered_spike'].includes(obj.type)||obj.type==='drop_ceiling'&&p.baitWindow){
       const key=obj.type==='jump_triggered_spike'?'retract':'reload';
       extras.push(`<label>${this.lang()==='zh-TW'?'再觸發秒數（0 關）':'Rearm s (0 off)'}<input type="number" min="0" step="0.1" data-prop="${key}" value="${p[key]||0}"></label>`);
     }

@@ -986,7 +986,7 @@ class GameRenderer {
 
     // Offscreen Missile / Homing Spike Edge Warnings (unified left/right telegraph + flight chevron)
     for (const t of engine.traps) {
-      if (!t.active || !t.triggered) continue;
+      if (!t.active || !t.triggered || t.bait) continue;
       if (t.type !== 'offscreen_missile' && t.type !== 'homing_spike') continue;
       const sx = (t.x - engine.cameraX) * zoom;
       const isTelegraphing = t.type === 'offscreen_missile' && t.timer > 0;
@@ -1797,6 +1797,7 @@ class GameRenderer {
           ctx.restore();break;
         }
         case 'trick_relay': {
+          if(t.props.silent)break;
           ctx.fillStyle='#221d2b';ctx.fillRect(t.x,t.y+t.h-10,t.w,10);
           ctx.fillStyle=t.phase===2?'#a8adb5':t.props._jumped?'#f43f5e':t.phase===1?'#ff7344':'#ffd75d';
           ctx.fillRect(t.x+3,t.y+t.h-8,t.w-6,4);
@@ -1931,6 +1932,11 @@ class GameRenderer {
         case 'chain_spike':
         case 'fake_spike':
         case 'zombie_trap': {
+          if(t.props.down){
+            ctx.save();ctx.translate(0,2*t.y+t.h);ctx.scale(1,-1);
+            this._drawSpikeSet(ctx,t.x,t.y,t.w,t.h,'#fda4af','#be123c');
+            ctx.restore();break;
+          }
           const muted = t.type === 'zombie_trap' && !t.triggered;
           this._drawSpikeSet(
             ctx, t.x, t.y, t.w, t.h,
@@ -1941,6 +1947,12 @@ class GameRenderer {
         }
         case 'falling_spike': {
           if((t.props.ambush||t.props.range===0)&&!t.triggered)break;
+          if(t.bait){
+            ctx.fillStyle='#33243f';ctx.fillRect(t.x,t.y,t.w,9);
+            ctx.save();ctx.translate(0,2*t.y+t.h+7);ctx.scale(1,-1);
+            this._drawSpikeSet(ctx,t.x,t.y+7,t.w,t.h-7,'#d4f7ff','#246392');
+            ctx.restore();break;
+          }
           ctx.beginPath();
           ctx.moveTo(t.x, t.y);
           ctx.lineTo(t.x + t.w, t.y);

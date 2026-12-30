@@ -13,6 +13,7 @@ export const MODULE_ORDER = [
   'src/audio/soundEngine.js',
   'src/narrator/narrator.js',
   'src/traps/registry.js',
+  'src/traps/domino.js',
   'src/traps/behaviors.js',
   'src/net/multiplayer.js',
   'src/physics/fronts.js',

@@ -52,6 +52,8 @@ class GameEngine {
   }
 
   resetInternalState() {
+    this.dominoTime=0;
+    this.dominoQueue=[];
     this.pincers=[];
     this.scareCount=0;
     this.chainCount=0;
@@ -149,6 +151,9 @@ class GameEngine {
   cloneState() {
     const copy = new GameEngine({ lang: this.lang, extraMode: this.extraMode });
     copy.level = this.level;
+    copy.dominoTime=this.dominoTime;
+    copy.dominoQueue=this.dominoQueue.map(e=>({...e}));
+    copy.retryDeath=this.retryDeath?{...this.retryDeath}:null;
     copy.pincers=this.pincers.map(z=>({...z}));
     copy.scareCount=this.scareCount;
     copy.chainCount=this.chainCount;
@@ -308,6 +313,7 @@ class GameEngine {
     this.deathMarkers = [];
     this.levelDeathCount = 0;
     this.ghostReplayInputs = !levelData[SKYWAY]&&Array.isArray(ghostInputs) ? ghostInputs : [];
+    this.retryDeath=null;
     this.resetLevel();
     this.emitNarrator('level_enter', {
       chapter: levelData?.chapter || 1,
@@ -361,6 +367,14 @@ class GameEngine {
       h: lv.exit.h || 48
     };
     this.traps = (lv.traps || []).map((t) => initTrapState(t));
+    if(this.retryDeath&&!this._isGhost){
+      for(const t of this.traps){
+        const c=t.onRetryCounter;
+        if(c)t.counterReady=Math.hypot(this.retryDeath.x-(c.x??t.ox+t.w/2),
+          this.retryDeath.y-(c.y??t.oy))<=(c.radius??115);
+      }
+    }
+    this.retryDeath=null;
     this.triggers = (lv.triggers || []).map((tr) => ({ ...tr, fired: false }));
     this.exitLocked = !!this.sky || this.traps.some(
       (t) => t.type === 'true_key' || t.type === 'flee_item' || t.props?.unlockExit
@@ -609,6 +623,8 @@ class GameEngine {
     this.player.deathCause = cause;
     this.player.deathTimer = 0.28;
     this.lastDeathPos = { x: this.player.x, y: this.player.y };
+    this.retryDeath=cause==='team_wipe'?null:{x:this.player.x+10,y:this.player.y+13};
+    this.dominoQueue.length=0;
 
     // Record translucent death echo marker (capped at MAX_DEATH_MARKERS)
     if (!this._isGhost) {
@@ -1131,6 +1147,7 @@ class GameEngine {
                       : t.type === 'rebel_sign' ? 'rebel_sign'
                         : 'spike';
         this.killPlayer(cause);
+        if(t.onRetryCounter)this.retryDeath=null;
         return;
       }
     }

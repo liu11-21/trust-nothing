@@ -6,27 +6,27 @@ const MIDWAY=Symbol('midway');
 const MID_BOOK=[['磚縫之間','Hairline Cracks'],['盲區劇場','Blind Theatre'],['機關謝幕','Curtain Call']];
 const MID_ROUTES=[
   ['磚縫會呼吸','Breathing Bricks','FK.MUF|PNTMLF','1b 3e 7h 11l'],
-  ['回程車票','Return Ticket','TRU.F|RNDKHS','0s 1h 4j 7b 10r'],
-  ['屋頂的邀請','Roof Party','IUTM.JF|SNIHU','0l 3r 5d 8b'],
+  ['回程車票','Return Ticket','TRU~F|RNDKHS','0s 1h 4j 7b 10r'],
+  ['屋頂的邀請','Roof Party','IUTM~JF|SNIHU','0l 3r 5d 8b'],
   ['第二聲才算','Second Click','WOFDS|.IKCNEP','1r 2j 6s 8h 10e'],
-  ['布幕後面','Behind the Drapes','RFUMCTD|IN.KSF','0h 3e 5b 9l 12d'],
-  ['隧道視差','Tunnel Parallax','LSNTF|P.UTMDNR','0j 3s 6e 9r 11b'],
-  ['被偷走的影子','Stolen Shadow','DFRU.OSH|WNMFE','0d 2h 4e 6l 11b'],
-  ['門後還有門','Door after Door','?MK.?N|SFUTE<W','0s 4b 7l 9r 11e'],
-  ['倒帶工廠','Rewind Works','RUFDRK|.NPRLOWE','0h 3l 7d 9b 11r 13e'],
-  ['左右為難','Between Teeth','DSIUR.WPF|KJNDHE','0j 3b 5s 7h 11r 14d'],
-  ['最後一個破綻','The Last Tell','PFM.UDR|STIKOBNWE','0e 2b 4l 8r 11s 14h'],
-  ['謝幕也別信','Never Trust the Bow','EMDUWRF|KST<PNDSRWKFE','1d 4h 6j 10e 12b 15r 18l']
+  ['布幕後面','Behind the Drapes','RFUMCTD|INjKSF','0h 3e 5b 9l 12d'],
+  ['隧道視差','Tunnel Parallax','LSNTF|PhUTMDNR','0j 3s 6e 9r 11b'],
+  ['被偷走的影子','Stolen Shadow','DFRU!OSK|WNMFE','0d 2h 4e 6l 11b'],
+  ['門後還有門','Door after Door','?MK.?N|SFUT*<W','0s 4b 7l 9r 13e'],
+  ['倒帶工廠','Rewind Works','RUFDRK|tNPRLOWE','0h 3l 7d 9b 11r 13e'],
+  ['左右為難','Between Teeth','DSIURrWPF|KJNDHE','0j 3b 5s 7h 11r 14d'],
+  ['最後一個破綻','The Last Tell','PFM!UDR|STI=OBNWE','0e 2b 4l 8r 11s 14h'],
+  ['謝幕也別信','Never Trust the Bow','EMDUWRF|KST<PNDS*WKFE','1d 4h 6j 10e 12b 15r 18l']
 ];
 const midId=i=>'M'+(1+Math.floor(i/4))+'-'+(1+i%4);
 const LONG_BOOK=[['風塔渡口','Windward Crossing'],['雨幕鐘樓','Bells in the Rain'],['極夜列車','Midnight Express']];
 const LONG_ROUTES=[
-  ['遠岸的信號','The Far Signal','VUFK.VNT|UKVIMVNFDU|.VKSNFV','0j 3b 4e 9l 11r 15s 20d 22b','浮島與逆向路標','Islands & false arrows'],
-  ['借來的橋','Borrowed Bridge','YMTFYR|DN.YFMSKYUNT|YIMFYRKU','0b 2s 5h 8e 11l 15r 20d 23j','雙層斷橋','Split-level bridges'],
-  ['雨落三次','Third Raindrop','NQIFDQ.SNQU|QTMRQFU|.SQNHFQUTQD','1h 4j 6e 10b 14s 20r 23l 25d','水鏡與逆流','Mirror drains'],
-  ['背面的鐘聲','After the Bell','GATJNGCFN|AJGWN<TNGJNC|GAFNGWJNC','0h 1e 4b 7j 10s 15d 18r 23h 25l','升降鐘樓與齒輪','Clockwork lifts'],
-  ['未停靠的月台','Passing Station','XTHUFXR.MKXN|SBXFTKHX|.UXRNBXTKSDHX','0h 3l 5s 7d 10r 13b 18e 22j 26h 31b','列車進站與車頂','Arriving trains'],
-  ['只剩一站','One Last Stop','EZUKD.RNFZCE|ZFSBUZTHWNR|<DZKRCBEZWFDS','0e 3l 5s 9r 11b 14j 18d 21h 25e 28b 33r','假終點與追鋸','False exits & pursuit']
+  ['遠岸的信號','The Far Signal','VUFKrVNT|UKVIMVNFDU|.VKSNFV','0j 3b 4e 9l 11r 15s 20d 22b','浮島與逆向路標','Islands & false arrows'],
+  ['借來的橋','Borrowed Bridge','YMTFYR|DN!YFMSKYUNT|YIMFYRKU','0b 2s 5h 8e 11l 15r 20d 23j','雙層斷橋','Split-level bridges'],
+  ['雨落三次','Third Raindrop','NQIFDQ.SNQU|QTMRQFU|hSQNHFQUTQD','1h 4j 6e 10b 14s 20r 23l 25d','水鏡與逆流','Mirror drains'],
+  ['背面的鐘聲','After the Bell','GATJNGCFN|AJGWN<TNGJNC|GAFNGWjNC','0h 1e 4b 7j 10s 15d 18r 23h 25l','升降鐘樓與齒輪','Clockwork lifts'],
+  ['未停靠的月台','Passing Station','XTHUFXR!MKXN|SBXFTKHX|=UXRNBXTKSDHX','0h 3l 5s 7d 10r 13b 18e 22j 26h 31b','列車進站與車頂','Arriving trains'],
+  ['只剩一站','One Last Stop','EZUKD*RNFZCE|ZFSBUZTHWNR|<DZK!CBEZWFDS','0e 3l 7s 9r 11b 14j 18d 21h 25e 28b 33r','假終點與追鋸','False exits & pursuit']
 ];
 const LONG_TIPS=[
   ['風向標不一定指向落腳處，先看浮島的邊緣。','Trust the island edges, not the arrows.'],
@@ -51,7 +51,7 @@ function midStage(i,long=false){
   let floor=16,col=6;
   for(let n=0;n<score.length;n++){
     const kind=score[n],dice=s=>passageDice(i+(long?12:0),n,s);
-    const lead=Math.floor(dice(1)*4),wide={Y:25,X:17,A:15,Z:17,L:16,'.':6}[kind];
+    const lead=Math.floor(dice(1)*4),wide={Y:25,X:17,A:15,Z:17,L:16,'.':6,'~':7,'=':23,'!':15,'*':14}[kind];
     const span=kind==='|'?13:(wide||('UTNIMFV'.includes(kind)?10:12))+lead+Math.floor(dice(2)*5);
     const start=col*30,x=start+lead*30,y=floor*30,end=start+span*30;
     const rise=kind==='A'?-4:kind==='U'?-2:kind==='N'?2:0;
@@ -63,7 +63,7 @@ function midStage(i,long=false){
     if(kind==='|'){stops.push({x:start+180,y});continue;}
     floor+=rise;
     const veil=!open&&kind!=='A'&&dice(5)<[.24,.55,.41][pack];
-    const sends=!!score[n+1]&&!'|.YAXZ'.includes(score[n+1])&&
+    const sends=!!score[n+1]&&!'|.YAXZ!*=jhtr'.includes(score[n+1])&&
       ((i===0&&!long&&n===0)||('FIUNBH'.includes(kind)&&dice(6)<.73));
     // Deal distinct outcomes to successive copies of the same prop.
     // This is an occurrence within the map, never a count of player deaths.
@@ -93,6 +93,28 @@ function midStage(i,long=false){
       r.deck=traps.length;
       traps.push({id:'ride'+n,type:'invisible_platform',x:x+(kind==='X'?150:90),y,
         w:kind==='X'?240:210,h:24,props:{solid:kind==='A',passageDeck:true}});
+    }
+    const tag='act'+n+'_';
+    if('jhtr'.includes(kind)){
+      r.safeReaction={j:'onJump',h:'onStop',t:'onRetreat',r:'onRush'}[kind];
+      r.act=traps.length;
+      traps.push(...reactionSet(tag,x,y,r.safeReaction));
+    }
+    if('*=~'.includes(kind)){
+      r.act=traps.length;
+      const set=dominoSet(tag,x,y,kind!=='=');
+      if(kind==='~'){set[0].chain.pop();set.pop();}
+      traps.push(...set);
+    }
+    if(kind==='!'){
+      r.act=traps.length;
+      const type=long?({1:'falling_spike',4:'offscreen_missile',5:'drop_ceiling'})[i]:
+        i===6?'drop_ceiling':'falling_spike';
+      traps.push(baitTrap(tag+'bait',x+212,y,type));
+    }
+    if((kind==='E'||kind==='K'||kind==='W')&&!rooms.some(o=>o.grudge!=null)){
+      r.grudge=traps.length;
+      traps.push(grudgeSpike(tag+'memory',x+40,y));
     }
     const cue=events.get(n);
     if(cue){
@@ -284,6 +306,9 @@ function stepMid(g,dt,input){
     // The previous panel can latch a wire, not spend it off screen.
     if(r.primed&&inside&&d>=39){
       r.primed=false;r.signal=dt;r.snap=false;
+      // Don't charge the unavoidable receiver hold against a closing press.
+      const sweep=g.pincers.find(z=>z.front===r.n);
+      if(sweep&&r.wire===0&&!sweep.credited){sweep.delay+=r.flare+.81;sweep.credited=true;}
     }
     if(r.signal){
       const before=r.signal;r.signal+=dt;

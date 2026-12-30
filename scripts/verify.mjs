@@ -94,7 +94,7 @@ console.log('Running Trust Nothing V4 verification suite...\n');
 check('Single-file HTML contains script, zero unclosed </script> & lean bundle (< 2 MB)', () => {
   const html = fs.readFileSync(path.join(ROOT, 'v2_trust_nothing.html'), 'utf8');
   const idxHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.ok(html.includes('<title>別相信任何東西 V4.8.0 | Trust Nothing</title>'), 'Title should be V4.8.0');
+  assert.ok(html.includes('<title>別相信任何東西 V4.9.0 | Trust Nothing</title>'), 'Title should be V4.9.0');
   assert.equal((html.match(/<\/script>/gi) || []).length, 1, 'Exactly one closing script tag');
   assert.ok(Buffer.byteLength(html, 'utf8') < 2_000_000, `v2_trust_nothing.html too large: ${Buffer.byteLength(html, 'utf8')}`);
   assert.ok(Buffer.byteLength(idxHtml, 'utf8') < 2_000_000, `index.html too large: ${Buffer.byteLength(idxHtml, 'utf8')}`);
@@ -2701,6 +2701,155 @@ check('Relay forks, timed domino propagation and cycles resolve once without rec
   assert.equal(g.chainCount,2);
 });
 
+check('Domino: absolute delays, stable ties, cloned queues, legacy fallback and reset boundaries',()=>{
+  const g=new T.GameEngine(),lv=T.midStage(10),r=lv[T.MIDWAY].rooms.find(o=>o.kind==='=');
+  g.loadLevel(lv);
+  const t=g.traps[r.act],ids=t.chain.map(e=>e.target);
+  t.chain=[{target:ids[0],delay:.3},{target:ids[1],delay:.1},{target:ids[2],delay:.1}];
+  const seen=[],fire=g.fireTarget.bind(g);
+  g.fireTarget=id=>{seen.push(id);fire(id);};
+  fire(t.id);
+  T.updateTraps(g,1/60);
+  assert.equal(g.dominoQueue.length,3);
+  const copy=g.cloneState();assert.notEqual(copy.dominoQueue[0],g.dominoQueue[0]);
+  for(let i=0;i<6;i++)T.updateTraps(g,1/60);
+  assert.deepEqual(seen,[ids[1],ids[2]]);
+  assert.equal(copy.dominoQueue.length,3);
+  for(let i=0;i<12;i++)T.updateTraps(g,1/60);
+  assert.deepEqual(seen,[ids[1],ids[2],ids[0]]);
+  copy.killPlayer('pit');assert.equal(copy.dominoQueue.length,0);
+  copy.resetLevel();assert.equal(copy.dominoTime,0);
+  copy.fireTarget(t.id);T.updateTraps(copy,1/60);copy.loadLevel(T.ALL_LEVELS[0]);
+  assert.equal(copy.dominoQueue.length,0);
+});
+check('Double bluff: two harmless lessons, then two masks and a visible strike exactly 18 ticks later',()=>{
+  for(const enabled of [true,false])for(const idx of [1,2,7,11]){
+    const g=new T.GameEngine(),lv=T.midStage(idx);g.loadLevel(lv);
+    g.narrator={settings:{scares:enabled},emit(){},update(){}};
+    const r=g.mid.rooms.find(q=>['~','*'].includes(q.kind)),pad=g.traps[r.act];
+    const targets=pad.chain.map(e=>g.traps.find(t=>t.id===e.target));
+    g.fireTarget(pad.id);
+    let second=-1,last=-1;
+    for(let f=0;f<=42;f++){
+      T.updateTraps(g,1/60);
+      assert.ok(!targets[0].lethal&&!targets[1].lethal);
+      if(second<0&&targets[1].triggered)second=f;
+      if(last<0&&targets[2]?.lethal){last=f;assert.ok(targets[2].visible);}
+    }
+    assert.equal(g.scareCount,enabled?2:0);
+    assert.ok(second>0);
+    if(idx<4)assert.equal(last,-1);
+    else assert.equal(last-second,18);
+  }
+});
+check('Reaction router: 32 device/response trials, first response wins and only one safe instinct per plate',()=>{
+  for(const i of [4,5,8,9])for(const touch of [false,true]){
+    const lv=T.midStage(i),r=lv[T.MIDWAY].rooms.find(q=>q.safeReaction);
+    let safe=0;
+    for(const key of ['onJump','onRetreat','onStop','onRush']){
+      const g=new T.GameEngine({isTouchDevice:touch});g.loadLevel(lv);
+      Object.assign(g.player,{x:r.x+54,y:r.y-26,onGround:true});
+      const pad=g.traps[r.act];
+      for(let f=0;f<67&&g.player.alive;f++){
+        g.step({autoSprint:touch,left:key==='onRetreat'&&f<7,
+          right:key==='onRush'||key==='onJump'||key==='onRetreat'&&f>=7||f>35,
+          jumpPressed:key==='onJump'&&!f,jumpHeld:key==='onJump'&&f<20});
+        if(key==='onStop'&&f<21)assert.ok(!pad.reaction);
+      }
+      assert.equal(pad.reaction,key);
+      assert.equal(g.player.alive,key===r.safeReaction,lv.id+' '+key);
+      if(g.player.alive)safe++;
+    }
+    assert.equal(safe,1);
+  }
+});
+check('Bait: outer ring, inner commit, retreat into pincer, finite opening and rearm across three weapons',()=>{
+  const types=new Set();
+  for(const lv of [T.midStage(6),T.midStage(10),T.longStage(1),T.longStage(4),T.longStage(5)]){
+    const r=lv[T.MIDWAY].rooms.find(q=>q.kind==='!');
+    for(const mode of ['dash','freeze','over','bait']){
+      const g=new T.GameEngine();g.loadLevel(lv);
+      const t=g.traps[r.act],s=g.pincers.find(z=>z.front===r.n);
+      types.add(t.type);
+      Object.assign(g.player,{x:r.x,y:r.y-26,onGround:true});
+      let window=false;
+      for(let f=0;f<244&&g.player.alive&&g.player.x<r.end-40;f++){
+        const d=g.player.x+10-r.x,wait=t.phase===1||t.phase===2;
+        g.step({left:mode==='over'&&!!t.phase&&d>48||mode==='bait'&&wait&&d>113,
+          right:mode==='dash'||mode==='freeze'&&d<142||mode==='over'&&!t.phase||mode==='bait'&&!wait});
+        if(t.phase===3&&t.baited){window=true;assert.ok(!t.lethal&&!t.solid);}
+      }
+      assert.equal(g.player.alive,mode==='bait',lv.id+' '+mode);
+      if(mode==='over')assert.ok(s.fired);
+      if(mode==='bait'){
+        assert.ok(window&&g.player.x>=r.end-40);
+        for(let f=0;f<120;f++)T.updateTraps(g,1/60);
+        assert.equal(t.phase,0);
+      }
+    }
+  }
+  assert.equal(types.size,3);
+});
+check('Grudge: local previous death plus a new jump, no change to first-life collision, ghosts or manual restarts',()=>{
+  const lv=T.midStage(0),r=lv[T.MIDWAY].rooms.find(q=>q.grudge!=null);
+  const tiles=JSON.stringify(lv.tiles);
+  for(const mode of ['first','near','far','walk','manual','team','ghost']){
+    const g=new T.GameEngine();g.loadLevel(lv);
+    if(mode!=='first'){
+      Object.assign(g.player,{x:r.x+(mode==='far'?480:123),y:r.y-26});
+      g.killPlayer(mode==='team'?'team_wipe':'spike');
+      if(mode==='ghost')g._isGhost=true;
+      g.resetLevel();
+      if(mode==='manual')g.resetLevel();
+    }
+    const counter=g.traps[r.grudge];
+    assert.ok(!counter.lethal&&!counter.solid&&!counter.visible);
+    Object.assign(g.player,{x:r.x+77,y:r.y-26,onGround:true});
+    for(let f=0;f<15&&g.player.alive;f++)g.step({jumpPressed:!f&&mode!=='walk',jumpHeld:mode!=='walk'});
+    assert.equal(counter.triggered,mode==='near',mode);
+    assert.equal(g.player.alive,mode!=='near',mode);
+    if(mode==='near'){g.resetLevel();assert.ok(!g.traps[r.grudge].counterReady);}
+    assert.equal(JSON.stringify(lv.tiles),tiles);
+  }
+});
+check('Grudge M1-1: actual death, retry jump caught, or survive the armed retry on foot on either device',()=>{
+  for(const touch of [false,true])for(const counterJump of [true,false]){
+    const g=new T.GameEngine({isTouchDevice:touch});g.loadLevel(T.midStage(0));
+    for(let life=0;life<2;life++){
+      const [gap,teeth]=g.mid.rooms,head=g.traps[teeth.grudge];
+      assert.equal(!!head.counterReady,life===1);
+      let hold=0,overGap=false,second=false,paused=0;
+      for(let f=0;f<550&&g.player.alive&&g.player.x<teeth.end;f++){
+        const d=g.player.x+10-teeth.x;
+        const jump=g.player.onGround&&(!overGap&&g.player.x+10>=gap.x+111||
+          life===1&&counterJump&&!second&&d>=101);
+        if(jump){hold=24;second=overGap;overGap=true;}
+        const wait=d>=40&&d<78&&teeth.signal||life===1&&!counterJump&&d>=113&&paused++<95;
+        g.step({right:!wait,autoSprint:touch,jumpPressed:jump,jumpHeld:hold>0,jumpReleased:hold===0});
+        hold--;assert.equal(g.player.airJumpsLeft,1);
+      }
+      if(life===0){
+        assert.ok(!g.player.alive&&!head.triggered);g.resetLevel();
+      }else if(counterJump)assert.ok(!g.player.alive&&head.triggered);
+      else assert.ok(g.player.alive&&g.player.x>=teeth.end&&!head.triggered);
+    }
+  }
+});
+check('Editor: timing, branch links and copied groups survive JSON and remap locally',()=>{
+  const ed=Object.create(T.LevelEditor.prototype);
+  Object.assign(ed,{level:T.editorStarter('blank'),undoStack:[],redoStack:[],selectedObjs:[],render(){},onChange(){}});
+  ed.placePreset('double_bluff',90,390);ed.updateSelectedProp('beat2Delay',.77);
+  ed.copySelected();ed.pasteSelected();
+  const copy=ed.selectedObjs,plate=copy[0];
+  assert.equal(plate.chain[2].delay,.77);assert.equal(plate.chain[2].target,copy[3].id);
+  ed.placePreset('four_ways',120,390);ed.copySelected();ed.pasteSelected();
+  for(const k of ['onJump','onRetreat','onStop','onRush'])
+    assert.ok(ed.selectedObjs.some(t=>t.id===ed.selectedObj.props[k]));
+  const imported=JSON.parse(JSON.stringify(ed.level));
+  assert.ok(T.validateLevel(imported).valid);
+  imported.traps[0].chain[1].delay=-1;
+  assert.ok(!T.validateLevel(imported).valid);
+});
 check('Narrator: events, not elapsed seconds, select silence, chuckle, hint and recovery',()=>{
   const heard=[],sound={speak:x=>heard.push(x),laugh:()=>heard.push('ha')};
   const n=new T.NarratorSystem(T.createDefaultSettings(),sound);
@@ -2848,6 +2997,15 @@ function midRun(i,touch,spam=0,checkpoint=false,long=false,legacy=false){
       if(k==='X'&&d>49&&!g.traps[room.deck].solid)right=false;
       if(k==='A'&&d>145&&g.traps[room.deck].y>room.y-120)right=false;
       if(k==='<'&&room.armed&&!room.opened){left=true;right=false;}
+      if(k==='!'){
+        const trap=g.traps[room.act];
+        if(trap.phase===1||trap.phase===2){right=false;left=d>113;}
+      }
+      if(k==='h'&&d>=62&&g.traps[room.act].phase!==2)right=false;
+      if(k==='t'&&d>=66&&g.traps[room.act].phase!==2){right=false;left=true;}
+      if(k==='j'&&d>=70&&g.traps[room.act].phase!==2)pressed=true;
+      if(k==='*'&&d>=175&&d<195&&p.onGround)pressed=true;
+      if(k==='='&&[85,266,468].some(x=>d>=x&&d<x+17)&&p.onGround)pressed=true;
       const jumpAt={F:111,V:111,I:55,L:56,U:83,N:130,K:101,S:103,D:136,E:130,H:108,Y:552}[k];
       if(k==='L'&&p.onGround&&d>246&&d<270)pressed=true;
       if(p.onGround&&d>=jumpAt&&!done.has(room.n)){
@@ -3133,7 +3291,7 @@ check('V4.1.2: SoundEngine bus/limiter graph, on-demand voice fetch retry, chapt
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8'));
   assert.ok(manifest.description.includes('82'), 'manifest description should mention 82 traps');
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  assert.ok(sw.includes("trust-nothing-v4-8-0"), 'sw.js should bump cache to trust-nothing-v4-8-0');
+  assert.ok(sw.includes("trust-nothing-v4-9-0"), 'sw.js should bump cache to trust-nothing-v4-9-0');
   assert.ok(sw.includes('.mp3'), 'sw.js should cache .mp3 audio bank clips');
 });
 
