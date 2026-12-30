@@ -39,6 +39,7 @@ class GameEngine {
     this.levelElapsed = 0;
     this.pace=1;
     this.heads=[];
+    this.teeth=[];
     this.clutches=[];
     this.lastDeathPos = null;
     this.deathMarkers = [];
@@ -160,6 +161,7 @@ class GameEngine {
     copy.pincers=this.pincers.map(z=>({...z}));
     copy.gambit=this.gambit?.clone();
     copy.heads=this.heads.map(a=>({...a}));
+    copy.teeth=this.teeth.map(a=>({...a}));
     copy.clutches=this.clutches.map(s=>({...s}));
     if(this.gallery)copy.gallery={...this.gallery,slots:this.gallery.slots.map(s=>({...s,box:s.box&&{...s.box}}))};
     copy.pace=this.pace;
@@ -370,6 +372,7 @@ class GameEngine {
     this.player.y = lv.spawn.y;
     this.gambit=lv[GAMBIT] ? new Gambit(lv[GAMBIT]) : null;
     this.heads=snapHeads(lv);
+    this.teeth=toothRows(lv);
     this.clutches=fitClutches(lv,this.heads);
     this.gallery=makeGallery(lv);
     this.pincers=(lv[PINCERS]||[]).map(z=>({...z,age:0,flight:0,furthest:0,fired:false}));
@@ -842,6 +845,7 @@ class GameEngine {
     if(this.heads.length&&this.player.alive)tickHeads(this,dt,rawInput);
     if(this.gallery&&this.player.alive)stepGallery(this,dt,rawInput);
     if(this.clutches.length&&this.player.alive)clutchStep(this,dt);
+    if(this.teeth.length&&this.player.alive)tickTeeth(this,dt);
     if (!this.player.alive) return;
     this.narrator?.observe?.(this,dt);
     if (this.player.emotionTimer > 0) {

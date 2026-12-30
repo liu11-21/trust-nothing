@@ -67,6 +67,7 @@ const testJs = js.replace(
     CHAPTER_BRICK_THEMES, kilnPattern,
     MultiplayerClient, MP_COLORS, normalizeServerHttpUrl, toWebSocketBaseUrl, generateRoomCode,
     GAMBIT, GAMBITS, thumbFit, CUP_HAZARDS, NET_TRACKS, netTrack, CIRCUIT, CIRCUIT_BOOK, circuitLevel, tickHeads, SNAP_BOOK, GALLERIES, stepGallery,
+    TOOTH_TRACKS, tickTeeth, paintTeeth,
     Viewport2D, InputManager, GameEngine, GameRenderer, PIPO_FRAMES, PIPO_SPANS, FIXED_DT, TILE_SIZE, ALL_LEVELS,
     buildArena, makeLevel, quickSolvabilityCheck, validateLevel, updateTraps,
     riftRegion, riftHit, editorStarter, LevelEditor,
@@ -100,7 +101,7 @@ check('Chapter 1 lock: preserve all eight original maps, scripts, attacks, weath
     'af3b048f19cacc92e4a314133ddc911899258e86a1d14de4949048f14db3bb0b');
   for(const [lv] of rows){
     const g=new T.GameEngine();g.loadLevel(lv);
-    assert.ok(!g.gallery&&!g.heads.length&&!g.clutches.length&&g.pace===1);
+    assert.ok(!g.gallery&&!g.heads.length&&!g.clutches.length&&!g.teeth.length&&g.pace===1);
   }
 });
 
@@ -133,6 +134,51 @@ function runUpper(g,touch){
   assert.ok(d.visited&&travel>d.end-30&&footing>26&&!g.airUsed&&g.player.alive,
     [lv.id,touch,travel,footing,g.player.x,g.player.deathCause].join('/'));
 }
+check('5.3: all 374 exposed rows render and hurt before any movement, 125 distinct scores',()=>{
+  const book=new Set(),counts={};
+  for(const l of upgradedStages()){
+    const g=new T.GameEngine();g.loadLevel(l);
+    book.add(T.TOOTH_TRACKS[l.id]);assert.ok(g.teeth.length,l.id);
+    let faces=0;
+    T.paintTeeth({save(){},restore(){},scale(){},translate(){faces++;},fillRect(){}},g);
+    assert.equal(faces,g.teeth.length);
+    for(const a of g.teeth){
+      counts[a.kind]=(counts[a.kind]||0)+1;
+      const b=g.cloneState();b.teeth=[{...a}];
+      Object.assign(b.player,{x:a.x-19,y:a.y+(a.ceiling?6:-33),vy:0});
+      T.tickTeeth(b,0);
+      assert.ok(!b.player.alive&&b.player.deathCause==='spike',l.id+' '+a.kind);
+      assert.equal(a.age,-1);
+    }
+  }
+  assert.equal(book.size,125);
+  assert.deepEqual(counts,{C:68,S:64,F:65,U:36,D:74,L:37,R:30});
+  const g=new T.GameEngine();g.loadLevel(JSON.parse(JSON.stringify(T.ALL_LEVELS[8])));
+  assert.equal(g.teeth.length,0);
+});
+check('5.3: rigid, sliding and lifting teeth share geometry, clear old space and reset per life',()=>{
+  for(const [kind,[dx,dy]] of Object.entries({F:[0,0],C:[0,0],L:[-36,0],R:[42,0],S:[-39,0],U:[0,-30],D:[0,30]})){
+    const g=new T.GameEngine(),l=upgradedStages().find(l=>T.TOOTH_TRACKS[l.id].includes(kind));
+    g.loadLevel(l);
+    const a=g.teeth.find(t=>t.kind===kind);g.teeth=[a];
+    const tick=n=>{for(let i=0;i<n;i++)T.tickTeeth(g,1/60);};
+    Object.assign(g.player,{x:a.x-200,y:a.y+(a.ceiling?64:-26),vy:0});
+    tick(120);assert.equal(a.age,-1);
+    g.player.x=a.x-(a.ceiling?80:70);
+    if(kind==='U'){tick(20);assert.equal(a.age,-1);g.player.vy=-180;}
+    if(kind==='L')g.player.x=a.x-96;
+    tick(18);assert.equal(a.cx,a.x+dx);assert.equal(a.cy,a.y+dy);
+    assert.ok(g.player.alive,kind);
+    if(dx||dy){
+      g.player.x=a.x-10+(dx?-Math.sign(dx)*(a.n*9-9):9);
+      g.player.y=a.y+(a.ceiling?-11:-24);
+      tick(1);assert.ok(g.player.alive,kind+' stale contact');
+      g.player.x=a.cx-19;g.player.y=a.cy+(a.ceiling?6:-33);
+      tick(1);assert.ok(!g.player.alive,kind+' moving contact');
+    }
+    g.resetLevel();assert.ok(g.teeth.every(t=>t.age===-1&&t.cx===t.x&&t.cy===t.y));
+  }
+});
 check('5.2: empty clicks, live twins, retreat strike, hinged descent and local resets',()=>{
   for(const lv of upgradedStages()){
     const g=new T.GameEngine();g.loadLevel(lv);
@@ -367,7 +413,7 @@ check('V5: same-chapter deaths, overlapped retries and distinct circuit intros',
 check('Single-file HTML contains script, zero unclosed </script> & lean bundle (< 2 MB)', () => {
   const html = fs.readFileSync(path.join(ROOT, 'v2_trust_nothing.html'), 'utf8');
   const idxHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.ok(html.includes('<title>別相信任何東西 V5.2.0 | Trust Nothing</title>'), 'Title should be V5.2.0');
+  assert.ok(html.includes('<title>別相信任何東西 V5.3.0 | Trust Nothing</title>'), 'Title should be V5.3.0');
   assert.equal((html.match(/<\/script>/gi) || []).length, 1, 'Exactly one closing script tag');
   assert.ok(Buffer.byteLength(html, 'utf8') < 2_000_000, `v2_trust_nothing.html too large: ${Buffer.byteLength(html, 'utf8')}`);
   assert.ok(Buffer.byteLength(idxHtml, 'utf8') < 2_000_000, `index.html too large: ${Buffer.byteLength(idxHtml, 'utf8')}`);
@@ -3721,7 +3767,7 @@ check('V4.1.2: SoundEngine bus/limiter graph, on-demand voice fetch retry, chapt
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8'));
   assert.ok(manifest.description.includes('82'), 'manifest description should mention 82 traps');
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  assert.ok(sw.includes("trust-nothing-v5-2-0"), 'sw.js should bump cache to trust-nothing-v5-2-0');
+  assert.ok(sw.includes("trust-nothing-v5-3-0"), 'sw.js should bump cache to trust-nothing-v5-3-0');
   assert.ok(sw.includes('.mp3'), 'sw.js should cache .mp3 audio bank clips');
 });
 
