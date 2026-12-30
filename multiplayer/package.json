@@ -1,11 +1,12 @@
 {
   "name": "trust-nothing-mp",
-  "version": "3.6.1",
+  "version": "3.7.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
     "test:budget": "node check-budget.cjs",
+    "test:chaos": "node check-chaos.cjs",
     "deploy": "wrangler deploy"
   },
   "devDependencies": {

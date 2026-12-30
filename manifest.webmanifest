@@ -4,7 +4,7 @@
   "description": "50+12+6+50 關惡意陷阱解謎平台跳躍 × 82 種機關 × 六種天氣 × 雙語語音 × 多人聯機",
   "start_url": "./index.html",
   "scope": "./",
-  "display": "fullscreen",
+  "display": "standalone",
   "display_override": ["fullscreen", "standalone"],
   "orientation": "landscape",
   "background_color": "#100e2a",
