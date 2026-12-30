@@ -23,7 +23,7 @@ function buildChapter1() {
         { id: 't1', type: 'disappear_floor', x: 13 * 30, y: 15 * 30, w: 90, h: 30, props: { range: 54 } },
         { id: 't2', type: 'crumble_floor', x: 22 * 30, y: 15 * 30, w: 90, h: 30, props: { fallDelay: 0.20 } },
         { id: 't3', type: 'hidden_spike', x: 27 * 30, y: 14 * 30, w: 30, h: 30, props: { range: 48 } },
-        { id: 't4', type: 'falling_spike', x: 20 * 30, y: 2 * 30, w: 26, h: 34, props: { reload: 1.45, range: 52 } },
+        { id: 't4', type: 'falling_spike', x: 18 * 30, y: 2 * 30, w: 26, h: 34, props: { reload: 1.45, range: 52 } },
         { id: 't5', type: 'jump_triggered_spike', x: 10 * 30, y: 14 * 30, w: 30, h: 30, props: { retract: 0.55, range: 65 } },
         { id: 'ft_11', type: 'falling_text', x: 16 * 30, y: 8 * 30, w: 120, h: 28, props: { textZh: '前方安全 ↓', textEn: 'SAFE AHEAD ↓', range: 64 } }
       ]
@@ -53,7 +53,7 @@ function buildChapter1() {
         { id: 'f1', type: 'fake_solid', x: 15 * 30, y: 14 * 30, w: 90, h: 30 },
         { id: 'inv1', type: 'invisible_platform', x: 15 * 30 + 10, y: 12 * 30, w: 80, h: 24 },
         { id: 'fl1', type: 'safe_looking_trap', x: 27 * 30 + 15, y: 14 * 30 + 2, w: 28, h: 28 },
-        { id: 'fs_12', type: 'falling_spike', x: 23 * 30, y: 2 * 30, w: 26, h: 34, props: { reload: 1.45, range: 50 } }
+        { id: 'fs_12', type: 'falling_spike', x: 675, y: 2 * 30, w: 26, h: 34, props: { reload: 1.45, range: 50 } }
       ]
     }));
   }
@@ -217,7 +217,7 @@ function buildChapter1() {
         { id: 'mc1', type: 'memory_corpse_trap', x: 11 * 30, y: 13 * 30, w: 72, h: 22, props: { fixed: true } },
         { id: 'fe1', type: 'flee_exit', x: 39 * 30, y: 13 * 30 + 12, w: 36, h: 48, props: { range: 85, destX: 17 * 30, destY: 10 * 30 + 12 } }
         ,{ id: 'df_18', type: 'disappear_floor', x: 10 * 30, y: 15 * 30, w: 90, h: 30, props: { range: 60 } },
-        { id: 'fs_18', type: 'falling_spike', x: 31 * 30, y: 2 * 30, w: 26, h: 34, props: { reload: 1.45, range: 55 } },
+        { id: 'fs_18', type: 'falling_spike', x: 920, y: 2 * 30, w: 26, h: 34, props: { reload: 1.45, range: 55 } },
         { id: 'hs_18', type: 'hidden_spike', x: 19 * 30, y: 14 * 30, w: 30, h: 30, props: { range: 52 } }
       ]
     }));

@@ -56,12 +56,19 @@ const TRIP_STRIPS={
 };
 for(const lv of ALL_LEVELS){
   lv[FRONTS]=storyFront(lv);
+  // Story ambushes read the current body, never predicted movement.
+  for(const t of lv.traps){
+    if(['hidden_spike','disappear_floor','falling_spike','drop_ceiling'].includes(t.type)){
+      t.props={...t.props,ambush:true};
+    }
+  }
   const add=(...items)=>lv.traps.push(...items);
   if(TRIP_STRIPS[lv.id]){
     const [x,y,w]=TRIP_STRIPS[lv.id];
     const wire=jumpWire(x,y+42,w);
     wire.id='overhead';
     wire.props.contactStrip=true;
+    wire.props.catchAt=[13,24,33,16,27][(lv.chapter+lv.index)%5];
     add(wire);
     if(['2-7','3-8','5-4','6-9'].includes(lv.id)){
       // The next jump edge, not the player's position, selects the branch.
@@ -98,4 +105,5 @@ for(const lv of ALL_LEVELS){
     case '6-7': link('ch4','boo');add(scareAt('boo',685,348,1,true));break;
     case '6-9': add(scareAt('boo',993,398));break;
   }
+  lv[PINCERS]=storyPincers(lv);
 }

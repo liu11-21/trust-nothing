@@ -68,7 +68,7 @@ const testJs = js.replace(
     buildArena, makeLevel, quickSolvabilityCheck, validateLevel, updateTraps,
     riftRegion, riftHit, editorStarter, LevelEditor,
     kilnStage, KILN_STOPS, midStage, MID_ROUTES, MIDWAY, midShapes,longStage,LONG_ROUTES,
-    FRONTS, SKY_TYPES, tickFront, exposedGround, skyStage, SKY_BENDS, skyRail, skyHazards,
+    FRONTS, SKY_TYPES, tickFront, exposedGround, PINCERS, pincerShape, stepPincers, skyStage, SKY_BENDS, skyRail, skyHazards,
     skySight, drawSkyway, ARCADE_DECALS, drawArcadeDecals, cabinetIcon, cartridgeSky, cartridgeExit,
     CART_TILES, CHAPTER_THEMES,
     SKY_BELL, SKY_SAVES, skyBellGate, skyFloor,
@@ -94,7 +94,7 @@ console.log('Running Trust Nothing V4 verification suite...\n');
 check('Single-file HTML contains script, zero unclosed </script> & lean bundle (< 2 MB)', () => {
   const html = fs.readFileSync(path.join(ROOT, 'v2_trust_nothing.html'), 'utf8');
   const idxHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.ok(html.includes('<title>別相信任何東西 V4.7.0 | Trust Nothing</title>'), 'Title should be V4.7.0');
+  assert.ok(html.includes('<title>別相信任何東西 V4.8.0 | Trust Nothing</title>'), 'Title should be V4.8.0');
   assert.equal((html.match(/<\/script>/gi) || []).length, 1, 'Exactly one closing script tag');
   assert.ok(Buffer.byteLength(html, 'utf8') < 2_000_000, `v2_trust_nothing.html too large: ${Buffer.byteLength(html, 'utf8')}`);
   assert.ok(Buffer.byteLength(idxHtml, 'utf8') < 2_000_000, `index.html too large: ${Buffer.byteLength(idxHtml, 'utf8')}`);
@@ -1931,7 +1931,7 @@ check('Fake UI requires leave and return; victory can relaunch its missile',()=>
   }
 });
 
-check('Summit beam repeats with a warning and a safe gap',()=>{
+check('Summit beam has a silent windup and a safe gap',()=>{
   const g=new T.GameEngine({onTrapTrigger:(id,type)=>assert.notEqual(type,'laser_beam')});
   g.loadLevel(T.ALL_LEVELS.find(l=>l.id==='4-4'));
   const t=g.traps.find(t=>t.props.trip);
@@ -2854,7 +2854,7 @@ function midRun(i,touch,spam=0,checkpoint=false,long=false,legacy=false){
         pressed=true;done.add(room.n);
       }
     }
-    if(!spam&&g.mid.rooms.some(r=>r.signal&&p.x+10>=r.x-54&&p.x<r.x+(legacy?0:27)))right=false;
+    if(!spam&&g.mid.rooms.some(r=>r.signal&&r.wire===0&&p.x+10>=r.x+40&&p.x<r.x+78))right=false;
     if(pressed){hold=spam?15:25;jumps++;}
     const down=hold-->0,air=p.airJumpsLeft;
     g.step({right,left,autoSprint:touch,jumpPressed:pressed,jumpHeld:down,jumpReleased:!down&&prev});
@@ -2939,18 +2939,84 @@ check('Midway: 12 extended courses resist 240 fixed rush patterns',()=>{
       assert.ok(!midRun(i,touch,n).clear,'rush '+i+' '+n);
   }
 });
-check('Midway: landing closes a real circuit, checkpoint resets hazards, campaign handoff is clean',()=>{
+check('Pincer: sprint, idle and pacing fail differently, both devices have a safe line',()=>{
+  const lv=T.midStage(3);
+  for(const touch of [false,true]){
+    for(const mode of ['sprint','stop','pace']){
+      const g=new T.GameEngine({isTouchDevice:touch});g.loadLevel(lv);
+      const z=g.pincers[0],front=g.mid.rooms[0];
+      let prev=0;
+      for(let f=0;f<420&&g.player.alive;f++){
+        const d=g.player.x+10-z.x;
+        const right=mode==='sprint'||d<5||mode==='pace'&&f%28<14;
+        g.step({right,left:!right&&mode==='pace',autoSprint:touch});
+        if(d<front.trip&&!front.time)assert.equal(T.midShapes(front).length,0);
+        assert.ok(z.age>=prev);prev=z.age;
+        if(z.age<z.delay)assert.equal(T.pincerShape(z),null);
+      }
+      assert.ok(!g.player.alive,mode);
+      assert.equal(g.player.deathCause,mode==='sprint'?'crush':'spike');
+      assert.equal(z.fired,mode!=='sprint');
+      if(mode==='stop')assert.equal(front.time,0);
+      g.resetLevel();
+      assert.ok(g.pincers.every(p=>!p.age&&!p.fired));
+    }
+    assert.ok(midRun(3,touch).clear);
+  }
+});
+check('Pincer: each visit is local, cannot be reset at the seam and never loops on a timer',()=>{
+  for(const long of [true,false])for(let i=0;i<(long?6:12);i++){
+    const lv=long?T.longStage(i):T.midStage(i);
+    assert.ok(lv[T.PINCERS].length>0);
+    for(const z of lv[T.PINCERS]){
+      assert.ok(z.delay>2&&z.delay<6);
+      for(const cp of lv[T.MIDWAY].stops)assert.ok(cp.x<z.x-54||cp.x>z.end);
+    }
+  }
+  const g=new T.GameEngine();g.loadLevel(T.ALL_LEVELS[0]);
+  const z=g.pincers[0];
+  g.player.y=z.floor-160;
+  for(let n=0;n<180;n++){
+    g.player.x=z.x-10+(n%2?3:-3);T.stepPincers(g,1/60);
+  }
+  assert.ok(z.age>2.9&&!z.fired);
+  const clone=g.cloneState();assert.notEqual(clone.pincers[0],z);
+  for(let n=0;n<30;n++)T.stepPincers(clone,1/60);
+  assert.ok(clone.pincers[0].fired&&!z.fired);
+  const count=g.chainCount;
+  for(let n=0;n<900;n++)T.stepPincers(g,1/60);
+  assert.ok(z.fired&&!T.pincerShape(z)&&g.chainCount===count+1);
+  g.player.x=z.end+6;T.stepPincers(g,1/60);
+  assert.ok(!z.age&&!z.fired);
+});
+check('Ambush: no predictive spike, idle saw or remote relay reveal',()=>{
+  const g=new T.GameEngine(),lv=T.ALL_LEVELS[0];
+  g.loadLevel(lv);
+  const t=g.traps.find(t=>t.type==='hidden_spike');
+  assert.ok(!t.visible);
+  Object.assign(g.player,{x:t.x-47,y:t.y,vx:245});
+  T.updateTraps(g,1/60,{});assert.ok(!t.visible&&!t.lethal);
+  g.player.x=t.x-19;T.updateTraps(g,1/60,{});assert.ok(t.lethal&&t.visible);
+  for(const room of T.midStage(1)[T.MIDWAY].rooms.filter(r=>'HR'.includes(r.kind)))
+    assert.equal(T.midShapes({...room,time:0}).length,0);
+});
+check('Midway: landing primes a silent circuit; only approaching the receiver releases it',()=>{
   const g=new T.GameEngine(),lv=T.midStage(0);
   g.loadLevel(lv);
   const [sender,receiver]=g.mid.rooms;
   g.player.x=sender.x+260;g.player.y=sender.y-26;g.player.onGround=true;
-  g.step({});assert.ok(sender.sent&&receiver.signal>0);
-  for(let n=0;n<34;n++)g.step({});
-  assert.ok(T.midShapes(receiver).some(b=>b.x===receiver.x+88&&b.h>30));
+  g.step({});assert.ok(sender.sent&&receiver.primed&&!receiver.signal);
+  for(let n=0;n<100;n++)g.step({});
+  assert.ok(!receiver.signal&&!T.midShapes(receiver).length);
+  g.player.x=receiver.x+31;g.step({});
+  assert.ok(receiver.signal&&!receiver.primed);
+  for(let n=0;n<21;n++)g.step({});
+  assert.ok(T.midShapes(receiver).some(b=>b.x===receiver.x+108&&b.h>30));
   const cp=g.mid.save;g.player.x=cp.x;g.player.y=cp.y-26;g.step({});
   assert.ok(g.mid.saved);
   g.killPlayer('pit');g.resetLevel();
-  assert.equal(g.player.x,cp.x-10);assert.ok(g.mid.rooms.every(r=>!r.signal&&!r.time));
+  assert.equal(g.player.x,cp.x-10);assert.ok(g.mid.rooms.every(r=>!r.signal&&!r.time&&!r.primed));
+  assert.ok(g.pincers.every(p=>!p.age&&!p.fired));
   g.loadLevel(T.ALL_LEVELS[0]);assert.equal(g.mid,null);
 });
 
@@ -2974,21 +3040,25 @@ check('Expedition: six courses, both devices, two safe respawns, independent rec
   }
 });
 
-check('Trip strips: harmless warning, jump branch, no duplicate shots on re-entry',()=>{
+check('Trip strips: silent until the jump lane, independent branch, no duplicate shots on re-entry',()=>{
   for(const id of ['2-7','3-8','5-4','6-9'])for(const jump of [false,true]){
     const g=new T.GameEngine(),lv=T.ALL_LEVELS.find(l=>l.id===id);
     g.loadLevel({...lv,traps:lv.traps.filter(t=>['overhead','echoSwitch','echoDrop','echoMask'].includes(t.id))});
     const [wire,relay,mask,drop]=g.traps;
     g.player.x=wire.x-110;
-    for(let i=0;i<12;i++)T.updateTraps(g,1/60,{});
-    assert.ok(!wire.lethal&&!relay.triggered);
+    for(let i=0;i<120;i++)T.updateTraps(g,1/60,{});
+    assert.ok(!wire.triggered&&!wire.lethal&&!relay.triggered);
+    g.player.x=wire.x-11;g.player.y=wire.y+15;
+    T.updateTraps(g,1/60,{});
+    assert.ok(!wire.lethal&&relay.triggered);
+    g.player.y=wire.y-8;
     for(let i=0;i<44;i++)T.updateTraps(g,1/60,{jumpPressed:jump&&i===14});
     assert.ok(wire.lethal&&relay.triggered);
     assert.equal(mask.triggered,!jump);assert.equal(drop.triggered,jump);
     const links=g.chainCount;
     g.player.x=wire.x-270;T.updateTraps(g,1/60,{});
     assert.ok(!wire.lethal);
-    g.player.x=wire.x-110;
+    g.player.x=wire.x-11;
     for(let i=0;i<72;i++)T.updateTraps(g,1/60,{});
     assert.ok(wire.lethal);assert.equal(g.chainCount,links);
   }
@@ -3063,7 +3133,7 @@ check('V4.1.2: SoundEngine bus/limiter graph, on-demand voice fetch retry, chapt
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8'));
   assert.ok(manifest.description.includes('82'), 'manifest description should mention 82 traps');
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  assert.ok(sw.includes("trust-nothing-v4-7-0"), 'sw.js should bump cache to trust-nothing-v4-7-0');
+  assert.ok(sw.includes("trust-nothing-v4-8-0"), 'sw.js should bump cache to trust-nothing-v4-8-0');
   assert.ok(sw.includes('.mp3'), 'sw.js should cache .mp3 audio bank clips');
 });
 

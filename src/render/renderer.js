@@ -370,7 +370,8 @@ class GameRenderer {
     // Traps (all 80 types!)
     this._drawTraps(ctx, engine, pal, antiFlash, visWorldW);
     if(lv.rift)drawRift(ctx,engine);
-    if(engine.mid)drawMid(ctx,engine,activeMasonry,visWorldW,reduceMotion);
+    if(engine.mid)drawMid(ctx,engine,activeMasonry,visWorldW,reduceMotion,activeTheme);
+    if(engine.pincers?.length)drawPincers(ctx,engine,reduceMotion);
     if (engine.eye) drawEye(ctx, engine, reduceMotion || antiFlash);
     if (engine.boss) drawWarden(ctx, engine, reduceMotion || antiFlash);
 
@@ -1939,6 +1940,7 @@ class GameRenderer {
           break;
         }
         case 'falling_spike': {
+          if((t.props.ambush||t.props.range===0)&&!t.triggered)break;
           ctx.beginPath();
           ctx.moveTo(t.x, t.y);
           ctx.lineTo(t.x + t.w, t.y);
@@ -2154,6 +2156,7 @@ class GameRenderer {
         }
         case 'laser_beam': {
           if(t.props.highWire){
+            if(!t.lethal)break;
             ctx.fillStyle='#334155';
             for(const x of [t.x-6,t.x+t.w]) ctx.fillRect(x,t.y-5,6,t.h+10);
             ctx.fillStyle=t.lethal?'#ef4444':'#fbbf24';
@@ -2166,7 +2169,7 @@ class GameRenderer {
           }
           ctx.fillStyle = '#334155';
           ctx.fillRect(t.x, t.y - 10, t.w, 12);
-          if (t.phase === 1) {
+          if (t.phase === 1 && !t.props.trip) {
             ctx.fillStyle = antiFlash ? 'rgba(248,113,113,0.4)' : 'rgba(248,113,113,0.6)';
             ctx.fillRect(t.x + t.w / 2 - 2, t.y, 4, t.h);
           } else if (t.phase === 2) {

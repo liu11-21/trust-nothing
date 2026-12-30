@@ -52,6 +52,7 @@ class GameEngine {
   }
 
   resetInternalState() {
+    this.pincers=[];
     this.scareCount=0;
     this.chainCount=0;
     this.airUsed=false;
@@ -148,6 +149,7 @@ class GameEngine {
   cloneState() {
     const copy = new GameEngine({ lang: this.lang, extraMode: this.extraMode });
     copy.level = this.level;
+    copy.pincers=this.pincers.map(z=>({...z}));
     copy.scareCount=this.scareCount;
     copy.chainCount=this.chainCount;
     copy.airUsed=this.airUsed;
@@ -348,6 +350,7 @@ class GameEngine {
     this.player.x = lv.spawn.x;
     if(lv.rift)resetRift(this);
     this.player.y = lv.spawn.y;
+    this.pincers=(lv[PINCERS]||[]).map(z=>({...z,age:0,flight:0,furthest:0,fired:false}));
     if(lv[KILN])resetKiln(this);
     if(lv[MIDWAY])resetMid(this);
     if(lv[SKYWAY])resetSky(this);
@@ -793,6 +796,7 @@ class GameEngine {
     if(this.level.rift)stepRift(this,dt);
     if(this.kiln)stepKiln(this,dt);
     if(this.mid)stepMid(this,dt,rawInput);
+    if(this.player.alive&&this.pincers.length)stepPincers(this,dt);
     if(this.level[FRONTS])tickFront(this,dt);
     if (this.boss) tickBoss(this);
     if (!this.player.alive) return;

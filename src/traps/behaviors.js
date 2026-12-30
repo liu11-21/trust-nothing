@@ -74,7 +74,7 @@ function initTrapState(spec) {
     solid: !propOnly && (p.solid !== undefined ? p.solid : !!def.solid),
     lethal: !propOnly && (p.lethal !== undefined ? p.lethal : !!def.lethal),
     active: true,
-    visible: spec.type !== 'invisible_platform' && spec.type !== 'chain_spike',
+    visible: !['invisible_platform','chain_spike','hidden_spike'].includes(spec.type),
     triggered: false,
     outsmarted: false,
     phase: 0,
@@ -192,6 +192,7 @@ function updateTraps(engine, dt, rawInput = {}) {
   for (const t of engine.traps) {
     // Rearm the original instance, never append traps or use wall-clock timers.
     if (t.props._reload > 0) {
+      if(t.props.ambush&&t.type==='falling_spike'&&Math.abs(player.x+10-t.ox-t.w/2)<62)continue;
       t.props._reload = Math.max(0,t.props._reload-dt);
       if (t.props._reload > 0) continue;
       Object.assign(t,{active:true,triggered:false,x:t.ox,y:t.oy,vx:0,vy:0,timer:0,phase:0});
@@ -264,7 +265,7 @@ function updateTraps(engine, dt, rawInput = {}) {
       // === TERRAIN ===
       case 'disappear_floor': {
         const range = p.range ?? 58;
-        if (!t.triggered && (standingOn || ((Math.abs(dx) < range || (range > 10 && Math.abs(leadDx(0.08)) < range)) && Math.abs(dy) < 55))) {
+        if (!t.triggered && (standingOn || (!p.ambush&&(Math.abs(dx) < range || (range > 10 && Math.abs(leadDx(0.08)) < range)) && Math.abs(dy) < 55))) {
           t.triggered = true;
           t.timer = p.delay ?? 0;
           engine.emitSfx('crumble');
@@ -438,7 +439,7 @@ function updateTraps(engine, dt, rawInput = {}) {
 
       case 'drop_ceiling': {
         const range = p.range ?? 85;
-        if (!t.triggered && (Math.abs(dx) < range || (range > 10 && Math.abs(leadDx(0.12)) < range)) && py > ty) {
+        if (!t.triggered && (p.ambush?Math.abs(dx)<Math.min(range,t.w*.26):(Math.abs(dx) < range || (range > 10 && Math.abs(leadDx(0.12)) < range))) && py > ty) {
           t.triggered = true;
           engine.emitSfx('crumble');
           fireChain(t, engine);
@@ -578,7 +579,9 @@ function updateTraps(engine, dt, rawInput = {}) {
         if (!t.triggered) {
           t.lethal = false;
           t.visible = false;
-          if ((Math.abs(dx) < range || (range > 10 && Math.abs(leadDx(0.10)) < range)) && Math.abs(dy) < 60) {
+          const close=p.ambush?Math.abs(dx)<Math.min(range,t.w/2+14)&&Math.abs(dy)<39:
+            (Math.abs(dx) < range || (range > 10 && Math.abs(leadDx(0.10)) < range))&&Math.abs(dy)<60;
+          if (close) {
             t.triggered = true;
             t.visible = true;
             t.lethal = true;
@@ -997,12 +1000,13 @@ function updateTraps(engine, dt, rawInput = {}) {
 
       case 'falling_spike': {
         const range = p.range ?? 56;
-        if (!t.triggered && (Math.abs(dx) < range || (range > 10 && Math.abs(leadDx(0.26)) < range)) && py > ty && py - ty < 520) {
+        if (!t.triggered && (p.ambush?Math.abs(dx)<Math.min(range,t.w/2+7):(Math.abs(dx) < range || (range > 10 && Math.abs(leadDx(0.26)) < range))) && py > ty && py - ty < 520) {
           t.triggered = true;
           engine.emitSfx('spike');
           engine.spawnParticles(tx, t.y + 4, '#bae6fd', 4);
           fireChain(t, engine);
         }
+        if(p.ambush||range===0)t.lethal=!!t.triggered;
         if (t.triggered) {
           p._vy = Math.min(840, (p._vy || 380) + 2400 * dt);
           t.vy = p._vy;
@@ -1096,7 +1100,7 @@ function updateTraps(engine, dt, rawInput = {}) {
       case 'laser_beam': {
         const prevPhase = t.phase;
         if (p.trip) {
-          // Trigger on approach, then repeat: warning, shot, generous safe gap.
+          // Silent windup. Sound and artwork begin with the live beam.
           if (!t.triggered && Math.abs(dx)<p.trip) {
             t.triggered=true;
             t.timer=0;
@@ -1105,24 +1109,25 @@ function updateTraps(engine, dt, rawInput = {}) {
           t.timer=(t.timer+dt)%(p.period||2.65);
           t.phase=t.timer<0.42?1:t.timer<1.22?2:0;
           t.lethal=t.phase===2;
-          if (prevPhase!==t.phase && t.phase===1) engine.emitSfx('laser');
+          if (prevPhase!==t.phase && t.phase===2) engine.emitSfx('laser');
           break;
         }
         if (p.highWire) {
           // Grounded players pass underneath. A new approach arms it again.
-          t.triggered=px>t.x-165 && px<t.x+t.w+90;
+          const margin=p.catchAt??30;
+          t.triggered=px>t.x-margin&&px<t.x+t.w+margin;
           if(p.contactStrip){
-            // Approach from either side gets a visible pre-charge; the
-            // warning itself is harmless and resets after leaving.
-            t.triggered=px>t.x-195&&px<t.x+t.w+195;
-            t.timer=t.triggered?Math.min(.28,t.timer+dt):0;
-            t.phase=t.timer>=.28?2:1;t.lethal=t.phase===2;
-            if(prevPhase!==2&&t.phase===2){engine.emitSfx('relay');fireChain(t,engine);}
+            // Crossing arms the branch silently. Only reveal a live beam
+            // inside the jump lane, not every time somebody walks underneath.
+            if(t.triggered&&!p._crossed){p._crossed=true;fireChain(t,engine);}
+            t.lethal=t.triggered&&Math.abs(dy)<20;
+            t.phase=t.lethal?2:0;
+            if(prevPhase!==2&&t.lethal)engine.emitSfx('laser');
             break;
           }
-          t.phase=t.triggered?2:1;
-          t.lethal=t.triggered;
-          if (prevPhase!==2 && t.triggered) engine.emitSfx('laser');
+          t.lethal=t.triggered&&Math.abs(dy)<20;
+          t.phase=t.lethal?2:0;
+          if (prevPhase!==2 && t.lethal) engine.emitSfx('laser');
           break;
         }
         t.timer += dt;

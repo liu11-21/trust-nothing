@@ -16,6 +16,7 @@ export const MODULE_ORDER = [
   'src/traps/behaviors.js',
   'src/net/multiplayer.js',
   'src/physics/fronts.js',
+  'src/physics/pincer.js',
   'src/physics/engine.js',
   'src/levels/builder.js',
   'src/levels/ch1.js',

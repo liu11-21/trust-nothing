@@ -31,7 +31,7 @@ const LONG_ROUTES=[
 const LONG_TIPS=[
   ['風向標不一定指向落腳處，先看浮島的邊緣。','Trust the island edges, not the arrows.'],
   ['橋面可能縮回去。走下層水道也能從另一端跳出。','The deck can retract. Follow the canal and jump out at the far end.'],
-  ['水底的光會先亮。等最後一股水柱退下再走。','Watch the reflection. Let the last jet drain before crossing.'],
+  ['別把第一股水退去當成安全。過了第一個排水口也可能回噴。','A dry drain can erupt again, even behind you.'],
   ['站上銅板搭升降梯。別數鐘聲，看齒輪是否真的收回。','Ride the brass lift. Watch the gears, not the bells.'],
   ['等車窗亮起、車頂與月台齊平再走。','Wait for lit windows and a roof level with the platform.'],
   ['別停在假終點。遇到橫閘，踩亮開關再退回箭頭。','Run past false exits. Trip the shutter switch and back up to the arrow.']
@@ -47,7 +47,7 @@ function passageDice(route,n,salt){
 function midStage(i,long=false){
   const [nameZh,nameEn,score,cues]=(long?LONG_ROUTES:MID_ROUTES)[i],pack=Math.floor(i/(long?2:4));
   const events=new Map(cues.split(' ').map(s=>[Number(s.slice(0,-1)),s.slice(-1)]));
-  const rooms=[],traps=[],stops=[],sections=[];
+  const rooms=[],traps=[],stops=[],sections=[],visits={};
   let floor=16,col=6;
   for(let n=0;n<score.length;n++){
     const kind=score[n],dice=s=>passageDice(i+(long?12:0),n,s);
@@ -65,12 +65,22 @@ function midStage(i,long=false){
     const veil=!open&&kind!=='A'&&dice(5)<[.24,.55,.41][pack];
     const sends=!!score[n+1]&&!'|.YAXZ'.includes(score[n+1])&&
       ((i===0&&!long&&n===0)||('FIUNBH'.includes(kind)&&dice(6)<.73));
-    const r={kind,x,y,start,end,roof:roof*30,rise:rise*30,veil,n,long,pack,sends,
-      rate:.84+dice(7)*.26,trip:Math.floor(dice(8)*39),mask:Math.floor(dice(9)*3),
+    // Deal distinct outcomes to successive copies of the same prop.
+    // This is an occurrence within the map, never a count of player deaths.
+    const turn=visits[kind]||0;
+    visits[kind]=turn+1;
+    const trick=(turn+(kind==='F'?0:i))%3;
+    const trip=({F:144,M:144,Y:112,E:144,'?':144,Z:172,K:110,S:118,D:108,O:48,
+      X:28,A:98,L:108,J:65}[kind]??(51+Math.floor(dice(8)*17)));
+    const r={kind,x,y,start,end,roof:roof*30,rise:rise*30,veil,n,long,pack,sends,trick,turn,trip,
+      rate:.84+dice(7)*.26,mask:Math.floor(dice(9)*3),
       wire:Math.floor(dice(10)*3),late:dice(11)>.48,open,
-      cover:Math.floor(dice(12)*114)+65,flare:.29+dice(13)*.33};
-    if(!long&&i===0&&n===1){r.wire=0;r.flare=.4;}
-    // A barred saw needs headroom before the jump. A visibly counterweighted
+      cover:Math.floor(dice(12)*114)+65,flare:.09+dice(13)*.13};
+    if(kind==='F'){
+      r.panel=traps.length;
+      traps.push({id:'plank'+n,type:'invisible_platform',x:x+150,y,w:90,h:30,props:{solid:true,passageDeck:true}});
+    }
+    // A barred saw needs headroom before the jump. A counterweighted
     // hammer can drop again after the apparent end of its ordinary stroke.
     if(kind==='H'&&(!long||r.late))r.canopy=1.09+dice(16)*.82;
     if(('BC'.includes(kind)&&!long)||(kind==='W'&&r.late&&pack===2))
@@ -115,10 +125,11 @@ function midStage(i,long=false){
       fillRect(tiles,base+7,f,6,1);
     }
   }
-  const hints=long?LONG_TIPS[i]:['看磚縫的鉚釘，注意燈號和腳下的接力線。停下來也可能觸發機關。','Check seam rivets and relay lights. Standing still can also trip a trap.'];
+  const hints=long?LONG_TIPS[i]:['同一塊磚，直接跑和跳過去可能是兩回事。碰到橫閘先踩開關再往回走。','Running and jumping can trip different traps. Back up after stepping on a shutter switch.'];
   const lv=makeLevel({id:long?longId(i):midId(i),chapter:(long?[1,2,6]:[3,5,6])[pack],index:i%(long?2:4)+1,nameZh,nameEn,
     hintZh:hints[0],hintEn:hints[1],width,height,tiles,traps,spawn:{x:72,y:454},exit:{x:(width-4)*30,y:floor*30-48,w:36,h:48}});
   lv[MIDWAY]={rooms,save:stops[0],stops,pack,long,route:i};
+  lv[PINCERS]=passagePincers(rooms);
   lv[FRONTS]=passageFronts(lv,stops,pack,long,i);
   return lv;
 }
@@ -127,9 +138,7 @@ function resetMid(g){
   g.mid={...plan,saved:stop>0,stop,rooms:plan.rooms.map(r=>({...r,time:0,stage:0,jumped:false,sent:false,signal:0,still:0,seen:false,ride:0}))};
   if(stop){const cp=plan.stops[stop-1];g.player.x=cp.x-10;g.player.y=cp.y-26;}
 }
-const MID_BEATS={P:[.31,.86],W:[.31,1.02],K:[.32],S:[.32,.58],D:[.42],R:[.34,1.15],
-  B:[.31,.84,1.17],H:[.23],C:[.24,.73,1.37],E:[.46],O:[.47],Q:[.44,1.28],G:[.5,1.45],Z:[.57]};
-// Drawing and damage consume the same moving geometry. Warning marks never collide.
+// Drawing, impact sounds and damage consume the same moving geometry.
 function midShapes(r){
   const {kind:k,x,y,roof,time:t}=r,shapes=[];
   const teeth=(u,v,count,down=false,h=31)=>{
@@ -145,22 +154,24 @@ function midShapes(r){
     teeth(u,roof+h,2,true,16*travel);
   };
   if(k==='P'||k==='W'){
-    press(150,.31,.55);
-    if(k==='W')press(228,r.pack===0 ? .78 : 1.02,.7);
+    const swap=k==='W'&&r.trick===2;
+    press(swap?228:150,.19,.55);
+    if(k==='W')press(swap?150:228,r.pack===0 ? .78 : 1.02,.7);
     else teeth(246,y,2,false,35*pulse(.86,.65));
   }
   if(k==='K'||k==='S'){
-    teeth(150,y,2,false,34*pulse(.32,1.3));
-    if(k==='S')teeth(30,y,2,false,33*pulse(r.pack===0 ? .76 : .58,.5));
+    teeth(r.trick===1?168:150,y,2,false,34*pulse(.035,1.3));
+    if(k==='S')teeth(30,y,2,false,33*pulse(.15,.5));
     else teeth(240,roof,2,true,46*pulse(.64,.7));
   }
   if(k==='D'){
-    if(r.jumped)press(150,.39,.72);
-    else teeth(180,y,2,false,35*pulse(.51,1.22));
+    if(r.jumped)press(150,.06,.72);
+    else teeth(180,y,2,false,35*pulse(.12,1.22));
   }
-  if(k==='R'&&t>.34&&t<1.95){
-    const q=Math.sin((t-.34)*Math.PI/1.61);
-    shapes.push({kind:'blade',x:x+310-201*q,y:y-32,w:32,h:32});
+  if(k==='R'&&t>.19&&t<1.95){
+    const q=Math.sin((t-.19)*Math.PI/1.76);
+    const sweep=r.trick===0?q:r.trick===1?1-q:Math.abs(Math.sin((t-.19)*Math.PI/.88));
+    shapes.push({kind:'blade',x:x+310-185*sweep,y:y-32,w:32,h:32});
   }
   if(k==='T')teeth(66,y-86,7,true,37);
   if(k==='B'){
@@ -169,7 +180,7 @@ function midShapes(r){
     teeth(257,y,2,false,36*pulse(1.17,.66));
   }
   if(r.echo)press(177,r.echo,1.04);
-  if(k==='H'){
+  if(k==='H'&&t>0){
     if(r.canopy&&t<r.canopy){
       const h=51*Math.min(1,(r.canopy-t)/.22);
       teeth(91,y-113,6,true,h);
@@ -183,34 +194,38 @@ function midShapes(r){
     if(r.jumped)teeth(60,y-113,8,true,64);
   }
   if(k==='C'){
-    press(126,.24,.35);press(236,.73,.44);
+    press(r.trick===1?236:126,.19,.35);press(r.trick===1?126:236,.73,.44);
     press(164,1.37,.53);
   }
   if(k==='L'&&r.landed)teeth(300,y-30,2,false,Math.min(30,r.landed*135));
   if(k==='O'&&r.bait)teeth(r.bait,y,2,false,32*pulse(.47,.68));
   if(k==='G'&&t>.5&&t<2.44){
-    const swing=Math.sin((t-.5)*Math.PI/1.94);
-    shapes.push({kind:'blade',x:x+166+66*Math.cos((t-.5)*Math.PI*2/1.94),y:y-152+119*swing,w:32,h:32});
+    const angle=(t-.5)*Math.PI/1.94,swing=Math.abs(Math.sin(angle*(r.trick===2?2:1)));
+    shapes.push({kind:'blade',x:x+180+(r.trick===1?-61:61)*Math.cos(angle*2),y:y-152+119*swing,w:32,h:32});
   }
   if(k==='Q'){
     const jet=(u,start)=>{
       const h=112*pulse(start,.34);
       if(h>1)shapes.push({kind:'jet',x:x+u,y:y-h,w:34,h});
     };
-    jet(143,.44);jet(231,1.28);
-    if(r.late)jet(165,2.04);
+    jet(r.trick===1?231:143,.23);jet(r.trick===1?143:231,r.trick===2?.58:1.28);
+    if(r.late)jet(r.trick===2?232:165,2.04);
   }
-  if(k==='Z'&&t>.57&&t<2.78){
-    shapes.push({kind:'blade',x:x+20+(t-.57)*185,y:y-32,w:32,h:32});
+  if(k==='Z'&&t>0&&t<2.3){
+    const u=t*(r.trick===0?184:201);
+    shapes.push({kind:'blade',x:x+20+(r.trick===1?Math.min(u,550-u):u),y:y-32,w:32,h:32});
+    if(r.trick===2&&u>111)teeth(u-96,y,2,false,24);
   }
-  if(k==='E')teeth(180,y,2,false,36*pulse(.46,1.35));
+  if(k==='E')teeth(180,y,2,false,36*pulse(.015,1.35));
+  if(k==='F'&&r.backbite)teeth(152,y,2,false,34*pulse(.02,.79));
   if(k==='U'||k==='I')teeth(30,roof,3,true);
   if(k==='N')teeth(238,y+60,1,false,26);
   if(r.signal){
     const age=r.signal-r.flare;
-    const lift=Math.max(0,Math.min(1,age/.14,(1.18-age)/.16));
-    teeth(88+r.wire*19,y,1,false,38*lift);
-    if(r.wire===1)teeth(151,y,1,false,29*Math.max(0,Math.min(1,(age-.41)/.14,(1.18-age)/.16)));
+    const lift=Math.max(0,Math.min(1,age/.1,(.81-age)/.16));
+    if(r.wire===0)teeth(108,y,2,false,38*lift);
+    if(r.wire===1)teeth(11,y,1,false,32*lift);
+    if(r.wire===2&&r.snap)teeth(90,y-117,4,true,64*lift);
   }
   return shapes;
 }
@@ -265,21 +280,35 @@ function stepMid(g,dt,input){
   }
   for(const [idx,r] of m.rooms.entries()){
     const d=cx-r.x,k=r.kind;
+    const inside=d>=0&&cx<r.end;
+    // The previous panel can latch a wire, not spend it off screen.
+    if(r.primed&&inside&&d>=39){
+      r.primed=false;r.signal=dt;r.snap=false;
+    }
     if(r.signal){
       const before=r.signal;r.signal+=dt;
-      if(before<r.flare&&r.signal>=r.flare){g.emitSfx('spike');g.chainCount++;}
-      if(r.signal>=r.flare+1.18)r.signal=0;
+      if(d<78&&(input.jumpPressed||p.y<r.y-42))r.snap=true;
+      if(before<r.flare&&r.signal>=r.flare)g.chainCount++;
+      if(r.signal>=r.flare+.81)r.signal=0;
     }
     if(r.sends&&!r.sent&&cx>=Math.min(r.end-46,r.x+241+r.mask*24)&&cx<r.end&&p.onGround){
-      r.sent=true;m.rooms[idx+1].signal=dt;g.chainCount++;g.emitSfx('relay');
+      r.sent=true;m.rooms[idx+1].primed=true;g.chainCount++;
     }
-    const inside=d>=0&&cx<r.end;
     r.still=inside&&p.onGround&&Math.abs(p.vx)<30?r.still+dt:0;
     if(r.cue)passageScare(g,r,d,input);
-    if(!r.time&&inside&&d>=r.trip&&(k!=='O'||r.still>.19||input.left)){
+    // Identical flooring: one breaks underfoot, one grabs at your heels,
+    // one holds for a runner but gives way on a landing or hesitation.
+    if(k==='F'&&!r.time&&inside&&d>=r.trip){
+      const panel=g.traps[r.panel];
+      if(r.trick===1&&d>=227){
+        r.time=dt;r.backbite=true;
+      }else if(r.trick===0||r.trick===2&&(r.still>.14||!p.onGround&&d>178)){
+        r.time=dt;panel.solid=false;g.emitSfx('crumble');
+      }
+    }
+    if(k!=='F'&&!r.time&&inside&&d>=r.trip&&(k!=='O'||r.still>.19||input.left)){
       r.stage=1;r.time=dt;
-      if('PWKSRDEBCHGQO'.includes(k))g.emitSfx('switch');
-      if(k==='F'||k==='Y')g.emitSfx('crumble');
+      if(k==='Y')g.emitSfx('crumble');
       if(k==='Z')g.emitSfx('fake_clear');
       if(k==='O')r.bait=Math.max(32,Math.min(d-24,r.end-r.x-76));
     }else if(r.time)r.time+=dt*r.rate;
@@ -291,29 +320,26 @@ function stepMid(g,dt,input){
       }
     }
     if(k==='L'&&inside){
-      if(!r.landed&&d>=113&&d<375&&p.onGround){r.landed=dt;g.emitSfx('switch');}
+      if(!r.landed&&d>=113&&d<375&&p.onGround)r.landed=dt;
       else if(r.landed)r.landed+=dt;
     }
     if(k==='D'&&r.time>0&&d<(r.late?118:89)&&input.jumpPressed)r.jumped=true;
     if((k==='J'||k==='M')&&d>=0&&d<292&&!r.jumped&&(input.jumpPressed||p.y<r.y-42)){
-      r.jumped=true;g.emitSfx('relay');
-    }
-    if(r.echo&&r.time>=r.echo&&!r.knock){
-      if(inside)g.emitSfx('relay');
-      g.chainCount++;r.knock=true;
+      r.jumped=true;
     }
     if(r.time>(r.echo?r.echo+1.36:2.9)&&(d< -24||cx>r.end+32)&&k!=='X'){
-      r.knock=false;r.bait=0;
+      if(k==='F'){g.traps[r.panel].solid=true;r.backbite=false;}
+      r.bait=0;r.activeShape=false;
       r.time=0;r.stage=0;r.jumped=false;r.sent=false;r.landed=0;
     }
     if(d< -30||cx>r.end+20)continue;
-    const beats=MID_BEATS[k];
-    if(beats&&r.stage&&r.time>=beats[r.stage-1]){
+    const shapes=midShapes(r);
+    if(shapes.length&&!r.activeShape&&!['T','U','I','N'].includes(k)){
       r.stage++;g.chainCount++;
-      g.emitSfx(k==='R'||k==='G'?'relay':k==='Q'?'crumble':k==='B'||k==='W'||k==='C'?'switch':'spike');
-      if(g.chainCount===2)g.emitNarrator('domino');
+      g.emitSfx(k==='Q'?'crumble':shapes[0].kind==='press'?'switch':'spike');
     }
-    for(const b of midShapes(r)){
+    r.activeShape=shapes.length>0;
+    for(const b of shapes){
       const dx=Math.max(0,Math.abs(cx-b.x-b.w/2)-6);
       if(dx>=b.w/2)continue;
       if(b.kind==='tooth'){

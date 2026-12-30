@@ -94,7 +94,7 @@ function passageSky(ctx,g,w,h,time,quiet,arcade=false){
 }
 // All distances are world space. Foreground masks fade before the player reaches
 // the hazard, and are painted before Pipo. They never enter the collision grid.
-function drawMid(ctx,g,pattern,view,quiet){
+function drawMid(ctx,g,pattern,view,quiet,theme){
   const m=g.mid,px=g.player.x+10;
   const box=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(Math.floor(x),Math.floor(y),w,h);};
   const ink='#29181b',gold='#ffcf62',accent=['#ffca65','#57deca','#fa8291'][m.pack];
@@ -107,71 +107,16 @@ function drawMid(ctx,g,pattern,view,quiet){
     const {x,y,roof,kind:k,time:t}=r;
     if(r.end<g.cameraX||r.start>g.cameraX+view)continue;
     const d=px-x;
-    if(!r.open&&k!=='.'&&r.mask!==1){
-      box(x+16,roof,3,24,ink);lamp(x+17,roof+19,!!r.stage);
+    if(m.long)drawPassageSet(ctx,g,r,box,ink,gold,accent,quiet);
+    if(k==='F'&&g.traps[r.panel].solid){
+      box(x+150,y,90,300,pattern);
+      for(let j=0;j<3;j++)kilnCap(ctx,x+150+30*j,y,theme);
     }
-    if(m.long)drawPassageSet(ctx,g,r,box,lamp,ink,gold,accent,quiet);
-    if(r.canopy&&t<r.canopy){
+    if(k==='M'&&r.jumped||k==='H'&&t>0&&t<r.canopy){
       box(x+86,y-124,190,11,ink);
-      box(x+92,y-121,178*(1-t/r.canopy),4,gold);
-    }
-    if(r.echo){
-      const arm=t<r.echo+1.36;
-      box(x+184,roof,4,42,ink);box(x+210,roof,4,42,ink);
-      box(x+177,roof+34,44,14,ink);
-      box(x+181,roof+38,36,6,arm?gold:'#604852');
-      if(arm&&t>r.echo-.58)box(x+178,y,59,5,gold);
-    }
-    if(r.sends){
-      const v=y+(k==='U'?-60:k==='N'?60:0);
-      box(x+270,v+2,22,4,r.sent?accent:'#c58444');
-      for(let i=0;i<3;i++)box(x+310+16*i,v+5,6,3,r.sent?accent:'#703326');
-    }
-    if(r.signal){
-      box(x+84+r.wire*19,y+2,38,5,gold);
-      for(let j=0;j<4;j++)box(x+5+j*20,y+5,9,3,accent);
-      if(r.signal<r.flare)for(let j=0;j<3;j++)box(x+92+r.wire*19+10*j,y-6-j*3,3,3,ink);
-    }
-    if(k==='J'){
-      for(let j=0;j<5;j++){
-        const a=x+83+j*48;
-        box(a,roof,2,y-122-roof,ink);box(a-6,y-125,14,12,ink);
-        box(a-4,y-124,10,9,gold);box(a-8,y-115,18,3,ink);
-      }
-    }
-    if('BCH'.includes(k)){
-      const count=k==='C'?3:k==='B'?2:1;
-      for(let j=0;j<count;j++)lamp(x+135+j*30,roof+4,r.stage>j);
-      if(k==='H')box(x+165,y-18,90,3,ink);
-    }
-    if('WKSPDRBCHO'.includes(k)){
-      // An inset brass contact and two rivets are the only tells before release.
-      box(x+r.trip,y+2,24,4,r.stage?accent:'#aa6439');
-      for(let j=0;j<2;j++)box(x+r.trip+5+12*j,y+3,3,2,ink);
-      if(k==='O'&&r.bait&&t<.48)box(x+r.bait,y-3,60,5,gold);
-      const top='WPBC'.includes(k)||r.jumped;
-      box(x+156,top?roof-6:y+3,46,3,r.stage===1?gold:'#753620');
-      if(t>0&&t<.32)for(let j=0;j<4;j++)box(x+158+12*j,top?roof+4+j*3:y-5-j*2,3,3,'#854125');
-    }
-    if(k==='F'||k==='M'){
-      const u=k==='M'?0:quiet?(t>.34?1:0):Math.max(0,Math.min(1,(t-.23)*6));
-      const w=Math.round(45*(1-u));
-      for(const off of [150,240-w]){
-        box(x+off,y,w,300,pattern);box(x+off,y,w,10,ink);box(x+off,y+2,w,6,'#783521');
-        for(let j=0;j+6<w;j+=10)box(x+off+j,y+2,4,2,'#ae5832');
-      }
-      if(w>0)box(x+194,y,2,17,'#edac69');
-      if(k==='M'){
-        box(x+185,y+4,4,4,gold);box(x+202,y+4,4,4,gold);
-        for(let j=0;j<7;j++)box(x+70+j*31,y-114,9,4,ink);
-      }
     }
     if(k==='T'){
       box(x+63,roof,216,66,pattern);box(x+63,y-89,216,4,ink);
-    }
-    if(k==='L'){
-      box(x+285,y-29,90,5,r.landed?gold:ink);
-      for(let j=0;j<4;j++)box(x+303+15*j,y-30,6,3,'#ffc871');
     }
     if(k==='<'){
       const h=r.opened?20:y-roof;
@@ -189,10 +134,6 @@ function drawMid(ctx,g,pattern,view,quiet){
       box(x+189,v,42,54,ink);box(x+193,v+4,34,46,'#71352e');
       box(x+196,v+7,28,40,'#40212a');box(x+216,v+28,5,5,gold);
       box(x+198,v+8,23,11,accent);box(x+206,v+11,7,5,ink);
-    }
-    if(k==='R'){
-      box(x+110,y-18,212,4,'#9d6340');
-      for(let j=0;j<7;j++)box(x+112+j*34,y-21,5,10,'#713a2c');
     }
     for(const b of midShapes(r)){
       if(b.kind==='tooth')kilnSpike(ctx,b);
@@ -243,7 +184,7 @@ function drawMid(ctx,g,pattern,view,quiet){
   ctx.restore();
 }
 
-function drawPassageSet(ctx,g,r,box,lamp,ink,gold,accent,quiet){
+function drawPassageSet(ctx,g,r,box,ink,gold,accent,quiet){
   const {x,y,kind:k,time:t}=r;
   const label=(text,u,v,w)=>{
     box(u-3,v-3,w+6,32,ink);box(u,v,w,26,'#293554');
@@ -270,20 +211,15 @@ function drawPassageSet(ctx,g,r,box,lamp,ink,gold,accent,quiet){
     if(w>0){box(x+120,y,w,10,ink);box(x+120,y,w,4,gold);}
     box(x+610,y+24,15,4,gold);box(x+617,y+17,8,5,gold);
   }
-  if(k==='Q'){
-    box(x+107,y+5,190,48,'#174361');
-    for(const [u,when] of [[143,.44],[231,1.28],[165,2.04]]){
-      if(when===2.04&&!r.late)continue;
-      const warn=t>0&&t>=when-.55&&t<when;
-      box(x+u,y,35,6,ink);
-      for(let j=0;j<4;j++)box(x+u+2+j*9,y+8,4,warn?34:10,warn?'#b6faff':'#4c85ac');
-    }
+  if(k==='Q'&&t>0){
+    ctx.save();ctx.globalAlpha=.37;
+    for(const b of midShapes(r))if(b.kind==='jet')box(b.x,y+2,b.w,Math.min(36,b.h),'#74deef');
+    ctx.restore();
   }
   if(k==='G'){
     box(x+124,y-168,134,7,ink);
     const gear=midShapes(r).find(s=>s.kind==='blade');
     if(gear)box(gear.x+13,y-166,6,gear.y-y+170,ink);
-    lamp(x+193,y-179,t>.22&&t<1.5);
   }
   if(k==='A'){
     const cab=g.traps[r.deck];
@@ -299,7 +235,7 @@ function drawPassageSet(ctx,g,r,box,lamp,ink,gold,accent,quiet){
     const train=g.traps[r.deck],arrive=train.solid?1:Math.min(.97,t/(r.late?1.46:.94));
     const w=quiet&&!train.solid?165:130+110*arrive;
     const u=x+150+(240-w)/2+(quiet?0:(1-arrive)*150),v=y+Math.round(56*(1-arrive));
-    label(train.solid?'BOARD':'WAIT',x+40,y-96,76);
+    label('P'+(1+r.turn),x+40,y-96,76);
     ctx.save();ctx.globalAlpha=train.solid?1:.5;
     box(u,v,w,86,ink);box(u+3,v+4,w-6,76,'#683d66');
     box(u+3,v+3,w-6,6,train.solid?'#85ffd4':accent);
@@ -310,7 +246,7 @@ function drawPassageSet(ctx,g,r,box,lamp,ink,gold,accent,quiet){
     box(x+14,y-13,441,4,ink);
     for(let j=0;j<21;j++)box(x+21+j*21,y-17,4,10,ink);
     for(const u of [135,255])box(x+u,y-134,5,134,ink);
-    label(t>.57?'RUN >>>':'FINISH',x+130,y-142,136);
+    label('FINISH',x+130,y-142,136);
     for(let j=0;j<12;j++)box(x+138+j*10,y-113,10,9,j%2?ink:'#fff6cc');
   }
 }

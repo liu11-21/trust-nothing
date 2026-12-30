@@ -377,8 +377,7 @@ function drawSkyway(c,g,W,H,settings,quality){
       wall(a,b,base-6,6,-2,'#eb4934',ink);
       continue;
     }
-    roof(a,b,y,-16,16,h.warn?'#ff3c34':'#64333c',ink);
-    wall(a,b,y+2,6,-22,h.warn?'#ff463b':'#5f3246');
+    if(!h.live)continue;
     if(h.gate){
       wall(a+5,b-5,h.y,h.h,10,'#383451',ink);
       for(let n=0;n<5;n++)wall(a+10,b-10,h.y+n*30+5,18,9,'#554569');
@@ -388,7 +387,7 @@ function drawSkyway(c,g,W,H,settings,quality){
       if(h.bell){
         wall(a-3,b+3,y-142,23,14,ink);
         for(let j=0;j<2;j++){
-          const lit=j?h.bell.warn:h.bell.warn&&!h.bell.second;
+          const lit=h.bell.rise>0&&(!j||h.bell.second);
           wall(a+7+27*j,a+24+27*j,y-137,13,12,lit?'#ff644b':'#4af0bf');
         }
       }
@@ -396,7 +395,6 @@ function drawSkyway(c,g,W,H,settings,quality){
       const n=Math.round(h.w/12),w=h.w/n;
       for(let j=0;j<n;j++){
         const u=a+j*w;
-        if(!h.live){roof(u+2,u+w-2,y,-10,10,h.warn?cream:ink);continue;}
         polygon('#ff5841',[pt(u,y,-4),pt(u+w,y,-4),pt(u+w/2,h.y,-4)],ink);
         polygon('#ffebba',[pt(u+1,y-1,-5),pt(u+w/2,y-1,-5),pt(u+w/2,h.y+2,-5)]);
       }

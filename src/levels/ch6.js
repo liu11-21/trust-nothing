@@ -165,7 +165,7 @@ function buildChapter6() {
         { id: 'ch1', type: 'crumble_floor', x: 11 * 30, y: 15 * 30, w: 90, h: 30, chainTo: 'ch2' },
         { id: 'ch2', type: 'chain_spike', x: 15 * 30, y: 14 * 30, w: 30, h: 30, delay: 0.25, chainTo: 'ch3' },
         { id: 'ch3', type: 'falling_spike', x: 24 * 30, y: 2 * 30, w: 26, h: 34, delay: 0.45, chainTo: 'ch4', props: { reload: 1.45, range: 45 } },
-        { id: 'ch4', type: 'offscreen_missile', x: 43 * 30, y: 14 * 30 + 6, w: 32, h: 16, delay: 0.6, props: { triggerX: 9999, telegraph: 0.42, vx: -390 } },
+        { id: 'ch4', type: 'offscreen_missile', x: 43 * 30, y: 14 * 30 + 6, w: 32, h: 16, delay: 0.46, props: { triggerX: 9999, telegraph: 0.42, vx: -390 } },
         { id: 'cr2', type: 'crumble_floor', x: 22 * 30, y: 15 * 30, w: 90, h: 30 }
       ]
     }));
