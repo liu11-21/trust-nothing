@@ -364,6 +364,7 @@ class GameRenderer {
     else this._drawTiles(ctx, lv, pal, engine.cameraX, visWorldW, quality, engine);
 
     // Real Exit Portal
+    if(lv[CIRCUIT])paintCircuit(ctx,engine);
     if(engine.kiln)kilnScene(ctx,engine,activeMasonry,reduceMotion);
     this._drawExit(ctx, engine.exitPos, engine.exitLocked, pal);
 

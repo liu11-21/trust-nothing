@@ -7,7 +7,7 @@ const mf = new Miniflare({
   bindings:{ALLOWED_ORIGINS:'https://liu11-21.github.io'}
 });
 const start=async (code)=>{
-  const res=await mf.dispatchFetch('http://local.test/room/'+code+'?name=Tester&mode=director&level=1-1',{headers:{Origin:'https://liu11-21.github.io',Upgrade:'websocket'}});
+  const res=await mf.dispatchFetch('http://local.test/room/'+code+'?name=Tester&mode=director&level=NET-D1',{headers:{Origin:'https://liu11-21.github.io',Upgrade:'websocket'}});
   const ws=res.webSocket;
   if(!ws) throw new Error(res.status+' '+(await res.text()).slice(0,200));
   const log=[];
@@ -27,11 +27,11 @@ const start=async (code)=>{
  const a=await start('AA'),b=await start('AA'),c=await start('BB');
  const pre=await Promise.all([a,b,c].map(async s=>(await s.wait('welcome')).budget.spent));
  assert.deepEqual(pre,[35,70,105]);
- a.send({t:'race_start',levelId:'1-2'});
- assert.equal((await b.wait('race_start')).levelId,'1-2');
- b.send({t:'pos',x:44,y:55,levelId:'1-2',progress:4});
+ a.send({t:'race_start',levelId:'NET-D2'});
+ assert.equal((await b.wait('race_start')).levelId,'NET-D2');
+ b.send({t:'pos',x:44,y:55,levelId:'NET-D2',progress:4});
  assert.equal((await a.wait('pos')).x,44);
- b.send({t:'clear',time:9.9,deaths:0,levelId:'1-2'});
+ b.send({t:'clear',time:9.9,deaths:0,levelId:'NET-D2'});
  await a.wait('clear');
  c.ws.close(1000);
  const d=await start('BB');

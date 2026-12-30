@@ -164,7 +164,7 @@ class SoundEngine {
         this.musicFilter.connect(this.masterGain);
         this.mix();
       }
-      if (this.ctx.state === 'suspended') {
+      if (this.ctx.state === 'suspended'||this.ctx.state==='interrupted') {
         this.ctx.resume().catch(() => {});
       }
       this.unlocked = true;
@@ -183,7 +183,7 @@ class SoundEngine {
 
   resume() {
     try {
-      if (this.ctx && this.ctx.state === 'suspended' && this.unlocked) {
+      if (this.ctx && ['suspended','interrupted'].includes(this.ctx.state) && this.unlocked) {
         this.ctx.resume().catch(() => {});
         this.nextNoteTime = this.ctx.currentTime + 0.05;
       }
@@ -234,7 +234,8 @@ class SoundEngine {
     }
     if (!this.buffers.has(id)) {
       const base = typeof AUDIO_BASE === 'string' ? AUDIO_BASE : './src/audio/bank/';
-      const decoded = (hasInline
+      let timeout;
+      const load = (hasInline
         ? Promise.resolve(Uint8Array.from(atob(AUDIO_BANK[id]), c => c.charCodeAt(0)).buffer)
         : fetch(base + id + '.mp3').then(res => {
             if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -242,8 +243,12 @@ class SoundEngine {
           })
       ).then(ab => new Promise((resolve, reject) => {
         this.ctx.decodeAudioData(ab, resolve, reject);
-      })).catch(() => {
-        this.buffers.delete(id);
+      }));
+      // A stalled fetch or decoder must not leave the narrator busy forever.
+      const decoded=Promise.race([load,new Promise((_,reject)=>{
+        timeout=setTimeout(()=>reject(new Error('Audio load timed out')),6500);
+      })]).finally(()=>clearTimeout(timeout)).catch(() => {
+        if(this.buffers.get(id)===decoded)this.buffers.delete(id);
         return null;
       });
       this.buffers.set(id, decoded);
@@ -317,21 +322,22 @@ class SoundEngine {
   async speak(text,sting=null){
     this.stopVoice();
     const id=this.voiceId,s=this.settings;
-    if((!text&&!sting)||!this.ctx||!s.narratorOn||!s.voiceOn||!this._vol('voice'))return;
+    if((!text&&!sting)||!this.ctx||!s.narratorOn||!s.voiceOn||!this._vol('voice'))return false;
+    this.resume();
     const end=()=>{if(id===this.voiceId)this.stopVoice();};
     try{
       const clip=sting||DUB_CLIPS.get(text);
-      if(!clip)return;
+      if(!clip)return false;
       this.loadingVoice=true;
       const buf=await this._buffer(clip);
       if(id===this.voiceId)this.loadingVoice=false;
-      if(id!==this.voiceId||!this._vol('voice'))return;
-      if(!buf)return;
+      if(id!==this.voiceId||!this._vol('voice')||!buf)return false;
       this.voice=this._sample(buf,1,false,1,this.voiceBus||this.ctx.destination);
       this.voice.src.onended=end;
       this.talking=true;this.mix();
       this.voiceTimeout=setTimeout(end,(buf.duration+2)*1000);
-    }catch{end();}
+      return true;
+    }catch{end();return false;}
   }
 
   weatherMix(kind,strength){

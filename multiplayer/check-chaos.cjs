@@ -36,17 +36,20 @@ async function join(name, room='TEST') {
 
 (async () => {
   const a = await join('A'), b = await join('B'), c = await join('C'), d = await join('D');
-  a.pos('1-1',10);
+  a.pos('NET-C1',10);
   a.fire(1,'missile');
   const empty = await a.ack(1);
   assert.equal(empty.reason,'target');
   assert.equal(empty.stock.missile,1);
-  b.pos('1-1',51);
-  c.pos('1-1',52);
-  d.pos('1-2',90);
-  for (const peer of [b,c,d]) await a.wait('pos',m=>m.id===peer.id);
-  a.send({t:'trap',trapId:'t1',levelId:'1-1'});
-  const kinds = ['missile','ice_feet','reverse_brief','hud_scramble','fake_death','fake_countdown'];
+  b.pos('NET-C1',51);
+  c.pos('NET-C1',52);
+  d.pos('1-2',90); // a stale solo position must not opt D into a race
+  for (const peer of [b,c]) {
+    const lane=await a.wait('lane',m=>m.id===peer.id);
+    assert.ok(!('x' in lane || 'y' in lane || 'anim' in lane));
+  }
+  a.send({t:'trap',trapId:'t1',levelId:'NET-C1'});
+  const kinds = ['missile','ice_feet','reverse_brief','hud_scramble','fake_death','fake_countdown','spike_parcel'];
   kinds.forEach((kind,i)=>a.fire(i+2,kind,i?'all':'leader'));
   for (const i of kinds.keys()) {
     const result = await a.ack(i+2);
@@ -58,11 +61,11 @@ async function join(name, room='TEST') {
     assert.deepEqual(peer.log.filter(m=>m.t==='prank').map(m=>m.kind),expected);
     assert.ok(!peer.log.some(m=>m.t==='trap'));
   }
-  a.fire(8,'missile');
-  assert.equal((await a.ack(8)).reason,'empty');
+  a.fire(18,'missile');
+  assert.equal((await a.ack(18)).reason,'empty');
   a.send({t:'death',cause:'spike'});
   assert.equal((await a.wait('prank_stock')).stock.missile,1);
-  a.pos('1-1',0);
+  a.pos('NET-C1',0);
   a.fire(9,'missile');
   const retry = await a.ack(9);
   assert.equal(retry.reason,'cooldown');
@@ -71,14 +74,15 @@ async function join(name, room='TEST') {
   assert.equal((await b.ack(1)).reason,null);
   a.send({t:'leave_play'});
   c.send({t:'leave_play'});
-  await b.wait('roster',m=>m.players.length===4 && m.players.some(p=>p.id===d.id && p.playing) &&
-    m.players.every(p=>p.id===d.id || p.id===b.id || !p.playing));
+  await b.wait('roster',m=>m.players.length===4 && m.players.some(p=>p.id===b.id && p.playing) &&
+    m.players.every(p=>p.id===b.id || !p.playing));
   b.fire(2,'ice_feet','all');
   assert.equal((await b.ack(2)).reason,'target');
   a.send({t:'mode',mode:'tournament'});
-  a.send({t:'trap',trapId:'t2',levelId:'1-1'});
+  a.send({t:'trap',trapId:'t2',levelId:'NET-T1'});
   assert.equal((await b.wait('trap')).trapId,'t2');
-  console.log('PASS four sockets: six separate shots, leader/all, local traps, refill, cooldown, inactive peers, tournament');
+  assert.ok(!a.log.some(m=>m.t==='pos'));
+  console.log('PASS four sockets: private race, seven separate shots, leader/all, local traps, refill, cooldown, inactive peers, tournament');
   const players=[];
   for (const name of ['A','B','C','D']) players.push(await join(name,'CUP'));
   const [host,second,third,away]=players;
@@ -87,13 +91,16 @@ async function join(name, room='TEST') {
     await away.wait('mode',m=>m.mode===mode);
   };
   await select('coop_ghost');
-  second.pos('1-4',25);
+  host.send({t:'course',levelId:'NET-G2'});
+  await second.wait('mode',m=>m.levelId==='NET-G2');
+  second.pos('NET-G2',25);
   await host.wait('pos',m=>m.id===second.id);
   second.fire(1,'ice_feet');
   assert.equal((await second.ack(1)).reason,'mode');
   await select('shared_fate');
-  for (const p of [second,third,away]) {
-    p.pos(p===away?'2-1':'1-4',51);
+  away.pos('NET-G2',51);
+  for (const p of [second,third]) {
+    p.pos('NET-F1',51);
     await host.wait('pos',m=>m.id===p.id&&m.progress===51);
   }
   second.send({t:'death',cause:'spike'});
@@ -103,13 +110,13 @@ async function join(name, room='TEST') {
   await host.wait('death',m=>m.id===third.id);
   assert.equal(host.log.filter(m=>m.t==='team_wipe').length,1);
   await select('director');
-  host.send({t:'race_start',levelId:'1-7'});
+  host.send({t:'race_start',levelId:'NET-D2'});
   await second.wait('race_start');
   assert.ok(!host.log.some(m=>m.t==='race_start'));
   host.send({t:'direct',kind:'ice_feet',feedback:true});
   assert.equal((await host.wait('director_wait')).reason,'wait');
   await select('tournament');
-  const stages=['1-4','1-7','1-6'];
+  const stages=['NET-T3','NET-T1','NET-T2'];
   host.send({t:'tournament_start',stages});
   for(const [idx,levelId] of stages.entries()){
     for(const player of players)await player.wait('tournament_start',m=>m.idx===idx);

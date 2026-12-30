@@ -3,12 +3,13 @@ class TrustNothingApp {
   constructor() {
     this.trail = [];
     this.lastTrail = [];
-    this.tournamentOrder = ['1-2','2-5','3-7'];
-    this.directorStage = '1-1';
+    this.tournamentOrder = [...NET_TRACKS.tournament];
+    this.draftCourse = 'NET-C1';
     this.achFilter = 'all';
     this.save = new SaveManager();
     this.sound = new SoundEngine(this.save.data.settings);
     this.narrator = new NarratorSystem(this.save.data.settings, this.sound, this.save.data.narratorMemory);
+    this.circuitNarrator = new NarratorSystem(this.save.data.settings, this.sound);
     this.input = new InputManager(this.save.data.settings);
     this.engine = new GameEngine({
       sound: this.sound,
@@ -18,16 +19,16 @@ class TrustNothingApp {
       onClear: (levelElapsed, ghostFrames) => this._onLevelClear(levelElapsed, ghostFrames),
       onSecret: (lvId) => this._onSecretFound(lvId),
       onFakeStarDeath: () => this.save.recordFakeStarDeath(),
-      onPatienceGate: () => this.save.recordPatienceGate(),
+      onPatienceGate: () => { if(this.playMode!=='circuit')this.save.recordPatienceGate(); },
       onTrapTrigger: (trapId, type) => {
-        if (CUP_HAZARDS.has(type) && this.mp.isConnected() && this.engine.level) {
+        if (this.playMode==='circuit' && CUP_HAZARDS.has(type) && this.mp.isConnected() && this.engine.level) {
           this.mp.sendTrapTrigger(this.engine.level.id, trapId);
         }
       },
       onHaptic: (kind) => this._triggerHaptic(kind),
       onReset: () => {
         this.trail.length = 0;
-        if (this.mp?.isConnected() && this.engine?.level) {
+        if (this.playMode==='circuit' && this.mp?.isConnected() && this.engine?.level) {
           this.mp.sendPosition(this.engine, true);
         }
       },
@@ -53,6 +54,9 @@ class TrustNothingApp {
     };
     this.mp = new MultiplayerClient({
       onStatus: status => {
+        if (status==='connected' && this.screen==='play' &&
+            (this.playMode!=='circuit'||this.engine.level?.id!==this.mp.roomLevelId))this.showScreen('multiplayer');
+        if (['disconnected','error','idle','budget','version'].includes(status)&&this.playMode==='circuit'&&this.screen==='play')this.showScreen('multiplayer');
         if (status === 'budget' || status === 'idle') this.showToast(this._mpNotice(status));
         if (this.screen === 'multiplayer') this._renderMultiplayer();
         this._updateMpInGameBar();
@@ -68,8 +72,16 @@ class TrustNothingApp {
           msg.reason==='start' ? (zh?'請先開始競速':'Start a race first') :
           msg.reason==='wait' ? (zh?'機關重裝中':'Reloading') : this.t('mpNoTarget'));
       },
+      onCourseChange: id => {
+        this.draftCourse=id;
+        this.engine.remotePeers=[];
+        if(this.playMode==='circuit'&&this.screen==='play'){
+          this.paused=false;
+          this.sound.stopMusic();
+          this.showScreen('multiplayer');
+        }
+      },
       onDirectorPromotion: () => {
-        this.directorStage = this.mp.roomLevelId;
         if (this.screen === 'play') {
           this.input.clearAll();
           this.sound.stopMusic();
@@ -79,16 +91,14 @@ class TrustNothingApp {
         this.showToast(this.lang()==='en'?'You are now the trap director.':'房主已離線，你接任陷阱管理員。');
       },
       onSyncLevel: (lvId, byName) => {
-        const idx = ALL_LEVELS.findIndex((l) => l.id === lvId);
-        if (idx >= 0) {
+        if (NET_TRACKS[this.mp.mode]?.includes(lvId)) {
           this.showToast(`🧭 ${byName} → ${lvId}`);
-          this.startLevel(idx, ['playtest','boss','daily','echo','archive','endless','kiln','skyway','midway','longhaul'].includes(this.playMode) ? 'normal' : this.playMode);
+          this.startLevel(lvId,'circuit');
         }
       },
       onRaceStart: (msg) => {
-        const idx = ALL_LEVELS.findIndex((l) => l.id === msg.levelId);
-        if (idx >= 0) {
-          this.startLevel(idx, 'normal');
+        if (NET_TRACKS[this.mp.mode]?.includes(msg.levelId)) {
+          this.startLevel(msg.levelId,'circuit');
           this.engine.raceCountdownTimer = (msg.countdownMs || 3000) / 1000;
           this.engine.emitSfx('countdown');
           this.showToast(`🏁 ${msg.by || 'Host'} → ${msg.levelId}`);
@@ -134,6 +144,10 @@ class TrustNothingApp {
         if (this.screen === 'multiplayer') this._renderMultiplayer();
       },
       onRemoteClear: (msg) => {
+        if(msg.id===this.mp.you?.id && this.playMode==='circuit' && this.engine.cleared && this.engine.level?.id===msg.levelId){
+          this.root.querySelector('#run-result').textContent=(this.lang()==='en'?'Place #':'本場名次 #')+msg.place+
+            (msg.points?' · +'+msg.points+' '+this.t('mpScoreLabel'):'');
+        }
         if (msg.id !== this.mp.you?.id) {
           const placeTxt = msg.place ? ` #${msg.place}` : '';
           this.showToast(`🏁${placeTxt} ${msg.name} ${msg.levelId} · ${msg.time}s`);
@@ -301,6 +315,7 @@ class TrustNothingApp {
 
   _prankLabel(kind) {
     const map = {
+      spike_parcel:this.lang()==='en'?'Spike parcel':'地刺包裹',
       fake_countdown: this.t('mpPrankCountdown'),
       fake_death: this.t('mpPrankDeath'),
       hud_scramble: this.t('mpPrankHud'),
@@ -483,7 +498,7 @@ class TrustNothingApp {
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
             <div class="tn-menu-brand">
-              <div class="tn-badge">V4.10.0 • 118 STAGES + 2.5D • 6 BOSSES • ∞</div>
+              <div class="tn-badge">V5.0.0 • 118 STAGES + 2.5D • 6 BOSSES • ∞</div>
               <div class="tn-logo-row">
                 <canvas id="arcade-miner" class="tn-arcade-art" width="18" height="18" aria-hidden="true"></canvas>
                 <h1 id="menu-title" class="tn-title"></h1>
@@ -1041,7 +1056,7 @@ class TrustNothingApp {
       this.paused = false;
       this.save.flush();
       this.sound.stopMusic();
-      this.showScreen('menu');
+      this.showScreen(this.playMode==='circuit'?'multiplayer':'menu');
     });
 
     // Clear modal
@@ -1076,7 +1091,7 @@ class TrustNothingApp {
       g.fillStyle=pal.tileMain;g.fillRect(0,555,1200,75);
       g.fillStyle=pal.tileTop;g.fillRect(0,555,1200,12);
       g.fillStyle='rgba(248,250,252,0.88)';g.font='bold 20px monospace';
-      g.fillText('TRUST NOTHING V4.10.0  ·  liu11-21.github.io/trust-nothing',60,602,1080);
+      g.fillText('TRUST NOTHING V5.0.0  ·  liu11-21.github.io/trust-nothing',60,602,1080);
       if(cart)g.drawImage(this.root.querySelector('#arcade-miner'),896,205,216,216);
       else this.renderer._drawPipo(g,904,252,1,1,'run1',9,1,1,0,this.save.data.settings.skin||false);
       const link=document.createElement('a');
@@ -1089,6 +1104,9 @@ class TrustNothingApp {
         return;
       }
       this.root.querySelector('#overlay-clear').classList.add('hidden');
+      if(this.playMode==='circuit'){
+        this.sound.stopMusic();this.showScreen('multiplayer');return;
+      }
       if (this.playMode === 'daily') {
         if (this.daily.index < 2) {
           this.daily.index++;
@@ -1562,7 +1580,7 @@ class TrustNothingApp {
     const pfs = $('#btn-pause-from-start');
     if (pfs) pfs.textContent = this.t('pauseFromStart');
     $('#btn-pause-settings').textContent = this.t('settings');
-    $('#btn-pause-menu').textContent = this.t('mainMenu');
+    $('#btn-pause-menu').textContent = this.playMode==='circuit'?(this.lang()==='en'?'Lobby':'回到聯機大廳'):this.t('mainMenu');
     $('#btn-next-level').textContent = this.t('nextLevel');
     $('#btn-run-card').textContent = this.lang()==='en'?'Save result PNG':'儲存成績圖';
     $('#btn-replay-level').textContent = this.t('restart');
@@ -2109,11 +2127,15 @@ class TrustNothingApp {
     for(const [key,prop] of [['mute','muted'],['narrator','narratorOn'],['voice','voiceOn']]){
       bind('#set-'+key,e=>{s[prop]=e.target.checked;this.sound.stopVoice();this.save.save();});
     }
-    body.querySelector('#voice-test').addEventListener('click',()=>{
+    body.querySelector('#voice-test').addEventListener('click',async ()=>{
       this.sound.unlock();
+      if(s.muted)return this.showToast(zh?'請先關閉靜音':'Turn off mute first.');
       if(!s.narratorOn||!s.voiceOn||!this.sound._vol('voice'))
         return this.showToast(zh?'請開啟旁白、配音與音量':'Enable narration, voice and volume first.');
-      this.sound.speak(DUB_PAIRS[7][zh?0:1]);
+      const ok=await this.sound.speak(DUB_PAIRS[157][zh?0:1]);
+      if(this.screen==='settings')this.showToast(ok&&this.sound.ctx?.state==='running'?
+        (zh?'旁白播放中':'Playing narration'):
+        (zh?'播放失敗，請確認裝置音訊權限後再試':'Playback failed. Check audio permissions and retry.'));
     });
     body.querySelector('#voice-preload')?.addEventListener('click', async (e) => {
       const btn = e.currentTarget;
@@ -2553,6 +2575,13 @@ class TrustNothingApp {
 
   startLevel(idx, mode = 'normal') {
     if(mode==='skyway'&&(idx!==0||this.mp.isConnected()))return;
+    if(mode==='circuit'){
+      if(!this.mp.isConnected() || !NET_TRACKS[this.mp.mode]?.includes(idx) || idx!==this.mp.roomLevelId ||
+          (this.mp.mode==='director'&&this.mp.you?.isHost) || (this.mp.mode==='tournament'&&!this.mp.tournament?.active))return;
+    }else if(this.mp.isConnected()||this.mp.status==='connecting'){
+      this.showToast(this.lang()==='en'?'Leave the online room before solo play.':'請先退出聯機房間，再進入單人關卡。');
+      this.showScreen('multiplayer');return;
+    }
     if(mode==='longhaul'&&(this.mp.isConnected()||!Number.isInteger(idx)||!LONG_ROUTES[idx]))return;
     if(mode==='midway'&&(this.mp.isConnected()||!Number.isInteger(idx)||!MID_ROUTES[idx]))return;
     this.input.clearAll();
@@ -2568,10 +2597,10 @@ class TrustNothingApp {
     this.levelHintUsed = false;
     this.paused = false;
     this.modalPaused = false;
-    const lv = mode==='skyway'?skyStage():mode==='longhaul'?longStage(idx):mode==='midway'?midStage(idx):mode==='kiln'?kilnStage():mode==='endless'?riftRegion(idx):mode === 'boss' ? bossStage(idx) : mode === 'archive' ? archiveStage(idx) : ALL_LEVELS[idx];
+    const lv = mode==='circuit'?circuitLevel(idx):mode==='skyway'?skyStage():mode==='longhaul'?longStage(idx):mode==='midway'?midStage(idx):mode==='kiln'?kilnStage():mode==='endless'?riftRegion(idx):mode === 'boss' ? bossStage(idx) : mode === 'archive' ? archiveStage(idx) : ALL_LEVELS[idx];
     this.engine.lang = this.lang();
     this.engine.cameraZoom = this.save.data.settings.cameraZoom ?? 1.55;
-    let ghostInputs = !this.engine.echoMode && !this.engine.bossMode && mode !== 'extra' && this.save.data.settings.ghostReplay !== false
+    let ghostInputs = mode!=='circuit' && !this.engine.echoMode && !this.engine.bossMode && mode !== 'extra' && this.save.data.settings.ghostReplay !== false
       ? decodeRLEInputs(this.save.data.bestReplays[lv.id] || '')
       : [];
     // Don't guide players along obsolete terrain. Keep their saved records.
@@ -2581,6 +2610,7 @@ class TrustNothingApp {
         && !verifyAuthorRun(lv,this.save.data.bestReplays[lv.id])) {
       ghostInputs = [];
     }
+    this.engine.narrator=mode==='circuit'?this.circuitNarrator:this.narrator;
     this.engine.loadLevel(lv, mode === 'extra', ghostInputs);
     if(mode==='endless')this.engine.showBanner(this.lang()==='zh-TW'?'黃線外可等，裂橋別停。青色信標存檔。':'Wait outside the marks. Run over cracks. Teal saves.');
     if (mode === 'echo') this.narrator.sayCustom('我只瞄準過去的你。別站在眼睛裡。','I aim at your past. Step out of the eye.');
@@ -2592,16 +2622,15 @@ class TrustNothingApp {
     this.root.querySelector('#overlay-pause').classList.add('hidden');
     this.root.querySelector('#overlay-clear').classList.add('hidden');
     this.root.querySelector('#btn-stop-test').classList.add('hidden');
-    if (this.mp.isConnected()) {
-      this.mp.sendLevelChange(lv.id, false);
-      this.mp.sendPosition(this.engine, true);
-    }
+    this.engine.remotePeers=[];
+    this.root.querySelector('#btn-pause-menu').textContent=mode==='circuit'?(this.lang()==='en'?'Lobby':'回到聯機大廳'):this.t('mainMenu');
     this._updateMpInGameBar();
     this._syncViewportMetrics();
     this._updateHUD();
   }
 
   playCustomLevel(levelData, fromManager = false) {
+    if(this.mp.isConnected()||this.mp.status==='connecting'){this.showScreen('multiplayer');return;}
     this.input.clearAll();
     this.testingOwnMap = !fromManager;
     this.engine.bossMode = false;
@@ -2678,6 +2707,12 @@ class TrustNothingApp {
 
   _onPlayerDeath(cause) {
     this.sessionDeaths += 1;
+    if(this.playMode==='circuit'){
+      const p=this.engine.player;
+      this.mp.sendDeath(this.engine.level.id,cause,p.x,p.y);
+      this._updateMpInGameBar();
+      return;
+    }
     if(this.playMode==='skyway'){this.save.recordDeath(cause);return;}
     if(this.playMode==='endless'||this.playMode==='kiln'){
       if (this.playMode === 'kiln' && this.engine.level) {
@@ -2705,10 +2740,6 @@ class TrustNothingApp {
       }
       this.save.recordDeath(cause);
     }
-    if (this.mp.isConnected() && this.engine.level) {
-      this.mp.sendDeath(this.engine.level.id, cause, this.engine.player.x, this.engine.player.y);
-      this._updateMpInGameBar();
-    }
     // V2 FIX: Complete Zero-Death reset logic (even on first level of chapter, no timer race!)
     if (this.playMode === 'zero_death') {
       if (this.zeroDeathTimer) clearTimeout(this.zeroDeathTimer);
@@ -2733,6 +2764,7 @@ class TrustNothingApp {
 
   _chapterLabel(lv){
     const zh=this.lang()==='zh-TW';
+    if(this.playMode==='circuit')return (zh?'聯機專屬 · ':'Online · ')+lv.id;
     if(this.playMode==='skyway')return zh?'獨立關卡 · 2.5D':'Standalone · 2.5D';
     if(this.playMode==='kiln')return zh?'特別篇 · 磚窟':'Special · Kiln';
     if(this.playMode==='longhaul'){
@@ -2762,6 +2794,21 @@ class TrustNothingApp {
     const result = this.root.querySelector('#run-result');
     this.root.querySelector('#clear-chapter').textContent=this._chapterLabel(lv);
     this.root.querySelector('#clear-stage').textContent=(this.playMode==='playtest'?'':lv.id+' · ')+(zh?lv.nameZh:lv.nameEn);
+    if(this.playMode==='circuit'){
+      this.root.querySelector('#clear-title').textContent=zh?'賽道完賽':'Finish';
+      result.textContent=zh?'等候本場名次':'Waiting for placement';
+      this.root.querySelector('#clear-stats').textContent=levelElapsed.toFixed(2)+'s · '+this.t('deaths')+' '+this.sessionDeaths;
+      this.root.querySelector('#clear-comment').textContent=zh?'聯機成績獨立，不影響主線進度。':'Online results are separate from solo progress.';
+      this.root.querySelector('#clear-feats').textContent='';
+      this.root.querySelector('#btn-clear-menu').hidden=true;
+      const next=this.root.querySelector('#btn-next-level');
+      next.disabled=false;delete next.dataset.round;
+      next.textContent=zh?'回到聯機大廳':'Back to lobby';
+      this.root.querySelector('#overlay-clear').classList.remove('hidden');
+      this._roundActions();
+      this.mp.sendClear(lv.id,levelElapsed,this.sessionDeaths);
+      return;
+    }
     const prev = this.playMode === 'echo' ? stats.echo[lv.id] : this.save.data.clearedLevels[lv.id]?.bestTime;
     result.textContent = this.playMode === 'playtest' ? '' : 'S+ ' + stageGoals(lv.id).plus + 's · S ' + stageGoals(lv.id).s + 's' +
       (prev ? ' · PB ' + prev.toFixed(2) + 's (' + (levelElapsed>prev?'+':'') + (levelElapsed-prev).toFixed(2) + 's)' : '');
@@ -2820,10 +2867,6 @@ class TrustNothingApp {
       this.speedrunTotal += levelElapsed;
       this.splits[this.currentLevelIdx] = {id:lv.id,time:levelElapsed};
       result.textContent += ' · ' + this.splits.filter(Boolean).slice(-3).map(s=>s.id+' '+s.time.toFixed(2)+'s').join(' / ');
-    }
-    if (this.mp.isConnected()) {
-      this.mp.sendClear(lv.id, levelElapsed, this.sessionDeaths);
-      this._updateMpInGameBar();
     }
     if (!['playtest','daily','echo','boss','archive','kiln','skyway','midway','longhaul'].includes(this.playMode)) {
       if (this.sessionDeaths === 0 && ghostFrames.length > 0 && this.playMode !== 'extra' && !this.mp.isConnected()) {
@@ -2926,7 +2969,8 @@ class TrustNothingApp {
     if (this._hudEls.mode) {
       const showMode = this.playMode !== 'normal';
       const prefix=narrow?'':'SAVE ';
-      const modeTxt = this.engine.sky?prefix+this.engine.sky.stop+'/'+(SKY_SAVES.length-1):this.engine.mid?prefix+this.engine.mid.stop+'/'+this.engine.mid.stops.length:this.engine.kiln?prefix+this.engine.kiln.stop+'/4':lv.rift?'#'+(lv.rift.n*2+Number(lv.rift.checked))+(lv.rift.mirror?' ←':' →'):showMode ? this.playMode.toUpperCase() : '';
+      const modeTxt = this.playMode==='circuit'&&this.mp.mode==='chaos'?(this.laneRank||'NET'):
+        this.engine.sky?prefix+this.engine.sky.stop+'/'+(SKY_SAVES.length-1):this.engine.mid?prefix+this.engine.mid.stop+'/'+this.engine.mid.stops.length:this.engine.kiln?prefix+this.engine.kiln.stop+'/4':lv.rift?'#'+(lv.rift.n*2+Number(lv.rift.checked))+(lv.rift.mirror?' ←':' →'):showMode ? this.playMode.toUpperCase() : '';
       if (c.showMode !== showMode) {
         this._hudEls.mode.classList.toggle('hidden', !showMode);
         c.showMode = showMode;
@@ -2997,7 +3041,7 @@ class TrustNothingApp {
           this.engine.step(inp, FIXED_DT);
           this.accumulator -= FIXED_DT;
         }
-        if (this.mp.isConnected() && this.engine.level) {
+        if (this.playMode==='circuit' && this.mp.isConnected() && this.engine.level) {
           this.mp.stepInterpolation(dt);
           this.engine.remotePeers = this.mp.getSameLevelPeers(this.engine.level.id);
           this.mp.sendPosition(this.engine, false);
@@ -3228,7 +3272,7 @@ class TrustNothingApp {
   _modeRules(mode){
     const rules={
       coop_ghost:['看見同關對手與進度，各自闖關。沒有道具、連坐或共享機關。','See same-stage ghosts and progress. No attacks, shared deaths or shared traps.'],
-      chaos:['地圖陷阱各自觸發。六種道具各 1 發，死亡或過關各補 1，最多各 3 發。同種重裝 1.5 秒，攻擊同關領先者或全員。','Personal traps. Six separate shots, +1 each on death or finish, max 3 each. 1.5 s per type. Hit the same-stage leader or all.'],
+      chaos:['獨立賽道，只看得到自己。依名次鎖定領先者或全員，跨線投擲地刺或干擾。七種道具各 1 發，死亡或完賽各補 1，上限各 3，同種重裝 1.5 秒。','Private lanes. Follow the standings and send spikes or pranks to the leader or everyone. Seven separate stocks, +1 on death or finish, max 3 each. 1.5 s per type.'],
       shared_fate:['一人死亡，同關在場的隊友一起重生。只記發起者一次連坐，沒有攻擊道具。','One death resets active teammates on that stage. Only the first player takes blame. No attacks.'],
       tournament:['房主選三關並換回合。部分攻擊機關會連動，解謎各自完成。六種道具共用個人能量。完賽得 3／2／1 分（第四名起 1 分），零死加 1 分。同分比總死亡數。','Host picks three stages and advances rounds. Linked hazards, personal puzzles. Pranks draw on your own shared pool. Finish for 3/2/1 points (1 thereafter), +1 clean. Fewer deaths break ties.'],
       director:['房主在大廳選關並開跑，4 秒後可發動第一擊。每 5 秒選一招，攻擊同關在場的所有跑者。跑者不能反擊。','Host starts a stage from the lobby. First strike after 4 s, then every 5 s against active runners on that stage. Runners cannot attack.']
@@ -3249,6 +3293,7 @@ class TrustNothingApp {
     const safeColor = (col) => (typeof col === 'string' && /^#[0-9a-fA-F]{6}$/.test(col) ? col : '#38bdf8');
 
     const statusMap = {
+      version:this.lang()==='en'?'Requires V5 server':'請更新至 V5 聯機伺服器',
       budget: this._mpNotice('budget'),
       idle: this._mpNotice('idle'),
       disconnected: this.t('mpStatusDisconnected'),
@@ -3264,7 +3309,11 @@ class TrustNothingApp {
     const curRoom = connected ? this.mp.roomCode : this.mpDraftRoom;
     const curMode = connected ? this.mp.mode : this.mpDraftMode;
     const tourMode = curMode==='tournament', running=tourMode&&this.mp.tournament?.active;
-    const lobbyKey=JSON.stringify([curMode,curRoom,this.mp.status,isHost,this.mp.ready,this.mp.tournament,this.mp.players.map(p=>p.id),this.mp.records.length,this.mp.budget?.spent,this.lang()]);
+    const selected=netTrack(curMode,connected?this.mp.roomLevelId:this.draftCourse);
+    const zh=this.lang()==='zh-TW';
+    const courseName=id=>zh?circuitLevel(id).nameZh:circuitLevel(id).nameEn;
+    const courses=NET_TRACKS[curMode];
+    const lobbyKey=JSON.stringify([curMode,selected,curRoom,this.mp.status,isHost,this.mp.ready,this.mp.tournament,this.mp.players.map(p=>p.id),this.mp.records.length,this.mp.budget?.spent,this.lang()]);
 
     const rosterHtml = this.mp.players.length
       ? this.mp.players.map((p) => {
@@ -3300,7 +3349,22 @@ class TrustNothingApp {
     }
     this._lobbyKey=lobbyKey;
     body.innerHTML = `
-      <p class="tn-ch-desc" id="mp-rules" aria-live="polite">${this._modeRules(curMode)}</p>
+      <section class="net-picker" aria-label="${zh?'聯機專屬賽道':'Online circuit'}">
+          <div class="net-mode">
+            <label for="mp-mode">${this.t('mpMode')}</label>
+            <select id="mp-mode" class="tn-select" ${connected && !isHost ? 'disabled' : ''}>
+              <option value="chaos" ${curMode === 'chaos' ? 'selected' : ''}>${this.t('mpModeChaos')}</option>
+              <option value="coop_ghost" ${curMode === 'coop_ghost' ? 'selected' : ''}>${this.t('mpModeCoop')}</option>
+              <option value="shared_fate" ${curMode === 'shared_fate' ? 'selected' : ''}>${this.t('mpModeSharedFate')}</option>
+              <option value="tournament" ${curMode === 'tournament' ? 'selected' : ''}>${this.t('mpModeTournament')}</option>
+              <option value="director" ${curMode === 'director' ? 'selected' : ''}>${this.lang()==='en'?'Trap director':'陷阱管理員'}</option>
+            </select>
+          </div>
+        <div class="net-kicker"><b>NET / 05</b> ${zh?'聯機專屬賽道':'ONLINE CIRCUIT'} <span>${curMode==='chaos'?(zh?'獨立視野':'PRIVATE LANES'):tourMode?(zh?'三回合':'3 ROUNDS'):(zh?'同場視野':'SHARED VIEW')}</span></div>
+        <div class="net-cards">${courses.map(id=>`<button type="button" data-course="${id}" aria-pressed="${id===selected}" ${tourMode||connected&&!isHost?'disabled':''}>
+          <span>${id}</span><strong>${courseName(id)}</strong><canvas aria-hidden="true" width="256" height="38"></canvas></button>`).join('')}</div>
+        <p id="mp-rules" aria-live="polite">${this._modeRules(curMode)}</p>
+      </section>
       ${connected && this.mp.budget ? '<p class="tn-ch-desc">' +
         (this.lang()==='en'?'Game budget reserved (estimate, UTC): ':'遊戲已預留預算（估算，台灣 08:00 重置）：') +
         Math.ceil(100*this.mp.budget.spent/this.mp.budget.limit)+'%'+
@@ -3335,16 +3399,6 @@ class TrustNothingApp {
               <button id="mp-rand-code" class="tn-btn tn-btn-xs" ${connected ? 'disabled' : ''}>${this.t('mpRandomCode')}</button>
             </div>
           </div>
-          <div class="tn-set-group">
-            <label for="mp-mode">${this.t('mpMode')}</label>
-            <select id="mp-mode" class="tn-select" ${connected && !isHost ? 'disabled' : ''}>
-              <option value="chaos" ${curMode === 'chaos' ? 'selected' : ''}>${this.t('mpModeChaos')}</option>
-              <option value="coop_ghost" ${curMode === 'coop_ghost' ? 'selected' : ''}>${this.t('mpModeCoop')}</option>
-              <option value="shared_fate" ${curMode === 'shared_fate' ? 'selected' : ''}>${this.t('mpModeSharedFate')}</option>
-              <option value="tournament" ${curMode === 'tournament' ? 'selected' : ''}>${this.t('mpModeTournament')}</option>
-              <option value="director" ${curMode === 'director' ? 'selected' : ''}>${this.lang()==='en'?'Trap director':'陷阱管理員'}</option>
-            </select>
-          </div>
           <div class="tn-mp-row">
             ${connected
               ? `<button id="mp-disconnect" class="tn-btn tn-btn-sm tn-btn-danger">${this.t('mpDisconnect')}</button>
@@ -3356,11 +3410,10 @@ class TrustNothingApp {
           ${connected && isHost ? `
             <div class="tn-mp-row">
               ${tourMode?'':`<button id="mp-race-start" class="tn-btn tn-btn-xs tn-btn-warn" style="flex:1">${this.t('mpRaceStart')}</button>`}
-              ${curMode === 'director' ? '<select id="mp-direct-stage" class="tn-select" aria-label="Race stage" style="min-width:0;flex:1">'+ALL_LEVELS.map(l=>'<option '+(l.id===this.directorStage?'selected':'')+'>'+l.id+'</option>').join('')+'</select>' :
-                tourMode?'<button id="mp-tourney-start" class="tn-btn tn-btn-xs tn-btn-primary" style="flex:1">'+(running?this._roundLabel():this.t('mpTourneyStart'))+'</button>':''}
+              ${tourMode?'<button id="mp-tourney-start" class="tn-btn tn-btn-xs tn-btn-primary" style="flex:1">'+(running?this._roundLabel():this.t('mpTourneyStart'))+'</button>':''}
             </div>
             ${tourMode&&!running?`<div class="tn-mp-row">
-              ${this.tournamentOrder.map((id,i)=>'<select class="tn-select" style="min-width:0;flex:1" aria-label="Stage '+(i+1)+'" data-stage="'+i+'">'+ALL_LEVELS.map(l=>'<option '+(l.id===id?'selected':'')+'>'+l.id+'</option>').join('')+'</select>').join('')}
+              ${this.tournamentOrder.map((id,i)=>'<select class="tn-select" style="min-width:0;flex:1" aria-label="Stage '+(i+1)+'" data-stage="'+i+'">'+courses.map(k=>'<option value="'+k+'" '+(k===id?'selected':'')+'>'+k.slice(-2)+' '+courseName(k)+'</option>').join('')+'</select>').join('')}
             </div>`:''}` : ''}
           ${connected && curMode==='director' ? `
             <div id="mp-direct-status"></div>
@@ -3386,6 +3439,17 @@ class TrustNothingApp {
       </div>
     `;
 
+    body.querySelectorAll('[data-course]').forEach(btn=>{
+      const id=btn.dataset.course;
+      drawCourseCard(btn.querySelector('canvas'),circuitLevel(id),id===selected);
+      btn.addEventListener('click',()=>{
+        if(id===selected||tourMode)return;
+        if(!connected){this.draftCourse=id;this._renderMultiplayer();return;}
+        if(this.mp.players.some(p=>p.playing)){
+          this.openModal(courseName(id),zh?'更換賽道會讓所有人回到大廳，確定換場？':'Changing course returns all runners to the lobby. Continue?',{onConfirm:()=>this.mp.chooseCourse(id)});
+        }else this.mp.chooseCourse(id);
+      });
+    });
     const gridEl = body.querySelector('.tn-mp-grid');
     const setMpTab = (tab) => {
       this.mpMobileTab = tab;
@@ -3417,8 +3481,9 @@ class TrustNothingApp {
     codeInp?.addEventListener('input', () => { this.mpDraftRoom = codeInp.value.toUpperCase(); });
     modeSel?.addEventListener('change', () => {
       this.mpDraftMode = modeSel.value;
-      body.querySelector('#mp-rules').textContent=this._modeRules(modeSel.value);
+      this.draftCourse=netTrack(modeSel.value);
       if (connected && isHost) this.mp.sendModeChange(modeSel.value);
+      else this._renderMultiplayer();
     });
     body.querySelectorAll('[data-mpcol]').forEach((b) => {
       b.addEventListener('click', () => {
@@ -3457,7 +3522,7 @@ class TrustNothingApp {
         this.showToast(this.t('mpTestFail'));
         return;
       }
-      const curLv = ALL_LEVELS[Math.min(ALL_LEVELS.length - 1, Math.max(0, this.save.data.unlockedLevel - 1))]?.id || '1-1';
+      const curLv = netTrack(this.mpDraftMode,this.draftCourse);
       this.mp.connect({
         serverUrl: s.mpServerUrl,
         roomCode: this.mpDraftRoom,
@@ -3484,21 +3549,21 @@ class TrustNothingApp {
       if (document.body.classList.contains('is-touch') && this.save.data.settings.enforceLandscape !== false) {
         this._enterFullscreenAndLandscape();
       }
-      const targetId = this.mp.roomLevelId || '1-1';
-      const idx = Math.max(0, ALL_LEVELS.findIndex((l) => l.id === targetId));
-      this.startLevel(idx, 'normal');
+      this.startLevel(this.mp.roomLevelId,'circuit');
     });
     body.querySelector('#mp-race-start')?.addEventListener('click', () => {
-      const targetId = curMode==='director' ? this.directorStage : this.mp.roomLevelId || '1-1';
+      const targetId = this.mp.roomLevelId;
       if (curMode==='director') this.mp.directorReadyAt = Date.now()+4000;
       this.mp.sendRaceStart(targetId);
     });
-    body.querySelector('#mp-direct-stage')?.addEventListener('change',e=>{this.directorStage=e.target.value;});
     body.querySelectorAll('[data-direct]').forEach(el=>el.addEventListener('click',()=>{
       if (!this.mp.direct(el.dataset.direct)) this.showToast(this.lang()==='en'?'Cooling down':'機關冷卻中');
     }));
     body.querySelectorAll('[data-stage]').forEach(el=>el.addEventListener('change',()=>{
-      this.tournamentOrder[Number(el.dataset.stage)] = el.value;
+      const i=Number(el.dataset.stage),j=this.tournamentOrder.indexOf(el.value);
+      if(j<0)return;
+      [this.tournamentOrder[i],this.tournamentOrder[j]]=[this.tournamentOrder[j],this.tournamentOrder[i]];
+      body.querySelectorAll('[data-stage]').forEach(o=>{o.value=this.tournamentOrder[Number(o.dataset.stage)];});
     }));
     body.querySelector('#mp-tourney-start')?.addEventListener('click', () => {
       if (running) return this._advanceRound();
@@ -3603,10 +3668,11 @@ class TrustNothingApp {
 
     const isTouchMode = this.root.querySelector('#game-root')?.dataset.touchActive === 'true';
     const chaos = this.mp.mode === 'chaos';
-    const capacity = chaos ? 6 : 3;
+    const capacity = chaos ? MP_PRANKS.length : 3;
     const targetInfo = this._resolvePrankTargetInfo();
     const stripLeadingIcon = (s, ico) => (s.startsWith(ico) ? s.slice(ico.length).trim() : s.trim());
     const attackCards = [
+      ...(chaos?[{kind:'spike_parcel',icon:'▲',label:this.lang()==='en'?'Spikes':'地刺',desc:this.lang()==='en'?'Other lane':'跨線投擲',cls:'tn-btn-danger'}]:[]),
       { kind: 'missile', icon: '🚀', label: stripLeadingIcon(this.t('mpPrankMissile'), '🚀'), desc: this.t('mpAttackMissileDesc'), cls: 'tn-btn-danger' },
       { kind: 'reverse_brief', icon: '🔄', label: stripLeadingIcon(this.t('mpPrankReverse'), '🔄'), desc: this.t('mpAttackReverseDesc'), cls: 'tn-btn-warn' },
       { kind: 'ice_feet', icon: '🧊', label: stripLeadingIcon(this.t('mpPrankIce'), '🧊'), desc: this.t('mpAttackIceDesc'), cls: 'tn-atk-ice' },
@@ -3644,7 +3710,20 @@ class TrustNothingApp {
       };
       const modeChip = `<span class="tn-mp-mode-chip">${modeShortMap[this.mp.mode] || this.mp.mode}</span>`;
       const isSharedFate = this.mp.mode === 'shared_fate';
-      const peersHtml = this.mp.players.slice(0, 6).map((p) => {
+      const line=chaos ? [...this.mp.players].sort((a,b)=>
+        Number(b.playing||b.progress===100)-Number(a.playing||a.progress===100)||
+        b.progress-a.progress||(a.progress===100?a.place-b.place:b.clears-a.clears)) : this.mp.players;
+      if(chaos){
+        const active=line.filter(p=>p.playing||p.progress===100);
+        const rank=active.findIndex(p=>p.id===this.mp.you?.id);
+        this.laneRank=rank<0?'NET':'#'+(rank+1)+'/'+active.length;
+      }
+      const peersHtml = line.map((p,i) => {
+        if(chaos){
+          const me=p.id===this.mp.you?.id,active=p.playing||p.progress===100;
+          const pct=Math.min(100,Math.max(0,Number(p.progress)||0));
+          return `<span class="net-lane${me?' self':''}" style="--distance:${pct}%" title="${this._escHtml(p.name)}">${active?'#'+(i+1):'·'} ${me?(this.lang()==='en'?'YOU':'我'):this._escHtml(p.name.slice(0,8))} ${active?pct+'%':'…'}</span>`;
+        }
         const blame = isSharedFate && p.blame ? ` 💥${p.blame}` : '';
         return `<span class="tn-mp-peer-chip" title="${this._escHtml(p.levelId)}"><span class="tn-dot" style="display:inline-block;margin-right:3px;background:${this._escHtml(p.color)}"></span>${this._escHtml(p.name)}${p.progress ? ` ${p.progress}%` : ''}${blame}</span>`;
       }).join('');

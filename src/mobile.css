@@ -150,3 +150,33 @@ body[data-platform=mobile] #settings-body .tn-set-group select {max-width:100%}
 #thumb-lab button{min-height:56px;min-width:44px;padding:6px;background:#3b3467;border:2px solid #9388cf;color:#ffeed7;font-weight:800;touch-action:none}
 #thumb-lab .lab-jump{grid-area:jump;background:#a03558;border-color:#fb956e;width:min(100%,96px)}
 #thumb-lab button.is-pressed{background:#106b6b;color:white}
+.net-picker{max-width:980px;margin:0 auto 10px;color:#f0edff}
+.net-mode{display:flex;align-items:center;gap:12px;margin-bottom:12px;font-weight:700}
+.net-mode label{flex:none}
+.net-mode select{min-width:0;flex:1}
+.net-kicker{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:800;margin-bottom:8px}
+.net-kicker b{font:700 12px monospace;color:#ffd470;letter-spacing:.08em}
+.net-kicker span{margin-left:auto;color:#6df4de;font-size:13px}
+.net-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.net-cards button{min-width:0;padding:8px;text-align:left;background:#201f42;border:2px solid #57527c;
+  color:#e1dffa;display:grid;gap:4px;cursor:pointer;align-content:space-between}
+.net-cards button[aria-pressed=true]{border-color:#67efc8;background:#183542;color:#a8ffe1}
+.net-cards button:disabled{opacity:1;cursor:default}
+.net-cards button:hover:not(:disabled){border-color:#ffce72}
+.net-cards span{font:700 12px monospace;color:#ffdd8c}
+.net-cards strong{font-size:15px;overflow-wrap:anywhere}
+.net-cards canvas{width:100%;height:31px;display:block;image-rendering:pixelated}
+.net-picker #mp-rules{margin:6px 0 0;font-size:14px}
+.net-lane{position:relative;flex:none;color:#d3cffa;background:#252342;padding:3px 7px 5px;font:700 12px monospace}
+.net-lane::after{position:absolute;content:'';inset:auto auto 0 0;height:3px;width:var(--distance);background:#ff9862}
+.net-lane.self{color:#96ffe6;background:#19343e;position:sticky;left:0;z-index:1;order:-1}
+.net-lane.self::after{background:#61fbd5}
+#mp-quick-drawer [data-drawer-prank=spike_parcel]{grid-column:1/-1;flex-direction:row;gap:10px;min-height:44px}
+@media(max-width:600px){
+  .net-cards{gap:5px}
+  .net-cards button{padding:5px}
+  .net-cards strong{font-size:13px}
+  .net-cards canvas{height:24px}
+  .net-picker #mp-rules{font-size:13px;padding:6px 9px}
+  #app #game-root .tn-mp-bar-left:has(.net-lane) .tn-mp-room-chip{display:none}
+}

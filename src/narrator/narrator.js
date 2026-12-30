@@ -330,7 +330,11 @@ class NarratorSystem {
   react(event){
     if(!this.settings.narratorOn||this.settings.chatter===false)return;
     if(this.busy()||this.noticed.has(event))return;
-    if(!['boo_jump','past_spot','same_spot','same_pit','close_exit','scout','domino','mid_enter'].includes(event))return;
+    if(!['boo_jump','boo_run','boo_calm','past_spot','same_spot','same_pit','close_exit','scout','domino','mid_enter','save_mark','gravity_turn','turn_back'].includes(event))return;
+    if(['boo_run','boo_calm','gravity_turn','turn_back','scout'].includes(event)){
+      if(this.noticed.has('aside')||this.timer>0)return;
+      this.noticed.add('aside');
+    }
     this.noticed.add(event);
     if(event==='boo_jump'||event==='domino')return this.snicker();
     const item=this._pick(EVENT_LINES[event]);
@@ -351,9 +355,18 @@ class NarratorSystem {
     if(eventType==='level_enter'){
       this.sound?.stopVoice?.();
       this.lastFall=null;this.timer=0;this.currentText='';this.noticed.clear();
-      const group=String(ctx.levelId||'').split('-')[0]||String(ctx.chapter);
+      const online=NET_TRACKS && Object.values(NET_TRACKS).some(ids=>ids.includes(ctx.levelId));
+      const group=online?ctx.levelId:String(ctx.levelId||'').split('-')[0]||String(ctx.chapter);
       if(this.intros.has(group))return;
       this.intros.add(group);
+      if(online){
+        // A race is not a story chapter. Reuse short recorded lines, never
+        // chapter spoilers or prompts for a different map.
+        const take=({C:[157,158,160],G:[158,157,160],F:[157,160,158],D:[160,157,158],T:[158,157,160]})[group[4]][Number(group[5])-1];
+        return this.sayCustom(...DUB_PAIRS[take]);
+      }
+      if(ctx.levelId==='1-1'&&typeof navigator!=='undefined'&&navigator.onLine===false&&!AUDIO_BANK.v21)
+        return this.sayCustom(...DUB_PAIRS[0]);
       if(ctx.levelId==='K')eventType='kiln_enter';
       if(/^[ML]\d-/.test(ctx.levelId)&&this.settings.chatter)eventType='mid_enter';
     }
@@ -361,24 +374,39 @@ class NarratorSystem {
     if(eventType==='trap_outsmarted'){
       this.outsmartCount++;
       if(this.outsmartCount===10)this.onOutsmartMilestone?.();
+      if(this.settings.chatter&&!this.busy()&&!this.timer&&!this.noticed.has('aside')&&!this.lastFall &&
+          ['jump_triggered_spike','disappear_floor','offscreen_missile','falling_text','fake_checkpoint'].includes(ctx.trapType)){
+        this.noticed.add('aside');
+        const line=this._pick(EVENT_LINES.trap_outsmarted);
+        this.sayCustom(line.zh,line.en);
+      }
       return;
     }
-    if(['idle_long','reverse_move','save_mark','last_jump'].includes(eventType))return;
+    if(['idle_long','reverse_move','last_jump'].includes(eventType))return;
     if(['death_at_spot','repeated_death','death_fake_star'].includes(eventType)){
       this.memory.totalSessionDeaths++;
       const prev=this.lastFall;
       const same=prev && prev.id===ctx.levelId && Math.hypot(prev.x-ctx.x,prev.y-ctx.y)<52;
       const count=same?prev.count+1:1;
       this.lastFall={x:ctx.x,y:ctx.y,id:ctx.levelId,passed:false,count};
-      if(this.busy()||!this.settings.chatter)return;
-      if(count===2)return this.snicker();
-      if(count===3){
+      if(this.busy()||!this.settings.chatter||ctx.cause==='team_wipe')return;
+      if(count===2&&!this.noticed.has('retry_laugh')){
+        this.noticed.add('retry_laugh');return this.snicker();
+      }
+      // If the third fall overlapped the opening clip, the next real fall
+      // can earn the hint. Do not queue old speech or schedule a cooldown.
+      if(count>=3&&!this.noticed.has('retry_hint')){
+        this.noticed.add('retry_hint');
         if(ctx.cause==='generic')return this.sayCustom('你又回到同一格。暫停看看你留下的路線。','Same spot again. Pause and inspect your trail.');
         return this.react(ctx.cause==='pit'?'same_pit':'same_spot');
       }
       if(count>1)return;
       if(ctx.nearExit)return this.react('close_exit');
-      if(!['trap_exit','coin','fake_star','rebel_sign'].includes(ctx.cause))return;
+      if(!['trap_exit','coin','fake_star','rebel_sign'].includes(ctx.cause)){
+        if(this.timer>0||this.noticed.has('ordinary_fall')||!EVENT_LINES['death_'+ctx.cause])return;
+        this.noticed.add('ordinary_fall');
+        eventType='death_at_spot';
+      }
       if(this.noticed.has(ctx.cause))return;
       this.noticed.add(ctx.cause);
     }
