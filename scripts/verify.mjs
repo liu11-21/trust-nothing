@@ -94,7 +94,7 @@ console.log('Running Trust Nothing V4 verification suite...\n');
 check('Single-file HTML contains script, zero unclosed </script> & lean bundle (< 2 MB)', () => {
   const html = fs.readFileSync(path.join(ROOT, 'v2_trust_nothing.html'), 'utf8');
   const idxHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.ok(html.includes('<title>別相信任何東西 V4.9.0 | Trust Nothing</title>'), 'Title should be V4.9.0');
+  assert.ok(html.includes('<title>別相信任何東西 V4.9.1 | Trust Nothing</title>'), 'Title should be V4.9.1');
   assert.equal((html.match(/<\/script>/gi) || []).length, 1, 'Exactly one closing script tag');
   assert.ok(Buffer.byteLength(html, 'utf8') < 2_000_000, `v2_trust_nothing.html too large: ${Buffer.byteLength(html, 'utf8')}`);
   assert.ok(Buffer.byteLength(idxHtml, 'utf8') < 2_000_000, `index.html too large: ${Buffer.byteLength(idxHtml, 'utf8')}`);
@@ -345,6 +345,41 @@ check('MultiplayerClient interpolates peer positions, filters same-level peers, 
   assert.ok(invite.includes('#room=ABCD') && invite.includes('ws=https%3A%2F%2Fmp.example.workers.dev'));
 });
 
+check('Chaos keeps map triggers local and charges each kind only on matching server confirmation', () => {
+  const out = [], reasons = [];
+  let fired = 0;
+  const mp = new T.MultiplayerClient({onRemoteTrap:()=>fired++,onShotResult:r=>reasons.push(r)});
+  mp.ws = {readyState:1, send:s=>out.push(JSON.parse(s))};
+  const receive = obj => mp._handleMessage(JSON.stringify(obj));
+  receive({t:'welcome',mode:'chaos',you:{id:'me',levelId:'1-1'}});
+  mp.sendTrapTrigger('1-1','t1');
+  receive({t:'trap',trapId:'t1'});
+  assert.equal(fired,0);
+  assert.equal(out.length,0);
+  assert.ok(mp.sendPrank('missile'));
+  assert.ok(!mp.sendPrank('missile'));
+  assert.ok(mp.sendPrank('ice_feet','all'));
+  assert.equal(out.length,2);
+  assert.equal(out[1].targetMode,'all');
+  assert.equal(mp.chargesFor('missile'),1);
+  receive({t:'prank_ack',seq:out[0].seq,stock:{...mp.stock,missile:0}});
+  receive({t:'prank_ack',seq:out[0].seq,stock:{...mp.stock,missile:2}});
+  receive({t:'prank_ack',seq:out[1].seq,reason:'target',stock:mp.stock});
+  assert.equal(mp.chargesFor('ice_feet'),1);
+  assert.equal(mp.chargesFor('missile'),0);
+  assert.ok(!mp.sendPrank('missile'));
+  assert.equal(mp.prankCharges,5);
+  assert.equal(reasons.at(-1),'target');
+  receive({t:'prank_stock',stock:{...mp.stock,missile:1,ice_feet:2}});
+  assert.equal(mp.chargesFor('ice_feet'),2);
+  assert.equal(mp.prankCharges,6);
+  receive({t:'mode',mode:'tournament'});
+  mp.sendTrapTrigger('1-1','t1');
+  assert.equal(out.at(-1).t,'trap');
+  receive({t:'trap',trapId:'t1'});
+  assert.equal(fired,1);
+});
+
 check('GameEngine shared traps and remote pranks work without re-broadcast loops', () => {
   const lv = T.ALL_LEVELS[0];
   let emitted = 0;
@@ -454,7 +489,11 @@ check('vortex_tracker applies radial pull velocity inside range', () => {
 // 8. PWA & Mobile App Shell integrity
 check('PWA manifest, service worker, icons (<30KB) and template meta tags exist', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8'));
-  assert.equal(manifest.display, 'fullscreen');
+  assert.equal(manifest.display, 'standalone');
+  const apple = fs.readFileSync(path.join(ROOT,'apple-touch-icon.png'));
+  assert.equal(apple.readUInt32BE(16),180);
+  assert.equal(apple.readUInt32BE(20),180);
+  assert.ok(fs.readFileSync(path.join(ROOT,'sw.js'),'utf8').includes('./apple-touch-icon.png'));
   assert.equal(manifest.orientation, 'landscape');
   assert.ok(Array.isArray(manifest.display_override) && manifest.display_override.includes('fullscreen') && manifest.display_override.includes('standalone'));
   assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 2);
@@ -466,6 +505,27 @@ check('PWA manifest, service worker, icons (<30KB) and template meta tags exist'
   assert.ok(s512 > 1000 && s512 < 30000, `icon-512.png size out of range: ${s512}`);
   const tpl = fs.readFileSync(path.join(ROOT, 'template.html'), 'utf8');
   assert.ok(tpl.includes('viewport-fit=cover') && tpl.includes('manifest.webmanifest') && tpl.includes('apple-touch-icon'));
+});
+
+check('Safari on iPhone and desktop-style iPad gets an install guide even in browser fullscreen', () => {
+  const app = Object.create(T.TrustNothingApp.prototype);
+  const old = sandbox.matchMedia;
+  try {
+    sandbox.matchMedia = q => ({matches:q.includes('fullscreen')});
+    for (const device of [{userAgent:'iPhone'}, {userAgent:'Macintosh',platform:'MacIntel',maxTouchPoints:5}]) {
+      sandbox.navigator = device;
+      assert.equal(app._isAppleMobile(),true);
+      assert.equal(app._isStandaloneApp(),false);
+      device.standalone = true;
+      assert.equal(app._isStandaloneApp(),true);
+    }
+    sandbox.navigator = {userAgent:'Macintosh',platform:'MacIntel',maxTouchPoints:0};
+    assert.equal(app._isAppleMobile(),false);
+    assert.match(T.TRANSLATIONS['zh-TW'].installIosSteps,/編輯動作.*\n.*打開為網頁 App/);
+  } finally {
+    sandbox.matchMedia = old;
+    delete sandbox.navigator;
+  }
 });
 
 // 9. Multiplayer V3.2 checks
@@ -780,7 +840,7 @@ check('MultiplayerClient roster updates all mp.you fields and sendPosition flush
 
 check('Cloudflare Worker excludes closing socket on host migration and resets tournament deaths', () => {
   const worker = fs.readFileSync(path.join(ROOT, 'multiplayer/src/index.js'), 'utf8');
-  assert.ok(worker.includes("version: '3.6.1'"), 'Worker health version should be 3.6.1');
+  assert.ok(worker.includes("version: '3.7.0'"), 'Worker health version should be 3.7.0');
   assert.ok(worker.includes('_getActiveSockets(excludeWs = null)'), 'Worker must filter closing sockets');
   assert.ok(worker.includes('this._broadcastRoster(ws)'), 'webSocketClose/Error must exclude closing socket');
   assert.ok(worker.includes('m.deaths = 0;'), 'tournament_start must reset player deaths');
@@ -3291,7 +3351,7 @@ check('V4.1.2: SoundEngine bus/limiter graph, on-demand voice fetch retry, chapt
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8'));
   assert.ok(manifest.description.includes('82'), 'manifest description should mention 82 traps');
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  assert.ok(sw.includes("trust-nothing-v4-9-0"), 'sw.js should bump cache to trust-nothing-v4-9-0');
+  assert.ok(sw.includes("trust-nothing-v4-9-1"), 'sw.js should bump cache to trust-nothing-v4-9-1');
   assert.ok(sw.includes('.mp3'), 'sw.js should cache .mp3 audio bank clips');
 });
 

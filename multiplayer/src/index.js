@@ -37,6 +37,10 @@ function messageCost(type) {
 }
 const VALID_MODES = new Set(['coop_ghost', 'chaos', 'shared_fate', 'tournament','director']);
 const VALID_PRANKS = new Set(['fake_countdown', 'fake_death', 'hud_scramble', 'missile', 'reverse_brief', 'ice_feet']);
+function refillPranks(ws, meta) {
+  for (const kind of VALID_PRANKS) meta.stock[kind] = Math.min(3, meta.stock[kind] + 1);
+  ws.send(JSON.stringify({ t: 'prank_stock', stock: meta.stock }));
+}
 const STAGE_ID_RE = /^[1-6]-([1-9]|10)$/;
 const PLAYER_COLORS = [
   '#38bdf8', '#f43f5e', '#22c55e', '#facc15', '#c084fc',
@@ -167,6 +171,7 @@ export class TrustRoom extends DurableObject {
           deaths: att.deaths || 0,
           clears: att.clears || 0,
           ready: !!att.ready,
+          playing: !!att.playing,
           progress: att.progress || 0,
           score: att.score || 0,
           blame: att.blame || 0
@@ -332,6 +337,9 @@ export class TrustRoom extends DurableObject {
       score: 0,
       blame: 0,
       lastPrankAt: 0,
+      playing: false,
+      stock: Object.fromEntries([...VALID_PRANKS].map(kind => [kind, 1])),
+      lastShot: {},
       ip: clientIp
     };
 
@@ -407,7 +415,12 @@ export class TrustRoom extends DurableObject {
       try { ws.close(1008, 'Rate limit exceeded'); } catch {}
       return;
     }
-    if (verdict === 'drop') return;
+    if (verdict === 'drop') {
+      if (msg.t === 'prank' && Number.isSafeInteger(msg.seq)) {
+        ws.send(JSON.stringify({t:'prank_ack',seq:msg.seq,reason:'busy',stock:meta.stock}));
+      }
+      return;
+    }
 
     switch (msg.t) {
       case 'ping': {
@@ -417,12 +430,13 @@ export class TrustRoom extends DurableObject {
       case 'pos': {
         // High-frequency 10Hz state relay: memory-only, zero SQLite writes!
         const nextProg = Math.max(0, Math.min(100, Math.round(Number(msg.progress) || 0)));
-        let changed = false;
+        let changed = meta.playing !== (msg.alive !== false);
+        meta.playing = msg.alive !== false;
         if (msg.levelId && msg.levelId !== meta.levelId) {
           meta.levelId = String(msg.levelId).slice(0, 24);
           changed = true;
         }
-        if (Math.abs(nextProg - (meta.progress || 0)) >= 5) {
+        if (nextProg !== meta.progress) {
           meta.progress = nextProg;
           changed = true;
         }
@@ -444,6 +458,13 @@ export class TrustRoom extends DurableObject {
           },
           ws
         );
+        break;
+      }
+      case 'leave_play': {
+        if (!meta.playing) return;
+        meta.playing = false;
+        ws.serializeAttachment(meta);
+        this._broadcastRoster();
         break;
       }
       case 'ready': {
@@ -557,6 +578,8 @@ export class TrustRoom extends DurableObject {
         meta.deaths = (meta.deaths || 0) + 1;
         meta.progress = 0;
         const mode = this._getMeta('mode', 'chaos');
+        meta.playing = false;
+        if (mode === 'chaos') refillPranks(ws, meta);
         const now = Date.now();
         let shouldWipe = false;
         if (mode === 'shared_fate' && cause !== 'team_wipe' && now - (this.lastWipeAt || 0) >= 1500) {
@@ -599,6 +622,8 @@ export class TrustRoom extends DurableObject {
       case 'clear': {
         const roomMode = this._getMeta('mode','chaos');
         if (roomMode === 'director' && meta.isHost) return;
+        meta.playing = false;
+        if (roomMode === 'chaos') refillPranks(ws, meta);
         meta.clears = (meta.clears || 0) + 1;
         meta.progress = 100;
         const lvId = String(msg.levelId || meta.levelId).slice(0, 24);
@@ -653,7 +678,7 @@ export class TrustRoom extends DurableObject {
       }
       case 'trap': {
         const mode = this._getMeta('mode', 'chaos');
-        if (mode !== 'chaos' && mode !== 'tournament') return;
+        if (mode !== 'tournament') return;
         const trapId = String(msg.trapId || '').slice(0, 32);
         const lvId = String(msg.levelId || meta.levelId).slice(0, 24);
         if (!trapId) return;
@@ -680,24 +705,32 @@ export class TrustRoom extends DurableObject {
       }
       case 'prank': {
         const mode = this._getMeta('mode', 'chaos');
-        if (mode !== 'chaos' && mode !== 'tournament') return;
         const kind = String(msg.kind || '');
         if (!VALID_PRANKS.has(kind)) return;
+        const chaos = mode === 'chaos';
+        const ack = reason => {
+          if (Number.isSafeInteger(msg.seq)) {
+            ws.send(JSON.stringify({t:'prank_ack',seq:msg.seq,reason,stock:meta.stock}));
+          }
+        };
+        if (!chaos && mode !== 'tournament') return ack('mode');
+        if (msg.mode && msg.mode !== mode) return ack('mode');
         const now = Date.now();
-        if (now - (meta.lastPrankAt || 0) < 1500) return;
-        meta.lastPrankAt = now;
-        ws.serializeAttachment(meta);
+        const last = chaos ? meta.lastShot[kind] : meta.lastPrankAt;
+        if (chaos && (!meta.playing || (msg.levelId && msg.levelId !== meta.levelId))) return ack('inactive');
+        if (chaos && !meta.stock[kind]) return ack('empty');
+        if (now - (last || 0) < 1500) return ack('cooldown');
 
         const targetMode = msg.targetMode === 'leader' ? 'leader' : (msg.targetId ? 'single' : 'all');
         const targetId = msg.targetId ? String(msg.targetId) : null;
         let recipients = [];
         const allOthers = [];
-        for (const peer of this.ctx.getWebSockets()) {
-          if (peer === ws) continue;
+        for (const peer of this._getActiveSockets(ws)) {
           const pMeta = peer.deserializeAttachment();
+          if (chaos && (!pMeta?.playing || pMeta.levelId !== meta.levelId)) continue;
           if (pMeta) allOthers.push({ ws: peer, meta: pMeta });
         }
-        if (allOthers.length === 0) return;
+        if (allOthers.length === 0) return ack('target');
 
         let targetName = 'ALL';
         if (targetMode === 'leader') {
@@ -714,11 +747,23 @@ export class TrustRoom extends DurableObject {
           targetName = 'ALL';
         }
 
+        let sent = 0;
         for (const r of recipients) {
           try {
-            r.ws.send(JSON.stringify({ t: 'prank', kind, fromName: meta.name, fromColor: meta.color }));
+            r.ws.send(JSON.stringify({ t: 'prank', kind, fromName: meta.name, fromColor: meta.color,
+              levelId: chaos ? meta.levelId : undefined }));
+            sent++;
           } catch {}
         }
+        if (!sent) return ack('target');
+        if (chaos) {
+          meta.stock[kind]--;
+          meta.lastShot[kind] = now;
+        } else {
+          meta.lastPrankAt = now;
+        }
+        ws.serializeAttachment(meta);
+        ack(null);
         this._broadcast({
           t: 'prank_feed',
           kind,
@@ -808,7 +853,7 @@ export default {
         JSON.stringify({
           ok: true,
           service: 'trust-nothing-mp',
-          version: '3.6.1',
+          version: '3.7.0',
           freeTier: 'SQLite-DO-Hibernation',
           originWhitelist: true,
           rateLimit: true

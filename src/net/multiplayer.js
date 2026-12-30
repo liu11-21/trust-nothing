@@ -6,6 +6,7 @@ const MP_COLORS = [
 ];
 
 const MP_MODES = ['coop_ghost', 'chaos', 'shared_fate', 'tournament','director'];
+const MP_PRANKS = ['missile','reverse_brief','ice_feet','fake_countdown','fake_death','hud_scramble'];
 
 const MP_EMOTES = ['😂 笑死', '💀 救命', '👀 陷阱!', '🔥 衝啊', '😈 接招', '👏 太神'];
 
@@ -49,7 +50,9 @@ class MultiplayerClient {
     this.records = [];
     this.chatLog = [];
     this.remoteStates = new Map(); // id -> { x, y, targetX, targetY, facing, gravDir, anim, alive, levelId, name, color, progress, bubble, bubbleTimer }
-    this.prankCharges = 1;
+    this.shotSeq = 0;
+    this.pendingShots = new Map();
+    this._resetShots();
     this.latencyMs = null;
     this.budget = null;
     this.lastActivity = Date.now();
@@ -72,6 +75,7 @@ class MultiplayerClient {
     this.onTeamWipe = opts.onTeamWipe || (() => {});
     this.onDirectorPromotion = opts.onDirectorPromotion || (() => {});
     this.onPrankFeed = opts.onPrankFeed || (() => {});
+    this.onShotResult = opts.onShotResult || (() => {});
     this.onTournamentEnd = opts.onTournamentEnd || (() => {});
     this.onRemoteDeath = opts.onRemoteDeath || (() => {});
     this.onRemoteClear = opts.onRemoteClear || (() => {});
@@ -86,6 +90,32 @@ class MultiplayerClient {
 
   canPrankMode() {
     return this.mode === 'chaos' || this.mode === 'tournament';
+  }
+
+  _resetShots(stock) {
+    for (const shot of this.pendingShots.values()) clearTimeout(shot.timer);
+    this.pendingShots.clear();
+    this.stock = stock || Object.fromEntries(MP_PRANKS.map(kind => [kind, 1]));
+    this.tournamentCharges = 1;
+  }
+
+  get prankCharges() {
+    return this.mode === 'chaos' ? MP_PRANKS.filter(k => this.stock[k] > 0).length : this.tournamentCharges;
+  }
+
+  chargesFor(kind) {
+    return this.mode === 'chaos' ? this.stock[kind] : this.tournamentCharges;
+  }
+
+  _finishShot(msg) {
+    const shot = this.pendingShots.get(msg.seq);
+    if (!shot) return;
+    this.pendingShots.delete(msg.seq);
+    clearTimeout(shot.timer);
+    if (msg.stock) this.stock = msg.stock;
+    if (!msg.reason && shot.mode === 'tournament') this.tournamentCharges--;
+    this.onShotResult(msg.reason, shot.kind);
+    this.onRoster(this);
   }
 
   async testHealth(rawServerUrl) {
@@ -189,6 +219,7 @@ class MultiplayerClient {
     this.tournament = null;
     this.ready = false;
     this.remoteStates.clear();
+    this._resetShots();
     if (!silent) this._setStatus('disconnected');
     else this.status = 'disconnected';
   }
@@ -265,7 +296,7 @@ class MultiplayerClient {
         this.tournament = msg.tourney || null;
         this.players = msg.players || [];
         this.records = msg.records || [];
-        this.prankCharges = 1;
+        this._resetShots(msg.you?.stock);
         this.ready = false;
         this._syncRemoteRosterMap();
         this._setStatus('connected');
@@ -333,8 +364,11 @@ class MultiplayerClient {
         const rp = this.players.find((p) => p.id === msg.id);
         if (rp) {
           const prevProg = rp.progress || 0;
+          const changed = rp.playing !== (msg.alive !== false) || rp.levelId !== msg.levelId;
+          rp.playing = msg.alive !== false;
+          rp.levelId = msg.levelId;
           rp.progress = prog;
-          if ((prog === 0 && prevProg > 0) || (prog === 100 && prevProg < 100) || Math.abs(prog - prevProg) >= 5) {
+          if (changed || (prog === 0 && prevProg > 0) || (prog === 100 && prevProg < 100) || Math.abs(prog - prevProg) >= 5) {
             this.onRoster(this);
           }
         }
@@ -411,9 +445,16 @@ class MultiplayerClient {
         break;
       }
       case 'trap': {
-        this.onRemoteTrap(msg);
+        if (this.mode === 'tournament') this.onRemoteTrap(msg);
         break;
       }
+      case 'prank_stock':
+        this.stock = msg.stock;
+        this.onRoster(this);
+        break;
+      case 'prank_ack':
+        this._finishShot(msg);
+        break;
       case 'prank': {
         this.onRemotePrank(msg);
         break;
@@ -505,6 +546,7 @@ class MultiplayerClient {
     this._lastSentProgress = progress;
     if (this.you) {
       this.you.progress = progress;
+      this.you.levelId = lv.id;
       const self = this.players.find((pl) => pl.id === this.you.id);
       if (self) self.progress = progress;
       if (resetDrop || (progress === 0 && prevLocalProg > 0)) {
@@ -516,7 +558,13 @@ class MultiplayerClient {
 
   sendLevelChange(levelId, syncAll = false) {
     if (!this.isConnected()) return;
+    if (this.you) this.you.levelId = levelId;
     this._send({ t: 'level', levelId, syncAll: !!syncAll });
+  }
+
+  leavePlay() {
+    this.lastPosPayload = '';
+    if (this.isConnected()) this._send({ t: 'leave_play' });
   }
 
   sendModeChange(mode) {
@@ -553,32 +601,36 @@ class MultiplayerClient {
 
   sendDeath(levelId, cause, x, y) {
     if (!this.isConnected()) return;
-    this.prankCharges = Math.min(3, this.prankCharges + 1);
+    this.lastPosPayload = '';
+    if (this.mode === 'tournament') this.tournamentCharges = Math.min(3, this.tournamentCharges + 1);
     this._send({ t: 'death', levelId, cause, x, y });
   }
 
   sendClear(levelId, timeSec, deaths) {
     if (!this.isConnected()) return;
-    this.prankCharges = Math.min(3, this.prankCharges + 1);
+    if (this.mode === 'tournament') this.tournamentCharges = Math.min(3, this.tournamentCharges + 1);
     this._send({ t: 'clear', levelId, time: timeSec, deaths });
   }
 
   sendTrapTrigger(levelId, trapId) {
-    if (!this.isConnected() || !this.canPrankMode()) return;
+    if (!this.isConnected() || this.mode !== 'tournament') return;
     this._send({ t: 'trap', levelId, trapId });
   }
 
   sendPrank(kind, targetMode = null) {
-    if (!this.isConnected() || !this.canPrankMode() || this.prankCharges <= 0) return false;
+    if (!this.isConnected() || !this.canPrankMode() || !MP_PRANKS.includes(kind) || !this.chargesFor(kind)) return false;
+    for (const shot of this.pendingShots.values()) {
+      if (shot.kind === kind || this.mode === 'tournament') return false;
+    }
     const chosen = targetMode || this.prankTarget || 'leader';
-    const payload = { t: 'prank', kind };
+    const seq = ++this.shotSeq;
+    const payload = { t: 'prank', kind, seq, mode:this.mode, levelId:this.you?.levelId };
     if (chosen === 'leader' || chosen === 'all') payload.targetMode = chosen;
     else payload.targetId = chosen;
-    if (this._send(payload)) {
-      this.prankCharges -= 1;
-      return true;
-    }
-    return false;
+    if (!this._send(payload)) return false;
+    const timer = setTimeout(() => this._finishShot({seq, reason:'timeout'}), 6000);
+    this.pendingShots.set(seq, {kind, mode:this.mode, timer});
+    return true;
   }
 
   sendEmote(text) {

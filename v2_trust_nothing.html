@@ -10,8 +10,8 @@
   <meta name="apple-mobile-web-app-title" content="TrustNothing" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
-  <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>別相信任何東西 V4.9.0 | Trust Nothing</title>
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <title>別相信任何東西 V4.9.1 | Trust Nothing</title>
   <style>
     :root {
       color-scheme: dark;
@@ -2487,7 +2487,7 @@ function drawWarden(ctx,g,reduced) {
 const TRANSLATIONS = {
   'zh-TW': {
     title: '別相信任何東西',
-    subtitle: 'TRUST NOTHING · V4.9.0',
+    subtitle: 'TRUST NOTHING · V4.9.1',
     tagline: '每一塊地板都在說謊，連旁白也在等你犯錯',
     play: '開始遊戲',
     continue: '繼續遊戲',
@@ -2645,7 +2645,7 @@ const TRANSLATIONS = {
     controlsHelp: '鍵盤：A/D 或 ←/→ 移動｜W/↑/Space 跳躍（二段跳）｜R 重試｜Esc/P 暫停｜編輯器支援 Ctrl+Z/Y/C/V 與 Delete',
     multiplayer: '多人聯機（小群）',
     mpTitle: '多人聯機大廳',
-    mpSubtitle: '與好友共享房間：即時彩色幽靈、共踩陷阱與互相陷害！',
+    mpSubtitle: '與好友同房競速。命運陷害：各自踩陷阱，六種道具分開算！',
     mpServerUrl: 'Cloudflare Worker 伺服器網址',
     mpServerPlaceholder: 'https://trust-nothing-mp.你的帳號.workers.dev',
     mpTestConn: '測試連線',
@@ -2660,7 +2660,7 @@ const TRANSLATIONS = {
     mpColor: '代表色',
     mpMode: '房間模式',
     mpModeCoop: '即時幽靈競速（共享座標＋通關榜）',
-    mpModeChaos: '命運陷害大亂鬥（共享陷阱＋互相使壞）',
+    mpModeChaos: '命運陷害大亂鬥（獨立陷阱＋互相使壞）',
     mpConnect: '建立 / 加入房間',
     mpDisconnect: '離開房間',
     mpStatusDisconnected: '未連線（單人模式）',
@@ -2710,7 +2710,8 @@ const TRANSLATIONS = {
     navSettings: '設定',
     installApp: '📲 安裝成 App（離線遊玩）',
     installTitle: '安裝《別相信任何東西》App',
-    installIosSteps: 'iPhone / iPad（Safari）：\n1. 點擊底部「分享」圖示（方框向上箭頭）\n2. 下滑選擇「加入主畫面」→ 點「新增」\n\n完成後即可像原生 App 一樣全螢幕離線啟動！',
+    installIosLabel: '加入主畫面',
+    installIosSteps: '請用 Safari 開啟遊戲網頁。若在 LINE 等 App 內，先複製網址到 Safari。\n\n1. 點「分享」，或從「更多」選「分享」。\n2. 往下找到「加入主畫面」。找不到？到最下方的「編輯動作」加入。\n3. 若有「打開為網頁 App」，請開啟，再點「加入」。\n\n首次從主畫面啟動時，請連網載入完整遊戲。',
     installAndroidHint: 'Android（Chrome / Edge）：\n點擊瀏覽器右上角選單「⋮」→「安裝應用程式」或「加到主畫面」，即可全螢幕獨立執行。',
     installedBadge: '✓ 已安裝為 App 模式',
     touchControlMode: '手機操控方式',
@@ -2752,7 +2753,8 @@ const TRANSLATIONS = {
     mpAttackTitle: '😈 發動攻擊',
     mpTargetLock: '鎖定領先：',
     mpTargetAllCount: '攻擊全員 ({n}人)',
-    mpNoTarget: '房間尚無其他玩家',
+    mpNoTarget: '目前沒有可攻擊的對手，未扣次數。',
+    mpTypes: '可用種類',
     mpEnergyLabel: '能量',
     mpPrankSentTo: '🎯 已向 {target} 發射 {prank}！',
     mpAttackMissileDesc: '紅線鎖定',
@@ -2789,7 +2791,7 @@ const TRANSLATIONS = {
   },
   en: {
     title: 'Trust Nothing',
-    subtitle: '別相信任何東西 · V4.9.0',
+    subtitle: '別相信任何東西 · V4.9.1',
     tagline: 'Every floor lies — and the narrator is rooting against you.',
     play: 'Play Game',
     continue: 'Continue',
@@ -2947,7 +2949,7 @@ const TRANSLATIONS = {
     controlsHelp: 'Keys: A/D or ←/→ Move | W/↑/Space Jump (Double Jump) | R Restart | Esc/P Pause | Editor: Ctrl+Z/Y/C/V & Del',
     multiplayer: 'Multiplayer (Friends)',
     mpTitle: 'Multiplayer Lobby',
-    mpSubtitle: 'Share a room for live colored ghosts, shared traps & friend pranks!',
+    mpSubtitle: 'Race with friends. Chaos has personal map traps and six separate prank inventories.',
     mpServerUrl: 'Cloudflare Worker Server URL',
     mpServerPlaceholder: 'https://trust-nothing-mp.yourname.workers.dev',
     mpTestConn: 'Test Server',
@@ -2962,7 +2964,7 @@ const TRANSLATIONS = {
     mpColor: 'Color',
     mpMode: 'Room Mode',
     mpModeCoop: 'Live Ghost Race (Ghosts + Leaderboard)',
-    mpModeChaos: 'Fate & Pranks (Shared Traps + Sabotage)',
+    mpModeChaos: 'Fate & Pranks (Personal Traps + Sabotage)',
     mpConnect: 'Create / Join Room',
     mpDisconnect: 'Leave Room',
     mpStatusDisconnected: 'Offline (Solo)',
@@ -3012,7 +3014,8 @@ const TRANSLATIONS = {
     navSettings: 'Settings',
     installApp: '📲 Install as App (Offline Ready)',
     installTitle: 'Install Trust Nothing App',
-    installIosSteps: 'iPhone / iPad (Safari):\n1. Tap the Share icon (box with arrow up)\n2. Choose "Add to Home Screen" → tap "Add"\n\nLaunch fullscreen like a native app anytime!',
+    installIosLabel: 'Add to Home Screen',
+    installIosSteps: 'Open the game in Safari. From an in-app browser, copy the URL into Safari first.\n\n1. Tap Share, or More → Share.\n2. Scroll to Add to Home Screen. If missing, use Edit Actions at the bottom.\n3. Enable Open as Web App if shown, then tap Add.\n\nStay online the first time you open the game from your Home Screen.',
     installAndroidHint: 'Android (Chrome / Edge):\nOpen the browser menu "⋮" → "Install app" or "Add to Home screen" for fullscreen standalone play.',
     installedBadge: '✓ Running as Installed App',
     touchControlMode: 'Touch Control Style',
@@ -3054,7 +3057,8 @@ const TRANSLATIONS = {
     mpAttackTitle: '😈 Launch Attack',
     mpTargetLock: 'Lock Leader: ',
     mpTargetAllCount: 'Hit All ({n})',
-    mpNoTarget: 'No opponents in room',
+    mpNoTarget: 'No available opponent. No charge spent.',
+    mpTypes: 'Available',
     mpEnergyLabel: 'Energy',
     mpPrankSentTo: '🎯 Fired {prank} at {target}!',
     mpAttackMissileDesc: 'Laser Lock',
@@ -7490,6 +7494,7 @@ const MP_COLORS = [
 ];
 
 const MP_MODES = ['coop_ghost', 'chaos', 'shared_fate', 'tournament','director'];
+const MP_PRANKS = ['missile','reverse_brief','ice_feet','fake_countdown','fake_death','hud_scramble'];
 
 const MP_EMOTES = ['😂 笑死', '💀 救命', '👀 陷阱!', '🔥 衝啊', '😈 接招', '👏 太神'];
 
@@ -7533,7 +7538,9 @@ class MultiplayerClient {
     this.records = [];
     this.chatLog = [];
     this.remoteStates = new Map(); // id -> { x, y, targetX, targetY, facing, gravDir, anim, alive, levelId, name, color, progress, bubble, bubbleTimer }
-    this.prankCharges = 1;
+    this.shotSeq = 0;
+    this.pendingShots = new Map();
+    this._resetShots();
     this.latencyMs = null;
     this.budget = null;
     this.lastActivity = Date.now();
@@ -7556,6 +7563,7 @@ class MultiplayerClient {
     this.onTeamWipe = opts.onTeamWipe || (() => {});
     this.onDirectorPromotion = opts.onDirectorPromotion || (() => {});
     this.onPrankFeed = opts.onPrankFeed || (() => {});
+    this.onShotResult = opts.onShotResult || (() => {});
     this.onTournamentEnd = opts.onTournamentEnd || (() => {});
     this.onRemoteDeath = opts.onRemoteDeath || (() => {});
     this.onRemoteClear = opts.onRemoteClear || (() => {});
@@ -7570,6 +7578,32 @@ class MultiplayerClient {
 
   canPrankMode() {
     return this.mode === 'chaos' || this.mode === 'tournament';
+  }
+
+  _resetShots(stock) {
+    for (const shot of this.pendingShots.values()) clearTimeout(shot.timer);
+    this.pendingShots.clear();
+    this.stock = stock || Object.fromEntries(MP_PRANKS.map(kind => [kind, 1]));
+    this.tournamentCharges = 1;
+  }
+
+  get prankCharges() {
+    return this.mode === 'chaos' ? MP_PRANKS.filter(k => this.stock[k] > 0).length : this.tournamentCharges;
+  }
+
+  chargesFor(kind) {
+    return this.mode === 'chaos' ? this.stock[kind] : this.tournamentCharges;
+  }
+
+  _finishShot(msg) {
+    const shot = this.pendingShots.get(msg.seq);
+    if (!shot) return;
+    this.pendingShots.delete(msg.seq);
+    clearTimeout(shot.timer);
+    if (msg.stock) this.stock = msg.stock;
+    if (!msg.reason && shot.mode === 'tournament') this.tournamentCharges--;
+    this.onShotResult(msg.reason, shot.kind);
+    this.onRoster(this);
   }
 
   async testHealth(rawServerUrl) {
@@ -7673,6 +7707,7 @@ class MultiplayerClient {
     this.tournament = null;
     this.ready = false;
     this.remoteStates.clear();
+    this._resetShots();
     if (!silent) this._setStatus('disconnected');
     else this.status = 'disconnected';
   }
@@ -7749,7 +7784,7 @@ class MultiplayerClient {
         this.tournament = msg.tourney || null;
         this.players = msg.players || [];
         this.records = msg.records || [];
-        this.prankCharges = 1;
+        this._resetShots(msg.you?.stock);
         this.ready = false;
         this._syncRemoteRosterMap();
         this._setStatus('connected');
@@ -7817,8 +7852,11 @@ class MultiplayerClient {
         const rp = this.players.find((p) => p.id === msg.id);
         if (rp) {
           const prevProg = rp.progress || 0;
+          const changed = rp.playing !== (msg.alive !== false) || rp.levelId !== msg.levelId;
+          rp.playing = msg.alive !== false;
+          rp.levelId = msg.levelId;
           rp.progress = prog;
-          if ((prog === 0 && prevProg > 0) || (prog === 100 && prevProg < 100) || Math.abs(prog - prevProg) >= 5) {
+          if (changed || (prog === 0 && prevProg > 0) || (prog === 100 && prevProg < 100) || Math.abs(prog - prevProg) >= 5) {
             this.onRoster(this);
           }
         }
@@ -7895,9 +7933,16 @@ class MultiplayerClient {
         break;
       }
       case 'trap': {
-        this.onRemoteTrap(msg);
+        if (this.mode === 'tournament') this.onRemoteTrap(msg);
         break;
       }
+      case 'prank_stock':
+        this.stock = msg.stock;
+        this.onRoster(this);
+        break;
+      case 'prank_ack':
+        this._finishShot(msg);
+        break;
       case 'prank': {
         this.onRemotePrank(msg);
         break;
@@ -7989,6 +8034,7 @@ class MultiplayerClient {
     this._lastSentProgress = progress;
     if (this.you) {
       this.you.progress = progress;
+      this.you.levelId = lv.id;
       const self = this.players.find((pl) => pl.id === this.you.id);
       if (self) self.progress = progress;
       if (resetDrop || (progress === 0 && prevLocalProg > 0)) {
@@ -8000,7 +8046,13 @@ class MultiplayerClient {
 
   sendLevelChange(levelId, syncAll = false) {
     if (!this.isConnected()) return;
+    if (this.you) this.you.levelId = levelId;
     this._send({ t: 'level', levelId, syncAll: !!syncAll });
+  }
+
+  leavePlay() {
+    this.lastPosPayload = '';
+    if (this.isConnected()) this._send({ t: 'leave_play' });
   }
 
   sendModeChange(mode) {
@@ -8037,32 +8089,36 @@ class MultiplayerClient {
 
   sendDeath(levelId, cause, x, y) {
     if (!this.isConnected()) return;
-    this.prankCharges = Math.min(3, this.prankCharges + 1);
+    this.lastPosPayload = '';
+    if (this.mode === 'tournament') this.tournamentCharges = Math.min(3, this.tournamentCharges + 1);
     this._send({ t: 'death', levelId, cause, x, y });
   }
 
   sendClear(levelId, timeSec, deaths) {
     if (!this.isConnected()) return;
-    this.prankCharges = Math.min(3, this.prankCharges + 1);
+    if (this.mode === 'tournament') this.tournamentCharges = Math.min(3, this.tournamentCharges + 1);
     this._send({ t: 'clear', levelId, time: timeSec, deaths });
   }
 
   sendTrapTrigger(levelId, trapId) {
-    if (!this.isConnected() || !this.canPrankMode()) return;
+    if (!this.isConnected() || this.mode !== 'tournament') return;
     this._send({ t: 'trap', levelId, trapId });
   }
 
   sendPrank(kind, targetMode = null) {
-    if (!this.isConnected() || !this.canPrankMode() || this.prankCharges <= 0) return false;
+    if (!this.isConnected() || !this.canPrankMode() || !MP_PRANKS.includes(kind) || !this.chargesFor(kind)) return false;
+    for (const shot of this.pendingShots.values()) {
+      if (shot.kind === kind || this.mode === 'tournament') return false;
+    }
     const chosen = targetMode || this.prankTarget || 'leader';
-    const payload = { t: 'prank', kind };
+    const seq = ++this.shotSeq;
+    const payload = { t: 'prank', kind, seq, mode:this.mode, levelId:this.you?.levelId };
     if (chosen === 'leader' || chosen === 'all') payload.targetMode = chosen;
     else payload.targetId = chosen;
-    if (this._send(payload)) {
-      this.prankCharges -= 1;
-      return true;
-    }
-    return false;
+    if (!this._send(payload)) return false;
+    const timer = setTimeout(() => this._finishShot({seq, reason:'timeout'}), 6000);
+    this.pendingShots.set(seq, {kind, mode:this.mode, timer});
+    return true;
   }
 
   sendEmote(text) {
@@ -17117,6 +17173,14 @@ class TrustNothingApp {
       onPrankFeed: (msg) => {
         this.showToast(`😈 ${msg.fromName} → ${msg.targetName}: ${this._prankLabel(msg.kind)}`);
       },
+      onShotResult: reason => {
+        if (!reason) return this._triggerHaptic('prank_send');
+        const zh = this.lang() === 'zh-TW';
+        if (reason === 'target') this.showToast(this.t('mpNoTarget'));
+        else if (reason === 'cooldown') this.showToast(zh ? '這一種還在重裝，換一種試試。' : 'Still reloading. Try another prank.');
+        else if (reason === 'timeout') this.showToast(zh ? '未收到伺服器確認，請檢查連線。' : 'No confirmation. Check your connection.');
+        else this.showToast(zh ? '未發射，次數未扣除。' : 'Not fired. No charge spent.');
+      },
       onTournamentEnd: (standings) => {
         const medals = ['🥇', '🥈', '🥉'];
         const lines = (standings || []).map((p, i) =>
@@ -17433,6 +17497,7 @@ class TrustNothingApp {
         this._refreshTexts();
       });
       window.addEventListener('appinstalled', () => {
+        this.installedHere = true;
         this.installPromptEvent = null;
         this._refreshTexts();
       });
@@ -17471,7 +17536,7 @@ class TrustNothingApp {
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
             <div class="tn-menu-brand">
-              <div class="tn-badge">V4.9.0 • 118 STAGES + 2.5D • 6 BOSSES • ∞</div>
+              <div class="tn-badge">V4.9.1 • 118 STAGES + 2.5D • 6 BOSSES • ∞</div>
               <div class="tn-logo-row">
                 <canvas id="arcade-miner" class="tn-arcade-art" width="18" height="18" aria-hidden="true"></canvas>
                 <h1 id="menu-title" class="tn-title"></h1>
@@ -18064,7 +18129,7 @@ class TrustNothingApp {
       g.fillStyle=pal.tileMain;g.fillRect(0,555,1200,75);
       g.fillStyle=pal.tileTop;g.fillRect(0,555,1200,12);
       g.fillStyle='rgba(248,250,252,0.88)';g.font='bold 20px monospace';
-      g.fillText('TRUST NOTHING V4.9.0  ·  liu11-21.github.io/trust-nothing',60,602,1080);
+      g.fillText('TRUST NOTHING V4.9.1  ·  liu11-21.github.io/trust-nothing',60,602,1080);
       if(cart)g.drawImage(this.root.querySelector('#arcade-miner'),896,205,216,216);
       else this.renderer._drawPipo(g,904,252,1,1,'run1',9,1,1,0,this.save.data.settings.skin||false);
       const link=document.createElement('a');
@@ -18295,6 +18360,7 @@ class TrustNothingApp {
   }
 
   showScreen(name) {
+    if (this.screen === 'play' && name !== 'play' && this.mp.isConnected()) this.mp.leavePlay();
     if(name==='menu'||name==='chapters'||name==='modes')this.allowPortraitRun=false;
     if(name!=='play'||(this.screen==='settings'&&this.paused))this.sound.stopVoice();
     this.screen = name;
@@ -18363,11 +18429,23 @@ class TrustNothingApp {
     this._syncToastOffset();
   }
 
+  _isAppleMobile() {
+    return typeof navigator !== 'undefined' && (
+      /iPad|iPhone|iPod/i.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+    );
+  }
+
+  _installLabel() {
+    return this._isAppleMobile() ? this.t('installIosLabel') : this.t('installApp');
+  }
+
   _isStandaloneApp() {
     try {
-      return (typeof window !== 'undefined' && (
+      return !!this.installedHere || (typeof window !== 'undefined' && (
         window.matchMedia?.('(display-mode: standalone)')?.matches ||
-        window.matchMedia?.('(display-mode: fullscreen)')?.matches
+        (!this._isAppleMobile() && !document.fullscreenElement && !document.webkitFullscreenElement &&
+          window.matchMedia?.('(display-mode: fullscreen)')?.matches)
       )) || (typeof navigator !== 'undefined' && navigator.standalone === true);
     } catch {
       return false;
@@ -18375,6 +18453,23 @@ class TrustNothingApp {
   }
 
   async _openInstallModal() {
+    if (this._isStandaloneApp()) return this.showToast(this.t('installedBadge'));
+    if (this._isAppleMobile()) {
+      const url = location.protocol === 'https:' ? new URL('./', location.href).href : 'https://liu11-21.github.io/trust-nothing/';
+      const zh = this.lang() === 'zh-TW';
+      this.openModal(this.t('installIosLabel'), this.t('installIosSteps'), {
+        onlyOk: true,
+        items: [{label: zh ? '複製遊戲網址，貼到 Safari' : 'Copy game URL for Safari', onClick: async () => {
+          try {
+            await navigator.clipboard.writeText(url);
+            this.showToast(zh ? '已複製遊戲網址' : 'Game URL copied');
+          } catch {
+            setTimeout(() => this.openModal(this.t('installIosLabel'), this.t('installIosSteps'), {onlyOk:true, textareaValue:url}), 0);
+          }
+        }}]
+      });
+      return;
+    }
     if (this.installPromptEvent) {
       try {
         await this.installPromptEvent.prompt();
@@ -18383,9 +18478,7 @@ class TrustNothingApp {
         return;
       } catch { /* fall back to instructions */ }
     }
-    const isIos = typeof navigator !== 'undefined' && /iPad|iPhone|iPod/i.test(navigator.userAgent || '');
-    const body = isIos ? this.t('installIosSteps') : this.t('installAndroidHint') + '\n\n' + this.t('installIosSteps');
-    this.openModal(this.t('installTitle'), body, { onlyOk: true });
+    this.openModal(this.t('installTitle'), this.t('installAndroidHint'), { onlyOk: true });
   }
 
   _triggerHaptic(kind) {
@@ -18545,7 +18638,7 @@ class TrustNothingApp {
         instBtn.classList.add('hidden');
       } else {
         instBtn.classList.remove('hidden');
-        instBtn.textContent = arcadeStyle?this.t('installApp').replace(/^\S+ /,''):this.t('installApp');
+        instBtn.textContent = arcadeStyle ? this._installLabel().replace(/^📲 /,'') : this._installLabel();
       }
     }
 
@@ -18992,7 +19085,7 @@ class TrustNothingApp {
       <section class="tn-set-card">
         <div class="tn-set-card-title">${s.arcadeStyle?cabinetIcon('settings'):'💾'} ${this.t('setSystemSec')}</div>
         <div class="tn-set-actions">
-          <button id="set-install" class="tn-btn tn-btn-sm">${this._isStandaloneApp() ? this.t('installedBadge') : this.t('installApp')}</button>
+          <button id="set-install" class="tn-btn tn-btn-sm">${this._isStandaloneApp() ? this.t('installedBadge') : this._installLabel()}</button>
           <button id="set-fullscreen" class="tn-btn tn-btn-sm">${this.t('fullscreen')}</button>
           <button id="set-export" class="tn-btn tn-btn-sm">${this.t('exportSave')}</button>
           <button id="set-import" class="tn-btn tn-btn-sm">${this.t('importSave')}</button>
@@ -19571,6 +19664,7 @@ class TrustNothingApp {
 
   togglePause(force) {
     this.paused = force !== undefined ? force : !this.paused;
+    if (this.paused && this.mp.isConnected() && this.mp.mode === 'chaos') this.mp.leavePlay();
     if(this.paused)this.sound.stopVoice();
     this.root.querySelector('#overlay-pause').classList.toggle('hidden', !this.paused);
     if (this.paused) {
@@ -19989,7 +20083,7 @@ class TrustNothingApp {
     }
 
     cancelBtn.classList.toggle('hidden', !!opts.onlyOk);
-    okBtn.classList.toggle('hidden', !!opts.items);
+    okBtn.classList.toggle('hidden', !!opts.items && !opts.onlyOk);
 
     const close = () => {
       ov.classList.add('hidden');
@@ -20392,7 +20486,8 @@ class TrustNothingApp {
 
   _resolvePrankTargetInfo() {
     const myId = this.mp.you?.id;
-    const others = (this.mp.players || []).filter((p) => !myId || p.id !== myId);
+    const others = (this.mp.players || []).filter(p => p.id !== myId &&
+      (this.mp.mode !== 'chaos' || (p.playing && p.levelId === this.engine.level?.id)));
     if (!others.length) {
       return {
         count: 0,
@@ -20459,13 +20554,16 @@ class TrustNothingApp {
     }
 
     if (!connected) {
+      this._barKey = null;
       bar?.classList.add('hidden');
       drawer?.classList.add('hidden');
       this._syncToastOffset();
       return;
     }
 
-    const isTouchMode = (document.body?.classList?.contains('is-touch') || !!this._touchForced) && this.save.data.settings.showTouchDock !== false;
+    const isTouchMode = this.root.querySelector('#game-root')?.dataset.touchActive === 'true';
+    const chaos = this.mp.mode === 'chaos';
+    const capacity = chaos ? 6 : 3;
     const targetInfo = this._resolvePrankTargetInfo();
     const stripLeadingIcon = (s, ico) => (s.startsWith(ico) ? s.slice(ico.length).trim() : s.trim());
     const attackCards = [
@@ -20478,16 +20576,12 @@ class TrustNothingApp {
     ];
 
     const sendPrankWithFeedback = (kind) => {
+      if (!this._resolvePrankTargetInfo().count) return this.showToast(this.t('mpNoTarget'));
       if (this.mp.sendPrank(kind, this.mp.prankTarget)) {
-        this._triggerHaptic('prank_send');
-        const msg = targetInfo.count > 0
-          ? this.t('mpPrankSentTo').replace('{target}', targetInfo.shortTarget).replace('{prank}', this._prankLabel(kind))
-          : `${this.t('mpPrankSent')}${this._prankLabel(kind)}`;
-        this.showToast(msg);
         this.mpPrankOpen = false;
         this.mpEmoteOpen = false;
         this._updateMpInGameBar();
-      }
+      } else this.showToast(this.lang() === 'zh-TW' ? '尚未就緒，請稍後再試。' : 'Not ready. Try again shortly.');
     };
 
     const sendEmoteWithFeedback = (em) => {
@@ -20517,6 +20611,16 @@ class TrustNothingApp {
 
       const isHost = !!this.mp.you?.isHost;
       const tour = this.mp.tournament;
+      // Peer progress can change between pointerdown and click. Keep the controls mounted.
+      const barKey = JSON.stringify([this.mp.roomCode,this.mp.mode,isHost,tour?.active,tour?.idx,
+        isTouchMode,this.mpEmoteOpen,this.mpPrankOpen,this.lang(),this.mp.prankTarget,charges,chaos && this.mp.stock]);
+      if (this._barKey === barKey) {
+        bar.querySelector('.tn-mp-peers').innerHTML = peersHtml;
+        const toggle = this.root.querySelector(isTouchMode ? '#mp-drawer-target-tog' : '#mp-target-tog');
+        if (toggle) toggle.textContent = targetInfo.label;
+        return;
+      }
+      this._barKey = barKey;
       const tourChip = tour?.active
         ? `<span class="tn-rank-badge tn-rank-S">🏆 ${(tour.idx || 0) + 1}/${tour.stages.length}</span>`
         : '';
@@ -20526,7 +20630,7 @@ class TrustNothingApp {
         ${tour?.active ? `<button id="mp-bar-tnext" class="tn-btn tn-btn-xs tn-btn-primary">${this.t('mpTourneyNext')}</button>` : ''}` : '';
 
       const prankToggle = canPrank
-        ? `<button id="mp-bar-prank-tog" class="tn-btn tn-btn-xs tn-btn-danger" aria-expanded="${this.mpPrankOpen}">${this.t('mpPrankBtn')} (${charges}/3)</button>`
+        ? `<button id="mp-bar-prank-tog" class="tn-btn tn-btn-xs tn-btn-danger" aria-expanded="${this.mpPrankOpen}">${this.t('mpPrankBtn')} (${charges}/${capacity})</button>`
         : '';
 
       const emoteStrip = !isTouchMode && this.mpEmoteOpen ? `
@@ -20537,12 +20641,7 @@ class TrustNothingApp {
       const prankStrip = !isTouchMode && canPrank && this.mpPrankOpen ? `
         <div class="tn-mp-strip" role="group" aria-label="${this.t('mpPrankBtn')}">
           <button id="mp-target-tog" class="tn-btn tn-btn-xs">${targetInfo.leader && this.mp.prankTarget !== 'all' ? `<span class="tn-dot" style="display:inline-block;margin-right:4px;background:${this._escHtml(targetInfo.leader.color)}"></span>` : ''}${this._escHtml(targetInfo.label)}</button>
-          <button class="tn-btn tn-btn-xs tn-btn-warn" data-prank="fake_countdown" ${charges <= 0 ? 'disabled' : ''}>${this.t('mpPrankCountdown')}</button>
-          <button class="tn-btn tn-btn-xs tn-btn-danger" data-prank="fake_death" ${charges <= 0 ? 'disabled' : ''}>${this.t('mpPrankDeath')}</button>
-          <button class="tn-btn tn-btn-xs" data-prank="hud_scramble" ${charges <= 0 ? 'disabled' : ''}>${this.t('mpPrankHud')}</button>
-          <button class="tn-btn tn-btn-xs tn-btn-danger" data-prank="missile" ${charges <= 0 ? 'disabled' : ''}>${this.t('mpPrankMissile')}</button>
-          <button class="tn-btn tn-btn-xs tn-btn-warn" data-prank="reverse_brief" ${charges <= 0 ? 'disabled' : ''}>${this.t('mpPrankReverse')}</button>
-          <button class="tn-btn tn-btn-xs" data-prank="ice_feet" ${charges <= 0 ? 'disabled' : ''}>${this.t('mpPrankIce')}</button>
+          ${attackCards.map(card => `<button class="tn-btn tn-btn-xs ${card.cls}" data-prank="${card.kind}" ${!this.mp.chargesFor(card.kind) ? 'disabled' : ''}>${card.icon} ${card.label}${chaos ? ' ×' + this.mp.chargesFor(card.kind) : ''}</button>`).join('')}
         </div>` : '';
 
       bar.innerHTML = `
@@ -20612,15 +20711,15 @@ class TrustNothingApp {
         const bodyHtml = isPrankView
           ? `<div class="tn-drawer-meta">
                <button type="button" id="mp-drawer-target-tog" class="tn-drawer-target" aria-label="Switch prank target">${targetDot}<span>${this._escHtml(targetInfo.label)}</span></button>
-               <div class="tn-drawer-energy" aria-label="${this._escHtml(this.t('mpEnergyLabel'))} ${charges}/3">
-                 <span>${this.t('mpEnergyLabel')}</span>${energyPips}<b>${charges}/3</b>
+               <div class="tn-drawer-energy">
+                 <span>${chaos ? this.t('mpTypes') : this.t('mpEnergyLabel')}</span>${chaos ? '' : energyPips}<b>${charges}/${capacity}</b>
                </div>
              </div>
              <div class="tn-drawer-atk-grid" role="group" aria-label="${this.t('mpAttackTitle')}">
                ${attackCards.map((card) => `
-                 <button type="button" class="tn-btn tn-atk-card ${card.cls}" data-drawer-prank="${card.kind}" ${charges <= 0 ? 'disabled' : ''}>
+                 <button type="button" class="tn-btn tn-atk-card ${card.cls}" data-drawer-prank="${card.kind}" ${!this.mp.chargesFor(card.kind) ? 'disabled' : ''}>
                    <span class="tn-atk-ico" aria-hidden="true">${card.icon}</span>
-                   <span class="tn-atk-text"><b>${this._escHtml(card.label)}</b><small>${this._escHtml(card.desc)}</small></span>
+                   <span class="tn-atk-text"><b>${this._escHtml(card.label)}${chaos ? ' ×' + this.mp.chargesFor(card.kind) : ''}</b><small>${this._escHtml(card.desc)}</small></span>
                  </button>`).join('')}
              </div>
              <div class="tn-drawer-em-row" role="group" aria-label="${this.t('mpEmoteBtn')}">

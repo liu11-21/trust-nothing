@@ -98,6 +98,14 @@ class TrustNothingApp {
       onPrankFeed: (msg) => {
         this.showToast(`😈 ${msg.fromName} → ${msg.targetName}: ${this._prankLabel(msg.kind)}`);
       },
+      onShotResult: reason => {
+        if (!reason) return this._triggerHaptic('prank_send');
+        const zh = this.lang() === 'zh-TW';
+        if (reason === 'target') this.showToast(this.t('mpNoTarget'));
+        else if (reason === 'cooldown') this.showToast(zh ? '這一種還在重裝，換一種試試。' : 'Still reloading. Try another prank.');
+        else if (reason === 'timeout') this.showToast(zh ? '未收到伺服器確認，請檢查連線。' : 'No confirmation. Check your connection.');
+        else this.showToast(zh ? '未發射，次數未扣除。' : 'Not fired. No charge spent.');
+      },
       onTournamentEnd: (standings) => {
         const medals = ['🥇', '🥈', '🥉'];
         const lines = (standings || []).map((p, i) =>
@@ -414,6 +422,7 @@ class TrustNothingApp {
         this._refreshTexts();
       });
       window.addEventListener('appinstalled', () => {
+        this.installedHere = true;
         this.installPromptEvent = null;
         this._refreshTexts();
       });
@@ -452,7 +461,7 @@ class TrustNothingApp {
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
             <div class="tn-menu-brand">
-              <div class="tn-badge">V4.9.0 • 118 STAGES + 2.5D • 6 BOSSES • ∞</div>
+              <div class="tn-badge">V4.9.1 • 118 STAGES + 2.5D • 6 BOSSES • ∞</div>
               <div class="tn-logo-row">
                 <canvas id="arcade-miner" class="tn-arcade-art" width="18" height="18" aria-hidden="true"></canvas>
                 <h1 id="menu-title" class="tn-title"></h1>
@@ -1045,7 +1054,7 @@ class TrustNothingApp {
       g.fillStyle=pal.tileMain;g.fillRect(0,555,1200,75);
       g.fillStyle=pal.tileTop;g.fillRect(0,555,1200,12);
       g.fillStyle='rgba(248,250,252,0.88)';g.font='bold 20px monospace';
-      g.fillText('TRUST NOTHING V4.9.0  ·  liu11-21.github.io/trust-nothing',60,602,1080);
+      g.fillText('TRUST NOTHING V4.9.1  ·  liu11-21.github.io/trust-nothing',60,602,1080);
       if(cart)g.drawImage(this.root.querySelector('#arcade-miner'),896,205,216,216);
       else this.renderer._drawPipo(g,904,252,1,1,'run1',9,1,1,0,this.save.data.settings.skin||false);
       const link=document.createElement('a');
@@ -1276,6 +1285,7 @@ class TrustNothingApp {
   }
 
   showScreen(name) {
+    if (this.screen === 'play' && name !== 'play' && this.mp.isConnected()) this.mp.leavePlay();
     if(name==='menu'||name==='chapters'||name==='modes')this.allowPortraitRun=false;
     if(name!=='play'||(this.screen==='settings'&&this.paused))this.sound.stopVoice();
     this.screen = name;
@@ -1344,11 +1354,23 @@ class TrustNothingApp {
     this._syncToastOffset();
   }
 
+  _isAppleMobile() {
+    return typeof navigator !== 'undefined' && (
+      /iPad|iPhone|iPod/i.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+    );
+  }
+
+  _installLabel() {
+    return this._isAppleMobile() ? this.t('installIosLabel') : this.t('installApp');
+  }
+
   _isStandaloneApp() {
     try {
-      return (typeof window !== 'undefined' && (
+      return !!this.installedHere || (typeof window !== 'undefined' && (
         window.matchMedia?.('(display-mode: standalone)')?.matches ||
-        window.matchMedia?.('(display-mode: fullscreen)')?.matches
+        (!this._isAppleMobile() && !document.fullscreenElement && !document.webkitFullscreenElement &&
+          window.matchMedia?.('(display-mode: fullscreen)')?.matches)
       )) || (typeof navigator !== 'undefined' && navigator.standalone === true);
     } catch {
       return false;
@@ -1356,6 +1378,23 @@ class TrustNothingApp {
   }
 
   async _openInstallModal() {
+    if (this._isStandaloneApp()) return this.showToast(this.t('installedBadge'));
+    if (this._isAppleMobile()) {
+      const url = location.protocol === 'https:' ? new URL('./', location.href).href : 'https://liu11-21.github.io/trust-nothing/';
+      const zh = this.lang() === 'zh-TW';
+      this.openModal(this.t('installIosLabel'), this.t('installIosSteps'), {
+        onlyOk: true,
+        items: [{label: zh ? '複製遊戲網址，貼到 Safari' : 'Copy game URL for Safari', onClick: async () => {
+          try {
+            await navigator.clipboard.writeText(url);
+            this.showToast(zh ? '已複製遊戲網址' : 'Game URL copied');
+          } catch {
+            setTimeout(() => this.openModal(this.t('installIosLabel'), this.t('installIosSteps'), {onlyOk:true, textareaValue:url}), 0);
+          }
+        }}]
+      });
+      return;
+    }
     if (this.installPromptEvent) {
       try {
         await this.installPromptEvent.prompt();
@@ -1364,9 +1403,7 @@ class TrustNothingApp {
         return;
       } catch { /* fall back to instructions */ }
     }
-    const isIos = typeof navigator !== 'undefined' && /iPad|iPhone|iPod/i.test(navigator.userAgent || '');
-    const body = isIos ? this.t('installIosSteps') : this.t('installAndroidHint') + '\n\n' + this.t('installIosSteps');
-    this.openModal(this.t('installTitle'), body, { onlyOk: true });
+    this.openModal(this.t('installTitle'), this.t('installAndroidHint'), { onlyOk: true });
   }
 
   _triggerHaptic(kind) {
@@ -1526,7 +1563,7 @@ class TrustNothingApp {
         instBtn.classList.add('hidden');
       } else {
         instBtn.classList.remove('hidden');
-        instBtn.textContent = arcadeStyle?this.t('installApp').replace(/^\S+ /,''):this.t('installApp');
+        instBtn.textContent = arcadeStyle ? this._installLabel().replace(/^📲 /,'') : this._installLabel();
       }
     }
 
@@ -1973,7 +2010,7 @@ class TrustNothingApp {
       <section class="tn-set-card">
         <div class="tn-set-card-title">${s.arcadeStyle?cabinetIcon('settings'):'💾'} ${this.t('setSystemSec')}</div>
         <div class="tn-set-actions">
-          <button id="set-install" class="tn-btn tn-btn-sm">${this._isStandaloneApp() ? this.t('installedBadge') : this.t('installApp')}</button>
+          <button id="set-install" class="tn-btn tn-btn-sm">${this._isStandaloneApp() ? this.t('installedBadge') : this._installLabel()}</button>
           <button id="set-fullscreen" class="tn-btn tn-btn-sm">${this.t('fullscreen')}</button>
           <button id="set-export" class="tn-btn tn-btn-sm">${this.t('exportSave')}</button>
           <button id="set-import" class="tn-btn tn-btn-sm">${this.t('importSave')}</button>
@@ -2552,6 +2589,7 @@ class TrustNothingApp {
 
   togglePause(force) {
     this.paused = force !== undefined ? force : !this.paused;
+    if (this.paused && this.mp.isConnected() && this.mp.mode === 'chaos') this.mp.leavePlay();
     if(this.paused)this.sound.stopVoice();
     this.root.querySelector('#overlay-pause').classList.toggle('hidden', !this.paused);
     if (this.paused) {
@@ -2970,7 +3008,7 @@ class TrustNothingApp {
     }
 
     cancelBtn.classList.toggle('hidden', !!opts.onlyOk);
-    okBtn.classList.toggle('hidden', !!opts.items);
+    okBtn.classList.toggle('hidden', !!opts.items && !opts.onlyOk);
 
     const close = () => {
       ov.classList.add('hidden');
@@ -3373,7 +3411,8 @@ class TrustNothingApp {
 
   _resolvePrankTargetInfo() {
     const myId = this.mp.you?.id;
-    const others = (this.mp.players || []).filter((p) => !myId || p.id !== myId);
+    const others = (this.mp.players || []).filter(p => p.id !== myId &&
+      (this.mp.mode !== 'chaos' || (p.playing && p.levelId === this.engine.level?.id)));
     if (!others.length) {
       return {
         count: 0,
@@ -3440,13 +3479,16 @@ class TrustNothingApp {
     }
 
     if (!connected) {
+      this._barKey = null;
       bar?.classList.add('hidden');
       drawer?.classList.add('hidden');
       this._syncToastOffset();
       return;
     }
 
-    const isTouchMode = (document.body?.classList?.contains('is-touch') || !!this._touchForced) && this.save.data.settings.showTouchDock !== false;
+    const isTouchMode = this.root.querySelector('#game-root')?.dataset.touchActive === 'true';
+    const chaos = this.mp.mode === 'chaos';
+    const capacity = chaos ? 6 : 3;
     const targetInfo = this._resolvePrankTargetInfo();
     const stripLeadingIcon = (s, ico) => (s.startsWith(ico) ? s.slice(ico.length).trim() : s.trim());
     const attackCards = [
@@ -3459,16 +3501,12 @@ class TrustNothingApp {
     ];
 
     const sendPrankWithFeedback = (kind) => {
+      if (!this._resolvePrankTargetInfo().count) return this.showToast(this.t('mpNoTarget'));
       if (this.mp.sendPrank(kind, this.mp.prankTarget)) {
-        this._triggerHaptic('prank_send');
-        const msg = targetInfo.count > 0
-          ? this.t('mpPrankSentTo').replace('{target}', targetInfo.shortTarget).replace('{prank}', this._prankLabel(kind))
-          : `${this.t('mpPrankSent')}${this._prankLabel(kind)}`;
-        this.showToast(msg);
         this.mpPrankOpen = false;
         this.mpEmoteOpen = false;
         this._updateMpInGameBar();
-      }
+      } else this.showToast(this.lang() === 'zh-TW' ? '尚未就緒，請稍後再試。' : 'Not ready. Try again shortly.');
     };
 
     const sendEmoteWithFeedback = (em) => {
@@ -3498,6 +3536,16 @@ class TrustNothingApp {
 
       const isHost = !!this.mp.you?.isHost;
       const tour = this.mp.tournament;
+      // Peer progress can change between pointerdown and click. Keep the controls mounted.
+      const barKey = JSON.stringify([this.mp.roomCode,this.mp.mode,isHost,tour?.active,tour?.idx,
+        isTouchMode,this.mpEmoteOpen,this.mpPrankOpen,this.lang(),this.mp.prankTarget,charges,chaos && this.mp.stock]);
+      if (this._barKey === barKey) {
+        bar.querySelector('.tn-mp-peers').innerHTML = peersHtml;
+        const toggle = this.root.querySelector(isTouchMode ? '#mp-drawer-target-tog' : '#mp-target-tog');
+        if (toggle) toggle.textContent = targetInfo.label;
+        return;
+      }
+      this._barKey = barKey;
       const tourChip = tour?.active
         ? `<span class="tn-rank-badge tn-rank-S">🏆 ${(tour.idx || 0) + 1}/${tour.stages.length}</span>`
         : '';
@@ -3507,7 +3555,7 @@ class TrustNothingApp {
         ${tour?.active ? `<button id="mp-bar-tnext" class="tn-btn tn-btn-xs tn-btn-primary">${this.t('mpTourneyNext')}</button>` : ''}` : '';
 
       const prankToggle = canPrank
-        ? `<button id="mp-bar-prank-tog" class="tn-btn tn-btn-xs tn-btn-danger" aria-expanded="${this.mpPrankOpen}">${this.t('mpPrankBtn')} (${charges}/3)</button>`
+        ? `<button id="mp-bar-prank-tog" class="tn-btn tn-btn-xs tn-btn-danger" aria-expanded="${this.mpPrankOpen}">${this.t('mpPrankBtn')} (${charges}/${capacity})</button>`
         : '';
 
       const emoteStrip = !isTouchMode && this.mpEmoteOpen ? `
@@ -3518,12 +3566,7 @@ class TrustNothingApp {
       const prankStrip = !isTouchMode && canPrank && this.mpPrankOpen ? `
         <div class="tn-mp-strip" role="group" aria-label="${this.t('mpPrankBtn')}">
           <button id="mp-target-tog" class="tn-btn tn-btn-xs">${targetInfo.leader && this.mp.prankTarget !== 'all' ? `<span class="tn-dot" style="display:inline-block;margin-right:4px;background:${this._escHtml(targetInfo.leader.color)}"></span>` : ''}${this._escHtml(targetInfo.label)}</button>
-          <button class="tn-btn tn-btn-xs tn-btn-warn" data-prank="fake_countdown" ${charges <= 0 ? 'disabled' : ''}>${this.t('mpPrankCountdown')}</button>
-          <button class="tn-btn tn-btn-xs tn-btn-danger" data-prank="fake_death" ${charges <= 0 ? 'disabled' : ''}>${this.t('mpPrankDeath')}</button>
-          <button class="tn-btn tn-btn-xs" data-prank="hud_scramble" ${charges <= 0 ? 'disabled' : ''}>${this.t('mpPrankHud')}</button>
-          <button class="tn-btn tn-btn-xs tn-btn-danger" data-prank="missile" ${charges <= 0 ? 'disabled' : ''}>${this.t('mpPrankMissile')}</button>
-          <button class="tn-btn tn-btn-xs tn-btn-warn" data-prank="reverse_brief" ${charges <= 0 ? 'disabled' : ''}>${this.t('mpPrankReverse')}</button>
-          <button class="tn-btn tn-btn-xs" data-prank="ice_feet" ${charges <= 0 ? 'disabled' : ''}>${this.t('mpPrankIce')}</button>
+          ${attackCards.map(card => `<button class="tn-btn tn-btn-xs ${card.cls}" data-prank="${card.kind}" ${!this.mp.chargesFor(card.kind) ? 'disabled' : ''}>${card.icon} ${card.label}${chaos ? ' ×' + this.mp.chargesFor(card.kind) : ''}</button>`).join('')}
         </div>` : '';
 
       bar.innerHTML = `
@@ -3593,15 +3636,15 @@ class TrustNothingApp {
         const bodyHtml = isPrankView
           ? `<div class="tn-drawer-meta">
                <button type="button" id="mp-drawer-target-tog" class="tn-drawer-target" aria-label="Switch prank target">${targetDot}<span>${this._escHtml(targetInfo.label)}</span></button>
-               <div class="tn-drawer-energy" aria-label="${this._escHtml(this.t('mpEnergyLabel'))} ${charges}/3">
-                 <span>${this.t('mpEnergyLabel')}</span>${energyPips}<b>${charges}/3</b>
+               <div class="tn-drawer-energy">
+                 <span>${chaos ? this.t('mpTypes') : this.t('mpEnergyLabel')}</span>${chaos ? '' : energyPips}<b>${charges}/${capacity}</b>
                </div>
              </div>
              <div class="tn-drawer-atk-grid" role="group" aria-label="${this.t('mpAttackTitle')}">
                ${attackCards.map((card) => `
-                 <button type="button" class="tn-btn tn-atk-card ${card.cls}" data-drawer-prank="${card.kind}" ${charges <= 0 ? 'disabled' : ''}>
+                 <button type="button" class="tn-btn tn-atk-card ${card.cls}" data-drawer-prank="${card.kind}" ${!this.mp.chargesFor(card.kind) ? 'disabled' : ''}>
                    <span class="tn-atk-ico" aria-hidden="true">${card.icon}</span>
-                   <span class="tn-atk-text"><b>${this._escHtml(card.label)}</b><small>${this._escHtml(card.desc)}</small></span>
+                   <span class="tn-atk-text"><b>${this._escHtml(card.label)}${chaos ? ' ×' + this.mp.chargesFor(card.kind) : ''}</b><small>${this._escHtml(card.desc)}</small></span>
                  </button>`).join('')}
              </div>
              <div class="tn-drawer-em-row" role="group" aria-label="${this.t('mpEmoteBtn')}">
