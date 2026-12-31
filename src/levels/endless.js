@@ -28,7 +28,7 @@ function riftRegion(anchor) {
   const [zh,en,chapter,skyTop,skyBot,accent,slope]=world;
   const mirror=biome===6, width=98, height=34, span=width*30;
   const at=x=>mirror?span-x:x;
-  const base=slope>0?24:slope===-2?8:16;
+  const base=slope>0?24:slope===-2?12:16;
   const floor=col=>base-slope*[16,20,24,28,66,70,74,78].filter(x=>col>=x).length;
   const tiles=buildArena(width,height,height-1),traps=[];
   for(let col=1;col<width-1;col++){
@@ -68,8 +68,8 @@ function riftRegion(anchor) {
   const mid=spawnAt(49),end=spawnAt(95);
   const lv=makeLevel({id:'∞',chapter,index:1,nameZh:zh,nameEn:en,width,height,tiles,traps,
     spawn:anchor%2?mid:spawnAt(2),exit:{x:end.x-8,y:end.y-22,w:36,h:48},
-    hintZh:'攻擊沿固定路徑，不會追你。裂橋快走，低刺跳過，懸刺下用走的。紫門要跳過，雙錘等第二下。裂底座是假的。',
-    hintEn:'No homing shots. Run across cracks, walk under teeth, jump purple doors and wait for both hammer blows. Broken plates are decoys.'});
+    hintZh:'青板上按跳上樓，金色步道可再跳上一層。尖刺可能滑動。裂橋快走，紫門跳過，雙錘等第二下。上下出口相通。',
+    hintEn:'Jump on teal to climb, then jump up to gold. Spikes can slide. Run over cracks, jump purple doors, wait for two blows. Either exit works.'});
   lv.rift={n,biome,cycle,sky,mirror,mid,sensors,skyTop,skyBot,accent,checked:!!(anchor%2),
     fuse:Math.max(.72,.88-cycle*.025)};
   lv[RIFT_NATIVE]=true;
@@ -81,7 +81,7 @@ function resetRift(g){
 function stepRift(g,dt){
   const r=g.level.rift,p=g.player,x=p.x+10,u=r.mirror?2940-x:x;
   if(r.sky){
-    const dir=(u>=450&&u<870)||(u>=1950&&u<2370)?-1:1;
+    const dir=!g.road.active&&((u>=450&&u<870)||(u>=1950&&u<2370))?-1:1;
     if(dir!==g.gravityDir){
       g.gravityDir=dir;p.onGround=false;p.vy=0;g.emitSfx('gravity');
     }
@@ -95,6 +95,7 @@ function stepRift(g,dt){
   // A smaller hurt box buys a little grace at the edges of the artwork.
   const hurt={x:box.x+3,y:box.y+3,w:box.w-6,h:box.h-6};
   for(const s of g.scanners){
+    if(g.road.active&&p.y+p.h<s.y-115&&!s.up)continue;
     const ahead=(s.x-x)*s.dir;
     if(s.kind==='bridge')continue; // Actual breakable support in the tile gap.
     if(s.kind==='mimic'){
@@ -102,6 +103,7 @@ function stepRift(g,dt){
       if(rectsOverlap(hurt,riftHit(s))){
         s.phase=3;
         Object.assign(p,g.level.spawn,{vx:0,vy:0,onGround:false});
+        g.road.rising=g.road.active=false;
         g.gravityDir=1;
         g.emitSfx('fake_clear');
         g.showBanner(g.lang==='zh-TW'?'紫門是假貨，從上面跳過去！':'Purple is a fake. Jump over it!');

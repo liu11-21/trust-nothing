@@ -17,8 +17,8 @@ function skyStage(){
   for(const [a,b,y] of SKY_DECKS)fillRect(tiles,a,y,b-a,20-y,1);
   const lv=makeLevel({id:'2.5D-1',chapter:1,index:1,nameZh:'雲頂騙局',nameEn:'Skyward Bluff',
     width,height:20,tiles,spawn:{x:80,y:364},exit:{x:SKY_BELL.door-20,y:268,w:40,h:62},
-    hintZh:'左右跑就能過彎。地刺能跳，吊閘要等。暮鐘塔的地磚會鬆動，不一定要跳。聽完兩聲鐘，最後別忘了回頭。',
-    hintEn:'Run around bends. Jump spikes and wait for gates. Loose bricks can be a bluff. Listen for two chimes, then look back.'});
+    hintZh:'青板上按跳升到二樓，金色步道可再跳上一層。吊閘要等，暮鐘塔的鬆磚不一定要跳。聽完兩聲鐘，最後別忘了回頭。',
+    hintEn:'Jump on teal to climb, then jump up to gold. Wait for gates. Loose bricks can bluff. Listen for two chimes, then look back.'});
   lv[SKYWAY]=true;return lv;
 }
 function resetSky(g){

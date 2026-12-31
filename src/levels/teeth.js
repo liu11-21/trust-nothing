@@ -130,7 +130,10 @@ const TOOTH_TRACKS={
 };
 function toothRows(l){
   if(!l[GAMBIT]||!Object.hasOwn(TOOTH_TRACKS,l.id))return [];
-  return TOOTH_TRACKS[l.id].split(' ').map(token=>{
+  return parseTeeth(TOOTH_TRACKS[l.id]);
+}
+function parseTeeth(line){
+  return line.split(' ').map(token=>{
     const kind=token[0],[x,ground]=token.slice(1).split(':').map(Number);
     const ceiling='CDS'.includes(kind),y=ground-(ceiling?115:0);
     return {kind,x,y,cx:x,cy:y,ceiling,n:ceiling?4:2,age:-1};
@@ -166,10 +169,12 @@ function tickTeeth(g,dt){
     }
   }
 }
-function paintTeeth(c,g){
+function paintTeeth(c,g,project){
   for(const a of g.teeth){
     const w=a.n*18;
-    c.save();c.translate(Math.round(a.cx),Math.round(a.cy));
+    if(project)project(a.cx,a.cy,paint);
+    else{c.save();c.translate(Math.round(a.cx),Math.round(a.cy));paint();c.restore();}
+    function paint(){
     if(a.ceiling)c.scale(1,-1);
     const box=(x,y,b,h,col)=>{c.fillStyle=col;c.fillRect(x,y,b,h);};
     const ink='#211829',steel='#77859f';
@@ -201,6 +206,6 @@ function paintTeeth(c,g){
         }
       }
     }
-    c.restore();
+    }
   }
 }

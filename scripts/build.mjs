@@ -24,6 +24,7 @@ export const MODULE_ORDER = [
   'src/levels/passage-gambits.js',
   'src/levels/snapline.js',
   'src/levels/teeth.js',
+  'src/levels/highroads.js',
   'src/levels/gallery.js',
   'src/physics/engine.js',
   'src/levels/builder.js',

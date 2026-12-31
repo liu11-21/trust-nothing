@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
-  <title>別相信任何東西 V5.3.0 | Trust Nothing</title>
+  <title>別相信任何東西 V5.4.0 | Trust Nothing</title>
   <style>
     :root {
       color-scheme: dark;
@@ -2669,7 +2669,7 @@ function drawWarden(ctx,g,reduced) {
 const TRANSLATIONS = {
   'zh-TW': {
     title: '別相信任何東西',
-    subtitle: 'TRUST NOTHING · V5.3.0',
+    subtitle: 'TRUST NOTHING · V5.4.0',
     tagline: '每一塊地板都在說謊，連旁白也在等你犯錯',
     play: '開始遊戲',
     continue: '繼續遊戲',
@@ -2973,7 +2973,7 @@ const TRANSLATIONS = {
   },
   en: {
     title: 'Trust Nothing',
-    subtitle: '別相信任何東西 · V5.3.0',
+    subtitle: '別相信任何東西 · V5.4.0',
     tagline: 'Every floor lies — and the narrator is rooting against you.',
     play: 'Play Game',
     continue: 'Continue',
@@ -9591,6 +9591,7 @@ function tickHeads(g,dt,input){
   const p=g.player,x=p.x+10,y=p.y+13;
   for(let i=0;i<g.heads.length;i++){
     const a=g.heads[i],dx=a.x-x;
+    if(g.road?.rising&&!a.armed)continue;
     if(a.spent){
       if(Math.abs(dx)>185){a.spent=false;a.armed=false;a.age=-1;a.link=null;}
       continue;
@@ -9855,7 +9856,10 @@ const TOOTH_TRACKS={
 };
 function toothRows(l){
   if(!l[GAMBIT]||!Object.hasOwn(TOOTH_TRACKS,l.id))return [];
-  return TOOTH_TRACKS[l.id].split(' ').map(token=>{
+  return parseTeeth(TOOTH_TRACKS[l.id]);
+}
+function parseTeeth(line){
+  return line.split(' ').map(token=>{
     const kind=token[0],[x,ground]=token.slice(1).split(':').map(Number);
     const ceiling='CDS'.includes(kind),y=ground-(ceiling?115:0);
     return {kind,x,y,cx:x,cy:y,ceiling,n:ceiling?4:2,age:-1};
@@ -9891,10 +9895,12 @@ function tickTeeth(g,dt){
     }
   }
 }
-function paintTeeth(c,g){
+function paintTeeth(c,g,project){
   for(const a of g.teeth){
     const w=a.n*18;
-    c.save();c.translate(Math.round(a.cx),Math.round(a.cy));
+    if(project)project(a.cx,a.cy,paint);
+    else{c.save();c.translate(Math.round(a.cx),Math.round(a.cy));paint();c.restore();}
+    function paint(){
     if(a.ceiling)c.scale(1,-1);
     const box=(x,y,b,h,col)=>{c.fillStyle=col;c.fillRect(x,y,b,h);};
     const ink='#211829',steel='#77859f';
@@ -9926,8 +9932,173 @@ function paintTeeth(c,g){
         }
       }
     }
-    c.restore();
+    }
   }
+}
+
+// === MODULE: src/levels/highroads.js ===
+// Launch, last lip, altitude, upper ledge interval, local score.
+// Lower-case letters are on the third storey. J = jam, K = live twin,
+// T = hinged panel, V = open shaft. Other letters use the exposed teeth.
+const TOWER_ROADS=[
+  [159,1140,213,555,900,'J392 F572 u745 T978'],
+  [1460,1890,190,0,0,'L1755'],
+  [2820,3555,168,3140,3410,'K3160 d3350'],
+  [4305,5610,180,4875,5240,'L4630 J4740 U4920 k5105 V5390'],
+  [5980,6645,159,6300,6530,'J6180 R6345 c6480']
+];
+// Eight paired skylines. Alternate lips and shelves rotate on later laps.
+const RIFT_ROADS=[
+  ['J320 F508 r735 K1100 T1260','L462 J610 U746 c940 F1180'],
+  ['F421 D620 K830 V1060','J288 U480 l701 T984 R1210'],
+  ['R430 K670 d825 V1120','U448 J590 F760 k955 T1230'],
+  ['J351 L520 f740 K990','R423 D651 T858 U1125'],
+  ['F390 J580 U918 K1170','K390 J711 F1130'],
+  ['U336 V562 K795 F1088','J330 R530 T760 C990'],
+  ['K450 J577 L747 f946 R1190','F425 U655 k851 V1130'],
+  ['J351 K564 J750 R1120','L372 K585 F1140']
+];
+function highRoads(g){
+  const l=g.level,r=l.rift;
+  if(!l[SKYWAY]&&!l[RIFT_NATIVE])return null;
+  const roads=[],pads=[],dir=r?.mirror?-1:1;
+  const at=x=>dir<0?2940-x:x;
+  function span(a,b,y,z=2){
+    roads.push({a:Math.min(at(a),at(b)),b:Math.max(at(a),at(b)),y,z});
+  }
+  const boxes=[];
+  function score(s,off,yAt){
+    for(const t of s.split(' ')){
+      const k=t[0].toUpperCase(),u=off+Number(t.slice(1)),x=at(u),y=yAt(u)-(k!==t[0]?60:0);
+      if('JKTV'.includes(k))boxes.push({x,y,k,age:-1});
+      else{
+        let kind=dir<0&&'LR'.includes(k)?(k==='L'?'R':'L'):k;
+        if(r?.cycle&&((r.n+u+Math.floor(r.cycle/2))%3===0)){
+          if(kind==='U')kind='F';
+          else if(kind==='F'&&!r.sky)kind='U';
+        }
+        const a=parseTeeth(kind+x+':'+y)[0];a.road=true;g.teeth.push(a);
+      }
+    }
+  }
+  function spring(x,floor,y){pads.push({x:at(x),floor,y});}
+  if(!r){
+    for(const [x,end,y,a,b,s] of TOWER_ROADS){
+      spring(x,skyFloor(x),y);span(x-48,end,y);
+      if(a)span(a,b,y-60,3);
+      score(s,0,()=>y);
+    }
+    g.teeth.push(...parseTeeth('D537:390 C1580:360 D4440:390 S6210:330 C8010:360'));
+  }else for(let i=0;i<2;i++){
+    const off=i*1500,b=r.biome;
+    const base=l.tiles.findIndex((row,j)=>j>5&&row[Math.floor(at(off+110)/30)]===1)*30;
+    const up=[0,2,6].includes(b),drop=b===5?120:[1,3].includes(b)?60:0;
+    const y=base-(r.sky?130:up?290:b===5?146:176);
+    const key=(i+r.cycle)%2,scoreline=RIFT_ROADS[b][key];
+    const high=scoreline.split(' ').find(t=>t[0]===t[0].toLowerCase());
+    const split=[710,865,665,825,700,660,692,710][b]+key*18;
+    const change=up?-24:drop;
+    const lip=off+split;
+    if(!r.sky){
+      const floor=base+(up?-120:2*drop);
+      const trap=['CD','SC','DS','DC','','CS','SD'][b][key];
+      g.teeth.push(...parseTeeth(trap+at(off+1040)+':'+floor));
+    }
+    spring(off+88,base,y);
+    if(high){
+      const mid=off+Number(high.slice(1));
+      span(off+55,off+(i?1400:1340),y);
+      span(mid-197-(r.cycle%3)*12,mid+119,y-60,3);
+      score(scoreline,off,()=>y);
+    }else{
+      span(off+55,lip,y);
+      span(lip,off+(i?1400:1335),y+change);
+      score(scoreline,off,u=>y+(u>=lip?change:0));
+    }
+  }
+  const exit=r?{x:at(2868)-32,y:roads.find(s=>s.a<=at(2868)&&s.b>=at(2868)).y-48,w:64,h:48}:null;
+  return {roads,pads,boxes,exit,active:false,rising:false,dir};
+}
+function rollRoad(g,input,dt){
+  const m=g.road,p=g.player,x=p.x+10,f=p.y+p.h;
+  if(p.vy>=0)m.rising=false;
+  if(input.jumpPressed&&(p.onGround||g.level.rift&&p.vy===0)){
+    const pad=m.pads.find(a=>Math.abs(x-a.x)<43&&Math.abs(f-a.floor)<5);
+    if(pad){
+      m.active=m.rising=true;p.vy=-Math.sqrt(2640*(f-pad.y+30));
+      p.onGround=false;p.coyoteTimer=p.jumpBufferTimer=0;g.emitSfx('spring');
+    }
+  }
+  if(m.active&&p.onGround&&!m.roads.some(a=>a.a<=x&&x<=a.b&&Math.abs(a.y-f)<4))m.active=false;
+  for(const b of m.boxes){
+    const d=Math.abs(x-b.x);
+    if(b.k==='V')continue;
+    if(b.age<0){
+      if(!m.active||Math.abs(f-b.y)>100||d>(b.k==='T'?31:106))continue;
+      if(b.k==='T'&&(!p.onGround||Math.abs(f-b.y)>4))continue;
+      b.age=0;g.emitSfx('switch');
+      if(b.k==='J'){
+        const twin=m.boxes.find(q=>q.k==='K'&&(q.x-b.x)*m.dir>0&&Math.abs(q.x-b.x)<810);
+        if(twin)twin.linked=true;
+      }
+    }
+    b.age+=dt;
+    if(b.k==='K'&&!b.trip&&(d<(b.linked?64:55)||b.age>.58)){
+      b.trip=b.age;g.chainCount++;g.emitSfx('spike');
+    }
+    const t=b.age-b.trip;
+    b.live=!!b.trip&&(t<.74||b.linked&&t>.94&&t<1.42);
+    if(b.live&&d<23&&f>b.y-22&&p.y<b.y-3){g.killPlayer('spike');return;}
+    if(d>212&&b.age>1.7){b.age=-1;b.trip=0;b.linked=false;}
+  }
+}
+function openRoad(m,x,y){
+  return m.boxes.some(b=>b.y===y&&Math.abs(x-b.x)<30&&(b.k==='V'||b.k==='T'&&b.age>.155&&b.age<1.5));
+}
+function roadLand(g,old){
+  const m=g.road,p=g.player,x=p.x+10;
+  if(!m.active||p.vy<0||g.gravityDir<0)return;
+  for(const {a,b,y} of m.roads){
+    if(x<a||x>b||old>y+.01||p.y+p.h<y||openRoad(m,x,y))continue;
+    if(p.vy>130)g.emitSfx('land');
+    p.y=y-p.h;p.vy=0;p.onGround=true;return;
+  }
+}
+function paintRoad(c,g,settings,project){
+  const m=g.road;
+  const draw=project||((x,y,fn)=>{c.save();c.translate(x,y);fn();c.restore();});
+  const box=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h);};
+  const ink='#201831',mint='#50ffd6',gold='#ffbe53';
+  for(const {a,b,y,z} of m.roads){
+    if(!project&&(b<g.cameraX-80||a>g.cameraX+g.viewW/g.getEffectiveZoom()+80))continue;
+    for(let x=a;x<b;x+=15){
+      const w=Math.min(15,b-x),u=x+w/2;
+      if(openRoad(m,u,y))continue;
+      draw(u,y,()=>{
+        const l=-w/2;
+        box(l,0,w+.4,15,ink);box(l,0,w+.4,3,z===3?gold:mint);
+        box(l+1,4,w-1,8,z===3?'#b85d30':'#27647d');
+        box(l+1,5,w-2,2,z===3?'#ff9351':'#45b6b2');
+        if((x-a)%60===0){box(-5,12,10,7,ink);box(-2,13,4,4,gold);}
+      },w,z);
+    }
+    if(z===3)draw(a+28,y,()=>{box(-18,16,36,16,ink);c.fillStyle=gold;c.font='bold 12px monospace';c.textAlign='center';c.fillText('3F',0,28);});
+  }
+  for(const a of m.pads)draw(a.x,a.floor,()=>{
+    box(-43,-8,86,11,ink);box(-41,-8,82,4,mint);
+    for(let j=-27;j<=27;j+=27){
+      box(j-7,-14,14,3,mint);box(j-4,-17,8,3,mint);box(j-1,-20,3,3,mint);
+    }
+    box(-25,-61,50,20,ink);c.fillStyle=mint;c.font='bold 13px monospace';c.textAlign='center';c.fillText('↑ 2F',0,-46);
+  });
+  for(const b of m.boxes)draw(b.x,b.y,()=>{
+    if(b.k==='T'||b.k==='V'){
+      if(!openRoad(m,b.x,b.y)){box(-28,0,56,3,gold);box(-4,3,8,7,ink);}
+    }else{
+      brassMotor(c,0,0,b.age,b.live,settings.reduceMotion||settings.antiFlash);
+      if(b.live){box(-17,-24,34,24,ink);box(-15,-21,30,16,'#db3345');for(let j=-14;j<15;j+=11)box(j,-23,6,10,'#fff4ba');}
+    }
+  });
 }
 
 // === MODULE: src/levels/gallery.js ===
@@ -10390,6 +10561,7 @@ class GameEngine {
     copy.gambit=this.gambit?.clone();
     copy.heads=this.heads.map(a=>({...a}));
     copy.teeth=this.teeth.map(a=>({...a}));
+    if(this.road)copy.road={...this.road,boxes:this.road.boxes.map(b=>({...b}))};
     copy.clutches=this.clutches.map(s=>({...s}));
     if(this.gallery)copy.gallery={...this.gallery,slots:this.gallery.slots.map(s=>({...s,box:s.box&&{...s.box}}))};
     copy.pace=this.pace;
@@ -10472,6 +10644,7 @@ class GameEngine {
   }
 
   getEffectiveZoom() {
+    if(this.level?.rift)return Math.min(this.cameraZoom,this.viewH/445);
     if(this.mid&&this.isTouchDevice)return Math.min(this.viewW/610,this.viewH/390)*Math.min(1.12,this.cameraZoom/1.55);
     if(this.level?.[KILN]||this.level?.[MIDWAY])return Math.min(this.viewW/750,this.viewH/405)*Math.min(1.15,this.cameraZoom/1.55);
     return this.viewH > this.viewW ? Math.min(this.cameraZoom, 1.35) : this.cameraZoom;
@@ -10515,6 +10688,10 @@ class GameEngine {
         ? this.player.y + this.player.h * 0.5 - visH * 0.55
         : this.player.y - visH * 0.55;
       cy = Math.max(0, Math.min(maxCamY, focusY));
+    }
+    if(this.level.rift&&visH<levelH){
+      const pad=this.road?.pads.find(a=>Math.abs(a.x-this.player.x-10)<220);
+      if(pad&&!this.road.active)cy=Math.min(cy,Math.max(0,pad.y-visH*.15));
     }
     if(this.mid){
       const floor=this.mid.rooms.reduce((y,r)=>y+r.rise*
@@ -10601,6 +10778,7 @@ class GameEngine {
     this.gambit=lv[GAMBIT] ? new Gambit(lv[GAMBIT]) : null;
     this.heads=snapHeads(lv);
     this.teeth=toothRows(lv);
+    this.road=highRoads(this);
     this.clutches=fitClutches(lv,this.heads);
     this.gallery=makeGallery(lv);
     this.pincers=(lv[PINCERS]||[]).map(z=>({...z,age:0,flight:0,furthest:0,fired:false}));
@@ -11063,6 +11241,10 @@ class GameEngine {
 
     this.elapsed += dt;
     stepEcho(this);
+    if(this.road){
+      rollRoad(this,rawInput,dt);
+      if(!this.player.alive)return;
+    }
     if(this.level.rift)stepRift(this,dt);
     if(this.kiln)stepKiln(this,dt);
     if(this.mid)stepMid(this,dt,rawInput);
@@ -11210,7 +11392,7 @@ class GameEngine {
     }
     if (p.doubleJumpTimer > 0) p.doubleJumpTimer = Math.max(0, p.doubleJumpTimer - simDt);
 
-    if(this.gallery?.rising)input.jumpPressed=input.jumpReleased=false;
+    if(this.gallery?.rising||this.road?.rising)input.jumpPressed=input.jumpReleased=false;
     if (input.jumpPressed) p.jumpBufferTimer = this.isTouchDevice ? 0.15 : 0.10;
     else p.jumpBufferTimer = Math.max(0, p.jumpBufferTimer - simDt);
 
@@ -11251,7 +11433,7 @@ class GameEngine {
     const apexFactor = (!p.onGround && Math.abs(p.vy) < 75) ? 0.78 : 1.0;
     const gravity = 1320 * apexFactor * this.gravityDir;
     p.vy += gravity * simDt;
-    if (Math.abs(p.vy) > 640&&!this.gallery?.rising) p.vy = Math.sign(p.vy) * 640;
+    if (Math.abs(p.vy) > 640&&!this.gallery?.rising&&!this.road?.rising) p.vy = Math.sign(p.vy) * 640;
 
     // Safe moving-platform carry (handles both normal & inverted gravity)
     if (p.onGround) {
@@ -11297,6 +11479,7 @@ class GameEngine {
       const prevY = p.y;
       p.y += p.vy * subDt;
       if(this.gallery)deckLand(this,prevY+p.h);
+      if(this.road)roadLand(this,prevY+p.h);
       hb = this.getPlayerHitbox();
       if (this.isSolidAt(hb.x, hb.y, hb.w, hb.h)) {
         const jumpingIntoCeiling = (this.gravityDir > 0 && p.vy < 0) || (this.gravityDir < 0 && p.vy > 0);
@@ -11438,7 +11621,8 @@ class GameEngine {
       if (this.onSecret) this.onSecret(this.level.id);
     }
 
-    if (!this.exitLocked && rectsOverlap(hbFinal, this.exitPos)) {
+    if (!this.exitLocked && (rectsOverlap(hbFinal, this.exitPos)||
+        this.road?.exit&&rectsOverlap(hbFinal,this.road.exit))) {
       if(this.level.rift){
         const next=(this.level.rift.n+1)*2,elapsed=this.levelElapsed;
         this.loadLevel(riftRegion(next));
@@ -13355,7 +13539,7 @@ function riftRegion(anchor) {
   const [zh,en,chapter,skyTop,skyBot,accent,slope]=world;
   const mirror=biome===6, width=98, height=34, span=width*30;
   const at=x=>mirror?span-x:x;
-  const base=slope>0?24:slope===-2?8:16;
+  const base=slope>0?24:slope===-2?12:16;
   const floor=col=>base-slope*[16,20,24,28,66,70,74,78].filter(x=>col>=x).length;
   const tiles=buildArena(width,height,height-1),traps=[];
   for(let col=1;col<width-1;col++){
@@ -13395,8 +13579,8 @@ function riftRegion(anchor) {
   const mid=spawnAt(49),end=spawnAt(95);
   const lv=makeLevel({id:'∞',chapter,index:1,nameZh:zh,nameEn:en,width,height,tiles,traps,
     spawn:anchor%2?mid:spawnAt(2),exit:{x:end.x-8,y:end.y-22,w:36,h:48},
-    hintZh:'攻擊沿固定路徑，不會追你。裂橋快走，低刺跳過，懸刺下用走的。紫門要跳過，雙錘等第二下。裂底座是假的。',
-    hintEn:'No homing shots. Run across cracks, walk under teeth, jump purple doors and wait for both hammer blows. Broken plates are decoys.'});
+    hintZh:'青板上按跳上樓，金色步道可再跳上一層。尖刺可能滑動。裂橋快走，紫門跳過，雙錘等第二下。上下出口相通。',
+    hintEn:'Jump on teal to climb, then jump up to gold. Spikes can slide. Run over cracks, jump purple doors, wait for two blows. Either exit works.'});
   lv.rift={n,biome,cycle,sky,mirror,mid,sensors,skyTop,skyBot,accent,checked:!!(anchor%2),
     fuse:Math.max(.72,.88-cycle*.025)};
   lv[RIFT_NATIVE]=true;
@@ -13408,7 +13592,7 @@ function resetRift(g){
 function stepRift(g,dt){
   const r=g.level.rift,p=g.player,x=p.x+10,u=r.mirror?2940-x:x;
   if(r.sky){
-    const dir=(u>=450&&u<870)||(u>=1950&&u<2370)?-1:1;
+    const dir=!g.road.active&&((u>=450&&u<870)||(u>=1950&&u<2370))?-1:1;
     if(dir!==g.gravityDir){
       g.gravityDir=dir;p.onGround=false;p.vy=0;g.emitSfx('gravity');
     }
@@ -13422,6 +13606,7 @@ function stepRift(g,dt){
   // A smaller hurt box buys a little grace at the edges of the artwork.
   const hurt={x:box.x+3,y:box.y+3,w:box.w-6,h:box.h-6};
   for(const s of g.scanners){
+    if(g.road.active&&p.y+p.h<s.y-115&&!s.up)continue;
     const ahead=(s.x-x)*s.dir;
     if(s.kind==='bridge')continue; // Actual breakable support in the tile gap.
     if(s.kind==='mimic'){
@@ -13429,6 +13614,7 @@ function stepRift(g,dt){
       if(rectsOverlap(hurt,riftHit(s))){
         s.phase=3;
         Object.assign(p,g.level.spawn,{vx:0,vy:0,onGround:false});
+        g.road.rising=g.road.active=false;
         g.gravityDir=1;
         g.emitSfx('fake_clear');
         g.showBanner(g.lang==='zh-TW'?'紫門是假貨，從上面跳過去！':'Purple is a fake. Jump over it!');
@@ -14124,8 +14310,8 @@ function skyStage(){
   for(const [a,b,y] of SKY_DECKS)fillRect(tiles,a,y,b-a,20-y,1);
   const lv=makeLevel({id:'2.5D-1',chapter:1,index:1,nameZh:'雲頂騙局',nameEn:'Skyward Bluff',
     width,height:20,tiles,spawn:{x:80,y:364},exit:{x:SKY_BELL.door-20,y:268,w:40,h:62},
-    hintZh:'左右跑就能過彎。地刺能跳，吊閘要等。暮鐘塔的地磚會鬆動，不一定要跳。聽完兩聲鐘，最後別忘了回頭。',
-    hintEn:'Run around bends. Jump spikes and wait for gates. Loose bricks can be a bluff. Listen for two chimes, then look back.'});
+    hintZh:'青板上按跳升到二樓，金色步道可再跳上一層。吊閘要等，暮鐘塔的鬆磚不一定要跳。聽完兩聲鐘，最後別忘了回頭。',
+    hintEn:'Jump on teal to climb, then jump up to gold. Wait for gates. Loose bricks can bluff. Listen for two chimes, then look back.'});
   lv[SKYWAY]=true;return lv;
 }
 function resetSky(g){
@@ -14375,6 +14561,7 @@ function drawSkyway(c,g,W,H,settings,quality){
     const u=Math.max(0,Math.min(1,(at-a*30+120)/140));
     floor+=(y*30-floor)*u*u*(3-2*u);
   }
+  if(g.road?.active)floor=Math.min(floor,p.y+147);
   const dusk=Math.max(0,Math.min(1,(at-5460)/540));
   skyBackdrop(c,W,H,(settings.reduceMotion?0:angle*250)+at*.34,time,angle,dusk,settings.arcadeStyle);
   function pt(d,y,offset=0){
@@ -14453,7 +14640,7 @@ function drawSkyway(c,g,W,H,settings,quality){
         wall(a,b,top-23,15,54,ink);wall(a+1,b-1,top-22,10,53,tint);
       }
     }
-    plaque(bend,top+16,41,()=>{
+    plaque(bend,top+54,41,()=>{
       c.fillStyle=ink;c.fillRect(-25,-23,50,44);c.fillStyle=brass;c.fillRect(-23,-21,46,40);
       c.fillStyle=ink;c.fillRect(-21,-19,42,36);
       c.fillStyle=cream;c.font='bold 22px monospace';c.textAlign='center';c.fillText('0'+(i+1),0,6);
@@ -14630,8 +14817,23 @@ function drawSkyway(c,g,W,H,settings,quality){
       }
     }
   }
+  if(g.road){
+    const project=(x,y,fn,w,z)=>{
+      if(Math.abs(x-at)>=far||layer(x)!=='front'||!visible(x))return;
+      if(w){
+        const a=x-w/2,b=x+w/2;
+        roof(a,b,y,-10,10,z===3?'#ec9954':'#29a4ad',ink);
+        roof(a,b,y,-10,-7,z===3?cream:'#8cffec');
+        plaque(x,y,-10,fn);
+      }else plaque(x,y,0,fn);
+    };
+    paintRoad(c,g,settings,project);paintTeeth(c,g,project);
+  }
   const [px,py]=pt(at,p.y+13);
-  const under=skyFloor(at);
+  let under=skyFloor(at);
+  if(g.road?.active)for(const r of g.road.roads){
+    if(at>=r.a&&at<=r.b&&p.y+26<=r.y+2&&!openRoad(g.road,at,r.y))under=Math.min(under??Infinity,r.y);
+  }
   if(under!==null&&p.y+26<=under+2){
     const [x,y]=pt(at,under);
     c.beginPath();c.ellipse(x,y,13*scale,3.7*scale,0,0,Math.PI*2);c.fillStyle='#4c172f88';c.fill();
@@ -14646,7 +14848,7 @@ function drawSkyway(c,g,W,H,settings,quality){
     c.fillStyle=part.color;c.fillRect(x,y,2*scale,2*scale);
   }
   const zh=g.lang==='zh-TW';
-  const msg=g.bannerTimer>0?g.bannerText:at<220?(zh?'按住向右，沿著塔身轉彎':'Hold right to round the tower'):
+  const msg=g.bannerTimer>0?g.bannerText:at<220&&!g.road?.active?(zh?'青板上按跳上樓，直走繞塔':'Jump on teal to climb, or run past'):
     settings.narratorOn&&g.narrator?.timer>0?g.narrator.currentText:'';
   if(msg){
     const size=Math.min(24,Math.max(16,W*.027),H*.05);
@@ -15925,6 +16127,7 @@ class GameRenderer {
     if(lv[CIRCUIT])paintCircuit(ctx,engine);
     if(engine.kiln)kilnScene(ctx,engine,activeMasonry,reduceMotion);
     this._drawExit(ctx, engine.exitPos, engine.exitLocked, pal);
+    if(engine.road?.exit)this._drawExit(ctx,engine.road.exit,engine.exitLocked,pal);
 
     // Traps (all 80 types!)
     this._drawTraps(ctx, engine, pal, antiFlash, visWorldW);
@@ -15934,6 +16137,7 @@ class GameRenderer {
     if(engine.gambit)paintGambit(ctx,engine.gambit,reduceMotion,engine,this.settings);
     if(engine.heads?.length)paintHeads(ctx,engine,this.settings);
     if(engine.gallery)drawGallery(ctx,engine,this.settings);
+    if(engine.road)paintRoad(ctx,engine,this.settings);
     if(engine.clutches?.length)drawClutches(ctx,engine,this.settings);
     if(engine.teeth?.length)paintTeeth(ctx,engine);
     if (engine.eye) drawEye(ctx, engine, reduceMotion || antiFlash);
@@ -19778,7 +19982,7 @@ class TrustNothingApp {
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
             <div class="tn-menu-brand">
-              <div class="tn-badge">V5.3.0 • 118 STAGES + 2.5D • 6 BOSSES • ∞</div>
+              <div class="tn-badge">V5.4.0 • 118 STAGES + 2.5D • 6 BOSSES • ∞</div>
               <div class="tn-logo-row">
                 <canvas id="arcade-miner" class="tn-arcade-art" width="18" height="18" aria-hidden="true"></canvas>
                 <h1 id="menu-title" class="tn-title"></h1>
@@ -20371,7 +20575,7 @@ class TrustNothingApp {
       g.fillStyle=pal.tileMain;g.fillRect(0,555,1200,75);
       g.fillStyle=pal.tileTop;g.fillRect(0,555,1200,12);
       g.fillStyle='rgba(248,250,252,0.88)';g.font='bold 20px monospace';
-      g.fillText('TRUST NOTHING V5.3.0  ·  liu11-21.github.io/trust-nothing',60,602,1080);
+      g.fillText('TRUST NOTHING V5.4.0  ·  liu11-21.github.io/trust-nothing',60,602,1080);
       if(cart)g.drawImage(this.root.querySelector('#arcade-miner'),896,205,216,216);
       else this.renderer._drawPipo(g,904,252,1,1,'run1',9,1,1,0,this.save.data.settings.skin||false);
       const link=document.createElement('a');
@@ -21076,7 +21280,7 @@ class TrustNothingApp {
     const modes = [
       {id:'endless',title:zh?'無盡裂旅':'Endless Rift',icon:'∞',locked:solo,
         desc:solo?(zh?'請先離開聯機房間':'Leave the room first'):
-        (zh?'八個世界，十一種機關。看地上黃線，站在線外觀察。裂橋要跑過，青色信標自動存檔。':'Eight worlds, eleven hazards. Watch from outside the amber marks. Run over cracks. Teal beacons save.')},
+        (zh?'八個世界。青板上按跳上樓，直走留在下層。小心會動的尖刺，信標自動存檔。':'Eight worlds. Jump on teal pads to climb, or run past. Watch for moving teeth. Beacons save.')},
       { id:'archive', title:zh?'外傳檔案庫':'Archives', icon:'X', locked:solo,
         desc: solo ? (zh?'請先離開聯機房間':'Leave the room first') :
           (open ? (zh?'封存試煉已開放':'Sealed trials unlocked') :
@@ -21892,7 +22096,7 @@ class TrustNothingApp {
     }
     this.engine.narrator=mode==='circuit'?this.circuitNarrator:this.narrator;
     this.engine.loadLevel(lv, mode === 'extra', ghostInputs);
-    if(mode==='endless')this.engine.showBanner(this.lang()==='zh-TW'?'黃線外可等，裂橋別停。青色信標存檔。':'Wait outside the marks. Run over cracks. Teal saves.');
+    if(mode==='endless')this.engine.showBanner(this.lang()==='zh-TW'?'青板上按跳上樓，直走留在下層。信標自動存檔。':'Jump on teal to climb, or run past. Beacons save.');
     if (mode === 'echo') this.narrator.sayCustom('我只瞄準過去的你。別站在眼睛裡。','I aim at your past. Step out of the eye.');
     if (mode === 'boss') this.narrator.sayCustom('紅區會傷人，白線縮完前快離開！','Get out of red zones before the white timer runs out!');
     if (mode === 'archive') this.narrator.sayCustom(lv.hintZh,lv.hintEn);
@@ -23231,6 +23435,7 @@ function boot() {
   if(new URLSearchParams(location.search).get('play')==='kiln'&&!location.hash&&!app.mp.isConnected())app.startLevel(0,'kiln');
   const params=new URLSearchParams(location.search);
   const mode=params.get('play'),long=mode==='longhaul';
+  if(mode==='endless'&&!location.hash&&!app.mp.isConnected())app.startLevel(app.save.data.trials.endless||0,'endless');
   if((mode==='3d'||mode==='2.5d')&&!location.hash&&!app.mp.isConnected())app.startLevel(0,'skyway');
   if((long||mode==='midway')&&!location.hash&&!app.mp.isConnected()){
     const i=(long?LONG_ROUTES:MID_ROUTES).findIndex((_,idx)=>(long?longId(idx):midId(idx))===params.get('stage'));

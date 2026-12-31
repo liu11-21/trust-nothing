@@ -148,6 +148,7 @@ function drawSkyway(c,g,W,H,settings,quality){
     const u=Math.max(0,Math.min(1,(at-a*30+120)/140));
     floor+=(y*30-floor)*u*u*(3-2*u);
   }
+  if(g.road?.active)floor=Math.min(floor,p.y+147);
   const dusk=Math.max(0,Math.min(1,(at-5460)/540));
   skyBackdrop(c,W,H,(settings.reduceMotion?0:angle*250)+at*.34,time,angle,dusk,settings.arcadeStyle);
   function pt(d,y,offset=0){
@@ -226,7 +227,7 @@ function drawSkyway(c,g,W,H,settings,quality){
         wall(a,b,top-23,15,54,ink);wall(a+1,b-1,top-22,10,53,tint);
       }
     }
-    plaque(bend,top+16,41,()=>{
+    plaque(bend,top+54,41,()=>{
       c.fillStyle=ink;c.fillRect(-25,-23,50,44);c.fillStyle=brass;c.fillRect(-23,-21,46,40);
       c.fillStyle=ink;c.fillRect(-21,-19,42,36);
       c.fillStyle=cream;c.font='bold 22px monospace';c.textAlign='center';c.fillText('0'+(i+1),0,6);
@@ -403,8 +404,23 @@ function drawSkyway(c,g,W,H,settings,quality){
       }
     }
   }
+  if(g.road){
+    const project=(x,y,fn,w,z)=>{
+      if(Math.abs(x-at)>=far||layer(x)!=='front'||!visible(x))return;
+      if(w){
+        const a=x-w/2,b=x+w/2;
+        roof(a,b,y,-10,10,z===3?'#ec9954':'#29a4ad',ink);
+        roof(a,b,y,-10,-7,z===3?cream:'#8cffec');
+        plaque(x,y,-10,fn);
+      }else plaque(x,y,0,fn);
+    };
+    paintRoad(c,g,settings,project);paintTeeth(c,g,project);
+  }
   const [px,py]=pt(at,p.y+13);
-  const under=skyFloor(at);
+  let under=skyFloor(at);
+  if(g.road?.active)for(const r of g.road.roads){
+    if(at>=r.a&&at<=r.b&&p.y+26<=r.y+2&&!openRoad(g.road,at,r.y))under=Math.min(under??Infinity,r.y);
+  }
   if(under!==null&&p.y+26<=under+2){
     const [x,y]=pt(at,under);
     c.beginPath();c.ellipse(x,y,13*scale,3.7*scale,0,0,Math.PI*2);c.fillStyle='#4c172f88';c.fill();
@@ -419,7 +435,7 @@ function drawSkyway(c,g,W,H,settings,quality){
     c.fillStyle=part.color;c.fillRect(x,y,2*scale,2*scale);
   }
   const zh=g.lang==='zh-TW';
-  const msg=g.bannerTimer>0?g.bannerText:at<220?(zh?'按住向右，沿著塔身轉彎':'Hold right to round the tower'):
+  const msg=g.bannerTimer>0?g.bannerText:at<220&&!g.road?.active?(zh?'青板上按跳上樓，直走繞塔':'Jump on teal to climb, or run past'):
     settings.narratorOn&&g.narrator?.timer>0?g.narrator.currentText:'';
   if(msg){
     const size=Math.min(24,Math.max(16,W*.027),H*.05);

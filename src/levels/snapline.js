@@ -168,6 +168,7 @@ function tickHeads(g,dt,input){
   const p=g.player,x=p.x+10,y=p.y+13;
   for(let i=0;i<g.heads.length;i++){
     const a=g.heads[i],dx=a.x-x;
+    if(g.road?.rising&&!a.armed)continue;
     if(a.spent){
       if(Math.abs(dx)>185){a.spent=false;a.armed=false;a.age=-1;a.link=null;}
       continue;
