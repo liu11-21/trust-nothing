@@ -498,7 +498,7 @@ class TrustNothingApp {
           <canvas id="menu-bg-canvas" class="tn-menu-bg" width="960" height="540"></canvas>
           <div class="tn-hero-card">
             <div class="tn-menu-brand">
-              <div class="tn-badge">V5.3.0 • 118 STAGES + 2.5D • 6 BOSSES • ∞</div>
+              <div class="tn-badge">V5.4.0 • 118 STAGES + 2.5D • 6 BOSSES • ∞</div>
               <div class="tn-logo-row">
                 <canvas id="arcade-miner" class="tn-arcade-art" width="18" height="18" aria-hidden="true"></canvas>
                 <h1 id="menu-title" class="tn-title"></h1>
@@ -1091,7 +1091,7 @@ class TrustNothingApp {
       g.fillStyle=pal.tileMain;g.fillRect(0,555,1200,75);
       g.fillStyle=pal.tileTop;g.fillRect(0,555,1200,12);
       g.fillStyle='rgba(248,250,252,0.88)';g.font='bold 20px monospace';
-      g.fillText('TRUST NOTHING V5.3.0  ·  liu11-21.github.io/trust-nothing',60,602,1080);
+      g.fillText('TRUST NOTHING V5.4.0  ·  liu11-21.github.io/trust-nothing',60,602,1080);
       if(cart)g.drawImage(this.root.querySelector('#arcade-miner'),896,205,216,216);
       else this.renderer._drawPipo(g,904,252,1,1,'run1',9,1,1,0,this.save.data.settings.skin||false);
       const link=document.createElement('a');
@@ -1796,7 +1796,7 @@ class TrustNothingApp {
     const modes = [
       {id:'endless',title:zh?'無盡裂旅':'Endless Rift',icon:'∞',locked:solo,
         desc:solo?(zh?'請先離開聯機房間':'Leave the room first'):
-        (zh?'八個世界，十一種機關。看地上黃線，站在線外觀察。裂橋要跑過，青色信標自動存檔。':'Eight worlds, eleven hazards. Watch from outside the amber marks. Run over cracks. Teal beacons save.')},
+        (zh?'八個世界。青板上按跳上樓，直走留在下層。小心會動的尖刺，信標自動存檔。':'Eight worlds. Jump on teal pads to climb, or run past. Watch for moving teeth. Beacons save.')},
       { id:'archive', title:zh?'外傳檔案庫':'Archives', icon:'X', locked:solo,
         desc: solo ? (zh?'請先離開聯機房間':'Leave the room first') :
           (open ? (zh?'封存試煉已開放':'Sealed trials unlocked') :
@@ -2612,7 +2612,7 @@ class TrustNothingApp {
     }
     this.engine.narrator=mode==='circuit'?this.circuitNarrator:this.narrator;
     this.engine.loadLevel(lv, mode === 'extra', ghostInputs);
-    if(mode==='endless')this.engine.showBanner(this.lang()==='zh-TW'?'黃線外可等，裂橋別停。青色信標存檔。':'Wait outside the marks. Run over cracks. Teal saves.');
+    if(mode==='endless')this.engine.showBanner(this.lang()==='zh-TW'?'青板上按跳上樓，直走留在下層。信標自動存檔。':'Jump on teal to climb, or run past. Beacons save.');
     if (mode === 'echo') this.narrator.sayCustom('我只瞄準過去的你。別站在眼睛裡。','I aim at your past. Step out of the eye.');
     if (mode === 'boss') this.narrator.sayCustom('紅區會傷人，白線縮完前快離開！','Get out of red zones before the white timer runs out!');
     if (mode === 'archive') this.narrator.sayCustom(lv.hintZh,lv.hintEn);

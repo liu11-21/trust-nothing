@@ -367,6 +367,7 @@ class GameRenderer {
     if(lv[CIRCUIT])paintCircuit(ctx,engine);
     if(engine.kiln)kilnScene(ctx,engine,activeMasonry,reduceMotion);
     this._drawExit(ctx, engine.exitPos, engine.exitLocked, pal);
+    if(engine.road?.exit)this._drawExit(ctx,engine.road.exit,engine.exitLocked,pal);
 
     // Traps (all 80 types!)
     this._drawTraps(ctx, engine, pal, antiFlash, visWorldW);
@@ -376,6 +377,7 @@ class GameRenderer {
     if(engine.gambit)paintGambit(ctx,engine.gambit,reduceMotion,engine,this.settings);
     if(engine.heads?.length)paintHeads(ctx,engine,this.settings);
     if(engine.gallery)drawGallery(ctx,engine,this.settings);
+    if(engine.road)paintRoad(ctx,engine,this.settings);
     if(engine.clutches?.length)drawClutches(ctx,engine,this.settings);
     if(engine.teeth?.length)paintTeeth(ctx,engine);
     if (engine.eye) drawEye(ctx, engine, reduceMotion || antiFlash);

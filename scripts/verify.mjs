@@ -101,7 +101,7 @@ check('Chapter 1 lock: preserve all eight original maps, scripts, attacks, weath
     'af3b048f19cacc92e4a314133ddc911899258e86a1d14de4949048f14db3bb0b');
   for(const [lv] of rows){
     const g=new T.GameEngine();g.loadLevel(lv);
-    assert.ok(!g.gallery&&!g.heads.length&&!g.clutches.length&&!g.teeth.length&&g.pace===1);
+    assert.ok(!g.road&&!g.gallery&&!g.heads.length&&!g.clutches.length&&!g.teeth.length&&g.pace===1);
   }
 });
 
@@ -413,7 +413,7 @@ check('V5: same-chapter deaths, overlapped retries and distinct circuit intros',
 check('Single-file HTML contains script, zero unclosed </script> & lean bundle (< 2 MB)', () => {
   const html = fs.readFileSync(path.join(ROOT, 'v2_trust_nothing.html'), 'utf8');
   const idxHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.ok(html.includes('<title>別相信任何東西 V5.3.0 | Trust Nothing</title>'), 'Title should be V5.3.0');
+  assert.ok(html.includes('<title>別相信任何東西 V5.4.0 | Trust Nothing</title>'), 'Title should be V5.4.0');
   assert.equal((html.match(/<\/script>/gi) || []).length, 1, 'Exactly one closing script tag');
   assert.ok(Buffer.byteLength(html, 'utf8') < 2_000_000, `v2_trust_nothing.html too large: ${Buffer.byteLength(html, 'utf8')}`);
   assert.ok(Buffer.byteLength(idxHtml, 'utf8') < 2_000_000, `index.html too large: ${Buffer.byteLength(idxHtml, 'utf8')}`);
@@ -2447,6 +2447,70 @@ check('Fixed rush inputs cannot bypass the revised encounters',()=>{
   assert.equal(count,targets.size);
 });
 
+// Directional inputs and ground jumps only, starting at the real spawn.
+function highTrial(n,touch=false,resume=false){
+ const sky=n===-1,g=new T.GameEngine({isTouchDevice:touch}),saves=[];
+ g.onBeacon=a=>saves.push(a);
+ g.loadLevel(sky?T.skyStage():T.riftRegion(n*2+Number(resume)));
+ const m=g.road,d=m.dir,lv=g.level;let hold=0,prev=false,seen=new Set(),air=false;
+ const plan=sky?[159,496,665,1255,1450,1673,2065,2635,2820,3080,4105,4305,4520,4840,5025,5310,5785,5990,6255,7075,7790,8125]:[];
+ if(!sky)for(let i=Number(resume);i<2;i++){
+   const off=i*1500;
+   plan.push(off+88);
+   for(let a of [...g.teeth,...m.boxes]){
+     let u=(d<0?2940-a.x:a.x)-off;
+     const k=a.kind||a.k;
+     if(u<0||u>=1500||'JCDS'.includes(k))continue;
+     plan.push(off+u-((d<0?{L:50,R:110}:{L:110,R:50})[k]||78));
+   }
+ }
+ plan.sort((a,b)=>a-b);
+ let j=0;
+ for(let i=0;i<3500&&g.player.alive&&!g.cleared&&g.level===lv;i++){
+   let p=g.player,x=d<0?2940-p.x-10:p.x+10;
+   const back=!!g.sky?.events.reverse;
+   const wait=sky&&(x>7330&&x<7440&&g.sky.events.bell<1.65||x>2350&&x<2430&&g.sky.events.press<1.38||x>3860&&x<3960&&g.sky.events.echo<1.38);
+   if(!back&&p.onGround&&x>=plan[j]&&hold<=0){hold=24;j++;}
+   const down=hold-->0;
+   g.step({left:d<0?!back:back,right:d>0?!wait&&!back:back,jumpPressed:down&&!prev,jumpHeld:down,jumpReleased:!down&&prev,autoSprint:touch});prev=down;
+   if(g.airUsed||p.airJumpsLeft===0)air=true;
+   if(p.onGround)for(let r of m.roads)if(p.x+10>=r.a&&p.x+10<=r.b&&Math.abs(p.y+26-r.y)<1)seen.add(m.roads.indexOf(r));
+ }
+ const ok=sky?g.cleared&&g.sky.stop===3&&g.sky.events.reverse>0:g.level.rift.n===n+1;
+ return {n,ok,x:Math.round(d<0?2940-g.player.x-10:g.player.x+10),y:Math.round(g.player.y+26),reason:g.player.deathCause,seen:[...seen],air,saves};
+}
+check('5.4: touch and desktop take all nine tower decks and return to the unlocked door',()=>{
+  for(const touch of [false,true]){
+    const r=highTrial(-1,touch);
+    assert.ok(r.ok&&r.seen.length===9&&!r.air,JSON.stringify(r));
+  }
+});
+check('5.4: Rift high roads across eight biomes, three depths and resumed beacons',()=>{
+  for(const touch of [false,true])for(const depth of [0,8,160])for(let i=0;i<8;i++){
+    const n=depth+i;
+    for(const resume of [false,true]){
+      const r=highTrial(n,touch,resume);
+      assert.ok(r.ok&&!r.air&&r.seen.length===(resume?2:4),JSON.stringify(r));
+      assert.deepEqual(r.saves,resume?[2*n+2]:[2*n+1,2*n+2]);
+    }
+  }
+});
+check('5.4: upper bait does not kill, its linked twin bites and retry restores the course',()=>{
+  const g=new T.GameEngine();g.loadLevel(T.riftRegion(0));
+  const m=g.road,copy=g.cloneState();
+  assert.notEqual(copy.road.boxes[0],m.boxes[0]);
+  const before=JSON.stringify(m);
+  let j=0,hold=0,prev=false;
+  for(let i=0;i<600&&g.player.alive;i++){
+    if(g.player.onGround&&g.player.x+10>=[88,430,685][j]){hold=24;j++;}
+    const down=hold-->0;
+    g.step({right:true,jumpHeld:down,jumpPressed:down&&!prev,jumpReleased:!down&&prev});prev=down;
+  }
+  assert.ok(!g.player.alive&&m.boxes.some(b=>b.k==='K'&&b.live&&b.linked));
+  assert.equal(g.player.deathCause,'spike');
+  g.resetLevel();assert.equal(JSON.stringify(g.road),before);
+  g.loadLevel(T.ALL_LEVELS[0]);assert.equal(g.road,null);
+});
 check('Rift: desktop and touch cross all eight worlds at four depths without air jumps',()=>{
   for(const touch of [false,true])for(const anchor of [0,16,160,321]){
     const g=new T.GameEngine({isTouchDevice:touch});
@@ -3767,7 +3831,7 @@ check('V4.1.2: SoundEngine bus/limiter graph, on-demand voice fetch retry, chapt
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8'));
   assert.ok(manifest.description.includes('82'), 'manifest description should mention 82 traps');
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  assert.ok(sw.includes("trust-nothing-v5-3-0"), 'sw.js should bump cache to trust-nothing-v5-3-0');
+  assert.ok(sw.includes("trust-nothing-v5-4-0"), 'sw.js should bump cache to trust-nothing-v5-4-0');
   assert.ok(sw.includes('.mp3'), 'sw.js should cache .mp3 audio bank clips');
 });
 

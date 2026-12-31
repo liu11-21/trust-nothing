@@ -162,6 +162,7 @@ class GameEngine {
     copy.gambit=this.gambit?.clone();
     copy.heads=this.heads.map(a=>({...a}));
     copy.teeth=this.teeth.map(a=>({...a}));
+    if(this.road)copy.road={...this.road,boxes:this.road.boxes.map(b=>({...b}))};
     copy.clutches=this.clutches.map(s=>({...s}));
     if(this.gallery)copy.gallery={...this.gallery,slots:this.gallery.slots.map(s=>({...s,box:s.box&&{...s.box}}))};
     copy.pace=this.pace;
@@ -244,6 +245,7 @@ class GameEngine {
   }
 
   getEffectiveZoom() {
+    if(this.level?.rift)return Math.min(this.cameraZoom,this.viewH/445);
     if(this.mid&&this.isTouchDevice)return Math.min(this.viewW/610,this.viewH/390)*Math.min(1.12,this.cameraZoom/1.55);
     if(this.level?.[KILN]||this.level?.[MIDWAY])return Math.min(this.viewW/750,this.viewH/405)*Math.min(1.15,this.cameraZoom/1.55);
     return this.viewH > this.viewW ? Math.min(this.cameraZoom, 1.35) : this.cameraZoom;
@@ -287,6 +289,10 @@ class GameEngine {
         ? this.player.y + this.player.h * 0.5 - visH * 0.55
         : this.player.y - visH * 0.55;
       cy = Math.max(0, Math.min(maxCamY, focusY));
+    }
+    if(this.level.rift&&visH<levelH){
+      const pad=this.road?.pads.find(a=>Math.abs(a.x-this.player.x-10)<220);
+      if(pad&&!this.road.active)cy=Math.min(cy,Math.max(0,pad.y-visH*.15));
     }
     if(this.mid){
       const floor=this.mid.rooms.reduce((y,r)=>y+r.rise*
@@ -373,6 +379,7 @@ class GameEngine {
     this.gambit=lv[GAMBIT] ? new Gambit(lv[GAMBIT]) : null;
     this.heads=snapHeads(lv);
     this.teeth=toothRows(lv);
+    this.road=highRoads(this);
     this.clutches=fitClutches(lv,this.heads);
     this.gallery=makeGallery(lv);
     this.pincers=(lv[PINCERS]||[]).map(z=>({...z,age:0,flight:0,furthest:0,fired:false}));
@@ -835,6 +842,10 @@ class GameEngine {
 
     this.elapsed += dt;
     stepEcho(this);
+    if(this.road){
+      rollRoad(this,rawInput,dt);
+      if(!this.player.alive)return;
+    }
     if(this.level.rift)stepRift(this,dt);
     if(this.kiln)stepKiln(this,dt);
     if(this.mid)stepMid(this,dt,rawInput);
@@ -982,7 +993,7 @@ class GameEngine {
     }
     if (p.doubleJumpTimer > 0) p.doubleJumpTimer = Math.max(0, p.doubleJumpTimer - simDt);
 
-    if(this.gallery?.rising)input.jumpPressed=input.jumpReleased=false;
+    if(this.gallery?.rising||this.road?.rising)input.jumpPressed=input.jumpReleased=false;
     if (input.jumpPressed) p.jumpBufferTimer = this.isTouchDevice ? 0.15 : 0.10;
     else p.jumpBufferTimer = Math.max(0, p.jumpBufferTimer - simDt);
 
@@ -1023,7 +1034,7 @@ class GameEngine {
     const apexFactor = (!p.onGround && Math.abs(p.vy) < 75) ? 0.78 : 1.0;
     const gravity = 1320 * apexFactor * this.gravityDir;
     p.vy += gravity * simDt;
-    if (Math.abs(p.vy) > 640&&!this.gallery?.rising) p.vy = Math.sign(p.vy) * 640;
+    if (Math.abs(p.vy) > 640&&!this.gallery?.rising&&!this.road?.rising) p.vy = Math.sign(p.vy) * 640;
 
     // Safe moving-platform carry (handles both normal & inverted gravity)
     if (p.onGround) {
@@ -1069,6 +1080,7 @@ class GameEngine {
       const prevY = p.y;
       p.y += p.vy * subDt;
       if(this.gallery)deckLand(this,prevY+p.h);
+      if(this.road)roadLand(this,prevY+p.h);
       hb = this.getPlayerHitbox();
       if (this.isSolidAt(hb.x, hb.y, hb.w, hb.h)) {
         const jumpingIntoCeiling = (this.gravityDir > 0 && p.vy < 0) || (this.gravityDir < 0 && p.vy > 0);
@@ -1210,7 +1222,8 @@ class GameEngine {
       if (this.onSecret) this.onSecret(this.level.id);
     }
 
-    if (!this.exitLocked && rectsOverlap(hbFinal, this.exitPos)) {
+    if (!this.exitLocked && (rectsOverlap(hbFinal, this.exitPos)||
+        this.road?.exit&&rectsOverlap(hbFinal,this.road.exit))) {
       if(this.level.rift){
         const next=(this.level.rift.n+1)*2,elapsed=this.levelElapsed;
         this.loadLevel(riftRegion(next));
